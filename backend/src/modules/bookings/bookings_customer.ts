@@ -8,6 +8,7 @@ import { ZodApiBody } from '../../common/openapi/zod-api-body';
 import { createZodDto } from '../../common/pipes/zod-dto.factory';
 import { type AuthenticatedUserActor } from '../../common/request-context/request-actor';
 import { type BookingListItem, type BookingView, BookingsCustomerService } from './bookings_customer.service';
+import { type FeeRates } from './booking_pricing';
 
 class CreateBookingDto extends createZodDto(
   z.object({
@@ -85,6 +86,17 @@ export class BookingsCustomerController {
   @ApiResponse({ status: 422, description: 'PAYMENT_AMOUNT_MISMATCH' })
   create(@CurrentActor() actor: AuthenticatedUserActor, @Body() body: CreateBookingDto): Promise<BookingView> {
     return this.service.create(actor, body);
+  }
+
+  @Get('pricing')
+  @ApiOperation({
+    summary: 'The tax and the fee on a booking',
+    description:
+      'Customer. The GST percent and the convenience fee (paise) a booking is charged, so the app can show the same amount the ' +
+      'server will ask for. Registered before :bookingId.',
+  })
+  pricing(): Promise<FeeRates> {
+    return this.service.feeRates();
   }
 
   @Get()

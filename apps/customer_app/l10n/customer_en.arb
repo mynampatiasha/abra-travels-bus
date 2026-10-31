@@ -154,6 +154,8 @@
   "homeTrustPoints": "Boarding and dropping points come with timings",
   "homeOffersTitle": "Offers",
   "homeOffersViewAll": "View all",
+  "homeOfferCopied": "Code {code} copied. Paste it at the payment step.",
+  "homeOfferValidTill": "Valid till {date}",
   "homePopularRoutesTitle": "Popular routes",
   "splashTagline": "Bus travel, made simple",
   "loginBrandTagline": "Sign in to book and manage your trips",

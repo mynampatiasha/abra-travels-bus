@@ -3,6 +3,7 @@ import { MongooseModule } from '@nestjs/mongoose';
 import { RateLimitModule } from '../../common/rate-limit/rate-limit.module';
 import { BusTypesModule } from '../bus-types/bus-types.module';
 import { BusesModule } from '../buses/buses.module';
+import { CommissionsModule } from '../commissions/commission_admin_manage';
 import { CitiesModule } from '../cities/cities.module';
 import { LocationsModule } from '../locations/locations.module';
 import { OperatorsModule } from '../operators/operators.module';
@@ -45,6 +46,7 @@ import { TripsAdminManageService } from './trips_admin_manage.service';
     LocationsModule,
     FilesModule,
     CatalogueSharedModule,
+    CommissionsModule,
   ],
   controllers: [
     TripDiscoveryController,

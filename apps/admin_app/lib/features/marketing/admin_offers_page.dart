@@ -6,6 +6,7 @@ import 'package:shared_theme/shared_theme.dart';
 import '../../app/providers.dart';
 import '../../core/browser_files.dart';
 import 'admin_coupons_api.dart';
+import 'admin_offer_requests_tab.dart';
 
 /// Offers and Coupons page matching prototypes/admin_demo_model.html.
 class AdminOffersPage extends ConsumerStatefulWidget {
@@ -26,7 +27,7 @@ class _AdminOffersPageState extends ConsumerState<AdminOffersPage>
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 3, vsync: this);
+    _tabController = TabController(length: 4, vsync: this);
   }
 
   @override
@@ -147,6 +148,7 @@ class _AdminOffersPageState extends ConsumerState<AdminOffersPage>
                   Tab(text: 'All offers'),
                   Tab(text: 'Test a coupon'),
                   Tab(text: 'Usage report'),
+                  Tab(text: 'Operator requests'),
                 ],
               ),
             ),
@@ -161,6 +163,7 @@ class _AdminOffersPageState extends ConsumerState<AdminOffersPage>
                   _buildAllOffersTab(surfaceColor, borderColor, isDark),
                   _buildTestCouponTab(surfaceColor, borderColor, isDark),
                   _buildUsageReportTab(surfaceColor, borderColor, isDark),
+                  AdminOfferRequestsTab(surfaceColor: surfaceColor, borderColor: borderColor),
                 ],
               ),
             ),

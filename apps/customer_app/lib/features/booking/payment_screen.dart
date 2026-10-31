@@ -55,6 +55,7 @@ class _PaymentFlow extends ConsumerWidget {
   int _totalPaise(WidgetRef ref) => FareCalculator.compute(
     basePaise: booking.basePaise,
     discountPaise: ref.read(couponDiscountProvider(tripId)),
+    rates: ref.read(feeRatesProvider).value ?? FeeRates.standard,
   ).totalPaise;
 
   Future<void> _pay(BuildContext context, WidgetRef ref) async {
@@ -148,6 +149,7 @@ class _PaymentFlow extends ConsumerWidget {
       FareCalculator.compute(
         basePaise: booking.basePaise,
         discountPaise: ref.watch(couponDiscountProvider(tripId)),
+        rates: ref.watch(feeRatesProvider).value ?? FeeRates.standard,
       ).totalPaise,
       currencyCode: currency,
     );

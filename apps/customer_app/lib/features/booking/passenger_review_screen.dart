@@ -70,6 +70,7 @@ class _PassengerForm extends ConsumerWidget {
     final fare = FareCalculator.compute(
       basePaise: booking.basePaise,
       discountPaise: draft.coupon.discountPaise,
+      rates: ref.watch(feeRatesProvider).value ?? FeeRates.standard,
     );
     final currency = booking.trip.currency;
 
@@ -235,6 +236,7 @@ class _BookingReviewScreenState extends ConsumerState<BookingReviewScreen> {
     final fare = FareCalculator.compute(
       basePaise: booking.basePaise,
       discountPaise: draft.coupon.discountPaise,
+      rates: ref.watch(feeRatesProvider).value ?? FeeRates.standard,
     );
     final currency = booking.trip.currency;
     final seats = booking.seats;

@@ -48,11 +48,13 @@ class SeatSelectionScreen extends ConsumerStatefulWidget {
 }
 
 class _SeatSelectionScreenState extends ConsumerState<SeatSelectionScreen> {
-  /// How often the map is read again, so seats other customers take show up while this one is open.
-  static const _refreshEvery = Duration(seconds: 10);
+  /// The live channel tells at once when a seat changes; this slower read is the safety net for a
+  /// guest, a lost connection or a missed message.
+  static const _refreshEvery = Duration(seconds: 30);
 
   SeatDeck _deck = SeatDeck.lower;
   Timer? _refresh;
+  StreamSubscription<String>? _live;
 
   String get _tripId => widget.tripId;
 
@@ -62,6 +64,7 @@ class _SeatSelectionScreenState extends ConsumerState<SeatSelectionScreen> {
     _refresh = Timer.periodic(_refreshEvery, (_) {
       if (mounted) ref.invalidate(seatMapProvider(_tripId));
     });
+    _followSeats();
     // Back from the booking steps: the seats held there are let go of, then the map is read again
     WidgetsBinding.instance.addPostFrameCallback((_) => _letGoOfHeldSeats());
   }
@@ -69,7 +72,19 @@ class _SeatSelectionScreenState extends ConsumerState<SeatSelectionScreen> {
   @override
   void dispose() {
     _refresh?.cancel();
+    unawaited(_live?.cancel());
     super.dispose();
+  }
+
+  /// Reads the map again the moment another customer holds, releases or books a seat of this trip.
+  void _followSeats() {
+    try {
+      _live = ref.read(liveTopicFollowerProvider)?.follow('trip:$_tripId').listen((type) {
+        if (type == 'seat.changed' && mounted) ref.invalidate(seatMapProvider(_tripId));
+      });
+    } on Object {
+      // No live channel (guest, tests): the timed read keeps the map fresh
+    }
   }
 
   Future<void> _letGoOfHeldSeats() async {

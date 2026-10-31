@@ -161,6 +161,8 @@ abstract final class CustomerStrings {
   static const homeTrustPoints = 'homeTrustPoints';
   static const homeOffersTitle = 'homeOffersTitle';
   static const homeOffersViewAll = 'homeOffersViewAll';
+  static const homeOfferCopied = 'homeOfferCopied';
+  static const homeOfferValidTill = 'homeOfferValidTill';
   static const homePopularRoutesTitle = 'homePopularRoutesTitle';
   static const splashTagline = 'splashTagline';
   static const loginBrandTagline = 'loginBrandTagline';
@@ -1232,6 +1234,8 @@ abstract final class CustomerStrings {
     offersCopyCodeSemantics,
     homeOffersTitle,
     homeOffersViewAll,
+    homeOfferCopied,
+    homeOfferValidTill,
     homePopularRoutesTitle,
   };
 }

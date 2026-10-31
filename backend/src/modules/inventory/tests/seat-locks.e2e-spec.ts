@@ -9,6 +9,7 @@ import {
   type Tokens,
 } from '../../authentication/tests/auth-e2e.harness';
 import { seedAndSignIn } from '../../rbac/tests/rbac-e2e.harness';
+import { LivePublisher, TopicAuthorizerRegistry } from '../../realtime/live_updates_channel.service';
 import {
   MAX_SEATS_PER_HOLD,
   SEAT_HOLD_SECONDS,
@@ -220,6 +221,26 @@ describe('Seat map and seat hold e2e (abra_supply_test)', () => {
     expect(held.map((s) => String(s.seatNumber)).sort()).toEqual(['5', '6']);
     expect(new Set(held.map((s) => String((s.lock as { lockId: string }).lockId))).size).toBe(1);
   }, 120_000);
+
+  it('tells everyone watching the trip when a seat is held and when it is released', async () => {
+    const trip = await makeTrip('SEATER', 5);
+    const toTopic = jest.spyOn(context.app.get(LivePublisher), 'toTopic');
+    const announced = () => toTopic.mock.calls.filter(([kind, id, type]) => kind === 'trip' && id === trip.toHexString() && type === 'seat.changed');
+    const settle = () => new Promise((resolve) => setTimeout(resolve, 600));
+    const held = await lock(anna, trip, ['2']).expect(201);
+    await settle();
+    expect(announced()).toHaveLength(1);
+    await client(context).delete(`${API}/seat-locks/${dataOf<Hold>(held).lockId}`).set(...auth(anna)).expect(200);
+    await settle();
+    expect(announced()).toHaveLength(2);
+    toTopic.mockRestore();
+    const topics = context.app.get(TopicAuthorizerRegistry);
+    expect(await topics.get('trip')?.authorize({ userId: 'x' } as never, trip.toHexString())).toBe(true);
+    expect(await topics.get('trip')?.authorize({ userId: 'x' } as never, new Types.ObjectId().toHexString())).toBe(false);
+    await seats().deleteMany({ tripId: trip });
+    await trips().deleteMany({ _id: trip });
+    await context.connection.collection('seat_lock_groups').deleteMany({ tripId: trip });
+  });
 
   it('places seats without a layout in order, whatever the status', () => {
     const rows = placeSeats(

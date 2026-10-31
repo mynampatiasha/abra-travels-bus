@@ -8,6 +8,7 @@ import {
   errorCodeOf,
   type Tokens,
 } from '../../authentication/tests/auth-e2e.harness';
+import { CommissionService } from '../../commissions/commission_admin_manage.service';
 import { seedAndSignIn } from '../../rbac/tests/rbac-e2e.harness';
 import { newPnr, type BookingView } from '../bookings_customer.service';
 
@@ -95,6 +96,69 @@ describe('Booking held seats e2e (abra_supply_test)', () => {
     expect(read.pnr).toBe(booking.pnr);
     await client(context).get(`${API}/bookings/${booking.bookingId}`).set(...auth(ben)).expect(404);
   });
+
+  it('adds the commission of the default rule to every seat, in the seat map and in the booking', async () => {
+    const defaults = context.connection.collection('commission_default');
+    const before = await defaults.find().toArray();
+    await defaults.deleteMany({});
+    await defaults.insertOne({ mode: 'PERCENT', value: 1000, updatedBy: new Types.ObjectId() });
+    try {
+      // The rate is kept for 30 seconds; the rule just saved is read at once
+      (context.app.get(CommissionService) as unknown as { rateCache: Map<string, unknown> }).rateCache.clear();
+      const mapRes = await client(context).get(`${API}/trips/${tripId.toHexString()}/seats`).expect(200);
+      const seven = dataOf<{ seats: Array<{ id: string; farePaise: number }> }>(mapRes).seats.find((seat) => seat.id === '7');
+      // Rs 850 fare + 10% commission
+      expect(seven?.farePaise).toBe(93_500);
+      const h = await hold(anna, ['7', '8']);
+      const res = await book(anna, {
+        lockId: h.lockId,
+        passengers: [passenger('7'), passenger('8', 'Ravi Rao')],
+        contact,
+        expectedAmountPaise: 201_250,
+      }).expect(201);
+      const booking = dataOf<BookingView>(res);
+      // 2 x 93,500 + 5% GST (9,350) + the Rs 49 fee
+      expect(booking.baseFarePaise).toBe(187_000);
+      expect(booking.amountPaise).toBe(201_250);
+      const stored = await context.connection.collection('bookings').findOne({ _id: new Types.ObjectId(booking.bookingId) });
+      expect(stored?.commissionPaise).toBe(17_000);
+      expect(stored?.commissionRule).toMatchObject({ ruleId: 'Default', mode: 'PERCENT', value: 1000 });
+    } finally {
+      await defaults.deleteMany({});
+      if (before.length > 0) await defaults.insertMany(before);
+      (context.app.get(CommissionService) as unknown as { rateCache: Map<string, unknown> }).rateCache.clear();
+    }
+  }, 120_000);
+
+  it('charges the GST and the fee saved in Payout and fees, and tells the app the same numbers', async () => {
+    const settings = context.connection.collection('payout_settings');
+    const before = await settings.find().toArray();
+    await settings.deleteMany({});
+    try {
+      const standard = dataOf<{ gstPercent: number; convenienceFeePaise: number }>(
+        await client(context).get(`${API}/bookings/pricing`).set(...auth(anna)).expect(200),
+      );
+      expect(standard).toEqual({ gstPercent: 5, convenienceFeePaise: 4_900 });
+
+      await settings.insertOne({ gstPct: 12, convenienceFee: 2_000 });
+      const saved = dataOf<{ gstPercent: number; convenienceFeePaise: number }>(
+        await client(context).get(`${API}/bookings/pricing`).set(...auth(anna)).expect(200),
+      );
+      expect(saved).toEqual({ gstPercent: 12, convenienceFeePaise: 2_000 });
+
+      const h = await hold(anna, ['9']);
+      // 85,000 + 12% GST (10,200) + the Rs 20 fee
+      const booking = dataOf<BookingView>(
+        await book(anna, { lockId: h.lockId, passengers: [passenger('9')], contact, expectedAmountPaise: 97_200 }).expect(201),
+      );
+      expect(booking.gstPaise).toBe(10_200);
+      expect(booking.convenienceFeePaise).toBe(2_000);
+      expect(booking.amountPaise).toBe(97_200);
+    } finally {
+      await settings.deleteMany({});
+      if (before.length > 0) await settings.insertMany(before);
+    }
+  }, 120_000);
 
   it('gives the same booking when the same hold is booked twice', async () => {
     const h = await hold(anna, ['3']);

@@ -450,6 +450,11 @@ export const OFFER_PERMISSIONS = definePermissions('offers', {
     description: 'Create coupons, change them, and pause or resume them.',
     grantableTo: PLATFORM_ONLY,
   },
+  request: {
+    name: 'Request an offer',
+    description: 'Ask Abra for an offer on your own buses, and take back a request nobody has decided yet.',
+    grantableTo: PLATFORM_AND_OPERATOR,
+  },
   delete: {
     name: 'Delete coupons',
     description: 'Delete a coupon that nobody has used.',

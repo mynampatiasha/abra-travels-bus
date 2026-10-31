@@ -15,6 +15,13 @@ import { ApiException } from '../../common/errors/api-exception';
 import { exportController } from '../catalogue-shared/catalogue_export_manage';
 import { type ExportKind, readable } from '../catalogue-shared/catalogue_export_manage.service';
 import { RequirePermission } from '../rbac/decorators/require-permission.decorator';
+import {
+  type OfferRequestInput,
+  type OfferRequestStatus,
+  type OfferRequestView,
+  OFFER_REQUEST_STATUSES,
+  OfferRequestsService,
+} from './offer_requests.service';
 import { type CouponCheck, type CouponUsage, type CouponView, CouponsService, type PublicOfferView } from './coupons.service';
 
 class ValidateCouponDto extends createZodDto(
@@ -227,5 +234,130 @@ export class CouponsAdminController {
       throw new ApiException('VALIDATION_FAILED', 'status is ACTIVE or PAUSED.');
     }
     return this.coupons.setStatus(actor, clientRequestInfo(request), id, body.status);
+  }
+}
+
+class OfferRequestDto extends createZodDto(
+  z.object({
+    code: z.string().trim().min(3).max(20),
+    title: z.string().trim().min(2).max(80),
+    description: z.string().trim().max(300).optional(),
+    discountType: z.enum(['PERCENT', 'FLAT']),
+    value: z.number().int().min(1).max(1_000_000_000),
+    maxDiscountPaise: z.number().int().min(1).optional(),
+    minBookingPaise: z.number().int().min(0).default(0),
+    usageLimit: z.number().int().min(0).default(0),
+    perCustomerLimit: z.number().int().min(1).max(100).default(1),
+    newUsersOnly: z.boolean().default(false),
+    startsAt: z.coerce.date(),
+    endsAt: z.coerce.date(),
+    reason: z.string().trim().max(500).optional(),
+  }),
+) {}
+
+class DecisionDto extends createZodDto(z.object({ note: z.string().trim().max(300).optional() })) {}
+
+class RejectionDto extends createZodDto(z.object({ note: z.string().trim().min(3).max(300) })) {}
+
+/** The operator's own offer requests in the client portal. Never another operator's. */
+@ApiTags('coupons')
+@AuthenticatedOnly()
+@Controller('client/offer-requests')
+export class OfferRequestsClientController {
+  constructor(private readonly requests: OfferRequestsService) {}
+
+  @Get()
+  @RequirePermission('offers.read')
+  @ApiOperation({
+    summary: 'My offer requests',
+    description: 'Requires offers.read and an operator account. Newest first, with the coupon and its uses once approved.',
+  })
+  list(@CurrentActor() actor: AuthenticatedUserActor): Promise<OfferRequestView[]> {
+    return this.requests.listMine(actor);
+  }
+
+  @Post()
+  @RequirePermission('offers.request')
+  @ZodApiBody(OfferRequestDto)
+  @ApiOperation({
+    summary: 'Ask Abra for an offer',
+    description:
+      'Requires offers.request and an operator account. The offer is paid by the operator and works only on its trips once Abra ' +
+      'approves it. A code is used once (ALREADY_REGISTERED). Audited.',
+  })
+  create(
+    @CurrentActor() actor: AuthenticatedUserActor,
+    @Req() request: Request,
+    @Body() body: OfferRequestDto,
+  ): Promise<OfferRequestView> {
+    return this.requests.create(actor, clientRequestInfo(request), body as OfferRequestInput);
+  }
+
+  @Delete(':id')
+  @HttpCode(200)
+  @RequirePermission('offers.request')
+  @ApiOperation({
+    summary: 'Take back a request',
+    description: 'Requires offers.request. Only a request nobody has decided yet (INVALID_STATE_TRANSITION otherwise). Audited.',
+  })
+  cancel(
+    @CurrentActor() actor: AuthenticatedUserActor,
+    @Req() request: Request,
+    @Param('id') id: string,
+  ): Promise<OfferRequestView> {
+    return this.requests.cancel(actor, clientRequestInfo(request), id);
+  }
+}
+
+/** Abra reads the requests and decides. */
+@ApiTags('coupons')
+@AuthenticatedOnly()
+@Controller('admin/offer-requests')
+export class OfferRequestsAdminController {
+  constructor(private readonly requests: OfferRequestsService) {}
+
+  @Get()
+  @RequirePermission('offers.read')
+  @ApiOperation({ summary: 'Offer requests of all operators', description: 'Requires offers.read and a staff account. Filter: status.' })
+  list(@CurrentActor() actor: AuthenticatedUserActor, @Query('status') status?: string): Promise<OfferRequestView[]> {
+    if (actor.userType !== 'STAFF') throw new ApiException('PERMISSION_DENIED', 'Only Abra staff can read all requests.');
+    const wanted = (OFFER_REQUEST_STATUSES as readonly string[]).includes(status ?? '') ? (status as OfferRequestStatus) : undefined;
+    return this.requests.list(wanted);
+  }
+
+  @Post(':id/approve')
+  @HttpCode(200)
+  @RequirePermission('offers.manage')
+  @ZodApiBody(DecisionDto)
+  @ApiOperation({
+    summary: 'Approve a request',
+    description:
+      'Requires offers.manage. Makes the coupon (paid by the operator, only on its trips) and links it. ' +
+      'ALREADY_REGISTERED if the code was taken meanwhile, INVALID_STATE_TRANSITION if already decided. Audited.',
+  })
+  approve(
+    @CurrentActor() actor: AuthenticatedUserActor,
+    @Req() request: Request,
+    @Param('id') id: string,
+    @Body() body: DecisionDto,
+  ): Promise<OfferRequestView> {
+    return this.requests.approve(actor, clientRequestInfo(request), id, body.note);
+  }
+
+  @Post(':id/reject')
+  @HttpCode(200)
+  @RequirePermission('offers.manage')
+  @ZodApiBody(RejectionDto)
+  @ApiOperation({
+    summary: 'Reject a request',
+    description: 'Requires offers.manage. The note tells the operator why. INVALID_STATE_TRANSITION if already decided. Audited.',
+  })
+  reject(
+    @CurrentActor() actor: AuthenticatedUserActor,
+    @Req() request: Request,
+    @Param('id') id: string,
+    @Body() body: RejectionDto,
+  ): Promise<OfferRequestView> {
+    return this.requests.reject(actor, clientRequestInfo(request), id, body.note);
   }
 }

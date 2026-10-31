@@ -1,10 +1,12 @@
 import { randomUUID } from 'node:crypto';
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import { type ClientSession, type Connection, type Model, Schema, Types } from 'mongoose';
 import { ApiException } from '../../common/errors/api-exception';
 import { type AuthenticatedUserActor } from '../../common/request-context/request-actor';
 import { TransactionRunner } from '../../database/transaction-runner.service';
+import { CommissionService, shownSeatFare } from '../commissions/commission_admin_manage.service';
+import { LivePublisher } from '../realtime/live_updates_channel.service';
 
 /*
  * Seat map and seat hold of a trip, for customers (documentation/seat-locking.md).
@@ -94,7 +96,9 @@ interface TripRow {
   _id: Types.ObjectId;
   status: string;
   departureAt: Date;
-  bus?: { berthType?: string };
+  operatorId?: Types.ObjectId;
+  routeId?: Types.ObjectId;
+  bus?: { berthType?: string; busTypeKey?: string };
   boardingPoints?: Array<{ pointId: Types.ObjectId }>;
   droppingPoints?: Array<{ pointId: Types.ObjectId }>;
 }
@@ -162,7 +166,31 @@ export class SeatLocksService {
     @InjectConnection() private readonly connection: Connection,
     @InjectModel(SEAT_LOCK_GROUP_MODEL) private readonly groups: Model<SeatLockGroup>,
     private readonly transactions: TransactionRunner,
+    @Optional() private readonly live?: LivePublisher,
+    @Optional() private readonly commission?: CommissionService,
   ) {}
+
+  private readonly announcing = new Map<string, NodeJS.Timeout>();
+
+  /**
+   * Tells everyone looking at the seat map of this trip that a seat changed (held, released,
+   * booked, expired). It carries no seat data: the app fetches the map again. Sent a moment
+   * after the change and once for a burst, so the transaction that made it has been saved.
+   */
+  announce(tripId: Types.ObjectId): void {
+    const key = tripId.toHexString();
+    if (!this.live || this.announcing.has(key)) return;
+    const timer = setTimeout(() => {
+      this.announcing.delete(key);
+      try {
+        this.live?.toTopic('trip', key, 'seat.changed', { tripId: key });
+      } catch (error) {
+        this.logger.warn({ message: error instanceof Error ? error.message : 'unknown' }, 'Seat change not announced');
+      }
+    }, 300);
+    timer.unref();
+    this.announcing.set(key, timer);
+  }
 
   private trips() {
     return this.connection.collection<TripRow>('trips');
@@ -195,11 +223,17 @@ export class SeatLocksService {
     const trip = await this.tripOnSale(tripId);
     const rows = await this.seats().find({ tripId }).toArray();
     const berthType = trip.bus?.berthType ?? 'SEATER';
+    // The fare of a seat is what the customer pays for it: the operator's fare plus Abra's commission
+    const rate = await this.commission?.seatRate({
+      operatorId: trip.operatorId?.toHexString(),
+      routeId: trip.routeId?.toHexString(),
+      busTypeKey: trip.bus?.busTypeKey,
+    });
     return {
       tripId: tripId.toHexString(),
       berthType,
       aisleAfterColumn: 1,
-      seats: placeSeats(rows, berthType),
+      seats: placeSeats(rows, berthType).map((seat) => ({ ...seat, farePaise: shownSeatFare(rate, seat.farePaise).farePaise })),
     };
   }
 
@@ -219,6 +253,7 @@ export class SeatLocksService {
       else counts.available++;
     }
     await this.trips().updateOne({ _id: tripId }, { $set: { seatCounts: counts } }, session ? { session } : undefined);
+    this.announce(tripId);
   }
 
   private view(group: SeatLockGroup): SeatLockView {

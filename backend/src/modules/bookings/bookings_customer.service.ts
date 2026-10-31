@@ -6,7 +6,8 @@ import { ApiException } from '../../common/errors/api-exception';
 import { type AuthenticatedUserActor } from '../../common/request-context/request-actor';
 import { TransactionRunner } from '../../database/transaction-runner.service';
 import { CouponsService } from '../coupons/coupons.service';
-import { computeFare } from './booking_pricing';
+import { CommissionService, shownSeatFare } from '../commissions/commission_admin_manage.service';
+import { computeFare, DEFAULT_FEE_RATES, type FeeRates } from './booking_pricing';
 
 /*
  * A booking for held seats (documentation/state-machines.md section 3). The customer sends the hold
@@ -60,7 +61,11 @@ export interface BookingRow {
   boardingPointId?: string;
   droppingPointId?: string;
   couponCode?: string;
+  /** What the customer pays for the seats: the operator's fares plus the commission below. */
   baseFarePaise: number;
+  /** Abra's commission inside the base fare, and the rule it came from (settlements take it off). */
+  commissionPaise?: number;
+  commissionRule?: { ruleId: string; version: number | null; mode: string; value: number };
   gstPaise: number;
   convenienceFeePaise: number;
   discountPaise: number;
@@ -103,6 +108,8 @@ export const bookingSchema = new Schema<BookingRow>(
     droppingPointId: { type: String },
     couponCode: { type: String },
     baseFarePaise: { type: Number, required: true },
+    commissionPaise: { type: Number, default: 0 },
+    commissionRule: { type: Schema.Types.Mixed },
     gstPaise: { type: Number, required: true, default: 0 },
     convenienceFeePaise: { type: Number, required: true, default: 0 },
     discountPaise: { type: Number, required: true, default: 0 },
@@ -197,7 +204,14 @@ export class BookingsCustomerService {
     @InjectModel(BOOKING_MODEL) private readonly bookings: Model<BookingRow>,
     private readonly transactions: TransactionRunner,
     private readonly coupons: CouponsService,
+    private readonly commission: CommissionService,
   ) {}
+
+  /** The GST and the fee a booking is charged: the saved Payout and fees settings, or the standard ones before they exist. */
+  async feeRates(): Promise<FeeRates> {
+    const saved = await this.commission.feeRates();
+    return saved ? { gstPercent: saved.gstPct, convenienceFeePaise: saved.convenienceFeePaise } : DEFAULT_FEE_RATES;
+  }
 
   private view(row: BookingRow & { _id: Types.ObjectId }): BookingView {
     return {
@@ -250,15 +264,26 @@ export class BookingsCustomerService {
     if (held.some((seat) => !priceOf.has(seat))) {
       throw new ApiException('SEAT_LOCK_EXPIRED', 'Your seat hold ran out. Please choose your seats again.');
     }
+    const trip = await this.connection
+      .collection<{ departureAt?: Date; operatorId?: Types.ObjectId; routeId?: Types.ObjectId; bus?: { busTypeKey?: string } }>('trips')
+      .findOne({ _id: group.tripId }, { projection: { departureAt: 1, operatorId: 1, routeId: 1, 'bus.busTypeKey': 1 } });
+    // Each seat costs the operator's fare plus Abra's commission, the same figure the seat map shows
+    const rate = await this.commission.seatRate({
+      operatorId: trip?.operatorId?.toHexString(),
+      routeId: trip?.routeId?.toHexString(),
+      busTypeKey: trip?.bus?.busTypeKey,
+    });
+    const shown = new Map(held.map((seat) => [seat, shownSeatFare(rate, priceOf.get(seat) ?? 0)]));
     const passengers: BookingPassenger[] = input.passengers.map((p) => ({
       seatId: p.seatId,
       name: p.name,
       age: p.age,
       gender: p.gender,
-      farePaise: priceOf.get(p.seatId) ?? 0,
+      farePaise: shown.get(p.seatId)?.farePaise ?? 0,
       status: 'ACTIVE' as const,
     }));
     const baseFarePaise = passengers.reduce((sum, p) => sum + p.farePaise, 0);
+    const commissionPaise = [...shown.values()].reduce((sum, seat) => sum + seat.commissionPaise, 0);
     // The discount is worked out here from the coupon, never taken from the app
     let discountPaise = 0;
     if (input.couponCode) {
@@ -266,7 +291,7 @@ export class BookingsCustomerService {
       if (!check.valid) throw new ApiException('COUPON_INVALID', check.reason ?? 'This code is not valid.');
       discountPaise = check.discountPaise;
     }
-    const fare = computeFare(baseFarePaise, discountPaise);
+    const fare = computeFare(baseFarePaise, discountPaise, await this.feeRates());
     const amountPaise = fare.amountPaise;
     if (input.expectedAmountPaise !== undefined && input.expectedAmountPaise !== amountPaise) {
       throw new ApiException('PAYMENT_AMOUNT_MISMATCH', 'The price changed. Please check the new amount.', {
@@ -275,9 +300,6 @@ export class BookingsCustomerService {
     }
 
     const operatorId = seatRows.find((row) => row.operatorId)?.operatorId;
-    const trip = await this.connection
-      .collection<{ departureAt?: Date }>('trips')
-      .findOne({ _id: group.tripId }, { projection: { departureAt: 1 } });
     const cancellationPolicy = await this.currentPolicy();
     const created = await this.transactions.run(async (session) => {
       const [row] = await this.bookings.create(
@@ -296,6 +318,8 @@ export class BookingsCustomerService {
             ...(group.droppingPointId ? { droppingPointId: group.droppingPointId } : {}),
             ...(input.couponCode ? { couponCode: input.couponCode } : {}),
             baseFarePaise,
+            commissionPaise,
+            ...(rate ? { commissionRule: { ruleId: rate.ruleId, version: rate.version, mode: rate.mode, value: rate.value } } : {}),
             gstPaise: fare.gstPaise,
             convenienceFeePaise: fare.convenienceFeePaise,
             discountPaise: fare.discountPaise,

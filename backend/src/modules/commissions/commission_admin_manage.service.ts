@@ -259,6 +259,23 @@ export function computePrice(input: {
   };
 }
 
+/**
+ * Commission on one seat's operator fare, in paise: a percentage rounded on that seat's fare, or the
+ * flat amount. What the customer sees for a seat is the operator fare plus this.
+ */
+export function commissionOfSeat(mode: CommissionMode, value: number, operatorFarePaise: number): number {
+  return mode === 'PERCENT' ? Math.round((operatorFarePaise * value) / 10_000) : value;
+}
+
+/** A seat as the customer sees it: the operator's fare, the commission on it, and the two together. */
+export function shownSeatFare(
+  rate: SeatRate | undefined,
+  operatorFarePaise: number,
+): { operatorFarePaise: number; commissionPaise: number; farePaise: number } {
+  const commissionPaise = rate ? commissionOfSeat(rate.mode, rate.value, operatorFarePaise) : 0;
+  return { operatorFarePaise, commissionPaise, farePaise: operatorFarePaise + commissionPaise };
+}
+
 /** "10%" or "Rs 60 per seat". */
 export function formatCommission(mode: CommissionMode, value: number): string {
   const trimmed = (number: number) =>
@@ -457,6 +474,14 @@ export interface VersionInput {
   agreedNote?: string | undefined;
 }
 
+/** The commission rule that applies to a trip's seats (see `seatRate`). */
+export interface SeatRate {
+  ruleId: string;
+  version: number | null;
+  mode: CommissionMode;
+  value: number;
+}
+
 export interface CalculateInput {
   farePerSeatPaise: number;
   seats: number;
@@ -610,6 +635,43 @@ export class CommissionService {
       ruleCopy: { ruleId: rule.ruleId, version: rule.version, mode: rule.mode, value: rule.value },
       gstPct: fees.gstPct,
     };
+  }
+
+  /** The GST and convenience fee saved in Payout and fees, or nothing while they are not saved. */
+  async feeRates(): Promise<PayoutFees | undefined> {
+    return this.payoutFees();
+  }
+
+  private readonly rateCache = new Map<string, { at: number; rate: SeatRate | undefined }>();
+
+  /**
+   * The commission that applies to the seats of a trip, for the price a customer is shown (search,
+   * seat map) and charged. Nothing is shown or charged extra while no rule and no default is saved.
+   * Kept for 30 seconds: a search lists many trips of the same few operators and routes.
+   */
+  async seatRate(trip: {
+    operatorId?: string | undefined;
+    routeId?: string | undefined;
+    busTypeKey?: string | undefined;
+  }): Promise<SeatRate | undefined> {
+    const key = `${trip.operatorId ?? ''}|${trip.routeId ?? ''}|${trip.busTypeKey ?? ''}`;
+    const cached = this.rateCache.get(key);
+    if (cached && Date.now() - cached.at < 30_000) return cached.rate;
+    const busType = trip.busTypeKey
+      ? await this.connection.collection('bus_types').findOne({ key: trip.busTypeKey }, { projection: { _id: 1 } })
+      : null;
+    let rate: SeatRate | undefined;
+    try {
+      const rule = await this.resolve(
+        { operatorId: trip.operatorId, routeId: trip.routeId, busTypeId: busType?._id.toHexString() },
+        todayIst(),
+      );
+      rate = { ruleId: rule.ruleId, version: rule.version, mode: rule.mode, value: rule.value };
+    } catch {
+      rate = undefined;
+    }
+    this.rateCache.set(key, { at: Date.now(), rate });
+    return rate;
   }
 
   private async resolve(

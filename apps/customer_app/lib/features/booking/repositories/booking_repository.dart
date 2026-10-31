@@ -4,6 +4,7 @@ import 'package:shared_models/shared_models.dart';
 import 'package:shared_network/shared_network.dart';
 
 import '../../../app/providers.dart';
+import '../controllers/fare_calculator.dart';
 import '../models/booking_models.dart';
 import '../models/ticket_models.dart';
 
@@ -47,6 +48,9 @@ abstract interface class BookingRepository {
 
   /// What cancelling at each time costs (`GET /trips/:tripId/policy`).
   Future<List<CancellationRule>> cancellationPolicy(String tripId);
+
+  /// The GST percent and the fee a booking is charged (`GET /bookings/pricing`).
+  Future<FeeRates> feeRates();
 }
 
 /// Backend implementation: the seat hold, the booking, coupons and the
@@ -131,6 +135,12 @@ class ApiBookingRepository implements BookingRepository {
   }
 
   @override
+  Future<FeeRates> feeRates() async {
+    final response = await _client.get('bookings/pricing');
+    return response.decodeObject(FeeRates.fromJson);
+  }
+
+  @override
   Future<List<CancellationRule>> cancellationPolicy(String tripId) async {
     final response = await _client.get(
       'trips/${Uri.encodeComponent(tripId)}/policy',
@@ -184,6 +194,9 @@ class NotConnectedBookingRepository implements BookingRepository {
   @override
   Future<List<String>> suggestedCoupons(String tripId) async =>
       const <String>[];
+
+  @override
+  Future<FeeRates> feeRates() async => FeeRates.standard;
 
   @override
   Future<List<CancellationRule>> cancellationPolicy(String tripId) async =>

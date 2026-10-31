@@ -25,6 +25,7 @@ abstract final class PermissionKeys {
   static const paymentsExport = 'payments.export';
   static const offersRead = 'offers.read';
   static const offersManage = 'offers.manage';
+  static const offersRequest = 'offers.request';
   static const offersDelete = 'offers.delete';
   static const offersExport = 'offers.export';
   static const busesRead = 'buses.read';
@@ -109,6 +110,7 @@ abstract final class PermissionKeys {
     paymentsExport,
     offersRead,
     offersManage,
+    offersRequest,
     offersDelete,
     offersExport,
     busesRead,

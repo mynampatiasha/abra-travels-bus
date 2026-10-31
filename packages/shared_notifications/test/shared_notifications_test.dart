@@ -212,6 +212,16 @@ void main() {
 
     tearDown(() => center.dispose());
 
+    test('offers the topic of a trip only when the live channel can follow topics', () {
+      expect(center.topics, isNull);
+      final followable = NotificationCenter(
+        repository: repository,
+        live: SocketLiveNotificationSource('http://localhost:1'),
+      );
+      addTearDown(followable.dispose);
+      expect(followable.topics, isA<LiveTopicFollower>());
+    });
+
     test(
       'loads the list and the unread count and registers the device',
       () async {

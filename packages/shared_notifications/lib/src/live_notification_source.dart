@@ -19,10 +19,16 @@ abstract interface class ReconnectingLiveSource {
   Stream<void> get connections;
 }
 
+/// Something that can follow a topic of the live channel (`trip:<id>`): each message of the topic
+/// arrives as its type (`seat.changed`). The follow survives reconnects and ends with the stream.
+abstract interface class LiveTopicFollower {
+  Stream<String> follow(String topic);
+}
+
 /// Socket.IO to the API. It carries only notifications for the signed-in
 /// person; the server accepts a connection only with a valid access token.
 class SocketLiveNotificationSource
-    implements LiveNotificationSource, ReconnectingLiveSource {
+    implements LiveNotificationSource, ReconnectingLiveSource, LiveTopicFollower {
   SocketLiveNotificationSource(this._serverOrigin);
 
   final String _serverOrigin;
@@ -30,6 +36,10 @@ class SocketLiveNotificationSource
   StreamController<NotificationItem>? _controller;
   final StreamController<void> _connections =
       StreamController<void>.broadcast();
+  final StreamController<(String, String)> _topicMessages =
+      StreamController<(String, String)>.broadcast();
+  final Map<String, int> _followers = <String, int>{};
+  var _ready = false;
   Timer? _retry;
   var _attempt = 0;
   var _stopped = true;
@@ -67,7 +77,15 @@ class SocketLiveNotificationSource
     socket
       ..on('ready', (_) {
         _attempt = 0;
+        _ready = true;
+        // Topics followed before the connection was up, or before it dropped, are asked for again
+        _followers.keys.forEach(_subscribe);
         _connections.add(null);
+      })
+      ..on('live', (Object? payload) {
+        if (payload is Map && payload['topic'] is String && payload['type'] is String) {
+          _topicMessages.add(('${payload['topic']}', '${payload['type']}'));
+        }
       })
       ..on('notification', (Object? payload) {
         if (payload is Map) {
@@ -80,9 +98,18 @@ class SocketLiveNotificationSource
         }
       })
       // An expired token or a lost connection: try again with the current token
-      ..on('unauthorized', (_) => _scheduleRetry(accessToken))
-      ..on('disconnect', (_) => _scheduleRetry(accessToken))
-      ..on('connect_error', (_) => _scheduleRetry(accessToken))
+      ..on('unauthorized', (_) {
+        _ready = false;
+        _scheduleRetry(accessToken);
+      })
+      ..on('disconnect', (_) {
+        _ready = false;
+        _scheduleRetry(accessToken);
+      })
+      ..on('connect_error', (_) {
+        _ready = false;
+        _scheduleRetry(accessToken);
+      })
       ..connect();
   }
 
@@ -99,10 +126,43 @@ class SocketLiveNotificationSource
   @override
   Stream<void> get connections => _connections.stream;
 
+  void _subscribe(String topic) {
+    if (_ready) _socket?.emit('subscribe', <String, Object?>{'topic': topic});
+  }
+
+  @override
+  Stream<String> follow(String topic) {
+    // Closed in onCancel (the controller of a stream that is cancelled)
+    // ignore: close_sinks
+    late final StreamController<String> controller;
+    StreamSubscription<(String, String)>? subscription;
+    controller = StreamController<String>(
+      onListen: () {
+        _followers.update(topic, (count) => count + 1, ifAbsent: () => 1);
+        _subscribe(topic);
+        subscription = _topicMessages.stream
+            .where((message) => message.$1 == topic)
+            .listen((message) => controller.add(message.$2));
+      },
+      onCancel: () async {
+        await subscription?.cancel();
+        final left = (_followers[topic] ?? 1) - 1;
+        if (left <= 0) {
+          _followers.remove(topic);
+          if (_ready) _socket?.emit('unsubscribe', <String, Object?>{'topic': topic});
+        } else {
+          _followers[topic] = left;
+        }
+      },
+    );
+    return controller.stream;
+  }
+
   @override
   Future<void> disconnect() async {
     _stopped = true;
     _retry?.cancel();
+    _ready = false;
     _socket?.dispose();
     _socket = null;
     await _controller?.close();

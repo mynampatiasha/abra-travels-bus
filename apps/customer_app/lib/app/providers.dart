@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_authentication/shared_authentication.dart';
 import 'package:shared_core/shared_core.dart';
+import 'package:shared_notifications/shared_notifications.dart';
 
 import '../bootstrap/app_dependencies.dart';
 
@@ -70,3 +71,8 @@ class StartupController extends Notifier<StartupState> {
     );
   }
 }
+
+/// Following a trip's seats live (`seat.changed`): null when there is no live channel (a guest, tests).
+final liveTopicFollowerProvider = Provider<LiveTopicFollower?>(
+  (ref) => ref.watch(appDependenciesProvider).notifications?.topics,
+);

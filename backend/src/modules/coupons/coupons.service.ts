@@ -221,6 +221,11 @@ export class CouponsService {
     return new PaginatedResult(rows.map((row) => this.view(row)), filters.page, filters.pageSize, total);
   }
 
+  /** Is the code already a coupon? (Codes are used once, whatever their state.) */
+  async codeExists(code: string): Promise<boolean> {
+    return (await this.coupons.exists({ code: code.trim().toUpperCase() })) !== null;
+  }
+
   async create(actor: AuthenticatedUserActor, client: ClientRequestInfo, input: CouponInput): Promise<CouponView> {
     this.checkInput(input);
     const code = input.code.trim().toUpperCase();

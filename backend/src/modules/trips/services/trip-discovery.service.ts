@@ -1,16 +1,19 @@
 import { Injectable } from '@nestjs/common';
-import { Types } from 'mongoose';
+import { InjectConnection } from '@nestjs/mongoose';
+import { type Connection, Types } from 'mongoose';
 import { ApiException } from '../../../common/errors/api-exception';
 import { PaginatedResult } from '../../../common/interceptors/response-envelope.interceptor';
 import { RateLimiterService } from '../../../common/rate-limit/rate-limiter.service';
 import { sha256Hex } from '../../../common/crypto/secure-hash';
 import { CitiesService } from '../../cities/services/cities.service';
+import { CommissionService, shownSeatFare } from '../../commissions/commission_admin_manage.service';
 import {
   DEPARTURE_WINDOWS,
   type TripSearchCriteriaDto,
   type TripSearchQueryDto,
 } from '../dto/trip-search.dto';
 import {
+  type CatalogueTrip,
   type TripCriteria,
   TripCatalogueRepository,
 } from '../repositories/trip-catalogue.repository';
@@ -40,7 +43,19 @@ export class TripDiscoveryService {
     private readonly catalogue: TripCatalogueRepository,
     private readonly cities: CitiesService,
     private readonly rateLimiter: RateLimiterService,
+    private readonly commission: CommissionService,
+    @InjectConnection() private readonly connection: Connection,
   ) {}
+
+  /** The price a customer sees for a seat: the operator's fare plus Abra's commission on it. */
+  private async shownFares(trip: CatalogueTrip) {
+    const rate = await this.commission.seatRate({
+      operatorId: trip.operatorId.toHexString(),
+      routeId: trip.routeId.toHexString(),
+      busTypeKey: trip.bus.busTypeKey,
+    });
+    return (operatorFarePaise: number) => shownSeatFare(rate, operatorFarePaise).farePaise;
+  }
 
   async search(
     query: TripSearchQueryDto,
@@ -72,8 +87,15 @@ export class TripDiscoveryService {
       { skip: (query.page - 1) * query.pageSize, limit: query.pageSize },
       new Date(),
     );
+    const summaries = await Promise.all(
+      items.map(async (trip) => {
+        const summary = tripSummaryOf(trip, cityNames);
+        const shown = await this.shownFares(trip);
+        return { ...summary, fare: { ...summary.fare, startingPaise: shown(summary.fare.startingPaise) } };
+      }),
+    );
     return new PaginatedResult(
-      items.map((trip) => tripSummaryOf(trip, cityNames)),
+      summaries,
       query.page,
       query.pageSize,
       total,
@@ -117,7 +139,25 @@ export class TripDiscoveryService {
       ...trip.boardingPoints.map((point) => point.cityId),
       ...trip.droppingPoints.map((point) => point.cityId),
     ];
-    return tripDetailOf(trip, await this.cities.byId(cityIds, language));
+    const detail = tripDetailOf(trip, await this.cities.byId(cityIds, language));
+    const shown = await this.shownFares(trip);
+    // The lowest fare of each kind of seat (seater, lower and upper sleeper, ...)
+    const kinds = await this.connection
+      .collection('seat_inventory')
+      .aggregate<{ _id: string; minPaise: number }>([
+        { $match: { tripId: trip._id } },
+        { $group: { _id: '$seatType', minPaise: { $min: '$pricePaise' } } },
+        { $sort: { _id: 1 } },
+      ])
+      .toArray();
+    return {
+      ...detail,
+      fare: {
+        ...detail.fare,
+        startingPaise: shown(detail.fare.startingPaise),
+        bySeatType: kinds.map((kind) => ({ seatType: kind._id, farePaise: shown(kind.minPaise) })),
+      },
+    };
   }
 
   /** Validates what a DTO cannot (cross-field rules, the date range, that the cities exist). */
