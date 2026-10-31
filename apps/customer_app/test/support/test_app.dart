@@ -8,6 +8,7 @@ import 'package:customer_app/features/authentication/otp_sign_in_controller.dart
 import 'package:customer_app/features/booking/repositories/seat_repository.dart';
 import 'package:customer_app/features/discovery/controllers/travel_dates.dart';
 import 'package:customer_app/features/home/home_banners_repository.dart';
+import 'package:customer_app/features/home/widgets/home_offers_slider.dart';
 import 'package:customer_app/features/my_trips/repositories/trips_repository.dart';
 import 'package:customer_app/features/onboarding/first_launch.dart';
 import 'package:dio/dio.dart';
@@ -110,12 +111,14 @@ class TestApp {
     List<Locale> deviceLocales = const <Locale>[Locale('en')],
     TranslationSource? translations,
     HomeBannersRepository? banners,
+    HomeOffersRepository? homeOffers,
     SeatRepository? seats,
     TripsRepository? trips,
     // The device settings of an earlier run, to start the app again as
     // after a restart.
     InMemoryPreferencesStore? devicePreferences,
   }) : banners = banners ?? FakeHomeBannersRepository(),
+       homeOffers = homeOffers ?? const _NoOffers(),
        seats = seats ?? const FakeSeatRepository(),
        trips = trips ?? FakeTripsRepository(),
        preferences = devicePreferences ?? InMemoryPreferencesStore(),
@@ -162,6 +165,9 @@ class TestApp {
   /// The banners on Home. None unless a test gives some, so other tests
   /// see no banner requests.
   final HomeBannersRepository banners;
+
+  /// The offers on Home. None unless a test gives some, so other tests see no offers request.
+  final HomeOffersRepository homeOffers;
   final SeatRepository seats;
   final TripsRepository trips;
   final InMemorySecureStore secureStore;
@@ -182,6 +188,7 @@ class TestApp {
     overrides: [
       appDependenciesProvider.overrideWithValue(dependencies),
       homeBannersRepositoryProvider.overrideWithValue(banners),
+      homeOffersRepositoryProvider.overrideWithValue(homeOffers),
       seatRepositoryProvider.overrideWithValue(seats),
       tripsRepositoryProvider.overrideWithValue(trips),
       if (clock != null) signInClockProvider.overrideWithValue(clock),
@@ -239,4 +246,21 @@ class TestApp {
     expect(failure, isNull);
     await tester.pumpAndSettle();
   }
+}
+
+class _NoOffers implements HomeOffersRepository {
+  const _NoOffers();
+
+  @override
+  Future<List<HomeOffer>> offers() async => const <HomeOffer>[];
+}
+
+/// Offers for a test of the Offers row on Home.
+class FakeHomeOffersRepository implements HomeOffersRepository {
+  const FakeHomeOffersRepository(this._offers);
+
+  final List<HomeOffer> _offers;
+
+  @override
+  Future<List<HomeOffer>> offers() async => _offers;
 }

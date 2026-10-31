@@ -107,6 +107,11 @@ export const BOOKING_PERMISSIONS = definePermissions('bookings', {
     description: 'Cancel bookings or individual seats.',
     grantableTo: BOOKING_CHANNELS,
   },
+  export: {
+    name: 'Export bookings',
+    description: 'Download the bookings list as CSV or Excel.',
+    grantableTo: PLATFORM_ONLY,
+  },
 });
 
 export const BUS_PERMISSIONS = definePermissions('buses', {
@@ -421,6 +426,48 @@ export const COMMISSION_PERMISSIONS = definePermissions('commissions', {
   },
 });
 
+export const PAYMENT_PERMISSIONS = definePermissions('payments', {
+  read: {
+    name: 'View payments',
+    description: 'View payments, what each one was for and what was sent back.',
+    grantableTo: PLATFORM_ONLY,
+  },
+  export: {
+    name: 'Export payments',
+    description: 'Download the payments list as CSV or Excel.',
+    grantableTo: PLATFORM_ONLY,
+  },
+});
+
+export const OFFER_PERMISSIONS = definePermissions('offers', {
+  read: {
+    name: 'View offers and coupons',
+    description: 'View the offers and coupons, and how often each was used.',
+    grantableTo: PLATFORM_AND_OPERATOR,
+  },
+  manage: {
+    name: 'Manage offers and coupons',
+    description: 'Create coupons, change them, and pause or resume them.',
+    grantableTo: PLATFORM_ONLY,
+  },
+  request: {
+    name: 'Request an offer',
+    description: 'Ask Abra for an offer on your own buses, and take back a request nobody has decided yet.',
+    grantableTo: PLATFORM_AND_OPERATOR,
+  },
+  delete: {
+    name: 'Delete coupons',
+    description: 'Delete a coupon that nobody has used.',
+    grantableTo: PLATFORM_ONLY,
+    sensitive: true,
+  },
+  export: {
+    name: 'Export coupons',
+    description: 'Download the coupons list as CSV or Excel.',
+    grantableTo: PLATFORM_ONLY,
+  },
+});
+
 /** Every permission of the platform. A new module's group is added to this object. */
 export const PERMISSION_CATALOG = {
   ...USER_PERMISSIONS,
@@ -447,6 +494,8 @@ export const PERMISSION_CATALOG = {
   ...AUDIT_PERMISSIONS,
   ...BANNER_PERMISSIONS,
   ...COMMISSION_PERMISSIONS,
+  ...OFFER_PERMISSIONS,
+  ...PAYMENT_PERMISSIONS,
   ...PAYOUT_PERMISSIONS,
 } as const;
 

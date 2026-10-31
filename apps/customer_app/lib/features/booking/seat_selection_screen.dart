@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -23,9 +25,11 @@ import '../discovery/controllers/trip_search_controller.dart';
 import '../discovery/controllers/trip_selection_controller.dart';
 import '../discovery/models/discovery_models.dart';
 import '../discovery/widgets/discovery_text.dart';
+import 'controllers/seat_hold_controller.dart';
 import 'controllers/seat_selection_controller.dart';
 import 'controllers/seat_selection_rules.dart';
 import 'models/seat_models.dart';
+import 'repositories/booking_repository.dart';
 import 'widgets/seat_grid.dart';
 import 'widgets/seat_legend.dart';
 import 'widgets/trip_summary_card.dart';
@@ -44,9 +48,55 @@ class SeatSelectionScreen extends ConsumerStatefulWidget {
 }
 
 class _SeatSelectionScreenState extends ConsumerState<SeatSelectionScreen> {
+  /// The live channel tells at once when a seat changes; this slower read is the safety net for a
+  /// guest, a lost connection or a missed message.
+  static const _refreshEvery = Duration(seconds: 30);
+
   SeatDeck _deck = SeatDeck.lower;
+  Timer? _refresh;
+  StreamSubscription<String>? _live;
 
   String get _tripId => widget.tripId;
+
+  @override
+  void initState() {
+    super.initState();
+    _refresh = Timer.periodic(_refreshEvery, (_) {
+      if (mounted) ref.invalidate(seatMapProvider(_tripId));
+    });
+    _followSeats();
+    // Back from the booking steps: the seats held there are let go of, then the map is read again
+    WidgetsBinding.instance.addPostFrameCallback((_) => _letGoOfHeldSeats());
+  }
+
+  @override
+  void dispose() {
+    _refresh?.cancel();
+    unawaited(_live?.cancel());
+    super.dispose();
+  }
+
+  /// Reads the map again the moment another customer holds, releases or books a seat of this trip.
+  void _followSeats() {
+    try {
+      _live = ref.read(liveTopicFollowerProvider)?.follow('trip:$_tripId').listen((type) {
+        if (type == 'seat.changed' && mounted) ref.invalidate(seatMapProvider(_tripId));
+      });
+    } on Object {
+      // No live channel (guest, tests): the timed read keeps the map fresh
+    }
+  }
+
+  Future<void> _letGoOfHeldSeats() async {
+    if (!mounted) return;
+    final let = await releaseHeldSeats(
+      hold: ref.read(seatHoldProvider(_tripId)),
+      now: DateTime.now(),
+      release: ref.read(bookingRepositoryProvider).releaseSeats,
+      clear: ref.read(seatHoldProvider(_tripId).notifier).clear,
+    );
+    if (let && mounted) ref.invalidate(seatMapProvider(_tripId));
+  }
 
   void _onSeatTap(Seat seat) {
     final outcome = toggleSeat(ref, _tripId, seat);

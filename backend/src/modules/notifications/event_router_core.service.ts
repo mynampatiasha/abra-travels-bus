@@ -19,6 +19,7 @@ import {
 import { LivePublisher } from '../realtime/live_updates_channel.service';
 import { ALL_PERMISSIONS_WILDCARD } from '../rbac/permissions/permission-registry';
 import { RoleRepository } from '../rbac/repositories/role.repository';
+import { TicketsCustomerService } from '../tickets/tickets_customer.service';
 import { UsersService } from '../users/services/users.service';
 import { NotificationDispatcher, type Recipient } from './services/notification-dispatcher.service';
 
@@ -102,6 +103,8 @@ export type MessageRule = MessageWords & {
     bookingField?: string;
   };
   when?: (payload: Record<string, unknown>) => boolean;
+  /** The ticket PDF of the booking travels with the message (email attachment, WhatsApp header). */
+  attachTicketPdf?: boolean;
 };
 
 export interface EventRule {
@@ -170,6 +173,7 @@ export class EventRouter implements DomainEventHandler, OnModuleInit {
     private readonly messages: MessageSenderService,
     private readonly roles: RoleRepository,
     private readonly users: UsersService,
+    private readonly tickets: TicketsCustomerService,
   ) {}
 
   /** The events that have a rule; read when an event arrives, so late registrations count. */
@@ -282,6 +286,24 @@ export class EventRouter implements DomainEventHandler, OnModuleInit {
     const phone = textOf(payload[contact.phoneField ?? '']);
     const email = textOf(payload[contact.emailField ?? '']);
 
+    const variables: Record<string, string> = {};
+    for (const [key, value] of Object.entries(payload)) {
+      if (typeof value === 'string' || typeof value === 'number') variables[key] = String(value);
+    }
+    let attachment: { filename: string; content: Buffer; contentType: string } | undefined;
+    if (rule.attachTicketPdf && bookingId) {
+      try {
+        const file = await this.tickets.pdfForBooking(bookingId);
+        attachment = { filename: file.fileName, content: file.body, contentType: 'application/pdf' };
+      } catch (error) {
+        // The message still goes out; only the file is missing
+        this.logger.warn(
+          { bookingId, message: error instanceof Error ? error.message : 'unknown' },
+          'The ticket PDF could not be made for a message',
+        );
+      }
+    }
+
     const send = (channel: MessageChannel, address: string): Promise<MessageView> =>
       this.messages.send({
         channel,
@@ -304,6 +326,8 @@ export class EventRouter implements DomainEventHandler, OnModuleInit {
           ? { bookingId: new Types.ObjectId(bookingId) }
           : {}),
         eventId: event.eventId,
+        variables,
+        ...(attachment ? { attachment } : {}),
       });
 
     let failed = 0;

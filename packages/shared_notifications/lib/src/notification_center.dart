@@ -24,6 +24,12 @@ class NotificationCenter extends ChangeNotifier with WidgetsBindingObserver {
   final LiveNotificationSource _live;
   final DevicePush? _push;
 
+  /// The live channel's topics (a trip's seats), when the channel supports following them.
+  LiveTopicFollower? get topics => switch (_live) {
+    final LiveTopicFollower follower => follower,
+    _ => null,
+  };
+
   final List<NotificationItem> _items = <NotificationItem>[];
   final StreamController<NotificationItem> _arrivals =
       StreamController<NotificationItem>.broadcast();

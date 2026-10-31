@@ -123,6 +123,8 @@ export const SYSTEM_ROLES: readonly RoleDefinition[] = [
       'bookings.create',
       'bookings.update',
       'bookings.cancel',
+      'offers.read',
+      'offers.request',
       'customers.read',
       'reports.read',
       'settlements.read',

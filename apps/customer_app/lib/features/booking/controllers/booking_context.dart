@@ -7,6 +7,7 @@ import '../../discovery/models/discovery_models.dart';
 import '../models/booking_models.dart';
 import '../models/seat_models.dart';
 import '../repositories/booking_repository.dart';
+import 'fare_calculator.dart';
 import 'seat_selection_controller.dart';
 import 'seat_selection_rules.dart';
 
@@ -45,6 +46,12 @@ final bookingContextProvider = FutureProvider.autoDispose
         dropping: point(trip.droppingPoints, selection.droppingPointId),
       );
     });
+
+/// The GST and the fee a booking is charged. Screens use [FeeRates.standard] until it arrives, and
+/// when it cannot be read (the server checks the amount at booking either way).
+final feeRatesProvider = FutureProvider.autoDispose<FeeRates>(
+  (ref) => ref.watch(bookingRepositoryProvider).feeRates(),
+);
 
 /// Coupons worth suggesting for the trip.
 final couponSuggestionsProvider = FutureProvider.autoDispose

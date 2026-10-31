@@ -46,8 +46,11 @@ export interface TripSummaryView {
   departureAt: string;
   arrivalAt: string;
   durationMinutes: number;
-  /** Lowest fare of any seat. The amount to pay is always calculated by the backend at booking. */
-  fare: { startingPaise: number; currency: string };
+  /**
+   * Lowest fare of any seat, as the customer pays for it (the operator's fare plus Abra's
+   * commission). The amount to pay is always calculated by the backend at booking.
+   */
+  fare: { startingPaise: number; currency: string; bySeatType?: { seatType: string; farePaise: number }[] };
   seats: { total: number; available: number; isSoldOut: boolean };
   boardingPoints: TripPointSummaryView[];
   droppingPoints: TripPointSummaryView[];

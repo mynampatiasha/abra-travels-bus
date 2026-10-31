@@ -1,6 +1,7 @@
 /* eslint-disable max-lines -- the routing rules are one data table, plan Appendix B */
 import { Injectable, Module, type OnModuleInit } from '@nestjs/common';
 import { MessagesModule } from '../messages/messages_admin_manage';
+import { TicketsModule } from '../tickets/tickets.module';
 import { RbacModule } from '../rbac/rbac.module';
 import { RealtimeModule } from '../realtime/live_updates_channel';
 import { UsersModule } from '../users/users.module';
@@ -669,7 +670,7 @@ export class CoreEventRulesRegistration implements OnModuleInit {
  * EventRouter and calling addRules in its onModuleInit.
  */
 @Module({
-  imports: [NotificationsModule, MessagesModule, RealtimeModule, RbacModule, UsersModule],
+  imports: [NotificationsModule, MessagesModule, RealtimeModule, RbacModule, UsersModule, TicketsModule],
   providers: [EventRouter, CoreEventRulesRegistration],
   exports: [EventRouter],
 })

@@ -161,6 +161,8 @@ abstract final class CustomerStrings {
   static const homeTrustPoints = 'homeTrustPoints';
   static const homeOffersTitle = 'homeOffersTitle';
   static const homeOffersViewAll = 'homeOffersViewAll';
+  static const homeOfferCopied = 'homeOfferCopied';
+  static const homeOfferValidTill = 'homeOfferValidTill';
   static const homePopularRoutesTitle = 'homePopularRoutesTitle';
   static const splashTagline = 'splashTagline';
   static const loginBrandTagline = 'loginBrandTagline';
@@ -372,6 +374,10 @@ abstract final class CustomerStrings {
   static const payEncrypted = 'payEncrypted';
   static const payHoldCaption = 'payHoldCaption';
   static const payAction = 'payAction';
+  static const payShareAction = 'payShareAction';
+  static const payChooseNext = 'payChooseNext';
+  static const payShareMessage = 'payShareMessage';
+  static const payShareFailed = 'payShareFailed';
   static const payProcessingBarTitle = 'payProcessingBarTitle';
   static const payProcessingBarSubtitle = 'payProcessingBarSubtitle';
   static const payProcessingTitle = 'payProcessingTitle';
@@ -980,6 +986,10 @@ abstract final class CustomerStrings {
     payEncrypted,
     payHoldCaption,
     payAction,
+    payShareAction,
+    payChooseNext,
+    payShareMessage,
+    payShareFailed,
     payProcessingBarTitle,
     payProcessingBarSubtitle,
     payProcessingTitle,
@@ -1224,6 +1234,8 @@ abstract final class CustomerStrings {
     offersCopyCodeSemantics,
     homeOffersTitle,
     homeOffersViewAll,
+    homeOfferCopied,
+    homeOfferValidTill,
     homePopularRoutesTitle,
   };
 }
