@@ -102,6 +102,9 @@ export const AUDIT_ACTIONS = [
   'support.ticket.reopened',
   'support.canned.created',
   'support.canned.deleted',
+  'support.ticket.auto-assigned',
+  'support.ticket.auto-released',
+  'support.settings.changed',
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 

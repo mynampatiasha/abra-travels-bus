@@ -11,11 +11,13 @@ import { createZodDto } from '../../common/pipes/zod-dto.factory';
 import { type AuthenticatedUserActor } from '../../common/request-context/request-actor';
 import { RequirePermission } from '../rbac/decorators/require-permission.decorator';
 import {
+  MAX_AGENT_CAPACITY,
   MAX_MESSAGE_LENGTH,
   SupportAdminService,
   TICKET_CATEGORIES,
   TICKET_PRIORITIES,
   TICKET_STATUSES,
+  type AgentView,
   type TicketDetailView,
   type TicketView,
 } from './support_admin_manage.service';
@@ -36,7 +38,28 @@ export class TicketListQueryDto extends createZodDto(
   }),
 ) {}
 
-export class AvailabilityDto extends createZodDto(z.object({ available: z.boolean() })) {}
+const hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'must be a time like 09:00');
+
+export class AvailabilityDto extends createZodDto(
+  z
+    .object({
+      available: z.boolean().optional(),
+      categories: z.array(z.enum(TICKET_CATEGORIES)).max(7).optional(),
+      shift: z
+        .object({
+          enabled: z.boolean(),
+          days: z.array(z.number().int().min(0).max(6)).max(7),
+          start: hhmm,
+          end: hhmm,
+        })
+        .optional(),
+    })
+    .refine((value) => Object.keys(value).length > 0, 'Send at least one thing to change'),
+) {}
+
+export class SupportSettingsDto extends createZodDto(
+  z.object({ capacity: z.number().int().min(1).max(MAX_AGENT_CAPACITY) }),
+) {}
 export class PriorityDto extends createZodDto(z.object({ priority: z.enum(TICKET_PRIORITIES) })) {}
 export class AssignDto extends createZodDto(z.object({ assignToMe: z.boolean() })) {}
 export class StaffReplyDto extends createZodDto(z.object({ message: z.string().trim().min(1).max(MAX_MESSAGE_LENGTH) })) {}
@@ -71,7 +94,7 @@ export class SupportAdminController {
     summary: 'Am I free for tickets?',
     description: 'Requires support.read. My status, how many tickets I may hold, and how many I hold now.',
   })
-  availability(@CurrentActor() actor: AuthenticatedUserActor): Promise<{ available: boolean; capacity: number; open: number }> {
+  availability(@CurrentActor() actor: AuthenticatedUserActor): Promise<AgentView> {
     return this.support.availability(actor);
   }
 
@@ -79,16 +102,39 @@ export class SupportAdminController {
   @RequirePermission('support.manage')
   @ZodApiBody(AvailabilityDto)
   @ApiOperation({
-    summary: 'Say I am free (or not) for tickets',
+    summary: 'My status, the kinds of ticket I suit, and my shift',
     description:
-      'Requires support.manage. While Available, new tickets go to the free agent with the fewest ' +
-      'open tickets. Turning it on hands me the waiting tickets up to my limit.',
+      'Requires support.manage. While Available (and on shift), new tickets go to the best free ' +
+      'agent: the kind of ticket first, then the fewest open tickets. Turning it on hands me the ' +
+      'waiting tickets up to the limit; going away or off shift hands back the ones customers still wait on.',
   })
   setAvailability(
     @CurrentActor() actor: AuthenticatedUserActor,
     @Body() body: AvailabilityDto,
-  ): Promise<{ available: boolean; capacity: number; open: number }> {
-    return this.support.setAvailability(actor, body.available);
+  ): Promise<AgentView> {
+    return this.support.setAvailability(actor, body);
+  }
+
+  @Get('settings')
+  @RequirePermission('support.read')
+  @ApiOperation({ summary: 'Assignment settings', description: 'Requires support.read. How many open tickets one agent holds.' })
+  getSettings(): Promise<{ capacity: number }> {
+    return this.support.getSettings();
+  }
+
+  @Put('settings')
+  @RequirePermission('support.manage')
+  @ZodApiBody(SupportSettingsDto)
+  @ApiOperation({
+    summary: 'Change how many open tickets one agent holds',
+    description: 'Requires support.manage. 1 to 50. A higher number lets agents take waiting tickets at once. Audited.',
+  })
+  saveSettings(
+    @CurrentActor() actor: AuthenticatedUserActor,
+    @Body() body: SupportSettingsDto,
+    @Req() request: Request,
+  ): Promise<{ capacity: number }> {
+    return this.support.saveSettings(actor, body, clientRequestInfo(request));
   }
 
   @Get('canned-replies')

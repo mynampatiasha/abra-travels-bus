@@ -116,6 +116,9 @@ export const AUDIT_ACTION_LABELS: Readonly<Record<AuditAction, string>> = {
   'support.ticket.reopened': 'Reopened a support ticket',
   'support.canned.created': 'Added a ready-made reply',
   'support.canned.deleted': 'Removed a ready-made reply',
+  'support.ticket.auto-assigned': 'A support ticket was assigned automatically',
+  'support.ticket.auto-released': 'A support ticket was taken back from an agent',
+  'support.settings.changed': 'Changed the support assignment settings',
 };
 
 /**

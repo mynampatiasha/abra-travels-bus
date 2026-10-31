@@ -7,11 +7,13 @@ import {
   SUPPORT_AGENT_MODEL,
   SUPPORT_CANNED_MODEL,
   SUPPORT_REPLY_MODEL,
+  SUPPORT_SETTINGS_MODEL,
   SUPPORT_TICKET_MODEL,
   SupportAdminService,
   supportAgentSchema,
   supportCannedSchema,
   supportReplySchema,
+  supportSettingsSchema,
   supportTicketSchema,
 } from './support_admin_manage.service';
 import { SupportCustomerController } from './support_customer';
@@ -28,6 +30,7 @@ import { SupportCustomerService } from './support_customer.service';
       { name: SUPPORT_REPLY_MODEL, schema: supportReplySchema },
       { name: SUPPORT_CANNED_MODEL, schema: supportCannedSchema },
       { name: SUPPORT_AGENT_MODEL, schema: supportAgentSchema },
+      { name: SUPPORT_SETTINGS_MODEL, schema: supportSettingsSchema },
     ]),
     RbacModule,
     UsersModule,

@@ -92,6 +92,7 @@ export class SupportCustomerService {
           return doc.toObject() as StoredTicket;
         });
         // A free agent takes it at once; if nobody is free it waits in the unassigned list
+        await this.admin.sweep().catch(() => undefined);
         await this.admin.autoAssign(created._id).catch(() => false);
         const latest = await this.tickets.findById(created._id).lean<StoredTicket>().exec();
         return this.admin.detail(latest ?? created, me.toHexString());
