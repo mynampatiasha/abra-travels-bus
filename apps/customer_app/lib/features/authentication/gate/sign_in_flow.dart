@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -146,7 +147,7 @@ class _PhoneStepState extends ConsumerState<PhoneStep>
       children: <Widget>[
         CheckboxListTile(
           contentPadding: EdgeInsets.zero,
-          title: const Text('I agree to the terms and privacy policy'),
+          title: const _AgreeLabel(),
           value: _socialTerms,
           onChanged: signIn.isBusy
               ? null
@@ -523,6 +524,59 @@ class SignInNotice extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// "I agree to the Terms & Conditions and Privacy Policy", where each name opens that page above the
+/// sign-in sheet (Back returns to it), so a customer can read before agreeing.
+class _AgreeLabel extends StatefulWidget {
+  const _AgreeLabel();
+
+  @override
+  State<_AgreeLabel> createState() => _AgreeLabelState();
+}
+
+class _AgreeLabelState extends State<_AgreeLabel> {
+  late final TapGestureRecognizer _terms = TapGestureRecognizer()
+    ..onTap = () => context.push(AppRoutes.terms);
+  late final TapGestureRecognizer _privacy = TapGestureRecognizer()
+    ..onTap = () => context.push(AppRoutes.privacy);
+
+  @override
+  void dispose() {
+    _terms.dispose();
+    _privacy.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AbraLocalizations.of(context);
+    final base = Theme.of(context).textTheme.bodyMedium;
+    final link = base?.copyWith(
+      color: AbraColors.blue,
+      decoration: TextDecoration.underline,
+      fontWeight: FontWeight.w600,
+    );
+    return Text.rich(
+      TextSpan(
+        style: base,
+        children: <InlineSpan>[
+          TextSpan(text: l10n.text(CustomerStrings.authAgreeBefore)),
+          TextSpan(
+            text: l10n.text(CustomerStrings.infoTermsTitle),
+            style: link,
+            recognizer: _terms,
+          ),
+          TextSpan(text: l10n.text(CustomerStrings.authAgreeAnd)),
+          TextSpan(
+            text: l10n.text(CustomerStrings.infoPrivacyTitle),
+            style: link,
+            recognizer: _privacy,
+          ),
+        ],
       ),
     );
   }

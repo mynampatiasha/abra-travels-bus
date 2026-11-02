@@ -208,6 +208,8 @@ abstract final class CustomerStrings {
   static const supportHelpMessage = 'supportHelpMessage';
   static const supportContactAction = 'supportContactAction';
   static const infoTermsTitle = 'infoTermsTitle';
+  static const authAgreeBefore = 'authAgreeBefore';
+  static const authAgreeAnd = 'authAgreeAnd';
   static const infoPrivacyTitle = 'infoPrivacyTitle';
   static const infoAboutTitle = 'infoAboutTitle';
   static const infoContentComingSoon = 'infoContentComingSoon';
@@ -824,6 +826,8 @@ abstract final class CustomerStrings {
     supportHelpMessage,
     supportContactAction,
     infoTermsTitle,
+    authAgreeBefore,
+    authAgreeAnd,
     infoPrivacyTitle,
     infoAboutTitle,
     infoContentComingSoon,

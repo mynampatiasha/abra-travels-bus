@@ -179,6 +179,8 @@
   "onboardingTrackBody": "Follow your bus live and know when to be at your boarding point.",
   "onboardingSafetyTitle": "Safety and support",
   "onboardingSafetyBody": "Safety tools for women, SOS, and help from our team when you need it.",
+  "authAgreeBefore": "I agree to the ",
+  "authAgreeAnd": " and ",
   "authTermsNote": "By continuing, you agree to our terms and privacy policy:",
   "homeBannerPosition": "Banner {current} of {total}",
   "homeBannerOfferTitle": "Offer",
