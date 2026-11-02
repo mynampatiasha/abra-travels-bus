@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
+import { AuditLogsModule } from '../audit-logs/audit-logs.module';
 import { RbacModule } from '../rbac/rbac.module';
 import { UsersModule } from '../users/users.module';
 import { SupportAdminController } from './support_admin_manage';
@@ -32,6 +33,7 @@ import { SupportCustomerService } from './support_customer.service';
       { name: SUPPORT_AGENT_MODEL, schema: supportAgentSchema },
       { name: SUPPORT_SETTINGS_MODEL, schema: supportSettingsSchema },
     ]),
+    AuditLogsModule,
     RbacModule,
     UsersModule,
   ],
