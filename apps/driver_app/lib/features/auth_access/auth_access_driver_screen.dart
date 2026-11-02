@@ -17,7 +17,7 @@ class _AuthAccessDriverScreenState extends ConsumerState<AuthAccessDriverScreen>
   final _otpController = TextEditingController();
   final _passwordController = TextEditingController();
   /// The operator gives the driver a temporary password; the code by message is the other way in.
-  bool _usePassword = true;
+  final bool _usePassword = true;
   bool _showPassword = false;
   bool _otpSent = false;
   bool _isLoading = false;
@@ -565,20 +565,23 @@ class _AuthAccessDriverScreenState extends ConsumerState<AuthAccessDriverScreen>
                                 ),
                               ),
                             ],
-                            const SizedBox(height: 8),
-                            TextButton(
-                              onPressed: _isLoading
-                                  ? null
-                                  : () => setState(() {
-                                        _usePassword = !_usePassword;
-                                        _otpSent = false;
-                                        _errorMessage = null;
-                                      }),
-                              child: Text(
-                                _usePassword ? 'Sign in with a verification code instead' : 'Sign in with my password',
-                                style: const TextStyle(color: Color(0xFF1677C8), fontWeight: FontWeight.w600),
-                              ),
-                            ),
+                            // The "Sign in with a verification code instead" link is switched off for now:
+                            // drivers sign in with the password from their operator. To bring it back,
+                            // remove the // from the lines below.
+                            // const SizedBox(height: 8),
+                            // TextButton(
+                            //   onPressed: _isLoading
+                            //       ? null
+                            //       : () => setState(() {
+                            //             _usePassword = !_usePassword;
+                            //             _otpSent = false;
+                            //             _errorMessage = null;
+                            //           }),
+                            //   child: Text(
+                            //     _usePassword ? 'Sign in with a verification code instead' : 'Sign in with my password',
+                            //     style: const TextStyle(color: Color(0xFF1677C8), fontWeight: FontWeight.w600),
+                            //   ),
+                            // ),
                           ],
                         ),
                       ),
