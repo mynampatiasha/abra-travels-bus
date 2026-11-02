@@ -1,5 +1,6 @@
 /* eslint-disable max-lines -- the routing rules are one data table, plan Appendix B */
 import { Injectable, Module, type OnModuleInit } from '@nestjs/common';
+import { CustomersModule } from '../customers/customers.module';
 import { MessagesModule } from '../messages/messages_admin_manage';
 import { TicketsModule } from '../tickets/tickets.module';
 import { RbacModule } from '../rbac/rbac.module';
@@ -99,6 +100,19 @@ export const CORE_EVENT_RULES: readonly EventRule[] = [
         title: 'Bus marked for maintenance',
         body: '{busRegistration} cannot be used for trips until it returns to service.',
         goTo: '/buses',
+      },
+    ],
+  },
+
+  // ----- support -----
+  {
+    event: 'support.ticket.assigned',
+    notices: [
+      {
+        to: [{ kind: 'user', field: 'agentId' }],
+        title: 'Ticket {ticketNumber} is yours',
+        body: 'A {categoryLabel} ticket was given to you automatically.',
+        goTo: '/tickets',
       },
     ],
   },
@@ -670,7 +684,15 @@ export class CoreEventRulesRegistration implements OnModuleInit {
  * EventRouter and calling addRules in its onModuleInit.
  */
 @Module({
-  imports: [NotificationsModule, MessagesModule, RealtimeModule, RbacModule, UsersModule, TicketsModule],
+  imports: [
+    NotificationsModule,
+    MessagesModule,
+    RealtimeModule,
+    RbacModule,
+    UsersModule,
+    TicketsModule,
+    CustomersModule,
+  ],
   providers: [EventRouter, CoreEventRulesRegistration],
   exports: [EventRouter],
 })

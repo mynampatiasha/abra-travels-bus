@@ -468,6 +468,41 @@ export const OFFER_PERMISSIONS = definePermissions('offers', {
   },
 });
 
+export const CONTENT_PERMISSIONS = definePermissions('content', {
+  read: {
+    name: 'View help content',
+    description: 'View the information pages, the FAQs and the contact details.',
+    grantableTo: PLATFORM_ONLY,
+  },
+  manage: {
+    name: 'Manage help content',
+    description: 'Edit the information pages, the FAQs and the contact details.',
+    grantableTo: PLATFORM_ONLY,
+  },
+});
+
+export const CUSTOMER_ACCOUNT_PERMISSIONS = definePermissions('customers.account', {
+  delete: {
+    name: 'Delete customer accounts',
+    description: 'Delete a customer account and bring back one that was deleted.',
+    grantableTo: PLATFORM_ONLY,
+    sensitive: true,
+  },
+});
+
+export const SUPPORT_PERMISSIONS = definePermissions('support', {
+  read: {
+    name: 'View support tickets',
+    description: 'View the support tickets, their replies and the ready-made replies.',
+    grantableTo: PLATFORM_ONLY,
+  },
+  manage: {
+    name: 'Answer support tickets',
+    description: 'Assign, reply to, resolve and reopen tickets, and keep the ready-made replies.',
+    grantableTo: PLATFORM_ONLY,
+  },
+});
+
 /** Every permission of the platform. A new module's group is added to this object. */
 export const PERMISSION_CATALOG = {
   ...USER_PERMISSIONS,
@@ -497,6 +532,9 @@ export const PERMISSION_CATALOG = {
   ...OFFER_PERMISSIONS,
   ...PAYMENT_PERMISSIONS,
   ...PAYOUT_PERMISSIONS,
+  ...CONTENT_PERMISSIONS,
+  ...CUSTOMER_ACCOUNT_PERMISSIONS,
+  ...SUPPORT_PERMISSIONS,
 } as const;
 
 /** Union of every declared permission key; the only values `@RequirePermission` accepts. */

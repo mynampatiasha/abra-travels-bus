@@ -33,9 +33,10 @@ dependencies:
   share_plus: ^10.0.0
   url_launcher: ^6.3.0
   razorpay_flutter: ^1.4.7
+  dio: ^5.7.0
+  file_picker: ^11.0.3
 
 dev_dependencies:
-  dio: ^5.7.0
   flutter_test:
     sdk: flutter
 

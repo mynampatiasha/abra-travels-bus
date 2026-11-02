@@ -14,6 +14,7 @@ import 'package:customer_app/features/onboarding/first_launch.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_authentication/shared_authentication.dart';
 import 'package:shared_core/shared_core.dart';
@@ -117,6 +118,8 @@ class TestApp {
     // The device settings of an earlier run, to start the app again as
     // after a restart.
     InMemoryPreferencesStore? devicePreferences,
+    // Providers a test replaces, for example the file chooser.
+    this.extraOverrides = const <Override>[],
   }) : banners = banners ?? FakeHomeBannersRepository(),
        homeOffers = homeOffers ?? const _NoOffers(),
        seats = seats ?? const FakeSeatRepository(),
@@ -164,6 +167,7 @@ class TestApp {
 
   /// The banners on Home. None unless a test gives some, so other tests
   /// see no banner requests.
+  final List<Override> extraOverrides;
   final HomeBannersRepository banners;
 
   /// The offers on Home. None unless a test gives some, so other tests see no offers request.
@@ -191,6 +195,7 @@ class TestApp {
       homeOffersRepositoryProvider.overrideWithValue(homeOffers),
       seatRepositoryProvider.overrideWithValue(seats),
       tripsRepositoryProvider.overrideWithValue(trips),
+      ...extraOverrides,
       if (clock != null) signInClockProvider.overrideWithValue(clock),
       if (clock != null) discoveryClockProvider.overrideWithValue(clock),
     ],
