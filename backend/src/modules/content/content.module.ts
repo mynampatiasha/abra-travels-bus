@@ -6,16 +6,20 @@ import { ContentAdminController, ContentPublicController } from './content_admin
 import {
   CONTENT_CONTACT_MODEL,
   CONTENT_FAQ_MODEL,
+  CONTENT_GUIDE_MODEL,
   CONTENT_PAGE_MODEL,
+  CONTENT_PARTNER_ENQUIRY_MODEL,
   ContentService,
   contentContactSchema,
   contentFaqSchema,
+  contentGuideSchema,
   contentPageSchema,
+  contentPartnerEnquirySchema,
 } from './content_admin_manage.service';
 
 /**
- * `content`: the information pages, the FAQs and the contact details. Admin writes under
- * `/admin/content`, everyone reads under `/content` (no sign-in).
+ * `content`: the information pages, the FAQs, guides, partner enquiries and contact details.
+ * Admin writes under `/admin/content`, everyone reads under `/content` (no sign-in).
  */
 @Module({
   imports: [
@@ -23,6 +27,8 @@ import {
       { name: CONTENT_PAGE_MODEL, schema: contentPageSchema },
       { name: CONTENT_FAQ_MODEL, schema: contentFaqSchema },
       { name: CONTENT_CONTACT_MODEL, schema: contentContactSchema },
+      { name: CONTENT_GUIDE_MODEL, schema: contentGuideSchema },
+      { name: CONTENT_PARTNER_ENQUIRY_MODEL, schema: contentPartnerEnquirySchema },
     ]),
     RbacModule,
     UsersModule,

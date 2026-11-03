@@ -1,0 +1,67 @@
+{
+  "nav": {
+    "busTickets": "Bus tickets",
+    "routes": "Routes",
+    "offers": "Offers",
+    "trackBus": "Track bus",
+    "partnerWithUs": "Partner with us",
+    "help": "Help",
+    "getApp": "Get the app"
+  },
+  "hero": {
+    "title": "Book bus tickets the easy way",
+    "subtitle": "Compare verified operators, pick your seat, pay securely and track your bus live."
+  },
+  "search": {
+    "from": "From",
+    "to": "To",
+    "travelDate": "Travel date",
+    "cta": "Search buses",
+    "swap": "Swap origin and destination"
+  },
+  "why": {
+    "title": "Why travel with Abra",
+    "subtitle": "Everything you need for a safe, simple bus journey.",
+    "verifiedOperators": "Verified operators",
+    "verifiedOperatorsDesc": "Every bus company is checked by our team before it can sell seats.",
+    "liveTracking": "Live tracking",
+    "liveTrackingDesc": "See where your bus is and when to reach your boarding point.",
+    "womenSafety": "Women safety",
+    "womenSafetyDesc": "SOS, trip sharing and a safety desk that answers 24 hours a day.",
+    "easyRefunds": "Easy refunds",
+    "easyRefundsDesc": "Cancel in the app and see your refund before you confirm."
+  },
+  "popularRoutes": {
+    "title": "Popular routes",
+    "subtitle": "Daily buses on the busiest routes."
+  },
+  "offers": {
+    "title": "Offers",
+    "subtitle": "Use these codes in the app at checkout.",
+    "copy": "Copy",
+    "copied": "Copied"
+  },
+  "app": {
+    "title": "Get the Abra Travels app",
+    "subtitle": "Book in a few taps, get your ticket on WhatsApp and track your bus live."
+  },
+  "cookie": {
+    "text": "We use necessary cookies to run the site and optional ones to improve it.",
+    "onlyNecessary": "Only necessary",
+    "accept": "Accept"
+  },
+  "footer": {
+    "tagline": "Bus booking, live journeys and travel safety in one app.",
+    "company": "Company",
+    "travel": "Travel",
+    "legal": "Legal",
+    "aboutUs": "About us",
+    "contactUs": "Contact us",
+    "partnerWithUs": "Partner with us",
+    "help": "Help",
+    "terms": "Terms & Conditions",
+    "privacy": "Privacy Policy",
+    "refund": "Cancellation & Refund Policy",
+    "grievance": "Grievance officer"
+  }
+}
