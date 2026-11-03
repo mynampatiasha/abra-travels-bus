@@ -38,7 +38,7 @@ Send limits (Redis, fail closed — `SERVICE_UNAVAILABLE` if Redis is down): `OT
 ```
 OtpService → OtpDeliveryService ─┬→ WhatsAppOtpDeliveryProvider → WhatsAppProvider ─┬→ MetaCloudWhatsAppProvider   (WHATSAPP_PROVIDER=meta)
    (limits, hashing, expiry)     │                                                   └→ DevelopmentWhatsAppProvider (development / test only)
-                                 └→ SmsOtpDeliveryProvider      → SmsProvider ────────→ DevelopmentSmsProvider      (real SMS provider: open decision)
+                                 └→ SmsOtpDeliveryProvider      → SmsProvider ────────→ DevelopmentSmsProvider      (real SMS provider: NOT needed now, needed later; for now codes go by WhatsApp and sign-in by Google works)
 ```
 
 - **WhatsApp:** the code goes out as an approved WhatsApp *authentication template* (`WHATSAPP_OTP_TEMPLATE_NAME`, `WHATSAPP_OTP_TEMPLATE_LANGUAGE`) through the Meta Cloud API (`WHATSAPP_GRAPH_API_VERSION`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_ACCESS_TOKEN`): body placeholder and "copy code" button both carry the code. Credentials come from the environment, or from the settings a super administrator saves (below), which take precedence. The Meta adapter is contract-tested against the documented request format; **it has not been run against a live WhatsApp Business account yet.** Provider errors are logged with HTTP status and Meta's numeric error code only — never the code, the number or Meta's free text.

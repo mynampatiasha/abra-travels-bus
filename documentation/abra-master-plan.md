@@ -109,7 +109,7 @@ The current list is in Part 9.5. In short: you run the Phase 0 checklist (Part 4
 | Cache, locks, queues | Redis with BullMQ |
 | Live data | Socket.IO (GPS, SOS, notifications, seat changes) |
 | Payments | Razorpay: orders, webhooks, Route (automatic split) |
-| Messages | WhatsApp provider, email provider, SMS (DLT), Firebase push (project ids are in the project memory notes) |
+| Messages | WhatsApp provider (Meta WhatsApp Business API with approved templates), email provider, Firebase push (project ids are in the project memory notes). SMS (DLT) is NOT needed now; it comes later. |
 | Assistant | Groq, called only from the backend; admin picks the model and key |
 | Maps | Placeholder until the provider and key are chosen (Part 7) |
 
@@ -449,8 +449,8 @@ Boundaries for the Phase 1 session: do not run prettier or eslint --fix across `
 |---|---|---|---|---|---|
 | **Driver app: trips and check-in** (`driver_core`) | Driver: home, trip, profile | New (drivers, trip-operations, check-in) | opStaff, trips | 10 new / 1 existing | Driver sign-in, assigned trips, passenger list, QR check-in, board, start, end, delay. |
 | **Live tracking** (`tracking`) | Admin: tracking<br>Client: live<br>Customer: track<br>Driver: gps<br>Website: track | New (live-tracking) | live | 4 new / 0 existing | GPS from the driver app every few seconds, stale-position handling, replay. |
-| **SOS and women safety** (`sos`) | Admin: sos, safety<br>Customer: safety<br>Driver: sos | New (women-safety) | sos, safetyCfg | 13 new / 0 existing | SOS raised by customer or driver, acknowledge, escalate, resolve or false alarm with proof, contacts alerted by SMS and WhatsApp. |
-| **Trip sharing** (`sharing`) | Customer: share | New (women-safety) | sharing | 4 new / 0 existing | Share link by WhatsApp, SMS or copy; stops at trip end; admin can revoke. |
+| **SOS and women safety** (`sos`) | Admin: sos, safety<br>Customer: safety<br>Driver: sos | New (women-safety) | sos, safetyCfg | 13 new / 0 existing | SOS raised by customer or driver, acknowledge, escalate, resolve or false alarm with proof, contacts alerted on WhatsApp (approved templates) and in the app. SMS comes later, not now. |
+| **Trip sharing** (`sharing`) | Customer: share | New (women-safety) | sharing | 4 new / 0 existing | Share link by WhatsApp or copy (SMS comes later, not now); stops at trip end; admin can revoke. |
 | **Incidents** (`incidents`) | Admin: incidents | New (women-safety) | incidents | 6 new / 0 existing | Complaints logged by support; severity, status, proof. |
 
 #### Phase 5: your test checklist
@@ -635,7 +635,7 @@ Boundaries for the Phase 1 session: do not run prettier or eslint --fix across `
 | Razorpay account: test and live keys, webhook secret, Route enabled for splits | 3, 6 | You |
 | Google Maps (or Mappls) provider decision and key, from the Google Cloud project with billing and a budget alert | 5 | You |
 | Groq API key for the assistant | 0 or 7 | You |
-| WhatsApp provider credentials, SMS provider (DLT registration), email provider | 3 onward | You |
+| WhatsApp provider credentials (Meta WhatsApp Business API and approved templates), email provider. The SMS provider (DLT registration) is NOT needed now; it is needed later. | 3 onward | You |
 | Cancellation slabs and refund percentages (defaults are in the demo; operators may override) | 4 | You and operators |
 | Who funds coupon discounts: platform or operator | 3, 6 | You |
 | Hosting provider and a real storage bucket for documents | 11 (staging earlier) | You |
