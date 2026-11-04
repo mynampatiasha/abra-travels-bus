@@ -1,9 +1,22 @@
 import { Module } from '@nestjs/common';
+import { MongooseModule } from '@nestjs/mongoose';
+import { AppConfigModule } from '../../config/app-config.module';
+import { BookingsModule } from '../bookings/bookings.module';
+import { TripsModule } from '../trips/trips.module';
+import { CHECK_IN_MODEL, checkInRecordSchema } from './schemas/check-in.schema';
+import { CheckInCoreService } from './check_in_core.service';
 
 /**
- * `check-in` — Inventory & booking domain (documentation/architecture.md §5).
- * Structure only: no controllers, services or collections yet. Implemented in Phase 8
- * (documentation/implementation-plan.md), following the module layout in project-structure.md §2.
+ * `check-in` - Passenger boarding and ticket verification (Phase 5).
  */
-@Module({})
+@Module({
+  imports: [
+    MongooseModule.forFeature([{ name: CHECK_IN_MODEL, schema: checkInRecordSchema }]),
+    BookingsModule,
+    TripsModule,
+    AppConfigModule,
+  ],
+  providers: [CheckInCoreService],
+  exports: [CheckInCoreService, MongooseModule],
+})
 export class CheckInModule {}

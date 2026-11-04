@@ -253,7 +253,7 @@ class _AdminIncidentsPageState extends ConsumerState<AdminIncidentsPage>
                         Icon(Icons.report_problem_outlined, size: 48, color: AbraColors.textDisabled),
                         SizedBox(height: AbraSpacing.md),
                         Text(
-                          'Not connected yet - built in Phase 5',
+                          'No reported safety incidents.',
                           style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
                         ),
                       ],
@@ -348,7 +348,7 @@ class _AdminIncidentsPageState extends ConsumerState<AdminIncidentsPage>
                         Icon(Icons.share_location_outlined, size: 48, color: AbraColors.textDisabled),
                         SizedBox(height: AbraSpacing.md),
                         Text(
-                          'Not connected yet - built in Phase 5',
+                          'No reported safety incidents.',
                           style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
                         ),
                       ],

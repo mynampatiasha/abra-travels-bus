@@ -151,7 +151,7 @@ class _AdminTrackingPageState extends ConsumerState<AdminTrackingPage> {
                     Icon(Icons.near_me_outlined, size: 48, color: AbraColors.textDisabled),
                     SizedBox(height: AbraSpacing.md),
                     Text(
-                      'Not connected yet - built in Phase 5',
+                      'No active tracked buses right now.',
                       style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
                     ),
                   ],

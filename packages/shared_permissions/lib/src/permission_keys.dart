@@ -94,6 +94,10 @@ abstract final class PermissionKeys {
   static const customersAccountDelete = 'customers.account.delete';
   static const supportRead = 'support.read';
   static const supportManage = 'support.manage';
+  static const safetyRead = 'safety.read';
+  static const safetyManage = 'safety.manage';
+  static const safetyExport = 'safety.export';
+  static const safetyDelete = 'safety.delete';
 
   /// Every key above.
   static const Set<String> all = <String>{
@@ -184,5 +188,9 @@ abstract final class PermissionKeys {
     customersAccountDelete,
     supportRead,
     supportManage,
+    safetyRead,
+    safetyManage,
+    safetyExport,
+    safetyDelete,
   };
 }

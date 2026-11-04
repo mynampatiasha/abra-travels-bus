@@ -145,7 +145,7 @@ class TrackingDriverWidget extends ConsumerWidget {
           padding: EdgeInsets.all(20),
           child: Center(
             child: Text(
-              'Not connected yet - built in Phase 5',
+              'No active tracking data for this trip.',
               style: TextStyle(color: Color(0xFF64748B), fontWeight: FontWeight.w600),
             ),
           ),

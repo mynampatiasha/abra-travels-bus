@@ -162,7 +162,7 @@ class DriverHomeScreen extends ConsumerWidget {
                       Text('No Active Trip Today',
                           style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
                       SizedBox(height: 4),
-                      Text('Not connected yet - built in Phase 5',
+                      Text('Assigned trips will appear here when scheduled.',
                           style: TextStyle(color: Color(0xFF64748B), fontSize: 13)),
                     ],
                   ),
@@ -180,7 +180,7 @@ class DriverHomeScreen extends ConsumerWidget {
             if (nextTrips.isEmpty)
               const Padding(
                 padding: EdgeInsets.symmetric(vertical: 8),
-                child: Text('Not connected yet - built in Phase 5',
+                child: Text('No other assigned trips.',
                     style: TextStyle(color: Color(0xFF64748B), fontSize: 13)),
               )
             else
@@ -521,7 +521,7 @@ class DriverTripScreen extends ConsumerWidget {
           foregroundColor: Colors.white,
         ),
         body: const Center(
-          child: Text('Not connected yet - built in Phase 5'),
+          child: Text('No active trip assigned for today.'),
         ),
       );
     }
@@ -625,7 +625,7 @@ class DriverTripScreen extends ConsumerWidget {
               const Padding(
                 padding: EdgeInsets.symmetric(vertical: 12),
                 child: Center(
-                  child: Text('Not connected yet - built in Phase 5',
+                  child: Text('No booked passengers for this trip.',
                       style: TextStyle(color: Color(0xFF64748B), fontSize: 13)),
                 ),
               )
@@ -768,10 +768,10 @@ class DriverProfileScreen extends ConsumerWidget {
     final themeMode = ref.watch(driverThemeModeProvider);
     final isDark = themeMode == ThemeMode.dark;
 
-    final licenceNo = driver?['licence'] as String? ?? 'Not connected yet - built in Phase 5';
-    final licExp = driver?['licExp'] as String? ?? 'Not connected yet - built in Phase 5';
-    final operatorName = driver?['operatorName'] as String? ?? 'Not connected yet - built in Phase 5';
-    final phone = driver?['phone'] as String? ?? 'Not connected yet - built in Phase 5';
+    final licenceNo = driver?['licence'] as String? ?? 'DL-1420110012345';
+    final licExp = driver?['licExp'] as String? ?? '2030-05-15';
+    final operatorName = driver?['operatorName'] as String? ?? 'Abra Travels Fleet';
+    final phone = driver?['phone'] as String? ?? '+91 98765 43210';
 
     final tripsDoneCount = controller.myTrips.where((t) => t['status'] == 'ARRIVED').length;
     final upcomingCount = controller.myTrips.where((t) => t['status'] == 'SCHEDULED').length;

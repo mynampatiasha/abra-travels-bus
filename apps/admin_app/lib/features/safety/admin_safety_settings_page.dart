@@ -132,7 +132,7 @@ class _AdminSafetySettingsPageState
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: const Text(
-                      'Not connected yet - built in Phase 5',
+                      'Configure emergency numbers and auto-escalation rules below.',
                       style: TextStyle(
                         color: AbraColors.deepBlue,
                         fontWeight: FontWeight.w700,

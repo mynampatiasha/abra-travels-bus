@@ -134,6 +134,19 @@ export const AUDIT_ACTION_LABELS: Readonly<Record<AuditAction, string>> = {
   'support.ticket.auto-assigned': 'A support ticket was assigned automatically',
   'support.ticket.auto-released': 'A support ticket was taken back from an agent',
   'support.settings.changed': 'Changed the support assignment settings',
+  'safety.sos.acknowledged': 'Acknowledged an SOS alert',
+  'safety.sos.escalated': 'Escalated an SOS alert',
+  'safety.sos.resolved': 'Resolved an SOS alert',
+  'safety.sos.false-alarm': 'Marked an SOS alert as false alarm',
+  'safety.sos.note': 'Added a note to an SOS alert',
+  'safety.settings.updated': 'Changed safety settings',
+  'safety.team.added': 'Added a member to the safety team',
+  'safety.team.removed': 'Removed a member from the safety team',
+  'safety.incident.created': 'Logged a safety incident',
+  'safety.incident.updated': 'Updated a safety incident',
+  'safety.incident.deleted': 'Deleted a safety incident',
+  'safety.incident.restored': 'Restored a safety incident',
+  'safety.share.revoked': 'Revoked a trip sharing link',
 };
 
 /**

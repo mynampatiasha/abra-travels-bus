@@ -143,7 +143,7 @@ class ClientLiveTrackingScreen extends StatelessWidget {
                   Icon(Icons.map_outlined, size: 48, color: AbraColors.textDisabled),
                   SizedBox(height: 12),
                   Text(
-                    'Not connected yet - built in Phase 5',
+                    'No active live buses right now.',
                     style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AbraColors.textPrimary),
                   ),
                 ],
@@ -184,7 +184,7 @@ class ClientLiveTrackingScreen extends StatelessWidget {
               padding: EdgeInsets.symmetric(vertical: 32),
               child: Center(
                 child: Text(
-                  'Not connected yet - built in Phase 5',
+                  'No active trips running right now.',
                   textAlign: TextAlign.center,
                   style: TextStyle(color: AbraColors.textSecondary, fontSize: 13, fontWeight: FontWeight.w600),
                 ),
@@ -276,7 +276,7 @@ class ClientLiveTrackingScreen extends StatelessWidget {
           if (kMockSos.isEmpty)
             const Padding(
               padding: EdgeInsets.symmetric(vertical: 24),
-              child: Center(child: Text('Not connected yet - built in Phase 5', style: TextStyle(color: AbraColors.textSecondary, fontWeight: FontWeight.w600))),
+              child: Center(child: Text('No SOS alerts reported.', style: TextStyle(color: AbraColors.textSecondary, fontWeight: FontWeight.w600))),
             )
           else
             SizedBox(

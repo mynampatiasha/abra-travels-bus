@@ -271,7 +271,7 @@ class _Idle extends ConsumerWidget {
                                 vertical: AbraSpacing.sm,
                               ),
                               child: Text(
-                                'Not connected yet - built in Phase 5',
+                                l10n.text(CustomerStrings.sosContactsEmpty),
                                 style: textTheme.bodyMedium?.copyWith(
                                   color: AbraColors.textSecondary,
                                 ),

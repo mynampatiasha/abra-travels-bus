@@ -503,6 +503,30 @@ export const SUPPORT_PERMISSIONS = definePermissions('support', {
   },
 });
 
+export const SAFETY_PERMISSIONS = definePermissions('safety', {
+  read: {
+    name: 'View safety and SOS',
+    description: 'View SOS alerts, incidents, trip shares, and safety settings.',
+    grantableTo: PLATFORM_AND_OPERATOR,
+  },
+  manage: {
+    name: 'Manage safety and SOS',
+    description: 'Acknowledge, escalate, resolve SOS alerts, manage incidents and safety settings.',
+    grantableTo: PLATFORM_ONLY,
+  },
+  export: {
+    name: 'Export safety records',
+    description: 'Download SOS alerts and incidents lists as CSV or Excel.',
+    grantableTo: PLATFORM_ONLY,
+  },
+  delete: {
+    name: 'Delete incidents and revoke shares',
+    description: 'Delete incidents and revoke trip sharing links.',
+    grantableTo: PLATFORM_ONLY,
+    sensitive: true,
+  },
+});
+
 /** Every permission of the platform. A new module's group is added to this object. */
 export const PERMISSION_CATALOG = {
   ...USER_PERMISSIONS,
@@ -535,6 +559,7 @@ export const PERMISSION_CATALOG = {
   ...CONTENT_PERMISSIONS,
   ...CUSTOMER_ACCOUNT_PERMISSIONS,
   ...SUPPORT_PERMISSIONS,
+  ...SAFETY_PERMISSIONS,
 } as const;
 
 /** Union of every declared permission key; the only values `@RequirePermission` accepts. */

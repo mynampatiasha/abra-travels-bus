@@ -103,6 +103,11 @@ export interface Trip {
   seatCounts: TripSeatCounts;
   delayMinutes?: number;
   delayReason?: string;
+  delayedAt?: Date;
+  boardingStartedAt?: Date;
+  departedAt?: Date;
+  arrivedAt?: Date;
+  checkedInCount?: number;
   driverId?: Types.ObjectId;
   conductorId?: Types.ObjectId;
   driverName?: string;
@@ -181,6 +186,11 @@ export const tripSchema = new Schema<Trip>(
     departureTimeLocal: { type: String, match: /^\d{2}:\d{2}$/ },
     delayMinutes: { type: Number, min: 0 },
     delayReason: { type: String, trim: true, maxlength: 300 },
+    delayedAt: { type: Date },
+    boardingStartedAt: { type: Date },
+    departedAt: { type: Date },
+    arrivedAt: { type: Date },
+    checkedInCount: { type: Number, min: 0, default: 0 },
     driverId: { type: Schema.Types.ObjectId },
     conductorId: { type: Schema.Types.ObjectId },
     driverName: { type: String, trim: true, maxlength: 100 },

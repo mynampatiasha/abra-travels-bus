@@ -59,26 +59,28 @@ class _AdminSosPageState extends ConsumerState<AdminSosPage> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'SOS board',
-                      style: TextStyle(
-                        fontSize: 24,
-                        fontWeight: FontWeight.bold,
-                        color: isDark ? Colors.white : const Color(0xFF0F172A),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'SOS board',
+                        style: TextStyle(
+                          fontSize: 24,
+                          fontWeight: FontWeight.bold,
+                          color: isDark ? Colors.white : const Color(0xFF0F172A),
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'Alerts customers sent from the app. Act on the newest first.',
-                      style: TextStyle(
-                        fontSize: 14,
-                        color: isDark ? const Color(0xFF8BA2B9) : const Color(0xFF64748B),
+                      const SizedBox(height: 4),
+                      Text(
+                        'Alerts customers sent from the app. Act on the newest first.',
+                        style: TextStyle(
+                          fontSize: 14,
+                          color: isDark ? const Color(0xFF8BA2B9) : const Color(0xFF64748B),
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -128,7 +130,7 @@ class _AdminSosPageState extends ConsumerState<AdminSosPage> {
                     Icon(Icons.shield_outlined, size: 54, color: AbraColors.textDisabled),
                     SizedBox(height: AbraSpacing.md),
                     Text(
-                      'Not connected yet - built in Phase 5',
+                      'No active SOS alerts currently reported.',
                       style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
                     ),
                   ],

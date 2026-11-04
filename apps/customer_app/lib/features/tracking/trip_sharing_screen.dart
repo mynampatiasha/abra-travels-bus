@@ -160,7 +160,7 @@ class _Banner extends StatelessWidget {
                   'count': state.people.length,
                   'time': time,
                 })
-        : 'Not connected yet - built in Phase 5';
+        : l10n.text(CustomerStrings.shareOffBanner);
     final foreground = on ? AbraColors.tealDark : const Color(0xFF7A4B00);
     return Semantics(
       liveRegion: true,
