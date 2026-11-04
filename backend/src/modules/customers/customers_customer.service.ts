@@ -34,6 +34,8 @@ export const UPCOMING_BOOKING_STATUSES = [
 ] as const;
 
 export const DELETED_CUSTOMER_NAME = 'Deleted customer';
+/** What replaces a phone number or an email address once the account is deleted. */
+export const DELETED_VALUE = 'deleted';
 
 export type StoredCustomerUser = User & { _id: Types.ObjectId };
 
@@ -163,7 +165,8 @@ export class CustomersCustomerService {
             )
             .lean<StoredCustomerUser>()
             .exec();
-          if (!stored) throw new ApiException('RESOURCE_NOT_FOUND', 'This account no longer exists.');
+          if (!stored)
+            throw new ApiException('RESOURCE_NOT_FOUND', 'This account no longer exists.');
           return stored;
         },
         describe: (user) => this.describe(user),
@@ -258,6 +261,27 @@ export class CustomersCustomerService {
             { session },
           )
           .exec();
+        // Past bookings and payments stay for accounts and tax (amounts, PNR, seats, dates); the
+        // names, phone, email and GST details in them are removed, and so are the message addresses
+        await this.connection.collection('bookings').updateMany(
+          { customerId: before._id },
+          {
+            $set: {
+              'contact.mobile': DELETED_VALUE,
+              'contact.email': DELETED_VALUE,
+              'passengers.$[].name': DELETED_CUSTOMER_NAME,
+            },
+            $unset: { gst: '' },
+          },
+          { session },
+        );
+        await this.connection
+          .collection('messages')
+          .updateMany(
+            { userId: before._id },
+            { $set: { address: DELETED_VALUE, recipientName: DELETED_CUSTOMER_NAME } },
+            { session },
+          );
         await this.sessions.revokeAllForUser(before._id.toHexString(), 'ACCOUNT_DISABLED', {
           dbSession: session,
         });
@@ -274,7 +298,10 @@ export class CustomersCustomerService {
 
   private async mine(actor: AuthenticatedUserActor): Promise<StoredCustomerUser> {
     if (actor.userType !== 'CUSTOMER') {
-      throw new ApiException('PERMISSION_DENIED', 'Only a customer account has a customer profile.');
+      throw new ApiException(
+        'PERMISSION_DENIED',
+        'Only a customer account has a customer profile.',
+      );
     }
     const user = await this.users
       .findOne({ _id: new Types.ObjectId(actor.userId), userType: 'CUSTOMER' })

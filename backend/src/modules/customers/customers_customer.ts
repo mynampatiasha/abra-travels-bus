@@ -75,7 +75,9 @@ export class CustomersCustomerController {
       'For bookings, trips and offers: whether I want it on WhatsApp, email and push. ' +
       'Safety alerts are always sent and are not listed.',
   })
-  notificationSettings(@CurrentActor() actor: AuthenticatedUserActor): Promise<NotificationSettings> {
+  notificationSettings(
+    @CurrentActor() actor: AuthenticatedUserActor,
+  ): Promise<NotificationSettings> {
     return this.customer.notificationSettings(actor);
   }
 
@@ -83,7 +85,8 @@ export class CustomersCustomerController {
   @ZodApiBody(NotificationSettingsDto)
   @ApiOperation({
     summary: 'Save my notification settings',
-    description: 'Send all three kinds with all three channels. The event router reads them before it sends.',
+    description:
+      'Send all three kinds with all three channels. The event router reads them before it sends.',
   })
   saveNotificationSettings(
     @CurrentActor() actor: AuthenticatedUserActor,

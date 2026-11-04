@@ -1012,7 +1012,7 @@ class _WhatsAppFormState extends ConsumerState<_WhatsAppForm>
                         for (final key in _keys('templateKeys'))
                           if (_approved.contains(key)) key,
                       ],
-                    if (_keys('templateKeys').isNotEmpty)
+                    if (_approved.any((key) => (_languages[key]?.text.trim() ?? '').isNotEmpty))
                       'templateLanguages': <String, String>{
                         for (final key in _keys('templateKeys'))
                           if (_approved.contains(key) &&

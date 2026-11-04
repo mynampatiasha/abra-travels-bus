@@ -1,10 +1,10 @@
-import 'dart:typed_data';
-
 import 'package:dio/dio.dart' show FormData, MultipartFile;
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_core/shared_core.dart';
+import 'package:shared_localization/shared_localization.dart';
 import 'package:shared_models/shared_models.dart';
 import 'package:shared_network/shared_network.dart';
 import 'package:shared_permissions/shared_permissions.dart';
@@ -13,6 +13,7 @@ import 'package:shared_theme/shared_theme.dart';
 import '../../app/providers.dart';
 import '../../core/async_value_view.dart';
 import '../../core/browser_files.dart';
+import '../../core/failure_text.dart';
 import 'sales_api.dart';
 import 'sales_widgets.dart';
 
@@ -212,7 +213,6 @@ final adminRefundsProvider = FutureProvider.autoDispose.family<SalesPage<RefundR
 final adminRefundSummaryProvider = FutureProvider.autoDispose<RefundSummary>((ref) => ref.watch(refundsApiProvider).summary());
 
 /// Picks a proof file (name and bytes). Tests replace it.
-@visibleForTesting
 Future<(String, Uint8List)?> Function() pickRefundProof = () async {
   final picked = await FilePicker.pickFiles(
     type: FileType.custom,
@@ -259,16 +259,15 @@ class _AdminRefundsPageState extends ConsumerState<AdminRefundsPage> {
 
   Future<void> _run(Future<void> Function() action, String done) async {
     final messenger = ScaffoldMessenger.of(context);
+    final l10n = AbraLocalizations.of(context);
     setState(() => _busy = true);
     try {
       await action();
       messenger.showSnackBar(SnackBar(content: Text(done)));
       _selected.clear();
       _reload();
-    } on AppException catch (error) {
-      messenger.showSnackBar(SnackBar(content: Text(error.failure.message)));
-    } on Object {
-      messenger.showSnackBar(const SnackBar(content: Text('That did not work. Please try again.')));
+    } on Object catch (error) {
+      messenger.showSnackBar(SnackBar(content: Text(failureText(l10n, error))));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -372,7 +371,7 @@ class _AdminRefundsPageState extends ConsumerState<AdminRefundsPage> {
               const SizedBox(height: AbraSpacing.md),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                decoration: BoxDecoration(color: AbraColors.lightBlue, borderRadius: AbraRadius.large),
+                decoration: const BoxDecoration(color: AbraColors.lightBlue, borderRadius: AbraRadius.large),
                 child: Row(
                   children: <Widget>[
                     Text('${_selected.length} selected', style: const TextStyle(fontWeight: FontWeight.w700)),
@@ -551,10 +550,11 @@ class _Choice extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SizedBox(
-    width: 180,
+    width: 220,
     child: DropdownButtonFormField<String>(
       initialValue: value,
       isDense: true,
+      isExpanded: true,
       decoration: InputDecoration(labelText: label, isDense: true),
       items: <DropdownMenuItem<String>>[
         const DropdownMenuItem<String>(value: '', child: Text('All')),
