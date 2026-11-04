@@ -735,7 +735,15 @@ class _WhatsAppFormState extends ConsumerState<_WhatsAppForm>
     _approved
       ..clear()
       ..addAll(_keys('approvedTemplateKeys'));
+    final languages = view['templateLanguages'];
+    for (final key in _keys('templateKeys')) {
+      final value = languages is Map ? languages[key] : null;
+      (_languages[key] ??= TextEditingController()).text = value is String ? value : '';
+    }
   }
+
+  /// Meta's language code of each template, copied from WhatsApp Manager.
+  final Map<String, TextEditingController> _languages = <String, TextEditingController>{};
 
   /// A list of template names from the settings view; anything else is ignored.
   List<String> _keys(String field) {
@@ -754,6 +762,7 @@ class _WhatsAppFormState extends ConsumerState<_WhatsAppForm>
       _templateLanguage,
       _notificationTemplate,
       _notificationLanguage,
+      ..._languages.values,
     ]) {
       controller.dispose();
     }
@@ -950,6 +959,18 @@ class _WhatsAppFormState extends ConsumerState<_WhatsAppForm>
                 ),
             ],
           ),
+          for (final key in _keys('templateKeys'))
+            if (_approved.contains(key)) ...<Widget>[
+              const SizedBox(height: AbraSpacing.sm),
+              TextField(
+                controller: _languages[key] ??= TextEditingController(),
+                enabled: editable,
+                decoration: InputDecoration(
+                  labelText: l10n.text(AdminStrings.settingsTemplateLanguage, <String, Object?>{'name': key}),
+                  hintText: 'en',
+                ),
+              ),
+            ],
         ],
         if (editable) ...<Widget>[
           _gap(),
@@ -991,6 +1012,13 @@ class _WhatsAppFormState extends ConsumerState<_WhatsAppForm>
                         for (final key in _keys('templateKeys'))
                           if (_approved.contains(key)) key,
                       ],
+                    if (_keys('templateKeys').isNotEmpty)
+                      'templateLanguages': <String, String>{
+                        for (final key in _keys('templateKeys'))
+                          if (_approved.contains(key) &&
+                              (_languages[key]?.text.trim() ?? '').isNotEmpty)
+                            key: _languages[key]!.text.trim(),
+                      },
                   }),
                 ),
               ),

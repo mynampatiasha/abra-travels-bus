@@ -30,7 +30,9 @@ describe('customer message templates: the list', () => {
   it('is used by the router for every customer template but the login code', () => {
     const used = new Set(
       CORE_EVENT_RULES.flatMap((rule) =>
-        (rule.messages ?? []).flatMap((message) => ('template' in message ? [message.template] : [])),
+        (rule.messages ?? []).flatMap((message) =>
+          'template' in message ? [message.template] : [],
+        ),
       ),
     );
     const unused = CUSTOMER_MESSAGE_TEMPLATES.map((template) => template.key).filter(
@@ -53,9 +55,9 @@ describe('customer message templates: filling in', () => {
   });
 
   it('fills a missing value with "-" so no message has a hole', () => {
-    expect(fillTemplate('Bus {busRegistration} at {boardingPoint}', { busRegistration: 'TS09' })).toBe(
-      'Bus TS09 at -',
-    );
+    expect(
+      fillTemplate('Bus {busRegistration} at {boardingPoint}', { busRegistration: 'TS09' }),
+    ).toBe('Bus TS09 at -');
   });
 
   it('keeps the line breaks of the full text, and makes one-line parameters for Meta', () => {
@@ -67,21 +69,23 @@ describe('customer message templates: filling in', () => {
     });
     expect(filled.kind).toBe('REFUND_PAID');
     expect(filled.subject).toBe('Refund processed: ABR123');
-    expect(filled.text.split('\n')[0]).toBe(
-      'Hi Asha, good news! 🎉 Your refund of Rs 500 for PNR ABR123 has been processed.',
-    );
+    expect(filled.text.split('\n')[0]).toBe('Hi Asha, your refund has been processed ✅');
+    expect(filled.text).toContain('💰 *Refund amount:* Rs 500');
     expect(filled.whatsAppParameters).toEqual(['Asha', 'Rs 500', 'ABR123', 'RFND9']);
-    expect(filled.sms).toBe('Abra Travels: Refund Rs 500 for PNR ABR123 processed. Ref RFND9 -ABRA');
+    expect(filled.sms).toBe(
+      'Abra Travels: Refund Rs 500 for PNR ABR123 processed. Ref RFND9 -ABRA',
+    );
     expect(filled.whatsAppButtonParameter).toBeUndefined();
   });
 
-  it('fills the button from its field, and leaves an SMS-less template without SMS', () => {
+  it('sends no button parameter for a static "Visit Website" button, and leaves an SMS-less template without SMS', () => {
     const filled = fillCustomerMessage('trip_completed_feedback', {
       contactName: 'Asha',
       route: 'A to B',
       bookingId: 'b1',
     });
-    expect(filled.whatsAppButtonParameter).toBe('b1');
+    expect(filled.whatsAppButtonParameter).toBeUndefined();
+    expect(filled.whatsAppParameters).toEqual(['Asha', 'A to B']);
     expect(filled.sms).toBe('');
   });
 

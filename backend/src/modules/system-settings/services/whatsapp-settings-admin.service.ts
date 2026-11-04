@@ -12,7 +12,10 @@ import {
   WhatsAppSettingsStore,
 } from '../../../integrations/whatsapp/whatsapp-settings.store';
 import { AuditLogService } from '../../audit-logs/services/audit-log.service';
-import { CUSTOMER_MESSAGE_TEMPLATES } from '../../notification-templates/customer_message_templates';
+import {
+  CUSTOMER_MESSAGE_TEMPLATES,
+  META_TEMPLATE_PARAMETERS,
+} from '../../notification-templates/customer_message_templates';
 import { EffectivePermissionsService } from '../../rbac/services/effective-permissions.service';
 import { type SettingsTestResult } from './email-settings-admin.service';
 import { checkWhatsAppConnection } from './whatsapp-connection-check';
@@ -43,6 +46,8 @@ export interface WhatsAppSettingsView {
   notificationTemplateLanguage: string | null;
   /** Customer templates Meta approved under their own key. */
   approvedTemplateKeys: string[];
+  /** Meta's language code per template key. */
+  templateLanguages: Record<string, string>;
   /** Every customer template sent by WhatsApp: the names an administrator can mark approved. */
   templateKeys: string[];
   graphApiVersion: string | null;
@@ -51,8 +56,9 @@ export interface WhatsAppSettingsView {
 }
 
 // The login code has its own template (otpTemplateName), so it is not offered here
+// Only the 14 templates approved in Meta are offered (META_TEMPLATE_PARAMETERS)
 const WHATSAPP_TEMPLATE_KEYS = CUSTOMER_MESSAGE_TEMPLATES.filter(
-  (template) => template.key !== 'login_otp' && 'text' in template,
+  (template) => template.key in META_TEMPLATE_PARAMETERS,
 ).map((template) => template.key);
 
 const CHANGE_FIELDS = [
@@ -68,6 +74,7 @@ const CHANGE_FIELDS = [
   'notificationTemplateName',
   'notificationTemplateLanguage',
   'approvedTemplateKeys',
+  'templateLanguages',
 ] as const satisfies ReadonlyArray<keyof WhatsAppSettingsChange>;
 
 /**
@@ -177,6 +184,7 @@ export class WhatsAppSettingsAdminService {
       notificationTemplateName: effective.notificationTemplateName ?? null,
       notificationTemplateLanguage: effective.notificationTemplateLanguage ?? null,
       approvedTemplateKeys: effective.approvedTemplateKeys,
+      templateLanguages: effective.templateLanguages,
       templateKeys: WHATSAPP_TEMPLATE_KEYS,
       graphApiVersion: effective.apiVersion ?? null,
       updatedAt: stored?.updatedAt?.toISOString() ?? null,
@@ -199,6 +207,7 @@ export class WhatsAppSettingsAdminService {
       notificationTemplateName: stored?.notificationTemplateName ?? null,
       notificationTemplateLanguage: stored?.notificationTemplateLanguage ?? null,
       approvedTemplateKeys: stored?.approvedTemplateKeys ?? [],
+      templateLanguages: stored?.templateLanguages ?? {},
     };
   }
 }
