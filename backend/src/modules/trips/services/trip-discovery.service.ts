@@ -6,7 +6,10 @@ import { PaginatedResult } from '../../../common/interceptors/response-envelope.
 import { RateLimiterService } from '../../../common/rate-limit/rate-limiter.service';
 import { sha256Hex } from '../../../common/crypto/secure-hash';
 import { CitiesService } from '../../cities/services/cities.service';
-import { CommissionService, shownSeatFare } from '../../commissions/commission_admin_manage.service';
+import {
+  CommissionService,
+  shownSeatFare,
+} from '../../commissions/commission_admin_manage.service';
 import {
   DEPARTURE_WINDOWS,
   type TripSearchCriteriaDto,
@@ -29,6 +32,8 @@ import { isCalendarDate, searchableDates } from './travel-date';
 
 /** Anonymous search requests allowed per client address (api-architecture.md §1). */
 const SEARCHES_PER_MINUTE = 60;
+/** Trips of one route on one day read for a search; far more than any real day has. */
+const MAX_TRIPS_PER_SEARCH = 1000;
 
 type Criteria = Pick<TripSearchCriteriaDto, 'from' | 'to' | 'date' | 'passengers'>;
 
@@ -72,7 +77,10 @@ export class TripDiscoveryService {
     }
     const { criteria, cityNames } = await this.resolve(query, language);
 
-    const { items, total } = await this.catalogue.search(
+    // The fare filter and the fare sort use the price the customer pays (operator fare plus
+    // commission), which the database does not hold: every trip of the day is read, priced here,
+    // then filtered, sorted and paged. One route on one day is a short list.
+    const { items: all } = await this.catalogue.search(
       criteria,
       {
         departureWindows: query.departureWindows,
@@ -80,26 +88,56 @@ export class TripDiscoveryService {
         isAc: query.ac === undefined ? undefined : query.ac === 'true',
         operatorIds: query.operatorIds?.map((id) => new Types.ObjectId(id)),
         amenities: query.amenities,
-        minFarePaise: query.minFare,
-        maxFarePaise: query.maxFare,
       },
       query.sort,
-      { skip: (query.page - 1) * query.pageSize, limit: query.pageSize },
+      { skip: 0, limit: MAX_TRIPS_PER_SEARCH },
       new Date(),
     );
-    const summaries = await Promise.all(
-      items.map(async (trip) => {
-        const summary = tripSummaryOf(trip, cityNames);
-        const shown = await this.shownFares(trip);
-        return { ...summary, fare: { ...summary.fare, startingPaise: shown(summary.fare.startingPaise) } };
-      }),
+    const priced = await Promise.all(
+      all.map(async (trip) => ({
+        trip,
+        startingPaise: (await this.shownFares(trip))(trip.startingFarePaise),
+      })),
     );
-    return new PaginatedResult(
-      summaries,
-      query.page,
-      query.pageSize,
-      total,
+    const kept = priced.filter(
+      ({ startingPaise }) =>
+        (query.minFare === undefined || startingPaise >= query.minFare) &&
+        (query.maxFare === undefined || startingPaise <= query.maxFare),
     );
+    if (query.sort === 'FARE_LOWEST' || query.sort === 'FARE_HIGHEST') {
+      const direction = query.sort === 'FARE_LOWEST' ? 1 : -1;
+      // Same fare: earliest departure first, then the id, so paging never repeats a trip
+      kept.sort(
+        (a, b) =>
+          direction * (a.startingPaise - b.startingPaise) ||
+          a.trip.departureAt.getTime() - b.trip.departureAt.getTime() ||
+          a.trip._id.toHexString().localeCompare(b.trip._id.toHexString()),
+      );
+    }
+    const start = (query.page - 1) * query.pageSize;
+    const summaries = kept.slice(start, start + query.pageSize).map(({ trip, startingPaise }) => {
+      const summary = tripSummaryOf(trip, cityNames);
+      return { ...summary, fare: { ...summary.fare, startingPaise } };
+    });
+    return new PaginatedResult(summaries, query.page, query.pageSize, kept.length);
+  }
+
+  /** The lowest and highest customer price of the day's trips, for the fare slider. */
+  private async shownFareRange(
+    criteria: TripCriteria,
+  ): Promise<{ minPaise: number; maxPaise: number } | null> {
+    const { items } = await this.catalogue.search(
+      criteria,
+      {},
+      'DEPARTURE_EARLIEST',
+      { skip: 0, limit: MAX_TRIPS_PER_SEARCH },
+      new Date(),
+    );
+    if (items.length === 0) return null;
+    const fares = await Promise.all(
+      items.map(async (trip) => (await this.shownFares(trip))(trip.startingFarePaise)),
+    );
+    return { minPaise: Math.min(...fares), maxPaise: Math.max(...fares) };
   }
 
   async filters(
@@ -124,7 +162,9 @@ export class TripDiscoveryService {
         ...DEPARTURE_WINDOWS[key],
         count,
       })),
-      fare: facets.fare ? { ...facets.fare, currency: 'INR' } : null,
+      fare: facets.fare
+        ? { ...((await this.shownFareRange(criteria)) ?? facets.fare), currency: 'INR' }
+        : null,
     };
   }
 

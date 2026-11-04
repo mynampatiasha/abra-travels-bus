@@ -185,6 +185,16 @@ class _Refund extends ConsumerWidget {
                   },
                 ),
               ),
+              if (refund.failed) ...<Widget>[
+                const SizedBox(height: AbraSpacing.md),
+                _FailedBox(
+                  text: refund.rejectReason == null
+                      ? l10n.text(CustomerStrings.refundFailedRetrying)
+                      : l10n.text(CustomerStrings.refundRejected, <String, Object?>{
+                          'reason': refund.rejectReason,
+                        }),
+                ),
+              ],
               const SizedBox(height: AbraSpacing.md),
               AbraCard(
                 child: Row(
@@ -240,6 +250,42 @@ class _Refund extends ConsumerWidget {
                 onPressed: () => context.go(AppRoutes.support),
                 icon: const Icon(Icons.help_outline_rounded),
                 label: Text(l10n.text(CustomerStrings.refundHelp)),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The red line under the steps when the refund failed or was not approved.
+class _FailedBox extends StatelessWidget {
+  const _FailedBox({required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Semantics(
+      liveRegion: true,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: scheme.errorContainer,
+          borderRadius: AbraRadius.medium,
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(AbraSpacing.md),
+          child: Row(
+            children: <Widget>[
+              Icon(Icons.error_outline_rounded, color: scheme.onErrorContainer),
+              const SizedBox(width: AbraSpacing.sm),
+              Expanded(
+                child: Text(
+                  text,
+                  style: TextStyle(color: scheme.onErrorContainer),
+                ),
               ),
             ],
           ),

@@ -118,6 +118,12 @@ export const INTEGRATIONS: Readonly<Record<IntegrationKey, IntegrationDefinition
         maxLength: 128,
       },
       {
+        name: 'accountName',
+        label: 'Account name (customers see it in the checkout)',
+        minLength: 2,
+        maxLength: 80,
+      },
+      {
         name: 'routeEnabled',
         label: 'Automatic split (Route) is enabled on the account',
         boolean: true,

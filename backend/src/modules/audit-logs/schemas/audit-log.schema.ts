@@ -120,6 +120,12 @@ export const AUDIT_ACTIONS = [
   'support.ticket.auto-assigned',
   'support.ticket.auto-released',
   'support.settings.changed',
+  'booking.cancelled',
+  'booking.seats-cancelled',
+  'refund.approved',
+  'refund.rejected',
+  'refund.retried',
+  'refund.marked-paid',
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 

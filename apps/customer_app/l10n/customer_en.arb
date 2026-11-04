@@ -491,6 +491,8 @@
   "refundUtrCopy": "Copy UTR",
   "refundUtrCopied": "UTR copied",
   "refundHelp": "Refund taking longer? Get help",
+  "refundFailedRetrying": "The refund failed at the bank. Our team is retrying it.",
+  "refundRejected": "This refund was not approved: {reason}",
   "refundBack": "Back to My Trips",
   "timelineDone": "Done",
   "timelineNow": "Now",

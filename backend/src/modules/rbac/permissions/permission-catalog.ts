@@ -439,6 +439,25 @@ export const PAYMENT_PERMISSIONS = definePermissions('payments', {
   },
 });
 
+export const REFUND_PERMISSIONS = definePermissions('refunds', {
+  read: {
+    name: 'View refunds',
+    description: 'View refunds, their proofs and the number cards.',
+    grantableTo: PLATFORM_ONLY,
+  },
+  manage: {
+    name: 'Manage refunds',
+    description: 'Approve, reject with proof, retry and mark refunds paid.',
+    grantableTo: PLATFORM_ONLY,
+    sensitive: true,
+  },
+  export: {
+    name: 'Export refunds',
+    description: 'Download the refunds list as CSV or Excel.',
+    grantableTo: PLATFORM_ONLY,
+  },
+});
+
 export const OFFER_PERMISSIONS = definePermissions('offers', {
   read: {
     name: 'View offers and coupons',
@@ -535,6 +554,7 @@ export const PERMISSION_CATALOG = {
   ...CONTENT_PERMISSIONS,
   ...CUSTOMER_ACCOUNT_PERMISSIONS,
   ...SUPPORT_PERMISSIONS,
+  ...REFUND_PERMISSIONS,
 } as const;
 
 /** Union of every declared permission key; the only values `@RequirePermission` accepts. */

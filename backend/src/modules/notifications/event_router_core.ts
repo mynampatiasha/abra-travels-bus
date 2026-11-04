@@ -467,7 +467,7 @@ export const CORE_EVENT_RULES: readonly EventRule[] = [
         template: 'refund_processed',
         channels: ALL_CHANNELS,
         contact: BOOKING_CONTACT,
-        when: (payload) => payload.status === 'PAID',
+        when: (payload) => payload.status === 'COMPLETED',
       },
     ],
   },

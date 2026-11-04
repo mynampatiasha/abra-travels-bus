@@ -59,7 +59,7 @@ class ApiPaymentRepository implements PaymentRepository {
         keyId: order.keyId,
         orderId: order.gatewayOrderId,
         amountPaise: order.amountPaise > 0 ? order.amountPaise : amountPaise,
-        name: 'Abra Travels',
+        name: order.accountName,
         description: 'Bus ticket',
       ),
     );
@@ -112,9 +112,13 @@ class PaymentOrder {
     required this.gatewayOrderId,
     required this.keyId,
     this.amountPaise = 0,
+    this.accountName = 'Abra Travels',
   });
 
   final int amountPaise;
+
+  /// The Razorpay account name saved by admin; shown at the top of the checkout.
+  final String accountName;
 
   final String paymentId;
   final String gatewayOrderId;
@@ -126,6 +130,9 @@ PaymentOrder paymentOrderFromJson(JsonMap json) => PaymentOrder(
   gatewayOrderId: '${json['gatewayOrderId']}',
   keyId: '${json['keyId']}',
   amountPaise: (json['amountPaise'] as num?)?.toInt() ?? 0,
+  accountName: json['accountName'] is String && (json['accountName'] as String).isNotEmpty
+      ? json['accountName'] as String
+      : 'Abra Travels',
 );
 
 /// What the backend says happened to a payment.
