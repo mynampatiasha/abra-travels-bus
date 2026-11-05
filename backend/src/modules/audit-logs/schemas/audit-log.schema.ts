@@ -120,6 +120,9 @@ export const AUDIT_ACTIONS = [
   'support.ticket.auto-assigned',
   'support.ticket.auto-released',
   'support.settings.changed',
+  'announcement.saved',
+  'announcement.sent',
+  'announcement.deleted',
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 

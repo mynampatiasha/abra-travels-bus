@@ -129,3 +129,4 @@ export const operatorSchema = new Schema<Operator>(
 
 operatorSchema.plugin(softDeletePlugin);
 operatorSchema.index({ status: 1 });
+operatorSchema.index({ companyName: 1 });

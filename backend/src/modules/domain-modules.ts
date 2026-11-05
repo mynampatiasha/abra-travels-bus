@@ -16,6 +16,8 @@ import { PlaceRequestsModule } from './locations/places_admin_manage';
 import { CompanyClientModule } from './onboarding/kyc_client_manage';
 import { OperatorsAdminModule } from './operators/operators_admin_manage';
 import { PayoutCfgModule } from './settlements/payout_cfg_admin_manage';
+import { AnnouncementsModule } from './announcements/announcements.module';
+import { GlobalSearchModule } from './global-search/global-search.module';
 import { CitiesModule } from './cities/cities.module';
 import { LocationsModule } from './locations/locations.module';
 import { RoutesModule } from './routes/routes.module';
@@ -136,4 +138,6 @@ export const DOMAIN_MODULES = [
   EventRouterModule,
   StaffAdminManageModule,
   PayoutCfgModule,
+  AnnouncementsModule,
+  GlobalSearchModule,
 ];
