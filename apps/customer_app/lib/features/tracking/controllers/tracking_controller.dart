@@ -2,16 +2,17 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../app/providers.dart';
 import '../../booking/repositories/booking_repository.dart';
 import '../models/tracking_models.dart';
 import '../repositories/tracking_repositories.dart';
 
-/// How often the bus position is asked for while the screen is open.
-const trackingPollEvery = Duration(seconds: 10);
+/// Slow fallback timer when socket is disconnected.
+const trackingPollEvery = Duration(seconds: 30);
 
-/// The position of the bus of a booking. Reloads itself every
-/// [trackingPollEvery]; an answer that fails keeps the last position (the
-/// screen then shows how old it is) instead of clearing the screen.
+/// The position of the bus of a booking. Reloads itself via live socket events
+/// with [trackingPollEvery] as fallback; an answer that fails keeps the last
+/// position instead of clearing the screen.
 final trackingProvider = AsyncNotifierProvider.autoDispose
     .family<TrackingController, TrackingSnapshot, String>(
       TrackingController.new,
@@ -24,6 +25,21 @@ class TrackingController extends AsyncNotifier<TrackingSnapshot> {
 
   @override
   Future<TrackingSnapshot> build() {
+    // 1. Live Socket.IO subscription
+    try {
+      final notifications = ref.read(appDependenciesProvider).notifications;
+      if (notifications != null) {
+        final sub = notifications.liveEvents.listen((event) {
+          final type = event['type'] as String? ?? '';
+          if (type == 'tracking.location' || type == 'trip.status-changed') {
+            refresh();
+          }
+        });
+        ref.onDispose(sub.cancel);
+      }
+    } catch (_) {}
+
+    // 2. Slow fallback timer when socket is down
     final timer = Timer.periodic(trackingPollEvery, (_) => refresh());
     ref.onDispose(timer.cancel);
     return ref.read(trackingRepositoryProvider).snapshot(bookingId);

@@ -92,7 +92,7 @@ export class IncidentsAdminManageService {
       action: 'safety.incident.created',
       entityType: 'incident',
       before: {},
-      apply: async () => {
+      apply: async (session) => {
         const created = await this.incidents.create({
           incidentNumber,
           tripId: input.tripId && Types.ObjectId.isValid(input.tripId) ? new Types.ObjectId(input.tripId) : undefined,
@@ -110,10 +110,17 @@ export class IncidentsAdminManageService {
         });
 
         if (input.proofFileIds && input.proofFileIds.length > 0) {
-          await this.proofFiles.attach(input.proofFileIds, {
-            type: 'incident',
-            id: created._id,
-          });
+          if (session && 'id' in session) {
+            await this.proofFiles.attach(input.proofFileIds, {
+              type: 'incident',
+              id: created._id,
+            }, session);
+          } else {
+            await this.proofFiles.attach(input.proofFileIds, {
+              type: 'incident',
+              id: created._id,
+            });
+          }
         }
 
         return created as any;
@@ -137,20 +144,27 @@ export class IncidentsAdminManageService {
       throw new ApiException('RESOURCE_NOT_FOUND', 'Incident not found.');
     }
 
-    if (input.proofFileIds && input.proofFileIds.length > 0) {
-      await this.proofFiles.attach(input.proofFileIds, {
-        type: 'incident',
-        id: incidentOid,
-      });
-    }
-
     return this.auditedChanges.run<Incident & { _id: Types.ObjectId }>({
       actor,
       client,
       action: 'safety.incident.updated',
       entityType: 'incident',
       before: { status: existing.status, severity: existing.severity },
-      apply: async () => {
+      apply: async (session) => {
+        if (input.proofFileIds && input.proofFileIds.length > 0) {
+          if (session && 'id' in session) {
+            await this.proofFiles.attach(input.proofFileIds, {
+              type: 'incident',
+              id: incidentOid,
+            }, session);
+          } else {
+            await this.proofFiles.attach(input.proofFileIds, {
+              type: 'incident',
+              id: incidentOid,
+            });
+          }
+        }
+
         const doc = await this.incidents.findById(incidentOid).exec();
         if (!doc) throw new ApiException('RESOURCE_NOT_FOUND', 'Incident not found.');
         if (input.category) doc.category = input.category;

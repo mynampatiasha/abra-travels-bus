@@ -231,6 +231,11 @@ export const TRIP_PERMISSIONS = definePermissions('trips', {
     grantableTo: PLATFORM_AND_OPERATOR,
     sensitive: true,
   },
+  operate: {
+    name: 'Operate trips',
+    description: 'Board passengers, start trips, report delays, check in passengers and end trips.',
+    grantableTo: WITH_FIELD_STAFF,
+  },
 });
 
 export const FARE_PERMISSIONS = definePermissions('fares', {
@@ -527,6 +532,14 @@ export const SAFETY_PERMISSIONS = definePermissions('safety', {
   },
 });
 
+export const TRACKING_PERMISSIONS = definePermissions('tracking', {
+  send: {
+    name: 'Send tracking updates',
+    description: 'Send live bus GPS location coordinates.',
+    grantableTo: WITH_FIELD_STAFF,
+  },
+});
+
 /** Every permission of the platform. A new module's group is added to this object. */
 export const PERMISSION_CATALOG = {
   ...USER_PERMISSIONS,
@@ -560,6 +573,7 @@ export const PERMISSION_CATALOG = {
   ...CUSTOMER_ACCOUNT_PERMISSIONS,
   ...SUPPORT_PERMISSIONS,
   ...SAFETY_PERMISSIONS,
+  ...TRACKING_PERMISSIONS,
 } as const;
 
 /** Union of every declared permission key; the only values `@RequirePermission` accepts. */

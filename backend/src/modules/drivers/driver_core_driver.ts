@@ -73,7 +73,7 @@ export class DriverCoreDriverController {
 
   @Post('trips/:id/check-in')
   @HttpCode(200)
-  @RequirePermission('trips.read')
+  @RequirePermission('trips.operate')
   @ApiOperation({ summary: 'Check in a passenger via QR code or seat details' })
   @ZodApiBody(CheckInDto)
   async checkIn(
@@ -87,7 +87,7 @@ export class DriverCoreDriverController {
 
   @Post('trips/:id/board')
   @HttpCode(200)
-  @RequirePermission('trips.read')
+  @RequirePermission('trips.operate')
   @ApiOperation({ summary: 'Start boarding passengers' })
   async board(
     @CurrentActor() actor: AuthenticatedUserActor,
@@ -99,7 +99,7 @@ export class DriverCoreDriverController {
 
   @Post('trips/:id/depart')
   @HttpCode(200)
-  @RequirePermission('trips.read')
+  @RequirePermission('trips.operate')
   @ApiOperation({ summary: 'Depart from the station' })
   async depart(
     @CurrentActor() actor: AuthenticatedUserActor,
@@ -111,7 +111,7 @@ export class DriverCoreDriverController {
 
   @Post('trips/:id/start')
   @HttpCode(200)
-  @RequirePermission('trips.read')
+  @RequirePermission('trips.operate')
   @ApiOperation({ summary: 'Start the trip' })
   async start(
     @CurrentActor() actor: AuthenticatedUserActor,
@@ -123,7 +123,7 @@ export class DriverCoreDriverController {
 
   @Post('trips/:id/end')
   @HttpCode(200)
-  @RequirePermission('trips.read')
+  @RequirePermission('trips.operate')
   @ApiOperation({ summary: 'End the trip upon arrival' })
   async end(
     @CurrentActor() actor: AuthenticatedUserActor,
@@ -135,7 +135,7 @@ export class DriverCoreDriverController {
 
   @Post('trips/:id/delay')
   @HttpCode(200)
-  @RequirePermission('trips.read')
+  @RequirePermission('trips.operate')
   @ApiOperation({ summary: 'Report a trip delay' })
   @ZodApiBody(DelayTripDto)
   async delay(

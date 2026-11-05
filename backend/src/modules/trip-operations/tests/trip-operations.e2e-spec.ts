@@ -394,12 +394,24 @@ describe('Phase 5 Safety & Operations e2e (abra_phase5_test)', () => {
     expect(ackAlert.status).toBe('ACKNOWLEDGED');
 
     // Admin resolves
+    const proofFileId = new Types.ObjectId();
+    await context.connection.collection('proof_files').insertOne({
+      _id: proofFileId,
+      uploadedBy: new Types.ObjectId(admin.id),
+      originalName: 'report.txt',
+      mimeType: 'text/plain',
+      sizeBytes: 25,
+      sha256: 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',
+      storageKey: 'proofs/test-report.txt',
+      sharedWith: [],
+    });
+
     const resolveRes = await client(context)
       .post(`${API}/admin/sos/${createdAlertId}/resolve`)
       .set(...auth(admin))
       .send({
         reason: 'Escorted to safety, situation resolved',
-        proofFileIds: ['REF-POLICE-REPORT-001'],
+        proofFileIds: [proofFileId.toHexString()],
       })
       .expect(200);
 

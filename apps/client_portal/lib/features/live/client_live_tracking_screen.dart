@@ -37,18 +37,28 @@ class ClientLiveTrackingScreen extends ConsumerStatefulWidget {
 }
 
 class _ClientLiveTrackingScreenState extends ConsumerState<ClientLiveTrackingScreen> {
+  StreamSubscription<Map<String, dynamic>>? _liveSub;
   Timer? _refreshTimer;
 
   @override
   void initState() {
     super.initState();
-    _refreshTimer = Timer.periodic(const Duration(seconds: 15), (_) {
+    final nc = ref.read(appDependenciesProvider).notifications;
+    _liveSub = nc.liveEvents.listen((event) {
+      final type = event['type'] as String? ?? '';
+      if (type == 'tracking.location' || type == 'trip.status-changed' || type.startsWith('sos.')) {
+        ref.invalidate(clientLiveBusesProvider);
+      }
+    });
+    // Slow fallback timer when socket is disconnected
+    _refreshTimer = Timer.periodic(const Duration(seconds: 30), (_) {
       ref.invalidate(clientLiveBusesProvider);
     });
   }
 
   @override
   void dispose() {
+    _liveSub?.cancel();
     _refreshTimer?.cancel();
     super.dispose();
   }

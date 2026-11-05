@@ -145,7 +145,7 @@ abstract interface class SharingRepository {
   Future<ShareState> state(String bookingId);
 
   /// Creates a link (`POST /customer/trip-shares`).
-  Future<ShareState> start(String bookingId);
+  Future<ShareState> start(String bookingId, {String? recipientName, String? recipientPhone});
 
   /// Ends the link at once (`DELETE /customer/trip-shares/:id`).
   Future<ShareState> stop(String bookingId);
@@ -191,9 +191,9 @@ class ApiSharingRepository implements SharingRepository {
   }
 
   @override
-  Future<ShareState> start(String bookingId) async {
-    // 1. Get real tripId from booking tracking
-    String tripId = bookingId;
+  Future<ShareState> start(String bookingId, {String? recipientName, String? recipientPhone}) async {
+    // 1. Get real tripId from booking tracking or booking details
+    String? tripId;
     try {
       final trackRes = await client.get('/customer/bookings/$bookingId/tracking');
       final trackData = trackRes.data as Map<String, dynamic>?;
@@ -202,18 +202,34 @@ class ApiSharingRepository implements SharingRepository {
       }
     } catch (_) {}
 
-    // 2. Read user's emergency contacts to pick recipient
-    String sharedName = 'Family';
-    String sharedPhone = '9876543210';
-    try {
+    if (tripId == null || tripId.isEmpty) {
+      final bookingRes = await client.get('/customer/bookings/$bookingId');
+      final bData = bookingRes.data as Map<String, dynamic>?;
+      tripId = bData?['tripId'] as String?;
+    }
+
+    if (tripId == null || tripId.isEmpty) {
+      throw Exception('Trip not found for booking $bookingId.');
+    }
+
+    // 2. Determine recipient contact
+    String sharedName = recipientName ?? '';
+    String sharedPhone = recipientPhone ?? '';
+
+    if (sharedName.isEmpty || sharedPhone.isEmpty) {
       final contactsRes = await client.get('/customer/emergency-contacts');
       final cList = contactsRes.data as List<dynamic>?;
-      if (cList != null && cList.isNotEmpty && cList.first is Map) {
-        final firstC = cList.first as Map<String, dynamic>;
-        sharedName = firstC['name'] as String? ?? sharedName;
-        sharedPhone = firstC['phone'] as String? ?? sharedPhone;
+      if (cList == null || cList.isEmpty) {
+        throw Exception('No emergency contacts found. Please choose or add a contact to share.');
       }
-    } catch (_) {}
+      final firstC = cList.first as Map<String, dynamic>;
+      sharedName = firstC['name'] as String? ?? '';
+      sharedPhone = firstC['phone'] as String? ?? '';
+    }
+
+    if (sharedName.isEmpty || sharedPhone.isEmpty) {
+      throw Exception('Please select an emergency contact to share.');
+    }
 
     // 3. Create the share link
     final res = await client.post('/customer/trip-shares', body: {

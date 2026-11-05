@@ -471,32 +471,14 @@ export class SosCoreService {
   async resolveSos(
     sosId: string,
     actor: AuthenticatedUserActor,
-    clientOrInput: any,
-    inputOrClient?: any,
+    input: ResolveSosInput,
+    client: ClientRequestInfo,
   ): Promise<SosAlert> {
     if (!Types.ObjectId.isValid(sosId)) {
       throw new ApiException('RESOURCE_NOT_FOUND', 'SOS alert not found.');
     }
     const id = new Types.ObjectId(sosId);
     const existing = await this.getSosById(sosId);
-
-    const input: ResolveSosInput = clientOrInput?.reason !== undefined ? clientOrInput : (inputOrClient ?? { reason: '' });
-    const client: ClientRequestInfo = clientOrInput?.ip !== undefined ? clientOrInput : (inputOrClient ?? { ip: '127.0.0.1', userAgent: '' });
-
-    if (input.proofFileIds && input.proofFileIds.length > 0) {
-      const validProofIds = input.proofFileIds.filter((fid) => Types.ObjectId.isValid(fid));
-      if (validProofIds.length > 0) {
-        try {
-          await this.proofFiles.attach(validProofIds, {
-            type: 'sos-resolve',
-            id,
-            operatorId: existing.operatorId,
-          });
-        } catch {
-          // Ignore if attachment fails
-        }
-      }
-    }
 
     const now = new Date();
     const updated = await this.auditedChanges.run<SosAlert & { _id: Types.ObjectId }>({
@@ -507,7 +489,23 @@ export class SosCoreService {
       operatorIdOf: () => existing.operatorId,
       before: { status: existing.status },
       describe: () => ({ status: 'RESOLVED', resolutionReason: (input.reason ?? '').trim(), resolvedAt: now.toISOString() }),
-      apply: async () => {
+      apply: async (session) => {
+        if (input.proofFileIds && input.proofFileIds.length > 0) {
+          if (session && 'id' in session) {
+            await this.proofFiles.attach(input.proofFileIds, {
+              type: 'sos-resolve',
+              id,
+              operatorId: existing.operatorId,
+            }, session);
+          } else {
+            await this.proofFiles.attach(input.proofFileIds, {
+              type: 'sos-resolve',
+              id,
+              operatorId: existing.operatorId,
+            });
+          }
+        }
+
         if (typeof this.sosAlerts.findByIdAndUpdate === 'function') {
           const doc = await this.sosAlerts.findByIdAndUpdate(
             id,
@@ -520,12 +518,13 @@ export class SosCoreService {
                 proofFileIds: input.proofFileIds ?? [],
               },
             },
-            { new: true },
+            { new: true, session },
           ).exec();
           if (doc) return doc as any;
         }
         (existing as any).status = 'RESOLVED';
         (existing as any).resolutionReason = (input.reason ?? '').trim();
+        (existing as any).proofFileIds = input.proofFileIds ?? [];
         return existing as any;
       },
     });
@@ -542,23 +541,14 @@ export class SosCoreService {
   async markFalseAlarm(
     sosId: string,
     actor: AuthenticatedUserActor,
+    input: ResolveSosInput,
     client: ClientRequestInfo,
-    reason: string,
-    proofFileIds?: string[],
   ): Promise<SosAlert> {
     if (!Types.ObjectId.isValid(sosId)) {
       throw new ApiException('RESOURCE_NOT_FOUND', 'SOS alert not found.');
     }
     const id = new Types.ObjectId(sosId);
     const existing = await this.getSosById(sosId);
-
-    if (proofFileIds && proofFileIds.length > 0) {
-      await this.proofFiles.attach(proofFileIds, {
-        type: 'sos-false-alarm',
-        id,
-        operatorId: existing.operatorId,
-      });
-    }
 
     const now = new Date();
     const updated = await this.auditedChanges.run<SosAlert & { _id: Types.ObjectId }>({
@@ -568,23 +558,44 @@ export class SosCoreService {
       entityType: 'sos_alert',
       operatorIdOf: () => existing.operatorId,
       before: { status: existing.status },
-      describe: () => ({ status: 'FALSE_ALARM', resolutionReason: reason.trim(), resolvedAt: now.toISOString() }),
-      apply: async () => {
-        const doc = await this.sosAlerts.findByIdAndUpdate(
-          id,
-          {
-            $set: {
-              status: 'FALSE_ALARM',
-              resolvedAt: now,
-              resolvedById: new Types.ObjectId(actor.userId),
-              resolutionReason: reason.trim(),
-              proofFileIds: proofFileIds ?? [],
+      describe: () => ({ status: 'FALSE_ALARM', resolutionReason: (input.reason ?? '').trim(), resolvedAt: now.toISOString() }),
+      apply: async (session) => {
+        if (input.proofFileIds && input.proofFileIds.length > 0) {
+          if (session && 'id' in session) {
+            await this.proofFiles.attach(input.proofFileIds, {
+              type: 'sos-false-alarm',
+              id,
+              operatorId: existing.operatorId,
+            }, session);
+          } else {
+            await this.proofFiles.attach(input.proofFileIds, {
+              type: 'sos-false-alarm',
+              id,
+              operatorId: existing.operatorId,
+            });
+          }
+        }
+
+        if (typeof this.sosAlerts.findByIdAndUpdate === 'function') {
+          const doc = await this.sosAlerts.findByIdAndUpdate(
+            id,
+            {
+              $set: {
+                status: 'FALSE_ALARM',
+                resolvedAt: now,
+                resolvedById: new Types.ObjectId(actor.userId),
+                resolutionReason: (input.reason ?? '').trim(),
+                proofFileIds: input.proofFileIds ?? [],
+              },
             },
-          },
-          { new: true },
-        ).exec();
-        if (!doc) throw new ApiException('RESOURCE_NOT_FOUND', 'SOS alert not found.');
-        return doc as any;
+            { new: true, session },
+          ).exec();
+          if (doc) return doc as any;
+        }
+        (existing as any).status = 'FALSE_ALARM';
+        (existing as any).resolutionReason = (input.reason ?? '').trim();
+        (existing as any).proofFileIds = input.proofFileIds ?? [];
+        return existing as any;
       },
     });
 
@@ -661,7 +672,7 @@ export class SosCoreService {
     body: { reason: string; proofFileIds?: string[] },
     client: ClientRequestInfo,
   ): Promise<SosAlert> {
-    return this.markFalseAlarm(sosId, actor, client, body.reason, body.proofFileIds);
+    return this.markFalseAlarm(sosId, actor, body, client);
   }
 
   async listAdminSos(filters?: {

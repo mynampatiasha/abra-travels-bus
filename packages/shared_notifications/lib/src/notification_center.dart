@@ -70,6 +70,12 @@ class NotificationCenter extends ChangeNotifier with WidgetsBindingObserver {
   /// The screen of a push notification the person tapped (phones only).
   Stream<String> get routeOpens => _routeOpens.stream;
 
+  /// Live socket events (like 'sos.triggered', 'sos.updated', 'tracking.location', 'trip.status-changed').
+  Stream<Map<String, dynamic>> get liveEvents => switch (_live) {
+    LiveChannelSource channel => channel.liveEvents,
+    _ => const Stream<Map<String, dynamic>>.empty(),
+  };
+
   /// Starts after sign-in. Safe to call again.
   Future<void> start(Future<String?> Function() accessToken) async {
     if (_started) return;

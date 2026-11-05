@@ -52,6 +52,166 @@ class _TripSharingScreenState extends ConsumerState<TripSharingScreen> {
     }
   }
 
+  void _onSharePressed() {
+    final contactsVal = ref.read(emergencyContactsProvider);
+    final contacts = contactsVal.value ?? [];
+    if (contacts.isEmpty) {
+      _showAddContactSheet();
+    } else {
+      _showPickContactSheet(contacts);
+    }
+  }
+
+  void _showPickContactSheet(List<EmergencyContact> contacts) {
+    showModalBottomSheet<void>(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder: (sheetCtx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(AbraSpacing.md),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'Share trip with',
+                style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(height: AbraSpacing.sm),
+              ...contacts.map(
+                (c) => ListTile(
+                  leading: const CircleAvatar(
+                    backgroundColor: AbraColors.blueContainer,
+                    child: Icon(Icons.person, color: AbraColors.blue),
+                  ),
+                  title: Text(c.name, style: const TextStyle(fontWeight: FontWeight.w600)),
+                  subtitle: Text('${c.phone} • ${c.relation}'),
+                  onTap: () {
+                    Navigator.of(sheetCtx).pop();
+                    ref
+                        .read(shareStateProvider(widget.bookingId).notifier)
+                        .start(recipientName: c.name, recipientPhone: c.phone);
+                  },
+                ),
+              ),
+              const Divider(),
+              TextButton.icon(
+                icon: const Icon(Icons.add),
+                label: const Text('Add new contact'),
+                onPressed: () {
+                  Navigator.of(sheetCtx).pop();
+                  _showAddContactSheet();
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _showAddContactSheet() {
+    final nameCtrl = TextEditingController();
+    final phoneCtrl = TextEditingController();
+    var relation = 'Mother';
+
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder: (sheetCtx) => StatefulBuilder(
+        builder: (ctx, setModalState) => SafeArea(
+          child: Padding(
+            padding: EdgeInsets.only(
+              bottom: MediaQuery.of(sheetCtx).viewInsets.bottom + AbraSpacing.md,
+              left: AbraSpacing.md,
+              right: AbraSpacing.md,
+              top: AbraSpacing.md,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'Add emergency contact to share',
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: AbraSpacing.md),
+                TextField(
+                  controller: nameCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'Name',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: AbraSpacing.sm),
+                TextField(
+                  controller: phoneCtrl,
+                  keyboardType: TextInputType.phone,
+                  decoration: const InputDecoration(
+                    labelText: 'Mobile number',
+                    hintText: '10-digit number',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: AbraSpacing.sm),
+                DropdownButtonFormField<String>(
+                  initialValue: relation,
+                  decoration: const InputDecoration(
+                    labelText: 'Relationship',
+                    border: OutlineInputBorder(),
+                  ),
+                  items: const [
+                    DropdownMenuItem(value: 'Mother', child: Text('Mother')),
+                    DropdownMenuItem(value: 'Father', child: Text('Father')),
+                    DropdownMenuItem(value: 'Spouse', child: Text('Spouse')),
+                    DropdownMenuItem(value: 'Brother', child: Text('Brother')),
+                    DropdownMenuItem(value: 'Sister', child: Text('Sister')),
+                    DropdownMenuItem(value: 'Friend', child: Text('Friend')),
+                    DropdownMenuItem(value: 'Other', child: Text('Other')),
+                  ],
+                  onChanged: (val) {
+                    if (val != null) setModalState(() => relation = val);
+                  },
+                ),
+                const SizedBox(height: AbraSpacing.md),
+                AbraButton(
+                  label: 'Save and share',
+                  expand: true,
+                  onPressed: () async {
+                    final name = nameCtrl.text.trim();
+                    final phone = phoneCtrl.text.trim();
+                    if (name.isEmpty || phone.length < 10) {
+                      _toast('Enter a name and 10-digit phone number');
+                      return;
+                    }
+                    Navigator.of(sheetCtx).pop();
+                    await ref.read(emergencyContactsProvider.notifier).add(
+                      name: name,
+                      phone: phone,
+                      relation: relation,
+                    );
+                    await ref
+                        .read(shareStateProvider(widget.bookingId).notifier)
+                        .start(recipientName: name, recipientPhone: phone);
+                  },
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AbraLocalizations.of(context);
@@ -98,9 +258,7 @@ class _TripSharingScreenState extends ConsumerState<TripSharingScreen> {
                               label: 'Share live trip',
                               variant: AbraButtonVariant.primary,
                               expand: true,
-                              onPressed: () => ref
-                                  .read(shareStateProvider(widget.bookingId).notifier)
-                                  .start(),
+                              onPressed: _onSharePressed,
                             ),
                     ),
                   ),

@@ -27,14 +27,14 @@ export class LocationUpdateDto extends createZodDto(LocationUpdateSchema) {}
 
 @ApiTags('Driver Tracking')
 @RequireFeature('live_tracking')
-@RequirePermission('trips.read')
+@RequirePermission('tracking.send')
 @Controller('driver/trips')
 export class TrackingDriverController {
   constructor(private readonly trackingService: LiveTrackingCoreService) {}
 
   @Post(':id/location')
   @HttpCode(200)
-  @RequirePermission('trips.read')
+  @RequirePermission('tracking.send')
   @ApiOperation({ summary: 'Driver pings GPS coordinates' })
   @ZodApiBody(LocationUpdateDto)
   async updateLocation(

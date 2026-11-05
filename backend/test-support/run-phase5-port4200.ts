@@ -1,7 +1,7 @@
 import { Types } from 'mongoose';
-import { createAuthTestApp } from '../modules/authentication/tests/auth-e2e.harness';
-import { seedAndSignIn } from '../modules/rbac/tests/rbac-e2e.harness';
-import { buildQr } from '../modules/tickets/tickets_customer.service';
+import { createAuthTestApp } from '../src/modules/authentication/tests/auth-e2e.harness';
+import { seedAndSignIn } from '../src/modules/rbac/tests/rbac-e2e.harness';
+import { buildQr } from '../src/modules/tickets/tickets_customer.service';
 
 const BASE_URL = 'http://127.0.0.1:4200/api/v1';
 
@@ -197,14 +197,15 @@ async function main() {
       { latitude: 17.400, longitude: 78.490, speed: 58, heading: 92 },
       { latitude: 17.420, longitude: 78.500, speed: 65, heading: 95 },
     ];
-    for (let i = 0; i < coords.length; i++) {
-      const c = coords[i];
+    let pingIdx = 1;
+    for (const c of coords) {
       const locRes = await fetch(`${BASE_URL}/driver/trips/${tripId.toHexString()}/location`, {
         method: 'POST',
         headers: driverHeaders,
         body: JSON.stringify(c),
       });
-      logStep(`7.${i + 1} GPS Ping ${i + 1}: (${c.latitude}, ${c.longitude}) @ ${c.speed} km/h (HTTP ${locRes.status})`);
+      logStep(`7.${pingIdx} GPS Ping ${pingIdx}: (${c.latitude}, ${c.longitude}) @ ${c.speed} km/h (HTTP ${locRes.status})`);
+      pingIdx++;
     }
 
     // Verify maps move: Public / Customer tracking

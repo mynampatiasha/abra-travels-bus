@@ -206,7 +206,7 @@ export const SYSTEM_ROLES: readonly RoleDefinition[] = [
     description: 'Sees the trips assigned to them and their passengers.',
     userType: 'DRIVER',
     dataScopeType: 'ASSIGNED_RECORDS',
-    permissionKeys: ['trips.read', 'bookings.read'],
+    permissionKeys: ['trips.read', 'trips.operate', 'tracking.send', 'bookings.read'],
   },
   {
     key: 'CONDUCTOR',
@@ -214,7 +214,7 @@ export const SYSTEM_ROLES: readonly RoleDefinition[] = [
     description: 'Sees the trips assigned to them and their passengers.',
     userType: 'DRIVER',
     dataScopeType: 'ASSIGNED_RECORDS',
-    permissionKeys: ['trips.read', 'bookings.read'],
+    permissionKeys: ['trips.read', 'trips.operate', 'tracking.send', 'bookings.read'],
   },
   {
     key: 'PARTNER',

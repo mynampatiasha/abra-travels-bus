@@ -34,18 +34,28 @@ class AdminSosPage extends ConsumerStatefulWidget {
 class _AdminSosPageState extends ConsumerState<AdminSosPage> {
   bool _soundOn = true;
   String? _selectedAlertId;
+  StreamSubscription<Map<String, dynamic>>? _liveSub;
   Timer? _refreshTimer;
 
   @override
   void initState() {
     super.initState();
-    _refreshTimer = Timer.periodic(const Duration(seconds: 10), (_) {
+    final nc = ref.read(appDependenciesProvider).notifications;
+    _liveSub = nc.liveEvents.listen((event) {
+      final type = event['type'] as String? ?? '';
+      if (type.startsWith('sos.')) {
+        ref.invalidate(adminSosListProvider);
+      }
+    });
+    // Slow fallback timer when socket is disconnected
+    _refreshTimer = Timer.periodic(const Duration(seconds: 30), (_) {
       ref.invalidate(adminSosListProvider);
     });
   }
 
   @override
   void dispose() {
+    _liveSub?.cancel();
     _refreshTimer?.cancel();
     super.dispose();
   }
@@ -390,7 +400,7 @@ class _AdminSosPageState extends ConsumerState<AdminSosPage> {
                 color: hasNew ? AbraColors.dangerContainer : AbraColors.tealContainer,
                 borderRadius: BorderRadius.circular(8),
                 border: Border.all(
-                  color: hasNew ? AbraColors.danger.withOpacity(0.3) : AbraColors.teal.withOpacity(0.3),
+                  color: hasNew ? AbraColors.danger.withValues(alpha: 0.3) : AbraColors.teal.withValues(alpha: 0.3),
                 ),
               ),
               child: Row(
@@ -457,7 +467,7 @@ class _AdminSosPageState extends ConsumerState<AdminSosPage> {
                       child: ListView.separated(
                         padding: const EdgeInsets.all(12),
                         itemCount: alerts.length,
-                        separatorBuilder: (_, __) => const SizedBox(height: 8),
+                        separatorBuilder: (_, _) => const SizedBox(height: 8),
                         itemBuilder: (context, i) {
                           final a = alerts[i];
                           final id = '${a['id'] ?? a['_id']}';

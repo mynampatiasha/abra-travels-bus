@@ -34,18 +34,28 @@ class _AdminTrackingPageState extends ConsumerState<AdminTrackingPage> {
   String _selectedOperator = 'ALL';
   String _selectedState = 'ALL';
   String? _selectedTripId;
+  StreamSubscription<Map<String, dynamic>>? _liveSub;
   Timer? _refreshTimer;
 
   @override
   void initState() {
     super.initState();
-    _refreshTimer = Timer.periodic(const Duration(seconds: 15), (_) {
+    final nc = ref.read(appDependenciesProvider).notifications;
+    _liveSub = nc.liveEvents.listen((event) {
+      final type = event['type'] as String? ?? '';
+      if (type == 'tracking.location' || type == 'trip.status-changed') {
+        ref.invalidate(adminTrackingTripsProvider);
+      }
+    });
+    // Slow fallback timer when socket is disconnected
+    _refreshTimer = Timer.periodic(const Duration(seconds: 30), (_) {
       ref.invalidate(adminTrackingTripsProvider);
     });
   }
 
   @override
   void dispose() {
+    _liveSub?.cancel();
     _refreshTimer?.cancel();
     super.dispose();
   }
@@ -304,7 +314,7 @@ class _AdminTrackingPageState extends ConsumerState<AdminTrackingPage> {
                 decoration: BoxDecoration(
                   color: AbraColors.dangerContainer,
                   borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: AbraColors.danger.withOpacity(0.3)),
+                  border: Border.all(color: AbraColors.danger.withValues(alpha: 0.3)),
                 ),
                 child: Row(
                   children: [
@@ -412,7 +422,7 @@ class _AdminTrackingPageState extends ConsumerState<AdminTrackingPage> {
                                             border: Border.all(color: dotColor, width: 2),
                                             boxShadow: [
                                               BoxShadow(
-                                                color: Colors.black.withOpacity(0.1),
+                                                color: Colors.black.withValues(alpha: 0.1),
                                                 blurRadius: 4,
                                               ),
                                             ],
@@ -466,7 +476,7 @@ class _AdminTrackingPageState extends ConsumerState<AdminTrackingPage> {
                       child: ListView.separated(
                         padding: const EdgeInsets.all(12),
                         itemCount: filtered.length,
-                        separatorBuilder: (_, __) => const SizedBox(height: 8),
+                        separatorBuilder: (_, _) => const SizedBox(height: 8),
                         itemBuilder: (context, i) {
                           final trip = filtered[i];
                           final id = '${trip['tripId'] ?? trip['id']}';

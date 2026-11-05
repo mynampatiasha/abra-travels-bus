@@ -119,7 +119,7 @@ class _AdminIncidentsPageState extends ConsumerState<AdminIncidentsPage>
                   const Text('About:', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
                   const SizedBox(height: 6),
                   DropdownButtonFormField<String>(
-                    value: about,
+                    initialValue: about,
                     decoration: const InputDecoration(border: OutlineInputBorder()),
                     items: const [
                       DropdownMenuItem(value: 'Driver', child: Text('Driver')),
@@ -135,7 +135,7 @@ class _AdminIncidentsPageState extends ConsumerState<AdminIncidentsPage>
                   const Text('Severity:', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
                   const SizedBox(height: 6),
                   DropdownButtonFormField<String>(
-                    value: severity,
+                    initialValue: severity,
                     decoration: const InputDecoration(border: OutlineInputBorder()),
                     items: const [
                       DropdownMenuItem(value: 'HIGH', child: Text('HIGH')),
@@ -226,7 +226,7 @@ class _AdminIncidentsPageState extends ConsumerState<AdminIncidentsPage>
                   const Text('Change status:', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
                   const SizedBox(height: 6),
                   DropdownButtonFormField<String>(
-                    value: ['OPEN', 'INVESTIGATING', 'RESOLVED', 'CLOSED'].contains(status) ? status : 'OPEN',
+                    initialValue: ['OPEN', 'INVESTIGATING', 'RESOLVED', 'CLOSED'].contains(status) ? status : 'OPEN',
                     decoration: const InputDecoration(border: OutlineInputBorder()),
                     items: const [
                       DropdownMenuItem(value: 'OPEN', child: Text('OPEN')),
@@ -540,7 +540,9 @@ class _AdminIncidentsPageState extends ConsumerState<AdminIncidentsPage>
                     ),
                   )
                 : SingleChildScrollView(
-                    child: DataTable(
+                    scrollDirection: Axis.horizontal,
+                    child: SingleChildScrollView(
+                      child: DataTable(
                       showCheckboxColumn: false,
                       columns: const [
                         DataColumn(label: Text('Incident', style: TextStyle(fontWeight: FontWeight.bold))),
@@ -566,6 +568,7 @@ class _AdminIncidentsPageState extends ConsumerState<AdminIncidentsPage>
                       }).toList(),
                     ),
                   ),
+                ),
           ),
         ),
       ],
@@ -654,7 +657,9 @@ class _AdminIncidentsPageState extends ConsumerState<AdminIncidentsPage>
                     ),
                   )
                 : SingleChildScrollView(
-                    child: DataTable(
+                    scrollDirection: Axis.horizontal,
+                    child: SingleChildScrollView(
+                      child: DataTable(
                       showCheckboxColumn: false,
                       columns: const [
                         DataColumn(label: Text('Customer', style: TextStyle(fontWeight: FontWeight.bold))),
@@ -690,6 +695,7 @@ class _AdminIncidentsPageState extends ConsumerState<AdminIncidentsPage>
                       }).toList(),
                     ),
                   ),
+                ),
           ),
         ),
       ],

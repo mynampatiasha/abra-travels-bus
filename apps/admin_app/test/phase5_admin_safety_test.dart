@@ -102,4 +102,59 @@ void main() {
     expect(find.text('72 km/h'), findsWidgets);
     expect(find.text('Replay route'), findsOneWidget);
   });
+
+  testWidgets('Incidents page lists incidents from API and shows Log Incident button for Admin', (WidgetTester tester) async {
+    final backend = FakeBackend(Persona.superAdmin);
+    backend.overrides['GET admin/incidents'] = (req) => FakeResponse.ok(<String, dynamic>{
+      'incidents': [
+        {
+          'id': 'inc-1',
+          'title': 'Minor luggage theft',
+          'severity': 'MEDIUM',
+          'status': 'OPEN',
+          'operatorName': 'Express Line',
+          'tripId': 'TRIP-55',
+          'createdAt': '2026-11-05T10:00:00.000Z',
+          'reportedBy': 'Passenger Asha',
+        }
+      ],
+      'shares': <Map<String, dynamic>>[],
+    });
+
+    final app = TestAdmin.signedIn(backend);
+    await app.pump(tester);
+    await open(tester, AdminRoutes.incidents);
+
+    expect(find.text('Incidents and trip sharing'), findsWidgets);
+    expect(find.text('Minor luggage theft'), findsWidgets);
+    expect(find.text('Log incident'), findsOneWidget);
+  });
+
+  testWidgets('Safety settings page loads settings and saves changes', (WidgetTester tester) async {
+    final backend = FakeBackend(Persona.superAdmin);
+    backend.overrides['GET admin/safety/settings'] = (req) => FakeResponse.ok(<String, dynamic>{
+      'acknowledgeWithinMinutes': 3,
+      'escalateAfterMinutes': 7,
+      'policeNumber': '112',
+      'smsAlertsEnabled': true,
+      'whatsappAlertsEnabled': true,
+      'notifyOperatorOnSos': true,
+      'team': <Map<String, dynamic>>[],
+    });
+    backend.overrides['PUT admin/safety/settings'] = (req) => FakeResponse.ok(<String, dynamic>{
+      'success': true,
+    });
+
+    final app = TestAdmin.signedIn(backend);
+    await app.pump(tester);
+    await open(tester, AdminRoutes.safetySettings);
+
+    expect(find.text('Safety settings'), findsWidgets);
+    expect(find.text('Save'), findsOneWidget);
+
+    await tester.tap(find.text('Save'));
+    await settle(tester);
+
+    expect(app.requestsTo('admin/safety/settings', 'PUT').length, 1);
+  });
 }
