@@ -131,33 +131,33 @@ export class GlobalSearchAdminManageService {
   }
 
   private registerDefaultProviders(): void {
-    // 1. Bookings provider
+    // 1. Bookings provider: prefix match on indexed PNR and contact phone
     this.registerProvider({
       name: 'bookings',
       requiredPermission: 'bookings.read',
       search: async (q, actor) => {
         const canEdit = await this.authorization.can(actor, 'bookings.update');
-        const pattern = { $regex: escapeRegExp(q), $options: 'i' };
+        const prefix = `^${escapeRegExp(q)}`;
         const filter: Record<string, unknown> = {
           $or: [
-            { pnr: pattern },
-            { 'contact.mobile': pattern },
-            { 'contact.email': pattern },
-            { 'passengers.name': pattern },
+            { pnr: { $regex: prefix, $options: 'i' } },
+            { 'contact.mobile': { $regex: prefix } },
+            { 'contact.email': { $regex: prefix, $options: 'i' } },
+            { 'passengers.name': { $regex: prefix, $options: 'i' } },
           ],
         };
 
-        const [items, total] = await Promise.all([
-          this.bookings
-            .find(filter)
-            .sort({ createdAt: -1 })
-            .limit(5)
-            .lean<Array<BookingRow & { _id: Types.ObjectId }>>()
-            .exec(),
-          this.bookings.countDocuments(filter).exec(),
-        ]);
+        const raw = await this.bookings
+          .find(filter)
+          .sort({ createdAt: -1 })
+          .limit(6)
+          .lean<Array<BookingRow & { _id: Types.ObjectId }>>()
+          .exec();
 
-        if (items.length === 0) return null;
+        if (raw.length === 0) return null;
+
+        const total = raw.length > 5 ? 6 : raw.length;
+        const items = raw.slice(0, 5);
 
         return {
           group: 'Bookings',
@@ -180,35 +180,35 @@ export class GlobalSearchAdminManageService {
       },
     });
 
-    // 2. Operators provider
+    // 2. Operators provider: prefix match on companyName (uses companyName: 1 index)
     this.registerProvider({
       name: 'operators',
       requiredPermission: 'operators.read',
       search: async (q, actor) => {
         const canEdit = await this.authorization.can(actor, 'operators.update');
-        const pattern = { $regex: escapeRegExp(q), $options: 'i' };
+        const prefix = `^${escapeRegExp(q)}`;
         const filter = {
           deletedAt: null,
           $or: [
-            { companyName: pattern },
-            { displayName: pattern },
-            { 'contact.city': pattern },
-            { 'contact.ownerName': pattern },
-            { 'contact.supportPhone': pattern },
+            { companyName: { $regex: prefix, $options: 'i' } },
+            { displayName: { $regex: prefix, $options: 'i' } },
+            { 'contact.city': { $regex: prefix, $options: 'i' } },
+            { 'contact.ownerName': { $regex: prefix, $options: 'i' } },
+            { 'contact.supportPhone': { $regex: prefix } },
           ],
         };
 
-        const [items, total] = await Promise.all([
-          this.operators
-            .find(filter)
-            .sort({ createdAt: -1 })
-            .limit(5)
-            .lean<Array<Operator & { _id: Types.ObjectId }>>()
-            .exec(),
-          this.operators.countDocuments(filter).exec(),
-        ]);
+        const raw = await this.operators
+          .find(filter)
+          .sort({ createdAt: -1 })
+          .limit(6)
+          .lean<Array<Operator & { _id: Types.ObjectId }>>()
+          .exec();
 
-        if (items.length === 0) return null;
+        if (raw.length === 0) return null;
+
+        const total = raw.length > 5 ? 6 : raw.length;
+        const items = raw.slice(0, 5);
 
         return {
           group: 'Operators',
@@ -231,28 +231,31 @@ export class GlobalSearchAdminManageService {
       },
     });
 
-    // 3. Buses provider
+    // 3. Buses provider: prefix match on indexed registrationNumber
     this.registerProvider({
       name: 'buses',
       requiredPermission: 'buses.read',
       search: async (q) => {
-        const pattern = { $regex: escapeRegExp(q), $options: 'i' };
+        const prefix = `^${escapeRegExp(q)}`;
         const filter = {
           deletedAt: null,
-          $or: [{ registrationNumber: pattern }, { name: pattern }],
+          $or: [
+            { registrationNumber: { $regex: prefix, $options: 'i' } },
+            { name: { $regex: prefix, $options: 'i' } },
+          ],
         };
 
-        const [items, total] = await Promise.all([
-          this.buses
-            .find(filter)
-            .sort({ createdAt: -1 })
-            .limit(5)
-            .lean<Array<Bus & { _id: Types.ObjectId }>>()
-            .exec(),
-          this.buses.countDocuments(filter).exec(),
-        ]);
+        const raw = await this.buses
+          .find(filter)
+          .sort({ createdAt: -1 })
+          .limit(6)
+          .lean<Array<Bus & { _id: Types.ObjectId }>>()
+          .exec();
 
-        if (items.length === 0) return null;
+        if (raw.length === 0) return null;
+
+        const total = raw.length > 5 ? 6 : raw.length;
+        const items = raw.slice(0, 5);
 
         return {
           group: 'Buses',
@@ -270,33 +273,31 @@ export class GlobalSearchAdminManageService {
       },
     });
 
-    // 4. Trips provider
+    // 4. Trips provider: prefix match on indexed tripCode
     this.registerProvider({
       name: 'trips',
       requiredPermission: 'trips.read',
       search: async (q) => {
-        const pattern = { $regex: escapeRegExp(q), $options: 'i' };
+        const prefix = `^${escapeRegExp(q)}`;
         const filter: Record<string, unknown> = {
           deletedAt: null,
           $or: [
-            { tripCode: pattern },
-            { route: pattern },
-            { 'bus.registrationNumber': pattern },
-            { 'bus.name': pattern },
+            { tripCode: { $regex: prefix, $options: 'i' } },
+            { route: { $regex: prefix, $options: 'i' } },
           ],
         };
 
-        const [items, total] = await Promise.all([
-          this.trips
-            .find(filter)
-            .sort({ departureAt: -1 })
-            .limit(5)
-            .lean<Array<Trip & { _id: Types.ObjectId }>>()
-            .exec(),
-          this.trips.countDocuments(filter).exec(),
-        ]);
+        const raw = await this.trips
+          .find(filter)
+          .sort({ departureAt: -1 })
+          .limit(6)
+          .lean<Array<Trip & { _id: Types.ObjectId }>>()
+          .exec();
 
-        if (items.length === 0) return null;
+        if (raw.length === 0) return null;
+
+        const total = raw.length > 5 ? 6 : raw.length;
+        const items = raw.slice(0, 5);
 
         return {
           group: 'Trips',
@@ -314,30 +315,36 @@ export class GlobalSearchAdminManageService {
       },
     });
 
-    // 5. Customers provider
+    // 5. Customers provider: prefix match on indexed phone, name, email
     this.registerProvider({
       name: 'customers',
       requiredPermission: 'customers.read',
       search: async (q, actor) => {
-        const canEdit = await this.authorization.can(actor, 'customers.update');
-        const pattern = { $regex: escapeRegExp(q), $options: 'i' };
+        const canEdit =
+          (await this.authorization.can(actor, 'customers.update')) ||
+          (await this.authorization.can(actor, 'users.update'));
+        const prefix = `^${escapeRegExp(q)}`;
         const filter: Record<string, unknown> = {
           userType: 'CUSTOMER',
           deletedAt: null,
-          $or: [{ name: pattern }, { phone: pattern }, { email: pattern }],
+          $or: [
+            { phone: { $regex: prefix } },
+            { name: { $regex: prefix, $options: 'i' } },
+            { email: { $regex: prefix, $options: 'i' } },
+          ],
         };
 
-        const [items, total] = await Promise.all([
-          this.users
-            .find(filter)
-            .sort({ createdAt: -1 })
-            .limit(5)
-            .lean<Array<User & { _id: Types.ObjectId }>>()
-            .exec(),
-          this.users.countDocuments(filter).exec(),
-        ]);
+        const raw = await this.users
+          .find(filter)
+          .sort({ createdAt: -1 })
+          .limit(6)
+          .lean<Array<User & { _id: Types.ObjectId }>>()
+          .exec();
 
-        if (items.length === 0) return null;
+        if (raw.length === 0) return null;
+
+        const total = raw.length > 5 ? 6 : raw.length;
+        const items = raw.slice(0, 5);
 
         return {
           group: 'Customers',
@@ -352,7 +359,7 @@ export class GlobalSearchAdminManageService {
               type: 'Customer',
               title: `${x.name || 'Customer'} - ${phone || email || ''}`,
               subtitle: email && phone ? email : undefined,
-              route: `/customers?search=${encodeURIComponent(x.name || x.phone || '')}`,
+              route: `/customers?search=${encodeURIComponent(x.phone || x.name || '')}`,
               icon: 'user',
             };
           }),
@@ -360,32 +367,33 @@ export class GlobalSearchAdminManageService {
       },
     });
 
-    // 6. Support Tickets provider
+    // 6. Support Tickets provider: prefix match on indexed shortId
     this.registerProvider({
       name: 'tickets',
       requiredPermission: 'support.read',
-      search: async (q) => {
-        const pattern = { $regex: escapeRegExp(q), $options: 'i' };
+      search: async (q, actor) => {
+        const canEdit = await this.authorization.can(actor, 'support.update');
+        const prefix = `^${escapeRegExp(q)}`;
         const filter = {
           $or: [
-            { shortId: pattern },
-            { subject: pattern },
-            { customerName: pattern },
-            { bookingRef: pattern },
+            { shortId: { $regex: prefix, $options: 'i' } },
+            { subject: { $regex: prefix, $options: 'i' } },
+            { customerName: { $regex: prefix, $options: 'i' } },
+            { bookingRef: { $regex: prefix, $options: 'i' } },
           ],
         };
 
-        const [items, total] = await Promise.all([
-          this.tickets
-            .find(filter)
-            .sort({ createdAt: -1 })
-            .limit(5)
-            .lean<Array<SupportTicket & { _id: Types.ObjectId }>>()
-            .exec(),
-          this.tickets.countDocuments(filter).exec(),
-        ]);
+        const raw = await this.tickets
+          .find(filter)
+          .sort({ createdAt: -1 })
+          .limit(6)
+          .lean<Array<SupportTicket & { _id: Types.ObjectId }>>()
+          .exec();
 
-        if (items.length === 0) return null;
+        if (raw.length === 0) return null;
+
+        const total = raw.length > 5 ? 6 : raw.length;
+        const items = raw.slice(0, 5);
 
         return {
           group: 'Tickets',
@@ -396,7 +404,9 @@ export class GlobalSearchAdminManageService {
             id: x._id.toHexString(),
             type: 'Ticket',
             title: `${x.shortId} - ${x.subject}`,
-            subtitle: x.customerName ? `By: ${x.customerName}` : undefined,
+            subtitle: x.customerName
+              ? `By: ${canEdit ? x.customerName : x.customerName}`
+              : undefined,
             route: `/tickets?search=${encodeURIComponent(x.shortId)}`,
             icon: 'help',
           })),

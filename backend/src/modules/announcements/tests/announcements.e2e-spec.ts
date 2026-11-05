@@ -8,7 +8,10 @@ import {
   type Tokens,
 } from '../../authentication/tests/auth-e2e.harness';
 import { seedAndSignIn, type SeededUser } from '../../rbac/tests/rbac-e2e.harness';
-import { type AnnouncementRowView } from '../announcements_admin_manage.service';
+import {
+  type AnnouncementRowView,
+  AnnouncementsAdminManageService,
+} from '../announcements_admin_manage.service';
 
 type Caller = SeededUser & { tokens: Tokens };
 type Method = 'get' | 'post' | 'put' | 'delete';
@@ -163,11 +166,158 @@ describe('Announcements e2e', () => {
       expect(errorCodeOf(res)).toBe('VALIDATION_FAILED');
     });
 
-    it('exports announcements as CSV', async () => {
-      const res = await asStaff(admin, 'get', '/export?format=csv').expect(200);
+    it('refuses to delete a scheduled announcement', async () => {
+      const scheduledRes = await asStaff(superAdmin, 'post', '', {
+        title: 'Scheduled not deletable',
+        body: 'Scheduled announcements cannot be deleted.',
+        audience: 'All customers',
+        channel: 'Push',
+        action: 'SEND',
+        sendTime: 'later',
+        scheduledAt: new Date(Date.now() + 3600_000).toISOString(),
+      }).expect(201);
+
+      const scheduled = dataOf<AnnouncementRowView>(scheduledRes);
+      expect(scheduled.status).toBe('SCHEDULED');
+
+      const delRes = await asStaff(superAdmin, 'delete', `/${scheduled.id}`).expect(400);
+      expect(errorCodeOf(delRes)).toBe('VALIDATION_FAILED');
+    });
+
+    it('concurrent sends: two sends at the same time -> one SENT and one refusal', async () => {
+      const draftRes = await asStaff(superAdmin, 'post', '', {
+        title: 'Concurrent send test',
+        body: 'Testing atomic concurrency.',
+        audience: 'All customers',
+        channel: 'Push',
+        action: 'DRAFT',
+      }).expect(201);
+
+      const draft = dataOf<AnnouncementRowView>(draftRes);
+
+      const [res1, res2] = await Promise.all([
+        asStaff(superAdmin, 'post', `/${draft.id}/send`),
+        asStaff(superAdmin, 'post', `/${draft.id}/send`),
+      ]);
+
+      const statuses = [res1.status, res2.status].sort();
+      expect(statuses).toEqual([201, 400]);
+
+      const failedRes = res1.status === 400 ? res1 : res2;
+      expect(errorCodeOf(failedRes)).toBe('VALIDATION_FAILED');
+    });
+
+    it('scheduled announcement is sent once when due', async () => {
+      const pastTime = new Date(Date.now() - 5000).toISOString();
+      const schedRes = await asStaff(superAdmin, 'post', '', {
+        title: 'Due scheduled promo',
+        body: 'This scheduled announcement is due.',
+        audience: 'All customers',
+        channel: 'Push',
+        action: 'SEND',
+        sendTime: 'later',
+        scheduledAt: pastTime,
+      }).expect(201);
+
+      const sched = dataOf<AnnouncementRowView>(schedRes);
+      expect(sched.status).toBe('SCHEDULED');
+
+      const service = context.app.get(AnnouncementsAdminManageService);
+      const processed = await service.processScheduled();
+      expect(processed).toBeGreaterThanOrEqual(1);
+
+      const checkRes = await asStaff(superAdmin, 'get', `/${sched.id}`).expect(200);
+      const updated = dataOf<AnnouncementRowView>(checkRes);
+      expect(updated.status).toBe('SENT');
+    });
+
+    it('push-only announcement sends PUSH and creates messages-log entry, but no WHATSAPP and no EMAIL', async () => {
+      const pushRes = await asStaff(superAdmin, 'post', '', {
+        title: 'Push Only Test',
+        body: 'This should only reach push and in-app.',
+        audience: 'All customers',
+        channel: 'Push',
+        action: 'SEND',
+        sendTime: 'now',
+      }).expect(201);
+
+      const pushAnn = dataOf<AnnouncementRowView>(pushRes);
+      const service = context.app.get(AnnouncementsAdminManageService);
+
+      // Trigger delivery broadcast once
+      await service.deliverBroadcast(pushAnn.id, 'e2e-push-broadcast');
+
+      // Verify messages log
+      const messagesColl = context.connection.collection('messages');
+      const pushEntries = await messagesColl.find({
+        eventId: { $regex: `^announcement:${pushAnn.id}:` },
+        channel: 'PUSH',
+        kind: 'ANNOUNCEMENT',
+      }).toArray();
+
+      const whatsappEntries = await messagesColl.find({
+        eventId: { $regex: `^announcement:${pushAnn.id}:` },
+        channel: 'WHATSAPP',
+      }).toArray();
+
+      const emailEntries = await messagesColl.find({
+        eventId: { $regex: `^announcement:${pushAnn.id}:` },
+        channel: 'EMAIL',
+      }).toArray();
+
+      expect(whatsappEntries).toHaveLength(0);
+      expect(emailEntries).toHaveLength(0);
+    });
+
+    it('send once -> exactly one notification and one messages-log entry per person even when handler runs twice', async () => {
+      const testRes = await asStaff(superAdmin, 'post', '', {
+        title: 'Idempotency Test',
+        body: 'Should not duplicate on retry.',
+        audience: 'All customers',
+        channel: 'Push, WhatsApp',
+        action: 'SEND',
+        sendTime: 'now',
+      }).expect(201);
+
+      const ann = dataOf<AnnouncementRowView>(testRes);
+      const service = context.app.get(AnnouncementsAdminManageService);
+
+      // Run handler twice (simulating outbox retries)
+      await service.deliverBroadcast(ann.id, 'e2e-retry-run-1');
+      await service.deliverBroadcast(ann.id, 'e2e-retry-run-2');
+
+      const notifColl = context.connection.collection('notifications');
+      const messagesColl = context.connection.collection('messages');
+
+      const notifs = await notifColl.find({
+        'data.announcementId': ann.id,
+      }).toArray();
+
+      const msgs = await messagesColl.find({
+        eventId: { $regex: `^announcement:${ann.id}:` },
+        kind: 'ANNOUNCEMENT',
+      }).toArray();
+
+      // Ensure no duplicate notification or message for the same person
+      const notifUserIds = notifs.map((n) => n.userId.toString());
+      const uniqueNotifUserIds = new Set(notifUserIds);
+      expect(notifUserIds.length).toBe(uniqueNotifUserIds.size);
+
+      // For each channel, at most 1 entry per person
+      const pushMsgUsers = msgs.filter((m) => m.channel === 'PUSH').map((m) => m.userId?.toString());
+      const uniquePushUsers = new Set(pushMsgUsers);
+      expect(pushMsgUsers.length).toBe(uniquePushUsers.size);
+
+      const waMsgUsers = msgs.filter((m) => m.channel === 'WHATSAPP').map((m) => m.userId?.toString());
+      const uniqueWaUsers = new Set(waMsgUsers);
+      expect(waMsgUsers.length).toBe(uniqueWaUsers.size);
+    });
+
+    it('exports announcements as CSV with search filters', async () => {
+      const res = await asStaff(admin, 'get', '/export?format=csv&search=Festival').expect(200);
       expect(res.headers['content-type']).toContain('text/csv');
       expect(res.text).toContain('Title');
-      expect(res.text).toContain('Message');
+      expect(res.text).toContain('Festival Special');
     });
   });
 });

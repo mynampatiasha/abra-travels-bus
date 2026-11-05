@@ -28,6 +28,8 @@ class AnnouncementItem {
     this.scheduledAt,
     this.sentAt,
     this.deliveryStats,
+    this.targetRouteId,
+    this.targetTripId,
   });
 
   final String id;
@@ -41,6 +43,8 @@ class AnnouncementItem {
   final DateTime? scheduledAt;
   final DateTime? sentAt;
   final Map<String, dynamic>? deliveryStats;
+  final String? targetRouteId;
+  final String? targetTripId;
 
   factory AnnouncementItem.fromJson(JsonMap json) {
     return AnnouncementItem(
@@ -62,6 +66,8 @@ class AnnouncementItem {
       deliveryStats: json['deliveryStats'] is Map
           ? asJsonMap(json['deliveryStats'] as Map)
           : null,
+      targetRouteId: json['targetRouteId']?.toString(),
+      targetTripId: json['targetTripId']?.toString(),
     );
   }
 }
@@ -752,6 +758,8 @@ class _AnnouncementFormDialogState
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _titleController;
   late final TextEditingController _bodyController;
+  late final TextEditingController _routeController;
+  late final TextEditingController _tripController;
   late String _audience;
   late String _channel;
   late String _when;
@@ -760,10 +768,13 @@ class _AnnouncementFormDialogState
 
   static const _audienceOptions = <String>[
     'All customers',
+    'Customers with bookings',
     'Customers on a route',
     'Customers of one trip',
     'New users',
     'Women travellers',
+    'Operators of active companies',
+    'Drivers of active companies',
   ];
 
   static const _channelOptions = <String>[
@@ -778,6 +789,10 @@ class _AnnouncementFormDialogState
     _titleController =
         TextEditingController(text: widget.existing?.title ?? '');
     _bodyController = TextEditingController(text: widget.existing?.body ?? '');
+    _routeController =
+        TextEditingController(text: widget.existing?.targetRouteId ?? '');
+    _tripController =
+        TextEditingController(text: widget.existing?.targetTripId ?? '');
     _audience = widget.existing?.audience ?? _audienceOptions.first;
     _channel = widget.existing?.channel ?? _channelOptions.first;
     _when = widget.existing?.scheduledAt != null ? 'later' : 'now';
@@ -788,6 +803,8 @@ class _AnnouncementFormDialogState
   void dispose() {
     _titleController.dispose();
     _bodyController.dispose();
+    _routeController.dispose();
+    _tripController.dispose();
     super.dispose();
   }
 
@@ -842,6 +859,10 @@ class _AnnouncementFormDialogState
         'sendTime': _when,
         if (_when == 'later' && _scheduledDate != null)
           'scheduledAt': _scheduledDate!.toIso8601String(),
+        if (_audience == 'Customers on a route')
+          'targetRouteId': _routeController.text.trim(),
+        if (_audience == 'Customers of one trip')
+          'targetTripId': _tripController.text.trim(),
       };
 
       if (widget.existing != null) {
@@ -1009,6 +1030,50 @@ class _AnnouncementFormDialogState
                                 if (val != null) setState(() => _audience = val);
                               },
                             ),
+                            if (_audience == 'Customers on a route') ...[
+                              const SizedBox(height: 14),
+                              const Text(
+                                'Target route *',
+                                style: TextStyle(fontWeight: FontWeight.w600),
+                              ),
+                              const SizedBox(height: 6),
+                              TextFormField(
+                                controller: _routeController,
+                                decoration: const InputDecoration(
+                                  hintText: 'e.g. Hyderabad to Bangalore',
+                                  border: OutlineInputBorder(),
+                                  contentPadding: EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 10,
+                                  ),
+                                ),
+                                validator: (val) => val == null || val.trim().isEmpty
+                                    ? 'Select a route for route-specific announcements'
+                                    : null,
+                              ),
+                            ],
+                            if (_audience == 'Customers of one trip') ...[
+                              const SizedBox(height: 14),
+                              const Text(
+                                'Target trip ID or code *',
+                                style: TextStyle(fontWeight: FontWeight.w600),
+                              ),
+                              const SizedBox(height: 6),
+                              TextFormField(
+                                controller: _tripController,
+                                decoration: const InputDecoration(
+                                  hintText: 'e.g. TRP-1001 or Trip ID',
+                                  border: OutlineInputBorder(),
+                                  contentPadding: EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 10,
+                                  ),
+                                ),
+                                validator: (val) => val == null || val.trim().isEmpty
+                                    ? 'Select a trip for trip-specific announcements'
+                                    : null,
+                              ),
+                            ],
                             const SizedBox(height: 14),
                             Row(
                               children: [
@@ -1340,6 +1405,10 @@ class _AnnouncementDetailsDialog extends StatelessWidget {
                   ? NumberFormat('#,##,###').format(item.reach)
                   : '-',
             ),
+            if (item.targetRouteId != null && item.targetRouteId!.isNotEmpty)
+              _infoRow('Target route:', item.targetRouteId!),
+            if (item.targetTripId != null && item.targetTripId!.isNotEmpty)
+              _infoRow('Target trip:', item.targetTripId!),
             if (item.scheduledAt != null)
               _infoRow(
                 'Scheduled for:',
@@ -1365,13 +1434,12 @@ class _AnnouncementDetailsDialog extends StatelessWidget {
                         : entry.value is Map
                             ? Map<String, dynamic>.from(entry.value as Map)
                             : <String, dynamic>{};
-                    final attempted = stats['attempted'] ?? 0;
-                    final succeeded = stats['succeeded'] ?? 0;
+                    final delivered = stats['delivered'] ?? stats['succeeded'] ?? 0;
                     final failed = stats['failed'] ?? 0;
                     return Padding(
                       padding: const EdgeInsets.only(left: 8, bottom: 4),
                       child: Text(
-                        '${entry.key}: Attempted $attempted, Succeeded $succeeded, Failed $failed',
+                        '${entry.key.toUpperCase()}: Delivered $delivered, Failed $failed',
                         style: const TextStyle(fontSize: 12),
                       ),
                     );

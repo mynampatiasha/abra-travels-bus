@@ -9,9 +9,11 @@ import {
   Put,
   Query,
   Req,
+  Res,
+  StreamableFile,
 } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
-import { type Request } from 'express';
+import { type Request, type Response } from 'express';
 import { z } from 'zod';
 import { CurrentActor } from '../../common/decorators/current-actor.decorator';
 import { clientRequestInfo } from '../../common/http/client-request-info';
@@ -19,8 +21,10 @@ import { type PaginatedResult } from '../../common/interceptors/response-envelop
 import { pagingShape } from '../../common/pipes/list-query';
 import { createZodDto } from '../../common/pipes/zod-dto.factory';
 import { type AuthenticatedUserActor } from '../../common/request-context/request-actor';
-import { exportController } from '../catalogue-shared/catalogue_export_manage';
-import { type ExportKind } from '../catalogue-shared/catalogue_export_manage.service';
+import {
+  CatalogueExportService,
+  type ExportKind,
+} from '../catalogue-shared/catalogue_export_manage.service';
 import { RequirePermission } from '../rbac/decorators/require-permission.decorator';
 import {
   type AnnouncementRowView,
@@ -33,6 +37,14 @@ export class AnnouncementListQueryDto extends createZodDto(
     search: z.string().trim().max(100).optional(),
     status: z.string().trim().optional(),
     ...pagingShape,
+  }),
+) {}
+
+export class AnnouncementExportQueryDto extends createZodDto(
+  z.object({
+    format: z.enum(['csv', 'xlsx']).optional(),
+    search: z.string().trim().max(100).optional(),
+    status: z.string().trim().optional(),
   }),
 ) {}
 
@@ -85,20 +97,13 @@ export const ANNOUNCEMENT_EXPORT_KIND: ExportKind<AnnouncementRowView> = {
   ],
 };
 
-export const AnnouncementsExportController = exportController({
-  base: 'admin/announcements',
-  permission: 'notifications.read',
-  kind: ANNOUNCEMENT_EXPORT_KIND,
-  service: AnnouncementsAdminManageService,
-  query: AnnouncementListQueryDto,
-  title: 'the announcements',
-  load: (service, query) => service.list({} as never, query as never),
-});
-
 @ApiTags('announcements')
 @Controller('admin/announcements')
 export class AnnouncementsAdminController {
-  constructor(private readonly service: AnnouncementsAdminManageService) {}
+  constructor(
+    private readonly service: AnnouncementsAdminManageService,
+    private readonly exporter: CatalogueExportService,
+  ) {}
 
   @Get()
   @RequirePermission('notifications.read')
@@ -108,6 +113,30 @@ export class AnnouncementsAdminController {
     @Query() query: AnnouncementListQueryDto,
   ): Promise<PaginatedResult<AnnouncementRowView>> {
     return this.service.list(actor, query);
+  }
+
+  @Get('export')
+  @RequirePermission('notifications.read')
+  @ApiOperation({ summary: 'Export announcements as CSV' })
+  async export(
+    @CurrentActor() actor: AuthenticatedUserActor,
+    @Query() query: AnnouncementExportQueryDto,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<StreamableFile> {
+    const format = query.format || 'csv';
+    const file = await this.exporter.export(
+      ANNOUNCEMENT_EXPORT_KIND,
+      actor,
+      clientRequestInfo(request),
+      format,
+      { search: query.search, status: query.status },
+      (page, pageSize) => this.service.list(actor, { search: query.search, status: query.status, page, pageSize }),
+    );
+    response.setHeader('Content-Disposition', `attachment; filename="${file.fileName}"`);
+    response.setHeader('Cache-Control', 'no-store');
+    response.setHeader('X-Content-Type-Options', 'nosniff');
+    return new StreamableFile(file.body, { type: file.contentType });
   }
 
   @Get(':id')

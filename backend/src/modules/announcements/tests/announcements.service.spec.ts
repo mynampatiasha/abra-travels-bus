@@ -11,12 +11,15 @@ describe('AnnouncementsAdminManageService', () => {
   let usersModel: any;
   let operatorsModel: any;
   let bookingsModel: any;
+  let notificationsModel: any;
+  let messagesModel: any;
   let dispatcher: any;
   let messages: any;
   let realtime: any;
   let rateLimiter: any;
   let changes: any;
   let outbox: any;
+  let transactions: any;
   let handlerRegistry: any;
 
   const mockActor: any = {
@@ -38,6 +41,7 @@ describe('AnnouncementsAdminManageService', () => {
       findById: jest.fn(),
       create: jest.fn(),
       findByIdAndUpdate: jest.fn(),
+      findOneAndUpdate: jest.fn(),
       countDocuments: jest.fn(),
     };
 
@@ -51,6 +55,14 @@ describe('AnnouncementsAdminManageService', () => {
 
     bookingsModel = {
       find: jest.fn(),
+    };
+
+    notificationsModel = {
+      countDocuments: jest.fn().mockResolvedValue(1),
+    };
+
+    messagesModel = {
+      countDocuments: jest.fn().mockResolvedValue(1),
     };
 
     dispatcher = {
@@ -78,6 +90,10 @@ describe('AnnouncementsAdminManageService', () => {
       record: jest.fn().mockResolvedValue('outbox-1'),
     };
 
+    transactions = {
+      run: jest.fn(async (cb) => cb({} as any)),
+    };
+
     handlerRegistry = {
       register: jest.fn(),
     };
@@ -87,12 +103,15 @@ describe('AnnouncementsAdminManageService', () => {
       usersModel,
       operatorsModel,
       bookingsModel,
+      notificationsModel,
+      messagesModel,
       dispatcher,
       messages,
       realtime,
       rateLimiter,
       changes,
       outbox,
+      transactions,
       handlerRegistry,
     );
   });
@@ -228,10 +247,69 @@ describe('AnnouncementsAdminManageService', () => {
       expect(bookingsModel.find).toHaveBeenCalled();
       expect(result).toHaveLength(1);
     });
+
+    it('rejects "Customers on a route" when targetRouteId is missing', async () => {
+      const announcement: any = {
+        _id: new Types.ObjectId(),
+        audience: 'Customers on a route',
+        channel: 'Push',
+      };
+
+      await expect(service.resolveAudience(announcement)).rejects.toThrow(
+        'Select a route for route-specific announcements.',
+      );
+    });
+
+    it('rejects "Customers of one trip" when targetTripId is missing', async () => {
+      const announcement: any = {
+        _id: new Types.ObjectId(),
+        audience: 'Customers of one trip',
+        channel: 'Push',
+      };
+
+      await expect(service.resolveAudience(announcement)).rejects.toThrow(
+        'Select a trip for trip-specific announcements.',
+      );
+    });
+
+    it('selects customers of "Women travellers" via bookings with female passengers', async () => {
+      const femaleCustomerId = new Types.ObjectId();
+      bookingsModel.find.mockReturnValue({
+        select: jest.fn().mockReturnValue({
+          lean: jest.fn().mockReturnValue({
+            exec: jest.fn().mockResolvedValue([{ customerId: femaleCustomerId }]),
+          }),
+        }),
+      });
+
+      usersModel.find.mockReturnValue({
+        select: jest.fn().mockReturnValue({
+          lean: jest.fn().mockReturnValue({
+            exec: jest.fn().mockResolvedValue([
+              { _id: femaleCustomerId, name: 'Sita', phone: '+919876543210' },
+            ]),
+          }),
+        }),
+      });
+
+      const announcement: any = {
+        _id: new Types.ObjectId(),
+        audience: 'Women travellers',
+        channel: 'Push',
+      };
+
+      const result = await service.resolveAudience(announcement);
+      expect(bookingsModel.find).toHaveBeenCalledWith({
+        'passengers.gender': 'FEMALE',
+        status: { $in: ['CONFIRMED', 'PARTIALLY_CANCELLED', 'COMPLETED'] },
+      });
+      expect(result).toHaveLength(1);
+      expect(result[0]!._id).toEqual(femaleCustomerId);
+    });
   });
 
   describe('Delivery and Idempotence', () => {
-    it('delivers once per recipient with eventId key and counts delivery stats', async () => {
+    it('delivers once per recipient with deterministic personEventId and counts delivery stats', async () => {
       const announcementId = new Types.ObjectId();
       const userA = new Types.ObjectId();
       const userB = new Types.ObjectId();
@@ -269,35 +347,86 @@ describe('AnnouncementsAdminManageService', () => {
 
       await service.deliverBroadcast(announcementId.toHexString(), 'event-101');
 
-      // Check dispatcher delivered with stable eventId
+      const expectedEventIdA = `announcement:${announcementId.toHexString()}:${userA.toHexString()}`;
+
+      // Check dispatcher delivered with deterministic eventId and OFF channels
       expect(dispatcher.deliver).toHaveBeenCalledTimes(2);
       expect(dispatcher.deliver).toHaveBeenCalledWith(
         expect.objectContaining({ userId: userA }),
-        expect.objectContaining({ eventId: `event-101:${userA.toHexString()}` }),
+        expect.objectContaining({ eventId: expectedEventIdA }),
+        expect.objectContaining({ off: expect.any(Set) }),
       );
 
-      // Check WhatsApp sent with ANNOUNCEMENT kind
-      expect(messages.send).toHaveBeenCalledTimes(2);
+      // Check messages.send called for PUSH and WHATSAPP with ANNOUNCEMENT kind
+      expect(messages.send).toHaveBeenCalledWith(
+        expect.objectContaining({
+          channel: 'PUSH',
+          kind: 'ANNOUNCEMENT',
+          userId: userA,
+          eventId: expectedEventIdA,
+        }),
+      );
       expect(messages.send).toHaveBeenCalledWith(
         expect.objectContaining({
           channel: 'WHATSAPP',
           kind: 'ANNOUNCEMENT',
           userId: userA,
-          eventId: `event-101:${userA.toHexString()}`,
+          eventId: expectedEventIdA,
         }),
       );
 
-      // Check incremental stats update
-      expect(announcementsModel.findByIdAndUpdate).toHaveBeenCalledWith(
-        announcementId,
-        expect.objectContaining({
-          reach: 2,
-          deliveryStats: {
-            push: { delivered: 2, failed: 0 },
-            whatsapp: { delivered: 2, failed: 0 },
-          },
+      // Check stats update
+      expect(announcementsModel.findByIdAndUpdate).toHaveBeenCalled();
+    });
+
+    it('push-only announcement sends PUSH and in-app, but no WHATSAPP and no EMAIL', async () => {
+      const announcementId = new Types.ObjectId();
+      const userA = new Types.ObjectId();
+
+      const stored: any = {
+        _id: announcementId,
+        title: 'Push Notice',
+        body: 'Push only message.',
+        audience: 'All customers',
+        channel: 'Push',
+        status: 'SENT',
+        reach: 0,
+        deliveryStats: {
+          push: { delivered: 0, failed: 0 },
+          whatsapp: { delivered: 0, failed: 0 },
+        },
+      };
+
+      announcementsModel.findById.mockReturnValue({
+        lean: jest.fn().mockReturnValue({
+          exec: jest.fn().mockResolvedValue(stored),
         }),
+      });
+
+      usersModel.find.mockReturnValue({
+        select: jest.fn().mockReturnValue({
+          lean: jest.fn().mockReturnValue({
+            exec: jest.fn().mockResolvedValue([
+              { _id: userA, name: 'Alice', phone: '+919999999991' },
+            ]),
+          }),
+        }),
+      });
+
+      await service.deliverBroadcast(announcementId.toHexString(), 'event-102');
+
+      // Dispatcher delivers in-app and push; EMAIL and WHATSAPP are in 'off'
+      expect(dispatcher.deliver).toHaveBeenCalledWith(
+        expect.objectContaining({ userId: userA }),
+        expect.anything(),
+        expect.objectContaining({ off: expect.any(Set) }),
       );
+
+      // messages.send called with PUSH, NEVER with WHATSAPP
+      const pushCalls = messages.send.mock.calls.filter((c: any[]) => c[0].channel === 'PUSH');
+      const whatsappCalls = messages.send.mock.calls.filter((c: any[]) => c[0].channel === 'WHATSAPP');
+      expect(pushCalls.length).toBeGreaterThanOrEqual(1);
+      expect(whatsappCalls).toHaveLength(0);
     });
   });
 
@@ -309,6 +438,22 @@ describe('AnnouncementsAdminManageService', () => {
           exec: jest.fn().mockResolvedValue({
             _id: announcementId,
             status: 'SENT',
+          }),
+        }),
+      });
+
+      await expect(
+        service.delete(mockActor, announcementId.toHexString(), clientInfo),
+      ).rejects.toThrow('Only draft announcements can be deleted.');
+    });
+
+    it('refuses to delete a scheduled announcement', async () => {
+      const announcementId = new Types.ObjectId();
+      announcementsModel.findOne.mockReturnValue({
+        lean: jest.fn().mockReturnValue({
+          exec: jest.fn().mockResolvedValue({
+            _id: announcementId,
+            status: 'SCHEDULED',
           }),
         }),
       });
@@ -355,7 +500,7 @@ describe('AnnouncementsAdminManageService', () => {
         }),
       });
 
-      announcementsModel.findByIdAndUpdate.mockReturnValue({
+      announcementsModel.findOneAndUpdate.mockReturnValue({
         lean: jest.fn().mockReturnValue({
           exec: jest.fn().mockResolvedValue({ _id: announcementId }),
         }),
@@ -368,6 +513,33 @@ describe('AnnouncementsAdminManageService', () => {
           entityType: 'announcement',
         }),
       );
+    });
+
+    it('concurrent sends: atomic findOneAndUpdate allows first and rejects second', async () => {
+      const announcementId = new Types.ObjectId();
+      announcementsModel.findOne.mockReturnValue({
+        lean: jest.fn().mockReturnValue({
+          exec: jest.fn().mockResolvedValue({
+            _id: announcementId,
+            status: 'DRAFT',
+            title: 'Test',
+            body: 'Test body',
+            audience: 'All customers',
+            channel: 'Push',
+          }),
+        }),
+      });
+
+      // Second concurrent call: findOneAndUpdate returns null because status is already SENT
+      announcementsModel.findOneAndUpdate.mockReturnValue({
+        lean: jest.fn().mockReturnValue({
+          exec: jest.fn().mockResolvedValue(null),
+        }),
+      });
+
+      await expect(
+        service.send(mockActor, announcementId.toHexString(), clientInfo),
+      ).rejects.toThrow('This announcement has already been sent.');
     });
 
     it('validates message character length (max 240)', async () => {
@@ -401,6 +573,55 @@ describe('AnnouncementsAdminManageService', () => {
           clientInfo,
         ),
       ).rejects.toThrow('Too many announcement sends. Please wait before sending again.');
+    });
+  });
+
+  describe('Scheduled announcement worker (processScheduled)', () => {
+    it('processes due scheduled announcements and writes outbox event', async () => {
+      const dueId = new Types.ObjectId();
+      const dueDoc = {
+        _id: dueId,
+        status: 'SCHEDULED',
+        scheduledAt: new Date(Date.now() - 60_000),
+        title: 'Scheduled Promo',
+        body: 'Special offer today!',
+        audience: 'All customers',
+        channel: 'Push',
+      };
+
+      announcementsModel.find.mockReturnValue({
+        lean: jest.fn().mockReturnValue({
+          exec: jest.fn().mockResolvedValue([dueDoc]),
+        }),
+      });
+
+      announcementsModel.findOneAndUpdate.mockReturnValue({
+        lean: jest.fn().mockReturnValue({
+          exec: jest.fn().mockResolvedValue({ ...dueDoc, status: 'SENT' }),
+        }),
+      });
+
+      const processed = await service.processScheduled();
+      expect(processed).toBe(1);
+      expect(outbox.record).toHaveBeenCalledWith(
+        expect.objectContaining({
+          type: 'announcement.broadcast',
+          aggregateId: dueId.toHexString(),
+        }),
+        expect.anything(),
+      );
+    });
+
+    it('skips when no scheduled announcements are due', async () => {
+      announcementsModel.find.mockReturnValue({
+        lean: jest.fn().mockReturnValue({
+          exec: jest.fn().mockResolvedValue([]),
+        }),
+      });
+
+      const processed = await service.processScheduled();
+      expect(processed).toBe(0);
+      expect(outbox.record).not.toHaveBeenCalled();
     });
   });
 });

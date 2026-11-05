@@ -26,7 +26,10 @@ _View _lastView = _View.list;
 /// Customers (`/admin/customers`): the list with search and filters, one customer with bookings and
 /// devices, block and unblock, sign out of all devices, delete.
 class AdminCustomersPage extends ConsumerStatefulWidget {
-  const AdminCustomersPage({super.key});
+  const AdminCustomersPage({this.initialSearch, super.key});
+
+  final String? initialSearch;
+
   @override
   ConsumerState<AdminCustomersPage> createState() => _AdminCustomersPageState();
 }
@@ -58,6 +61,10 @@ class _AdminCustomersPageState extends ConsumerState<AdminCustomersPage> {
   @override
   void initState() {
     super.initState();
+    final search = widget.initialSearch?.trim() ?? '';
+    if (search.isNotEmpty) {
+      _search.text = search;
+    }
     Future<void>.microtask(() {
       _load();
       _loadKpis();

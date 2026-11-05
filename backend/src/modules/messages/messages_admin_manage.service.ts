@@ -25,7 +25,7 @@ import { AuditedChangeRunner } from '../rbac/services/audited-change.service';
 
 export const MESSAGE_MODEL = 'Message';
 
-export const MESSAGE_CHANNELS = ['WHATSAPP', 'SMS', 'EMAIL'] as const;
+export const MESSAGE_CHANNELS = ['WHATSAPP', 'SMS', 'EMAIL', 'PUSH'] as const;
 export type MessageChannel = (typeof MESSAGE_CHANNELS)[number];
 
 export const MESSAGE_KINDS = [
@@ -282,6 +282,9 @@ export class MessageSenderService {
     extras: DeliveryExtras,
   ): Promise<{ status: Exclude<MessageStatus, 'QUEUED'>; detail?: string }> {
     try {
+      if (record.channel === 'PUSH') {
+        return { status: 'SENT' };
+      }
       if (record.channel === 'EMAIL') {
         const branded = extras.variables ? renderEmail(record.kind, extras.variables) : null;
         await this.email.send({

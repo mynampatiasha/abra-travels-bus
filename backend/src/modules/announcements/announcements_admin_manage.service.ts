@@ -10,9 +10,16 @@ import { type AuthenticatedUserActor } from '../../common/request-context/reques
 import { DomainEventHandlerRegistry, type DomainEventHandler } from '../../events/domain-event-handler.registry';
 import { type DomainEventMessage } from '../../events/domain-event.types';
 import { OutboxService } from '../../events/outbox.service';
+import { TransactionRunner } from '../../database/transaction-runner.service';
 import { AuditedChangeRunner } from '../rbac/services/audited-change.service';
 import { NotificationDispatcher } from '../notifications/services/notification-dispatcher.service';
 import { MessageSenderService } from '../messages/messages_admin_manage.service';
+import { MESSAGE_MODEL, type Message } from '../messages/messages_admin_manage.service';
+import {
+  NOTIFICATION_MODEL,
+  type Notification,
+  type DeliveryChannel,
+} from '../notifications/schemas/notification.schema';
 import { LivePublisher } from '../realtime/live_updates_channel.service';
 import {
   ANNOUNCEMENT_MODEL,
@@ -99,12 +106,15 @@ export class AnnouncementsAdminManageService implements DomainEventHandler, OnMo
     @InjectModel(USER_MODEL) private readonly users: Model<User>,
     @InjectModel(OPERATOR_MODEL) private readonly operators: Model<Operator>,
     @InjectModel(BOOKING_MODEL) private readonly bookings: Model<BookingRow>,
+    @InjectModel(NOTIFICATION_MODEL) private readonly notificationsModel: Model<Notification>,
+    @InjectModel(MESSAGE_MODEL) private readonly messagesModel: Model<Message>,
     private readonly dispatcher: NotificationDispatcher,
     private readonly messages: MessageSenderService,
     private readonly live: LivePublisher,
     private readonly rateLimiter: RateLimiterService,
     private readonly changes: AuditedChangeRunner,
     private readonly outbox: OutboxService,
+    private readonly transactions: TransactionRunner,
     private readonly handlerRegistry: DomainEventHandlerRegistry,
   ) {}
 
@@ -239,14 +249,6 @@ export class AnnouncementsAdminManageService implements DomainEventHandler, OnMo
       describe: (record) => ({ status: record.status, title: record.title }),
     });
 
-    if (status === 'SENT') {
-      setImmediate(() => {
-        this.deliverBroadcast(created._id.toHexString(), `announce-${created._id}`).catch((err) =>
-          this.logger.error(`Broadcast failed: ${String(err)}`),
-        );
-      });
-    }
-
     return toView(created);
   }
 
@@ -292,25 +294,31 @@ export class AnnouncementsAdminManageService implements DomainEventHandler, OnMo
       before: { status: existing.status, title: existing.title },
       apply: async (session: ClientSession) => {
         const item = await this.announcements
-          .findByIdAndUpdate(
-            existing._id,
+          .findOneAndUpdate(
             {
-              title: input.title.trim(),
-              body: input.body.trim(),
-              audience: input.audience.trim(),
-              channel: input.channel.trim(),
-              targetRouteId: input.targetRouteId?.trim() || undefined,
-              targetTripId: input.targetTripId?.trim() || undefined,
-              status,
-              scheduledAt,
-              sentAt,
+              _id: existing._id,
+              status: { $in: ['DRAFT', 'SCHEDULED'] },
+              deletedAt: null,
+            },
+            {
+              $set: {
+                title: input.title.trim(),
+                body: input.body.trim(),
+                audience: input.audience.trim(),
+                channel: input.channel.trim(),
+                targetRouteId: input.targetRouteId?.trim() || undefined,
+                targetTripId: input.targetTripId?.trim() || undefined,
+                status,
+                scheduledAt,
+                sentAt,
+              },
             },
             { session, new: true },
           )
           .lean<StoredAnnouncement>()
           .exec();
 
-        if (!item) throw new ApiException('RESOURCE_NOT_FOUND', 'Announcement not found.');
+        if (!item) throw new ApiException('RESOURCE_NOT_FOUND', 'Announcement not found or already sent.');
 
         if (status === 'SENT') {
           await this.outbox.record(
@@ -335,14 +343,6 @@ export class AnnouncementsAdminManageService implements DomainEventHandler, OnMo
       describe: (record) => ({ status: record.status, title: record.title }),
     });
 
-    if (status === 'SENT') {
-      setImmediate(() => {
-        this.deliverBroadcast(updated._id.toHexString(), `announce-${updated._id}`).catch((err) =>
-          this.logger.error(`Broadcast failed: ${String(err)}`),
-        );
-      });
-    }
-
     return toView(updated);
   }
 
@@ -362,15 +362,26 @@ export class AnnouncementsAdminManageService implements DomainEventHandler, OnMo
       before: { status: existing.status, title: existing.title },
       apply: async (session: ClientSession) => {
         const item = await this.announcements
-          .findByIdAndUpdate(
-            existing._id,
-            { status: 'SENT', sentAt: new Date() },
+          .findOneAndUpdate(
+            {
+              _id: existing._id,
+              status: { $in: ['DRAFT', 'SCHEDULED'] },
+              deletedAt: null,
+            },
+            {
+              $set: {
+                status: 'SENT',
+                sentAt: new Date(),
+              },
+            },
             { session, new: true },
           )
           .lean<StoredAnnouncement>()
           .exec();
 
-        if (!item) throw new ApiException('RESOURCE_NOT_FOUND', 'Announcement not found.');
+        if (!item) {
+          throw new ApiException('VALIDATION_FAILED', 'This announcement has already been sent.');
+        }
 
         await this.outbox.record(
           {
@@ -393,18 +404,12 @@ export class AnnouncementsAdminManageService implements DomainEventHandler, OnMo
       describe: (record) => ({ status: record.status, title: record.title }),
     });
 
-    setImmediate(() => {
-      this.deliverBroadcast(updated._id.toHexString(), `announce-${updated._id}`).catch((err) =>
-        this.logger.error(`Broadcast delivery failed: ${String(err)}`),
-      );
-    });
-
     return toView(updated);
   }
 
   async delete(actor: AuthenticatedUserActor, id: string, info: ClientRequestInfo): Promise<void> {
     const existing = await this.find(id);
-    if (existing.status === 'SENT') {
+    if (existing.status !== 'DRAFT') {
       throw new ApiException('VALIDATION_FAILED', 'Only draft announcements can be deleted.');
     }
 
@@ -416,14 +421,14 @@ export class AnnouncementsAdminManageService implements DomainEventHandler, OnMo
       before: { status: existing.status, title: existing.title },
       apply: async (session: ClientSession) => {
         const item = await this.announcements
-          .findByIdAndUpdate(
-            existing._id,
-            { deletedAt: new Date(), deletedBy: new Types.ObjectId(actor.userId) },
+          .findOneAndUpdate(
+            { _id: existing._id, status: 'DRAFT', deletedAt: null },
+            { $set: { deletedAt: new Date(), deletedBy: new Types.ObjectId(actor.userId) } },
             { session, new: true },
           )
           .lean<StoredAnnouncement>()
           .exec();
-        if (!item) throw new ApiException('RESOURCE_NOT_FOUND', 'Announcement not found.');
+        if (!item) throw new ApiException('VALIDATION_FAILED', 'Only draft announcements can be deleted.');
         return item;
       },
       describe: (record) => ({ status: record.status, title: record.title }),
@@ -456,8 +461,60 @@ export class AnnouncementsAdminManageService implements DomainEventHandler, OnMo
     return toView(updated);
   }
 
+  /**
+   * Processes due scheduled announcements, transitioning them to SENT and recording
+   * the outbox broadcast event.
+   */
+  async processScheduled(): Promise<number> {
+    const now = new Date();
+    const due = await this.announcements
+      .find({
+        status: 'SCHEDULED',
+        scheduledAt: { $lte: now },
+        deletedAt: null,
+      })
+      .lean<StoredAnnouncement[]>()
+      .exec();
+
+    let processed = 0;
+    for (const item of due) {
+      const updated = await this.transactions.run(async (session) => {
+        const doc = await this.announcements
+          .findOneAndUpdate(
+            { _id: item._id, status: 'SCHEDULED', deletedAt: null },
+            { $set: { status: 'SENT', sentAt: now } },
+            { session, new: true },
+          )
+          .lean<StoredAnnouncement>()
+          .exec();
+
+        if (doc) {
+          await this.outbox.record(
+            {
+              type: ANNOUNCEMENT_EVENT,
+              aggregateType: 'announcement',
+              aggregateId: doc._id.toHexString(),
+              payload: {
+                announcementId: doc._id.toHexString(),
+                title: doc.title,
+                body: doc.body,
+                audience: doc.audience,
+                channel: doc.channel,
+              },
+            },
+            session,
+          );
+        }
+        return doc;
+      });
+
+      if (updated) processed++;
+    }
+    return processed;
+  }
+
   /** Resolves audience, batches delivery, and counts channel outcomes. */
-  async deliverBroadcast(announcementId: string, eventId: string): Promise<void> {
+  async deliverBroadcast(announcementId: string, _eventId: string): Promise<void> {
     const announcement = await this.announcements.findById(new Types.ObjectId(announcementId)).lean<StoredAnnouncement>().exec();
     if (!announcement || announcement.deletedAt) return;
 
@@ -471,10 +528,14 @@ export class AnnouncementsAdminManageService implements DomainEventHandler, OnMo
     const wantsPush = channelStr.includes('PUSH');
     const wantsWhatsApp = channelStr.includes('WHATSAPP');
 
-    let totalPushDelivered = announcement.deliveryStats?.push?.delivered ?? 0;
-    let totalPushFailed = announcement.deliveryStats?.push?.failed ?? 0;
-    let totalWaDelivered = announcement.deliveryStats?.whatsapp?.delivered ?? 0;
-    let totalWaFailed = announcement.deliveryStats?.whatsapp?.failed ?? 0;
+    // Build the set of channels to turn off in NotificationDispatcher.
+    // In-app (REALTIME) is always delivered.
+    // Email is always OFF for announcements.
+    // WhatsApp in dispatcher is turned OFF because announcements send WhatsApp via MessageSenderService.
+    const offChannels = new Set<DeliveryChannel>(['EMAIL', 'WHATSAPP']);
+    if (!wantsPush) {
+      offChannels.add('PUSH');
+    }
 
     const BATCH_SIZE = 50;
     for (let i = 0; i < recipients.length; i += BATCH_SIZE) {
@@ -482,40 +543,55 @@ export class AnnouncementsAdminManageService implements DomainEventHandler, OnMo
 
       await Promise.all(
         batch.map(async (person) => {
-          const personEventId = `${eventId}:${person._id.toHexString()}`;
+          // Idempotent person event ID is deterministic across retries
+          const personEventId = `announcement:${announcementId}:${person._id.toHexString()}`;
 
-          // 1. In-app notification & Push (via NotificationDispatcher)
-          if (wantsPush || !wantsWhatsApp) {
+          // 1. In-app notification & Push (via NotificationDispatcher with EMAIL & WHATSAPP off)
+          try {
+            await this.dispatcher.deliver(
+              {
+                userId: person._id,
+                email: person.email,
+                phone: person.phone,
+              },
+              {
+                eventId: personEventId,
+                type: 'announcement',
+                title: announcement.title,
+                body: announcement.body,
+                data: {
+                  route: '/announcements',
+                  announcementId: announcement._id.toHexString(),
+                },
+              },
+              { off: offChannels },
+            );
+          } catch (error) {
+            this.logger.warn(`Notification delivery failed for user ${person._id}: ${String(error)}`);
+          }
+
+          // 2. Messages log entry for Push
+          if (wantsPush) {
             try {
-              const ok = await this.dispatcher.deliver(
-                {
-                  userId: person._id,
-                  email: person.email,
-                  phone: person.phone,
-                },
-                {
-                  eventId: personEventId,
-                  type: 'announcement',
-                  title: announcement.title,
-                  body: announcement.body,
-                  data: {
-                    route: '/announcements',
-                    announcementId: announcement._id.toHexString(),
-                  },
-                },
-              );
-              if (ok) totalPushDelivered++;
-              else totalPushFailed++;
+              await this.messages.send({
+                channel: 'PUSH',
+                kind: 'ANNOUNCEMENT',
+                userId: person._id,
+                recipientName: person.name || 'Customer',
+                address: person.phone || person.email || person._id.toHexString(),
+                subject: announcement.title,
+                body: announcement.body,
+                eventId: personEventId,
+              });
             } catch (error) {
-              totalPushFailed++;
-              this.logger.warn(`Push delivery failed for user ${person._id}: ${String(error)}`);
+              this.logger.warn(`Push message logging failed for user ${person._id}: ${String(error)}`);
             }
           }
 
-          // 2. WhatsApp & messages log
+          // 3. WhatsApp delivery & messages log entry (exactly once per person)
           if (wantsWhatsApp && person.phone) {
             try {
-              const msg = await this.messages.send({
+              await this.messages.send({
                 channel: 'WHATSAPP',
                 kind: 'ANNOUNCEMENT',
                 userId: person._id,
@@ -525,26 +601,46 @@ export class AnnouncementsAdminManageService implements DomainEventHandler, OnMo
                 body: announcement.body,
                 eventId: personEventId,
               });
-              if (msg.status === 'FAILED') totalWaFailed++;
-              else totalWaDelivered++;
             } catch (error) {
-              totalWaFailed++;
               this.logger.warn(`WhatsApp delivery failed for user ${person._id}: ${String(error)}`);
             }
           }
         }),
       );
-
-      // Save incremental stats
-      const totalReach = Math.max(totalPushDelivered, totalWaDelivered);
-      await this.announcements.findByIdAndUpdate(announcement._id, {
-        reach: totalReach,
-        deliveryStats: {
-          push: { delivered: totalPushDelivered, failed: totalPushFailed },
-          whatsapp: { delivered: totalWaDelivered, failed: totalWaFailed },
-        },
-      });
     }
+
+    // Accurate stats calculation from stored records (idempotent across runs/retries)
+    const [pushDelivered, pushFailed, waDelivered, waFailed, reach] = await Promise.all([
+      this.notificationsModel.countDocuments({
+        'data.announcementId': announcementId,
+        deliveries: { $elemMatch: { channel: 'PUSH', status: 'SENT' } },
+      }),
+      this.notificationsModel.countDocuments({
+        'data.announcementId': announcementId,
+        deliveries: { $elemMatch: { channel: 'PUSH', status: 'FAILED' } },
+      }),
+      this.messagesModel.countDocuments({
+        eventId: { $regex: `^announcement:${escapeRegExp(announcementId)}:` },
+        channel: 'WHATSAPP',
+        status: 'SENT',
+      }),
+      this.messagesModel.countDocuments({
+        eventId: { $regex: `^announcement:${escapeRegExp(announcementId)}:` },
+        channel: 'WHATSAPP',
+        status: 'FAILED',
+      }),
+      this.notificationsModel.countDocuments({
+        'data.announcementId': announcementId,
+      }),
+    ]);
+
+    await this.announcements.findByIdAndUpdate(announcement._id, {
+      reach,
+      deliveryStats: {
+        push: { delivered: pushDelivered, failed: pushFailed },
+        whatsapp: { delivered: waDelivered, failed: waFailed },
+      },
+    });
 
     // Emit live bell update
     this.live.toStaff('announcement.sent', {
@@ -599,8 +695,11 @@ export class AnnouncementsAdminManageService implements DomainEventHandler, OnMo
         .exec();
     }
 
-    // 3. Customers on a route
-    if (aud.includes('route') && announcement.targetRouteId) {
+    // 3. Customers on a route: must specify route, never fall back to all customers
+    if (aud.includes('route')) {
+      if (!announcement.targetRouteId || announcement.targetRouteId.trim().length === 0) {
+        throw new ApiException('VALIDATION_FAILED', 'Select a route for route-specific announcements.');
+      }
       const routeBookings = await this.bookings
         .find({
           route: { $regex: escapeRegExp(announcement.targetRouteId), $options: 'i' },
@@ -612,6 +711,7 @@ export class AnnouncementsAdminManageService implements DomainEventHandler, OnMo
       const customerIds = [...new Set(routeBookings.map((b) => b.customerId?.toHexString()).filter(Boolean))].map(
         (id) => new Types.ObjectId(id),
       );
+      if (customerIds.length === 0) return [];
       return this.users
         .find({ _id: { $in: customerIds }, userType: 'CUSTOMER' as const, status: 'ACTIVE', deletedAt: null })
         .select('_id name phone email')
@@ -619,8 +719,11 @@ export class AnnouncementsAdminManageService implements DomainEventHandler, OnMo
         .exec();
     }
 
-    // 4. Customers of one trip
-    if (aud.includes('trip') && announcement.targetTripId) {
+    // 4. Customers of one trip: must specify trip, never fall back to all customers
+    if (aud.includes('trip')) {
+      if (!announcement.targetTripId || announcement.targetTripId.trim().length === 0) {
+        throw new ApiException('VALIDATION_FAILED', 'Select a trip for trip-specific announcements.');
+      }
       const tripBookings = await this.bookings
         .find({
           tripId: Types.ObjectId.isValid(announcement.targetTripId)
@@ -634,6 +737,7 @@ export class AnnouncementsAdminManageService implements DomainEventHandler, OnMo
       const customerIds = [...new Set(tripBookings.map((b) => b.customerId?.toHexString()).filter(Boolean))].map(
         (id) => new Types.ObjectId(id),
       );
+      if (customerIds.length === 0) return [];
       return this.users
         .find({ _id: { $in: customerIds }, userType: 'CUSTOMER' as const, status: 'ACTIVE', deletedAt: null })
         .select('_id name phone email')
@@ -641,7 +745,27 @@ export class AnnouncementsAdminManageService implements DomainEventHandler, OnMo
         .exec();
     }
 
-    // 5. New users: created in last 30 days
+    // 5. Customers with bookings
+    if (aud.includes('customers with booking') || aud.includes('with bookings')) {
+      const bookingsWithCust = await this.bookings
+        .find({
+          status: { $in: ['CONFIRMED', 'PARTIALLY_CANCELLED', 'COMPLETED'] },
+        })
+        .select('customerId')
+        .lean()
+        .exec();
+      const customerIds = [...new Set(bookingsWithCust.map((b) => b.customerId?.toHexString()).filter(Boolean))].map(
+        (id) => new Types.ObjectId(id),
+      );
+      if (customerIds.length === 0) return [];
+      return this.users
+        .find({ _id: { $in: customerIds }, userType: 'CUSTOMER' as const, status: 'ACTIVE', deletedAt: null })
+        .select('_id name phone email')
+        .lean<Array<{ _id: Types.ObjectId; name?: string; phone?: string; email?: string }>>()
+        .exec();
+    }
+
+    // 6. New users: created in last 30 days
     if (aud.includes('new user')) {
       const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
       return this.users
@@ -656,12 +780,24 @@ export class AnnouncementsAdminManageService implements DomainEventHandler, OnMo
         .exec();
     }
 
-    // 6. Women travellers
+    // 7. Women travellers: customers who booked with female passengers
     if (aud.includes('women')) {
+      const womenBookings = await this.bookings
+        .find({
+          'passengers.gender': 'FEMALE',
+          status: { $in: ['CONFIRMED', 'PARTIALLY_CANCELLED', 'COMPLETED'] },
+        })
+        .select('customerId')
+        .lean()
+        .exec();
+      const customerIds = [...new Set(womenBookings.map((b) => b.customerId?.toHexString()).filter(Boolean))].map(
+        (id) => new Types.ObjectId(id),
+      );
+      if (customerIds.length === 0) return [];
       return this.users
         .find({
+          _id: { $in: customerIds },
           userType: 'CUSTOMER' as const,
-          gender: { $in: ['F', 'FEMALE', 'female', 'f'] },
           status: 'ACTIVE',
           deletedAt: null,
         })
@@ -714,6 +850,14 @@ export class AnnouncementsAdminManageService implements DomainEventHandler, OnMo
     }
     if (!input.channel || input.channel.trim().length === 0) {
       throw new ApiException('VALIDATION_FAILED', 'Channel is required.');
+    }
+
+    const aud = input.audience.toLowerCase().trim();
+    if (aud.includes('route') && (!input.targetRouteId || input.targetRouteId.trim().length === 0)) {
+      throw new ApiException('VALIDATION_FAILED', 'Select a route for route-specific announcements.');
+    }
+    if (aud.includes('trip') && (!input.targetTripId || input.targetTripId.trim().length === 0)) {
+      throw new ApiException('VALIDATION_FAILED', 'Select a trip for trip-specific announcements.');
     }
   }
 

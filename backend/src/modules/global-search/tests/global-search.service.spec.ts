@@ -142,9 +142,6 @@ describe('GlobalSearchAdminManageService', () => {
           }),
         }),
       });
-      usersModel.countDocuments.mockReturnValue({
-        exec: jest.fn().mockResolvedValue(1),
-      });
 
       const result = await service.search('Asha', mockActor);
       const customerGroup = result.groups.find((g) => g.group === 'Customers');
@@ -153,6 +150,69 @@ describe('GlobalSearchAdminManageService', () => {
       // Expect masked phone (+91******3210) and masked email (a***@example.com)
       expect(item.title).toContain('+91******3210');
       expect(item.subtitle).toBe('a***@example.com');
+    });
+
+    it('masks booking contact mobile when role only has View on bookings', async () => {
+      authorization.can.mockImplementation((_actor: any, perm: string) => {
+        if (perm === 'bookings.read') return Promise.resolve(true);
+        if (perm === 'bookings.update') return Promise.resolve(false); // View only!
+        return Promise.resolve(false);
+      });
+
+      bookingsModel.find.mockReturnValue({
+        sort: jest.fn().mockReturnValue({
+          limit: jest.fn().mockReturnValue({
+            lean: jest.fn().mockReturnValue({
+              exec: jest.fn().mockResolvedValue([
+                {
+                  _id: new Types.ObjectId(),
+                  pnr: 'ABRA12345',
+                  contact: { mobile: '+919876543210', email: 'secret@example.com' },
+                  passengers: [{ name: 'Jane Doe' }],
+                },
+              ]),
+            }),
+          }),
+        }),
+      });
+
+      const result = await service.search('ABRA12345', mockActor);
+      const bookingGroup = result.groups.find((g) => g.group === 'Bookings');
+      expect(bookingGroup).toBeDefined();
+      const item = bookingGroup!.items[0]!;
+      expect(item.title).toBe('ABRA12345 - Jane Doe');
+      expect(item.subtitle).toBe('Phone: +91******3210');
+    });
+
+    it('unmasks booking contact mobile when role has Edit on bookings', async () => {
+      authorization.can.mockImplementation((_actor: any, perm: string) => {
+        if (perm === 'bookings.read') return Promise.resolve(true);
+        if (perm === 'bookings.update') return Promise.resolve(true); // Edit permission!
+        return Promise.resolve(false);
+      });
+
+      bookingsModel.find.mockReturnValue({
+        sort: jest.fn().mockReturnValue({
+          limit: jest.fn().mockReturnValue({
+            lean: jest.fn().mockReturnValue({
+              exec: jest.fn().mockResolvedValue([
+                {
+                  _id: new Types.ObjectId(),
+                  pnr: 'ABRA12345',
+                  contact: { mobile: '+919876543210', email: 'secret@example.com' },
+                  passengers: [{ name: 'Jane Doe' }],
+                },
+              ]),
+            }),
+          }),
+        }),
+      });
+
+      const result = await service.search('ABRA12345', mockActor);
+      const bookingGroup = result.groups.find((g) => g.group === 'Bookings');
+      expect(bookingGroup).toBeDefined();
+      const item = bookingGroup!.items[0]!;
+      expect(item.subtitle).toBe('Phone: +919876543210');
     });
 
     it('unmasks phone numbers and emails when role has Edit permission', async () => {
@@ -204,7 +264,7 @@ describe('GlobalSearchAdminManageService', () => {
     it('limits to at most 5 results per group and attaches seeAllRoute', async () => {
       authorization.can.mockResolvedValue(true);
 
-      const buses = Array.from({ length: 5 }, (_, i) => ({
+      const buses = Array.from({ length: 6 }, (_, i) => ({
         _id: new Types.ObjectId(),
         registrationNumber: `TS09UB${1000 + i}`,
         name: `Bus ${i + 1}`,
@@ -219,9 +279,6 @@ describe('GlobalSearchAdminManageService', () => {
           }),
         }),
       });
-      busesModel.countDocuments.mockReturnValue({
-        exec: jest.fn().mockResolvedValue(23),
-      });
 
       // Other providers empty
       bookingsModel.find.mockReturnValue({
@@ -231,7 +288,6 @@ describe('GlobalSearchAdminManageService', () => {
           }),
         }),
       });
-      bookingsModel.countDocuments.mockReturnValue({ exec: jest.fn().mockResolvedValue(0) });
       operatorsModel.find.mockReturnValue({
         sort: jest.fn().mockReturnValue({
           limit: jest.fn().mockReturnValue({
@@ -239,7 +295,6 @@ describe('GlobalSearchAdminManageService', () => {
           }),
         }),
       });
-      operatorsModel.countDocuments.mockReturnValue({ exec: jest.fn().mockResolvedValue(0) });
       tripsModel.find.mockReturnValue({
         sort: jest.fn().mockReturnValue({
           limit: jest.fn().mockReturnValue({
@@ -247,7 +302,6 @@ describe('GlobalSearchAdminManageService', () => {
           }),
         }),
       });
-      tripsModel.countDocuments.mockReturnValue({ exec: jest.fn().mockResolvedValue(0) });
       usersModel.find.mockReturnValue({
         sort: jest.fn().mockReturnValue({
           limit: jest.fn().mockReturnValue({
@@ -255,7 +309,6 @@ describe('GlobalSearchAdminManageService', () => {
           }),
         }),
       });
-      usersModel.countDocuments.mockReturnValue({ exec: jest.fn().mockResolvedValue(0) });
       ticketsModel.find.mockReturnValue({
         sort: jest.fn().mockReturnValue({
           limit: jest.fn().mockReturnValue({
@@ -263,13 +316,12 @@ describe('GlobalSearchAdminManageService', () => {
           }),
         }),
       });
-      ticketsModel.countDocuments.mockReturnValue({ exec: jest.fn().mockResolvedValue(0) });
 
       const result = await service.search('TS09', mockActor);
       expect(result.groups).toHaveLength(1);
       const busGroup = result.groups[0]!;
       expect(busGroup.items).toHaveLength(5);
-      expect(busGroup.total).toBe(23);
+      expect(busGroup.total).toBe(6);
       expect(busGroup.seeAllRoute).toBe('/buses?search=TS09');
     });
   });

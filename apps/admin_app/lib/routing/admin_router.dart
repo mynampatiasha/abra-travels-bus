@@ -161,16 +161,28 @@ final adminRouterProvider = Provider<GoRouter>((ref) {
           for (final entry in pages.entries)
             GoRoute(
               path: entry.key,
-              pageBuilder: (context, state) => CustomTransitionPage<void>(
-                key: state.pageKey,
-                transitionDuration: AbraDurations.fast,
-                reverseTransitionDuration: AbraDurations.fast,
-                transitionsBuilder: (context, animation, _, child) =>
-                    AbraMotion.isReduced(context)
-                    ? child
-                    : FadeTransition(opacity: animation, child: child),
-                child: _PermissionGate(path: entry.key, child: entry.value),
-              ),
+              pageBuilder: (context, state) {
+                final search = state.uri.queryParameters['search'];
+                final Widget page = switch (entry.key) {
+                  AdminRoutes.bookings => AdminBookingsPage(initialSearch: search),
+                  AdminRoutes.operators => OperatorsPage(initialSearch: search),
+                  AdminRoutes.buses => BusesAdminManageScreen(initialSearch: search),
+                  AdminRoutes.trips => AdminTripsPage(initialSearch: search),
+                  AdminRoutes.customers => AdminCustomersPage(initialSearch: search),
+                  AdminRoutes.tickets => AdminTicketsPage(initialSearch: search),
+                  _ => entry.value,
+                };
+                return CustomTransitionPage<void>(
+                  key: state.pageKey,
+                  transitionDuration: AbraDurations.fast,
+                  reverseTransitionDuration: AbraDurations.fast,
+                  transitionsBuilder: (context, animation, _, child) =>
+                      AbraMotion.isReduced(context)
+                      ? child
+                      : FadeTransition(opacity: animation, child: child),
+                  child: _PermissionGate(path: entry.key, child: page),
+                );
+              },
             ),
           GoRoute(
             path: '${AdminRoutes.operators}/:id',
