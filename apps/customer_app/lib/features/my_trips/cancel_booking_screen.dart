@@ -40,6 +40,15 @@ class _CancelBookingScreenState extends ConsumerState<CancelBookingScreen> {
   String? _reason;
   bool _busy = false;
 
+  /// What the server records (and staff read on the Refunds page): the demo's English words.
+  static const _reasonWords = <String, String>{
+    'plans': 'Change of plans',
+    'mistake': 'Booked by mistake',
+    'better': 'Found a better option',
+    'medical': 'Medical emergency',
+    'other': 'Other',
+  };
+
   static const _reasons = <(String id, String key)>[
     ('plans', CustomerStrings.cancelReasonPlans),
     ('mistake', CustomerStrings.cancelReasonMistake),
@@ -75,7 +84,7 @@ class _CancelBookingScreenState extends ConsumerState<CancelBookingScreen> {
     try {
       await ref
           .read(tripsRepositoryProvider)
-          .cancel(booking.id, seats, reason: _reason ?? '');
+          .cancel(booking.id, seats, reason: _reasonWords[_reason] ?? 'Other');
       ref
         ..invalidate(myBookingsProvider)
         ..invalidate(bookingProvider(booking.id));
