@@ -29,6 +29,13 @@ class EmergencyContactsController
       created,
     ]);
   }
+
+  Future<void> remove(String id) async {
+    await ref.read(safetyRepositoryProvider).deleteContact(id);
+    state = AsyncData<List<EmergencyContact>>(
+      state.value?.where((c) => c.id != id).toList() ?? [],
+    );
+  }
 }
 
 /// The sharing of a trip: the link, who has it, and starting and stopping.

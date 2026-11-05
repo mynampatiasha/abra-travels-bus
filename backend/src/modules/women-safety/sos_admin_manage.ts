@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Param, Post, Put, Query, Req } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, Post, Put, Query, Req } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { type Request } from 'express';
 import { z } from 'zod';
@@ -85,7 +85,8 @@ export class SosAdminManageController {
     return this.sosService.getSosById(id);
   }
 
-  @Post('sos/:id/acknowledge')
+  @Post(['sos/:id/acknowledge', 'sos/:id/ack'])
+  @HttpCode(200)
   @RequirePermission('safety.manage')
   @ApiOperation({ summary: 'Acknowledge an SOS alert' })
   async acknowledge(
@@ -97,6 +98,7 @@ export class SosAdminManageController {
   }
 
   @Post('sos/:id/notes')
+  @HttpCode(200)
   @RequirePermission('safety.manage')
   @ApiOperation({ summary: 'Add note to SOS alert investigation log' })
   @ZodApiBody(SosNoteDto)
@@ -110,6 +112,7 @@ export class SosAdminManageController {
   }
 
   @Post('sos/:id/escalate')
+  @HttpCode(200)
   @RequirePermission('safety.manage')
   @ApiOperation({ summary: 'Escalate SOS to emergency response team or police' })
   @ZodApiBody(SosEscalateDto)
@@ -123,6 +126,7 @@ export class SosAdminManageController {
   }
 
   @Post('sos/:id/resolve')
+  @HttpCode(200)
   @RequirePermission('safety.manage')
   @ApiOperation({ summary: 'Resolve SOS alert (with reason and proof)' })
   @ZodApiBody(SosResolveDto)
@@ -136,6 +140,7 @@ export class SosAdminManageController {
   }
 
   @Post('sos/:id/false-alarm')
+  @HttpCode(200)
   @RequirePermission('safety.manage')
   @ApiOperation({ summary: 'Mark SOS as false alarm' })
   @ZodApiBody(SosResolveDto)

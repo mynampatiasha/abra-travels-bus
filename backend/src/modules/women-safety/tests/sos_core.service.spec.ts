@@ -47,6 +47,7 @@ describe('SosCoreService', () => {
     };
     mockAuditedChanges = {
       run: jest.fn().mockImplementation(async (change) => change.apply({} as any)),
+      recordAudit: jest.fn().mockResolvedValue(undefined),
     };
     mockProofFiles = {
       attach: jest.fn().mockResolvedValue(undefined),

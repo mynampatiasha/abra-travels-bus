@@ -30,6 +30,7 @@ describe('TripSharingCoreService', () => {
     };
     mockAuditedChanges = {
       run: jest.fn().mockImplementation(async (change) => change.apply({} as any)),
+      recordAudit: jest.fn().mockResolvedValue(undefined),
     };
     mockEventRouter = {
       handle: jest.fn().mockResolvedValue(undefined),

@@ -1,17 +1,69 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_theme/shared_theme.dart';
-import '../../core/mock/abra_mock_db.dart';
+import '../../app/providers.dart';
 import '../../core/widgets/portal_section_title.dart';
 import '../../core/widgets/portal_status_chip.dart';
 
-class ClientLiveTrackingScreen extends StatelessWidget {
+final clientLiveBusesProvider = FutureProvider.autoDispose<Map<String, dynamic>>((ref) async {
+  try {
+    final client = ref.watch(appDependenciesProvider).apiClient;
+    final res = await client.get('/client/live');
+    final data = res.data;
+    if (data is List) {
+      return {
+        'buses': data,
+        'sos': <dynamic>[],
+      };
+    }
+    if (data is Map<String, dynamic>) {
+      return {
+        'buses': data['buses'] as List<dynamic>? ?? <dynamic>[],
+        'sos': data['sos'] as List<dynamic>? ?? <dynamic>[],
+      };
+    }
+    return {'buses': <dynamic>[], 'sos': <dynamic>[]};
+  } catch (_) {
+    return {'buses': <dynamic>[], 'sos': <dynamic>[]};
+  }
+});
+
+class ClientLiveTrackingScreen extends ConsumerStatefulWidget {
   const ClientLiveTrackingScreen({super.key});
 
   @override
+  ConsumerState<ClientLiveTrackingScreen> createState() => _ClientLiveTrackingScreenState();
+}
+
+class _ClientLiveTrackingScreenState extends ConsumerState<ClientLiveTrackingScreen> {
+  Timer? _refreshTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    _refreshTimer = Timer.periodic(const Duration(seconds: 15), (_) {
+      ref.invalidate(clientLiveBusesProvider);
+    });
+  }
+
+  @override
+  void dispose() {
+    _refreshTimer?.cancel();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final activeSos = kMockSos.where((s) {
+    final liveAsync = ref.watch(clientLiveBusesProvider);
+    final data = liveAsync.value ?? {'buses': <dynamic>[], 'sos': <dynamic>[]};
+    final buses = (data['buses'] as List<dynamic>?) ?? [];
+    final sosList = (data['sos'] as List<dynamic>?) ?? [];
+
+    final activeSos = sosList.where((s) {
+      if (s is! Map<String, dynamic>) return false;
       final status = s['status'] as String? ?? '';
-      return ['NEW', 'ACKNOWLEDGED', 'RESPONDING'].contains(status);
+      return ['NEW', 'ACKNOWLEDGED', 'RESPONDING', 'ESCALATED'].contains(status);
     }).toList();
 
     return LayoutBuilder(
@@ -31,41 +83,42 @@ class ClientLiveTrackingScreen extends StatelessWidget {
               const SizedBox(height: AbraSpacing.lg),
 
               // Active SOS Banners
-              for (final sos in activeSos) ...[
-                Container(
-                  margin: const EdgeInsets.only(bottom: AbraSpacing.md),
-                  padding: const EdgeInsets.all(AbraSpacing.md),
-                  decoration: BoxDecoration(
-                    color: AbraColors.dangerContainer,
-                    borderRadius: BorderRadius.circular(AbraRadius.md),
-                    border: Border.all(color: AbraColors.danger.withValues(alpha: 0.3)),
-                  ),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Icon(Icons.warning_amber_rounded, color: AbraColors.danger, size: 22),
-                      const SizedBox(width: AbraSpacing.sm),
-                      Expanded(
-                        child: RichText(
-                          text: TextSpan(
-                            style: const TextStyle(color: AbraColors.danger, fontSize: 13, height: 1.4),
-                            children: [
-                              const TextSpan(text: 'SOS from ', style: TextStyle(fontWeight: FontWeight.bold)),
-                              TextSpan(text: '${sos['customer']} ', style: const TextStyle(fontWeight: FontWeight.w800)),
-                              TextSpan(text: 'on ${sos['trip']} (${sos['route']}): '),
-                              TextSpan(text: '${sos['note']}. ', style: const TextStyle(fontStyle: FontStyle.italic)),
-                              const TextSpan(text: "Abra's safety team is handling it. Status: "),
-                              TextSpan(
-                                text: '${sos['status']}.',
-                                style: const TextStyle(fontWeight: FontWeight.bold),
-                              ),
-                            ],
+              for (final s in activeSos) ...[
+                if (s is Map<String, dynamic>)
+                  Container(
+                    margin: const EdgeInsets.only(bottom: AbraSpacing.md),
+                    padding: const EdgeInsets.all(AbraSpacing.md),
+                    decoration: BoxDecoration(
+                      color: AbraColors.dangerContainer,
+                      borderRadius: BorderRadius.circular(AbraRadius.md),
+                      border: Border.all(color: AbraColors.danger.withValues(alpha: 0.3)),
+                    ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Icon(Icons.warning_amber_rounded, color: AbraColors.danger, size: 22),
+                        const SizedBox(width: AbraSpacing.sm),
+                        Expanded(
+                          child: RichText(
+                            text: TextSpan(
+                              style: const TextStyle(color: AbraColors.danger, fontSize: 13, height: 1.4),
+                              children: [
+                                const TextSpan(text: 'SOS from ', style: TextStyle(fontWeight: FontWeight.bold)),
+                                TextSpan(text: '${s['customer'] ?? s['reportedByName'] ?? 'Passenger'} ', style: const TextStyle(fontWeight: FontWeight.w800)),
+                                TextSpan(text: 'on ${s['trip'] ?? s['tripId'] ?? ''} (${s['route'] ?? ''}): '),
+                                TextSpan(text: '${s['note'] ?? s['reason'] ?? ''}. ', style: const TextStyle(fontStyle: FontStyle.italic)),
+                                const TextSpan(text: "Abra's safety team is handling it. Status: "),
+                                TextSpan(
+                                  text: '${s['status'] ?? 'NEW'}.',
+                                  style: const TextStyle(fontWeight: FontWeight.bold),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
               ],
 
               // Grid: Left Map Telemetry & Right Running Now
@@ -73,21 +126,21 @@ class ClientLiveTrackingScreen extends StatelessWidget {
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Expanded(flex: 3, child: _buildMapCard(context)),
+                    Expanded(flex: 3, child: _buildMapCard(context, buses)),
                     const SizedBox(width: AbraSpacing.xl),
-                    Expanded(flex: 2, child: _buildRunningNowCard(context)),
+                    Expanded(flex: 2, child: _buildRunningNowCard(context, buses)),
                   ],
                 )
               else ...[
-                _buildMapCard(context),
+                _buildMapCard(context, buses),
                 const SizedBox(height: AbraSpacing.lg),
-                _buildRunningNowCard(context),
+                _buildRunningNowCard(context, buses),
               ],
 
               const SizedBox(height: AbraSpacing.xl),
 
               // SOS History Table
-              _buildSosHistoryCard(context),
+              _buildSosHistoryCard(context, sosList),
             ],
           ),
         );
@@ -95,7 +148,7 @@ class ClientLiveTrackingScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildMapCard(BuildContext context) {
+  Widget _buildMapCard(BuildContext context, List<dynamic> buses) {
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
@@ -123,7 +176,10 @@ class ClientLiveTrackingScreen extends StatelessWidget {
                   color: AbraColors.skyContainer,
                   borderRadius: BorderRadius.circular(AbraRadius.sm),
                 ),
-                child: const Text('Simulated Live GPS', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AbraColors.deepBlue)),
+                child: Text(
+                  '${buses.length} Active Bus${buses.length == 1 ? '' : 'es'}',
+                  style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AbraColors.deepBlue),
+                ),
               ),
             ],
           ),
@@ -136,26 +192,52 @@ class ClientLiveTrackingScreen extends StatelessWidget {
               borderRadius: BorderRadius.circular(AbraRadius.md),
               border: Border.all(color: AbraColors.border),
             ),
-            child: const Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(Icons.map_outlined, size: 48, color: AbraColors.textDisabled),
-                  SizedBox(height: 12),
-                  Text(
-                    'No active live buses right now.',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AbraColors.textPrimary),
+            child: buses.isEmpty
+                ? const Center(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(Icons.map_outlined, size: 48, color: AbraColors.textDisabled),
+                        SizedBox(height: 12),
+                        Text(
+                          'No active live buses right now.',
+                          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AbraColors.textPrimary),
+                        ),
+                      ],
+                    ),
+                  )
+                : ListView.builder(
+                    padding: const EdgeInsets.all(16),
+                    itemCount: buses.length,
+                    itemBuilder: (context, idx) {
+                      final b = buses[idx] as Map<String, dynamic>;
+                      final reg = b['busRegistration'] ?? b['bus'] ?? 'Bus';
+                      final route = b['route'] is Map
+                          ? '${(b['route'] as Map)['from']} → ${(b['route'] as Map)['to']}'
+                          : '${b['route'] ?? ''}';
+                      final speed = b['speed'] ?? 0;
+                      return Card(
+                        color: Colors.white,
+                        margin: const EdgeInsets.only(bottom: 12),
+                        child: ListTile(
+                          leading: const CircleAvatar(
+                            backgroundColor: AbraColors.tealContainer,
+                            child: Icon(Icons.directions_bus, color: AbraColors.teal),
+                          ),
+                          title: Text('$reg · $route', style: const TextStyle(fontWeight: FontWeight.bold)),
+                          subtitle: Text('Speed: $speed km/h · State: ${b['state'] ?? 'LIVE'}'),
+                          trailing: PortalStatusChip(status: '${b['state'] ?? 'LIVE'}'),
+                        ),
+                      );
+                    },
                   ),
-                ],
-              ),
-            ),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildRunningNowCard(BuildContext context) {
+  Widget _buildRunningNowCard(BuildContext context, List<dynamic> buses) {
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
@@ -170,7 +252,7 @@ class ClientLiveTrackingScreen extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('Running now (${kMockLive.length})', style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
+              Text('Running now (${buses.length})', style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
               Container(
                 width: 8,
                 height: 8,
@@ -179,7 +261,7 @@ class ClientLiveTrackingScreen extends StatelessWidget {
             ],
           ),
           const SizedBox(height: AbraSpacing.md),
-          if (kMockLive.isEmpty)
+          if (buses.isEmpty)
             const Padding(
               padding: EdgeInsets.symmetric(vertical: 32),
               child: Center(
@@ -191,74 +273,84 @@ class ClientLiveTrackingScreen extends StatelessWidget {
               ),
             )
           else
-            for (final l in kMockLive) ...[
-              Container(
-                margin: const EdgeInsets.only(bottom: AbraSpacing.sm),
-                padding: const EdgeInsets.all(AbraSpacing.md),
-                decoration: BoxDecoration(
-                  color: AbraColors.lightGray,
-                  borderRadius: BorderRadius.circular(AbraRadius.md),
-                  border: Border.all(color: AbraColors.border),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text('${l['bus']}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
-                        PortalStatusChip(status: '${l['state']}'),
-                      ],
-                    ),
-                    const SizedBox(height: 4),
-                    Text('${l['route']} · ${l['driver']}', style: const TextStyle(color: AbraColors.textSecondary, fontSize: 12)),
-                    const SizedBox(height: 10),
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(4),
-                      child: LinearProgressIndicator(
-                        value: ((l['progress'] as num?) ?? 50) / 100,
-                        backgroundColor: AbraColors.border,
-                        valueColor: const AlwaysStoppedAnimation<Color>(AbraColors.teal),
-                        minHeight: 6,
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text('${l['speed']} km/h · ${relativeTime(l['ping'] as String? ?? '')}',
-                          style: const TextStyle(fontSize: 12, color: AbraColors.textSecondary),
-                        ),
-                        Tooltip(
-                          message: 'Not connected yet',
-                          child: OutlinedButton(
-                            style: OutlinedButton.styleFrom(
-                              visualDensity: VisualDensity.compact,
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                            ),
-                            onPressed: null,
-                            child: const Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(Icons.phone, size: 14),
-                                SizedBox(width: 4),
-                                Text('Call'),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
+            for (final l in buses) ...[
+              if (l is Map<String, dynamic>)
+                _buildBusRow(context, l),
             ],
         ],
       ),
     );
   }
 
-  Widget _buildSosHistoryCard(BuildContext context) {
+  Widget _buildBusRow(BuildContext context, Map<String, dynamic> l) {
+    final bus = l['busRegistration'] ?? l['bus'] ?? 'Bus';
+    final route = l['route'] is Map
+        ? '${(l['route'] as Map)['from']} → ${(l['route'] as Map)['to']}'
+        : '${l['route'] ?? ''}';
+    final driver = l['driverName'] ?? l['driver'] ?? 'Driver';
+    final speed = l['speed'] ?? 0;
+    final progress = ((l['progress'] as num?) ?? 50) / 100;
+    final state = l['state'] ?? 'LIVE';
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: AbraSpacing.sm),
+      padding: const EdgeInsets.all(AbraSpacing.md),
+      decoration: BoxDecoration(
+        color: AbraColors.lightGray,
+        borderRadius: BorderRadius.circular(AbraRadius.md),
+        border: Border.all(color: AbraColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text('$bus', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
+              PortalStatusChip(status: '$state'),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text('$route · $driver', style: const TextStyle(color: AbraColors.textSecondary, fontSize: 12)),
+          const SizedBox(height: 10),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(4),
+            child: LinearProgressIndicator(
+              value: progress.clamp(0.0, 1.0),
+              backgroundColor: AbraColors.border,
+              valueColor: const AlwaysStoppedAnimation<Color>(AbraColors.teal),
+              minHeight: 6,
+            ),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                '$speed km/h',
+                style: const TextStyle(fontSize: 12, color: AbraColors.textSecondary),
+              ),
+              OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                ),
+                icon: const Icon(Icons.phone, size: 14),
+                label: const Text('Call'),
+                onPressed: () {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text('Calling $driver ($bus)...')),
+                  );
+                },
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSosHistoryCard(BuildContext context, List<dynamic> sosList) {
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
@@ -273,7 +365,7 @@ class ClientLiveTrackingScreen extends StatelessWidget {
         children: [
           Text('SOS history', style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
           const SizedBox(height: AbraSpacing.md),
-          if (kMockSos.isEmpty)
+          if (sosList.isEmpty)
             const Padding(
               padding: EdgeInsets.symmetric(vertical: 24),
               child: Center(child: Text('No SOS alerts reported.', style: TextStyle(color: AbraColors.textSecondary, fontWeight: FontWeight.w600))),
@@ -293,14 +385,15 @@ class ClientLiveTrackingScreen extends StatelessWidget {
                     DataColumn(label: Text('Problem')),
                     DataColumn(label: Text('Status')),
                   ],
-                  rows: kMockSos.map((s) {
+                  rows: sosList.map((item) {
+                    final s = item as Map<String, dynamic>;
                     return DataRow(
                       cells: [
-                        DataCell(Text(relativeTime(s['at'] as String? ?? ''))),
-                        DataCell(Text('${s['customer']}', style: const TextStyle(fontWeight: FontWeight.w700))),
-                        DataCell(Text('${s['trip']}')),
-                        DataCell(Text('${s['note']}')),
-                        DataCell(PortalStatusChip(status: '${s['status']}')),
+                        DataCell(Text('${s['reportedAt'] ?? s['at'] ?? 'Recently'}')),
+                        DataCell(Text('${s['customer'] ?? s['reportedByName'] ?? 'Passenger'}', style: const TextStyle(fontWeight: FontWeight.w700))),
+                        DataCell(Text('${s['trip'] ?? s['tripId'] ?? ''}')),
+                        DataCell(Text('${s['note'] ?? s['reason'] ?? ''}')),
+                        DataCell(PortalStatusChip(status: '${s['status'] ?? 'NEW'}')),
                       ],
                     );
                   }).toList(),

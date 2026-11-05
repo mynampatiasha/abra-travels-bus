@@ -1,9 +1,12 @@
-﻿import { Module, forwardRef } from '@nestjs/common';
+import { Module, forwardRef } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
+import { DatabaseModule } from '../../database/database.module';
+import { EventsModule } from '../../events/events.module';
 import { BOOKING_MODEL, bookingSchema } from '../bookings/bookings_customer.service';
 import { CheckInModule } from '../check-in/check-in.module';
 import { FilesModule } from '../files/files.module';
 import { NotificationsModule } from '../notifications/notifications.module';
+import { RbacModule } from '../rbac/rbac.module';
 import { RealtimeModule } from '../realtime/live_updates_channel';
 import { TRIP_MODEL, tripSchema } from '../trips/schemas/trip.schema';
 import { TripOperationsCoreService } from './trip_operations_core.service';
@@ -15,6 +18,9 @@ import { TripStartHookService } from './trip_start_hook.service';
       { name: TRIP_MODEL, schema: tripSchema },
       { name: BOOKING_MODEL, schema: bookingSchema },
     ]),
+    DatabaseModule,
+    EventsModule,
+    RbacModule,
     CheckInModule,
     FilesModule,
     RealtimeModule,

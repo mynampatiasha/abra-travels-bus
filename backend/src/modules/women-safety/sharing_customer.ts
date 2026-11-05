@@ -2,6 +2,7 @@ import { Body, Controller, Delete, Get, Param, Post, Req } from '@nestjs/common'
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { type Request } from 'express';
 import { z } from 'zod';
+import { AuthenticatedOnly } from '../../common/decorators/authenticated-only.decorator';
 import { CurrentActor } from '../../common/decorators/current-actor.decorator';
 import { PublicEndpoint } from '../../common/decorators/public-endpoint.decorator';
 import { clientRequestInfo } from '../../common/http/client-request-info';
@@ -23,11 +24,13 @@ export class CreateTripShareDto extends createZodDto(CreateTripShareSchema) {}
 
 @ApiTags('Trip Sharing')
 @RequireFeature('women_safety')
+@AuthenticatedOnly()
 @Controller('customer/trip-shares')
 export class SharingCustomerController {
   constructor(private readonly sharingService: TripSharingCoreService) {}
 
   @Post()
+  @AuthenticatedOnly()
   @ApiOperation({ summary: 'Create a live trip sharing link for family' })
   @ZodApiBody(CreateTripShareDto)
   async createShare(
@@ -38,12 +41,14 @@ export class SharingCustomerController {
   }
 
   @Get()
+  @AuthenticatedOnly()
   @ApiOperation({ summary: 'List customer trip shares' })
   async listShares(@CurrentActor() actor: AuthenticatedUserActor) {
     return this.sharingService.listCustomerShares(actor.userId);
   }
 
   @Delete(':id')
+  @AuthenticatedOnly()
   @ApiOperation({ summary: 'Revoke a trip share link' })
   async revokeShare(
     @CurrentActor() actor: AuthenticatedUserActor,
@@ -55,14 +60,17 @@ export class SharingCustomerController {
 }
 
 @ApiTags('Public Trip Share')
+@RequireFeature('women_safety')
 @PublicEndpoint()
 @Controller('public/share')
 export class SharingPublicController {
   constructor(private readonly sharingService: TripSharingCoreService) {}
 
   @Get(':token')
+  @PublicEndpoint()
   @ApiOperation({ summary: 'Family view for live shared trip' })
-  async getSharedTrip(@Param('token') token: string) {
-    return this.sharingService.getShareByToken(token);
+  async getSharedTrip(@Param('token') token: string, @Req() req: Request) {
+    const ip = req.ip || req.socket.remoteAddress || '127.0.0.1';
+    return this.sharingService.getShareByToken(token, ip);
   }
 }

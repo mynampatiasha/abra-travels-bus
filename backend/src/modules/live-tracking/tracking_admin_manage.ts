@@ -1,9 +1,11 @@
 import { Controller, Get, Param, Query } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import { RequireFeature } from '../feature-flags/flags_admin_manage.service';
 import { RequirePermission } from '../rbac/decorators/require-permission.decorator';
 import { LiveTrackingCoreService } from './live_tracking_core.service';
 
 @ApiTags('Admin Live Tracking')
+@RequireFeature('live_tracking')
 @Controller('admin/tracking')
 export class TrackingAdminManageController {
   constructor(private readonly trackingService: LiveTrackingCoreService) {}

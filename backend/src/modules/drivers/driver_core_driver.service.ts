@@ -8,6 +8,7 @@ import { TRIP_MODEL, type Trip } from '../trips/schemas/trip.schema';
 
 export interface DriverTripView {
   id: string;
+  tripId?: string;
   tripCode: string;
   route: {
     from: string;
@@ -58,6 +59,7 @@ export class DriverCoreDriverService {
 
     return {
       id: trip._id.toHexString(),
+      tripId: trip._id.toHexString(),
       tripCode: trip.tripCode ?? '',
       route: {
         from: fromCity,
@@ -151,6 +153,11 @@ export class DriverCoreDriverService {
 
   async boardTrip(tripId: string, driverId: string) {
     const updated = await this.tripOperations.boardTrip(tripId, driverId);
+    return this.mapTripToView(updated);
+  }
+
+  async departTrip(tripId: string, driverId: string) {
+    const updated = await this.tripOperations.departTrip(tripId, driverId);
     return this.mapTripToView(updated);
   }
 

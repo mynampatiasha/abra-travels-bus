@@ -151,7 +151,6 @@ class _AuthAccessDriverScreenState extends ConsumerState<AuthAccessDriverScreen>
           'Driver ($phone)';
 
       ref.read(currentDriverProvider.notifier).set(driverName);
-      ref.read(driverMockDbProvider).currentDriver = driverName;
 
       if (!mounted) return;
       setState(() => _isLoading = false);
@@ -250,7 +249,6 @@ class _AuthAccessDriverScreenState extends ConsumerState<AuthAccessDriverScreen>
 
       final driverName = (user['name'] as String?) ?? 'Driver ($phone)';
       ref.read(currentDriverProvider.notifier).set(driverName);
-      ref.read(driverMockDbProvider).currentDriver = driverName;
       if (!mounted) return;
       setState(() => _isLoading = false);
       context.go(DriverRoutes.home);

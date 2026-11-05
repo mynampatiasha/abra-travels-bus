@@ -88,6 +88,27 @@ export class LiveTrackingCoreService {
       throw new ApiException('RESOURCE_NOT_FOUND', 'Trip not found.');
     }
 
+    const activeStatuses = ['BOARDING', 'DEPARTED', 'IN_TRANSIT', 'DELAYED'];
+    if (!activeStatuses.includes(trip.status)) {
+      throw new ApiException(
+        'VALIDATION_FAILED',
+        `GPS location updates are only accepted while the trip is active (boarding, departed, in transit or delayed). Current status is ${trip.status}.`,
+      );
+    }
+
+    if (this.rateLimiter) {
+      const decision = await this.rateLimiter.hit(
+        this.rateLimiter.key('tracking', 'gps', 'driver', driverId || 'unknown'),
+        1,
+        2,
+      );
+      if (!decision.allowed) {
+        throw new ApiException('RATE_LIMITED', 'GPS location updates are rate limited to one per 2 seconds.', {
+          retryAfterSeconds: decision.retryAfterSeconds,
+        });
+      }
+    }
+
     if (driverId && Types.ObjectId.isValid(driverId)) {
       const dOid = new Types.ObjectId(driverId);
       const isDriver = trip.driverId && trip.driverId.equals(dOid);
@@ -220,10 +241,13 @@ export class LiveTrackingCoreService {
       .exec();
   }
 
-  async getOperatorLiveBuses(operatorId: string): Promise<LiveTrackingView[]> {
-    if (!Types.ObjectId.isValid(operatorId)) return [];
+  async getOperatorLiveBuses(operatorIds: string | readonly string[]): Promise<LiveTrackingView[]> {
+    const list = (Array.isArray(operatorIds) ? operatorIds : [operatorIds])
+      .filter((id) => Types.ObjectId.isValid(id))
+      .map((id) => new Types.ObjectId(id));
+    if (list.length === 0) return [];
     const docs = await this.tracking
-      .find({ operatorId: new Types.ObjectId(operatorId) })
+      .find({ operatorId: { $in: list } })
       .sort({ recordedAt: -1 })
       .lean<LiveTracking[]>()
       .exec();

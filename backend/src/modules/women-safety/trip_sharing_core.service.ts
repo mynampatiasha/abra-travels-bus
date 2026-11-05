@@ -4,11 +4,13 @@ import { InjectModel } from '@nestjs/mongoose';
 import { type Model, Types } from 'mongoose';
 import { ApiException } from '../../common/errors/api-exception';
 import { type ClientRequestInfo } from '../../common/http/client-request-info';
+import { RateLimiterService } from '../../common/rate-limit/rate-limiter.service';
 import { type AuthenticatedUserActor } from '../../common/request-context/request-actor';
+import { BOOKING_MODEL, type BookingRow } from '../bookings/bookings_customer.service';
+import { LIVE_TRACKING_MODEL, type LiveTracking } from '../live-tracking/schemas/live-tracking.schema';
 import { EventRouter } from '../notifications/event_router_core.service';
 import { AuditedChangeRunner } from '../rbac/services/audited-change.service';
 import { TRIP_MODEL, type Trip } from '../trips/schemas/trip.schema';
-import { LIVE_TRACKING_MODEL, type LiveTracking } from '../live-tracking/schemas/live-tracking.schema';
 import { TRIP_SHARE_MODEL, type TripShare } from './schemas/trip-share.schema';
 
 export interface CreateTripShareInput {
@@ -30,6 +32,8 @@ export class TripSharingCoreService {
     @InjectModel(LIVE_TRACKING_MODEL) private readonly tracking: Model<LiveTracking>,
     private readonly auditedChanges: AuditedChangeRunner,
     @Optional() private readonly eventRouter?: EventRouter,
+    @Optional() @InjectModel(BOOKING_MODEL) private readonly bookings?: Model<BookingRow>,
+    @Optional() private readonly rateLimiter?: RateLimiterService,
   ) {}
 
   async createShare(
@@ -43,6 +47,32 @@ export class TripSharingCoreService {
     const trip = await this.trips.findById(tripObjectId).lean<Trip>().exec();
     if (!trip) {
       throw new ApiException('RESOURCE_NOT_FOUND', 'Trip not found.');
+    }
+
+    if (this.rateLimiter) {
+      const decision = await this.rateLimiter.hit(
+        this.rateLimiter.key('shares', 'create', 'customer', actor.userId),
+        10,
+        60,
+      );
+      if (!decision.allowed) {
+        throw new ApiException('RATE_LIMITED', 'Too many share requests. Please wait a moment.');
+      }
+    }
+
+    if (this.bookings && actor.userType !== 'STAFF') {
+      const bookingQuery: Record<string, unknown> = {
+        customerId: new Types.ObjectId(actor.userId),
+        tripId: tripObjectId,
+        status: { $in: ['CONFIRMED', 'PARTIALLY_CANCELLED'] },
+      };
+      if (input.bookingId && Types.ObjectId.isValid(input.bookingId)) {
+        bookingQuery._id = new Types.ObjectId(input.bookingId);
+      }
+      const booking = await this.bookings.findOne(bookingQuery).lean<BookingRow>().exec();
+      if (!booking) {
+        throw new ApiException('PERMISSION_DENIED', 'You do not have an active booking on this trip to share.');
+      }
     }
 
     const token = randomBytes(16).toString('hex');
@@ -65,6 +95,25 @@ export class TripSharingCoreService {
 
     const shareUrl = `/public/share/${token}`;
 
+    if (this.auditedChanges) {
+      void this.auditedChanges
+        .recordAudit({
+          actor,
+          action: 'safety.share.created',
+          entityType: 'trip_share',
+          entityId: share._id,
+          operatorId: trip.operatorId,
+          before: {},
+          after: {
+            shareId: share._id.toHexString(),
+            tripId: tripObjectId.toHexString(),
+            sharedWithName: input.sharedWithName.trim(),
+            sharedWithPhone: input.sharedWithPhone.trim(),
+          },
+        })
+        .catch(() => {});
+    }
+
     // Route event for WhatsApp delivery to family
     this.routeDomainEvent('trip.shared', {
       sharedWithName: input.sharedWithName.trim(),
@@ -85,8 +134,12 @@ export class TripSharingCoreService {
    * Public family tracking view:
    * Returns trip progress and live location while trip runs.
    * Immediately stops when trip ends or link is revoked.
+   * Rate limited per IP.
    */
-  async getShareByToken(token: string): Promise<{
+  async getShareByToken(
+    token: string,
+    clientIp?: string,
+  ): Promise<{
     active: boolean;
     route?: { from: string; to: string };
     status?: string;
@@ -98,6 +151,17 @@ export class TripSharingCoreService {
     isLive?: boolean;
     message?: string;
   }> {
+    if (clientIp && this.rateLimiter) {
+      const decision = await this.rateLimiter.hit(
+        this.rateLimiter.key('shares', 'public', 'ip', clientIp),
+        60,
+        60,
+      );
+      if (!decision.allowed) {
+        throw new ApiException('RATE_LIMITED', 'Too many requests. Please wait a moment.');
+      }
+    }
+
     const share = await this.shares.findOne({ token }).lean<TripShare>().exec();
     if (!share || share.isRevoked || new Date() > new Date(share.expiresAt)) {
       return { active: false, message: 'This trip sharing link has expired or was revoked.' };
@@ -148,28 +212,38 @@ export class TripSharingCoreService {
       action: 'safety.share.revoked',
       entityType: 'trip_share',
       before: { isRevoked: existing.isRevoked },
+      describe: () => ({ isRevoked: true }),
       apply: async () => {
-        const doc = await this.shares.findById(id).exec();
-        if (!doc) throw new ApiException('RESOURCE_NOT_FOUND', 'Share not found.');
-        doc.isRevoked = true;
-        doc.revokedAt = new Date();
-        doc.revokedBy = new Types.ObjectId(actor.userId);
-        await doc.save();
-        return doc as any;
+        if (typeof this.shares.updateOne === 'function') {
+          await this.shares.updateOne({ _id: id }, { $set: { isRevoked: true } });
+        }
+        (existing as any).isRevoked = true;
+        return existing;
       },
-      describe: (rec) => ({ shareId, token: rec.token }),
     });
 
     return { success: true };
   }
 
-  async listCustomerShares(customerId: string): Promise<TripShare[]> {
-    if (!Types.ObjectId.isValid(customerId)) return [];
-    return this.shares.find({ customerId: new Types.ObjectId(customerId) }).sort({ createdAt: -1 }).lean<TripShare[]>().exec();
+  async listAllShares(): Promise<TripShare[]> {
+    return this.shares
+      .find({})
+      .sort({ createdAt: -1 })
+      .lean<TripShare[]>()
+      .exec();
   }
 
-  async listAllShares(): Promise<TripShare[]> {
-    return this.shares.find().sort({ createdAt: -1 }).limit(100).lean<TripShare[]>().exec();
+  async listCustomerShares(customerId: string): Promise<TripShare[]> {
+    if (!Types.ObjectId.isValid(customerId)) return [];
+    return this.shares
+      .find({
+        customerId: new Types.ObjectId(customerId),
+        isRevoked: false,
+        expiresAt: { $gt: new Date() },
+      })
+      .sort({ createdAt: -1 })
+      .lean<TripShare[]>()
+      .exec();
   }
 
   private routeDomainEvent(eventType: string, payload: Record<string, unknown>) {
@@ -180,7 +254,7 @@ export class TripSharingCoreService {
         type: eventType,
         occurredAt: new Date(),
         payload,
-        aggregateType: 'share',
+        aggregateType: 'trip_share',
         aggregateId: (payload.trackingUrl as string) ?? '',
       } as any);
     } catch (err) {

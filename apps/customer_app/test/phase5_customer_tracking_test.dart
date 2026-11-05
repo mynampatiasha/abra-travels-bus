@@ -8,15 +8,14 @@ import 'support/test_app.dart';
 void main() {
   testWidgets('Women safety route displays emergency helplines', (WidgetTester tester) async {
     final app = TestApp();
-    await app.pump(tester);
+    await app.pump(tester, size: const Size(400, 2000));
+    await app.signIn(tester);
 
-    ProviderScope.containerOf(
+    final router = ProviderScope.containerOf(
       tester.element(find.byType(MaterialApp)),
-    ).read(customerRouterProvider).go('/booking/test-booking-1/safety');
+    ).read(customerRouterProvider);
 
-    for (var i = 0; i < 6; i++) {
-      await tester.pump(const Duration(milliseconds: 30));
-    }
+    router.go('/my-trips/test-booking-1/safety');
     await tester.pumpAndSettle();
 
     expect(find.text('112'), findsWidgets);

@@ -2,9 +2,11 @@ import { Controller, Get, Param, Req } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { type Request } from 'express';
 import { PublicEndpoint } from '../../common/decorators/public-endpoint.decorator';
+import { RequireFeature } from '../feature-flags/flags_admin_manage.service';
 import { LiveTrackingCoreService } from './live_tracking_core.service';
 
 @ApiTags('Public Tracking')
+@RequireFeature('live_tracking')
 @PublicEndpoint()
 @Controller('public/tracking')
 export class TrackingPublicController {

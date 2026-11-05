@@ -133,6 +133,16 @@ export const AUDIT_ACTIONS = [
   'safety.incident.deleted',
   'safety.incident.restored',
   'safety.share.revoked',
+  'trip.boarding-started',
+  'trip.started',
+  'trip.departed',
+  'trip.ended',
+  'passenger.checked-in',
+  'safety.sos.raised',
+  'safety.sos.safe',
+  'safety.contact.added',
+  'safety.contact.deleted',
+  'safety.share.created',
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 

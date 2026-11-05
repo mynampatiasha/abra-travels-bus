@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import { AppConfigModule } from '../../config/app-config.module';
 import { BookingsModule } from '../bookings/bookings.module';
+import { RbacModule } from '../rbac/rbac.module';
 import { TripsModule } from '../trips/trips.module';
 import { CHECK_IN_MODEL, checkInRecordSchema } from './schemas/check-in.schema';
 import { CheckInCoreService } from './check_in_core.service';
@@ -15,6 +16,7 @@ import { CheckInCoreService } from './check_in_core.service';
     BookingsModule,
     TripsModule,
     AppConfigModule,
+    RbacModule,
   ],
   providers: [CheckInCoreService],
   exports: [CheckInCoreService, MongooseModule],

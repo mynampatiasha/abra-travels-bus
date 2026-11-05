@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { type AnyBulkWriteOperation, type Model, Types } from 'mongoose';
 import { ApiException } from '../../common/errors/api-exception';
@@ -6,6 +6,8 @@ import { AppConfigService } from '../../config/app-config.service';
 import { BOOKING_MODEL, type BookingRow, type BookingStatus } from '../bookings/bookings_customer.service';
 import { TRIP_MODEL, type Trip } from '../trips/schemas/trip.schema';
 import { readQr } from '../tickets/tickets_customer.service';
+import { type AuthenticatedUserActor } from '../../common/request-context/request-actor';
+import { AuditedChangeRunner } from '../rbac/services/audited-change.service';
 import { CHECK_IN_MODEL, type CheckInRecord, type CheckInResultStatus } from './schemas/check-in.schema';
 
 export interface ManifestPassengerItem {
@@ -57,6 +59,7 @@ export class CheckInCoreService {
     @InjectModel(BOOKING_MODEL) private readonly bookings: Model<BookingRow>,
     @InjectModel(TRIP_MODEL) private readonly trips: Model<Trip>,
     private readonly config: AppConfigService,
+    @Optional() private readonly auditedChanges?: AuditedChangeRunner,
   ) {}
 
   /**
@@ -133,7 +136,9 @@ export class CheckInCoreService {
   /**
    * Check in a passenger by scanned QR code or manual booking selection.
    * Cryptographically verifies QR signature via readQr.
-   * Rejects cancelled bookings and cancelled passengers.
+   * Rejects cancelled bookings and cancelled passengers (C18).
+   * Manual check-in requires selecting from driver manifest (bookingId + seatId).
+   * Check-in only allowed while trip is BOARDING, DEPARTED, IN_TRANSIT or DELAYED.
    */
   async checkInPassenger(
     tripId: string,
@@ -143,12 +148,35 @@ export class CheckInCoreService {
     if (!Types.ObjectId.isValid(tripId)) {
       throw new ApiException('RESOURCE_NOT_FOUND', 'Trip not found.');
     }
+    const tripObjectId = new Types.ObjectId(tripId);
+    const trip = await this.trips.findById(tripObjectId).lean<Trip & { _id: Types.ObjectId }>().exec();
+    if (!trip) {
+      throw new ApiException('RESOURCE_NOT_FOUND', 'Trip not found.');
+    }
+
+    const allowedStatuses = ['BOARDING', 'DEPARTED', 'IN_TRANSIT', 'DELAYED'];
+    if (!allowedStatuses.includes(trip.status)) {
+      throw new ApiException(
+        'VALIDATION_FAILED',
+        `Check-in is only allowed while the trip is active (boarding, departed, in transit or delayed). Current status is ${trip.status}.`,
+      );
+    }
+
+    const rawQr = input.qrCode ?? (input as any).qrData;
+    if (!rawQr) {
+      if (!input.bookingId || !input.seatId) {
+        throw new ApiException(
+          'VALIDATION_FAILED',
+          'Manual check-in requires selecting a passenger row with both bookingId and seatId from the manifest.',
+        );
+      }
+    }
 
     let bookingId = input.bookingId;
     let pnr = input.pnr;
 
-    if (input.qrCode) {
-      const qrParsed = readQr(this.config.get('OTP_HASH_SECRET'), input.qrCode.trim());
+    if (rawQr) {
+      const qrParsed = readQr(this.config.get('OTP_HASH_SECRET'), rawQr.trim());
       if (!qrParsed) {
         throw new ApiException('VALIDATION_FAILED', 'Invalid or tampered ticket QR code.');
       }
@@ -183,55 +211,90 @@ export class CheckInCoreService {
     }
 
     const bId = booking._id.toHexString();
+
+    if (input.seatId) {
+      const passenger = booking.passengers.find((p) => p.seatId === input.seatId);
+      if (!passenger) {
+        throw new ApiException('VALIDATION_FAILED', `Seat ${input.seatId} was not found on this booking.`);
+      }
+      if (passenger.status === 'CANCELLED') {
+        throw new ApiException('VALIDATION_FAILED', 'This passenger ticket was cancelled and cannot be checked in.');
+      }
+    }
+
     const activePassengers = booking.passengers.filter((p) => p.status !== 'CANCELLED');
     if (activePassengers.length === 0) {
-      throw new ApiException('VALIDATION_FAILED', 'This booking was cancelled.');
+      throw new ApiException('VALIDATION_FAILED', 'All passengers on this ticket have been cancelled.');
     }
 
-    const targetPassenger = input.seatId
-      ? activePassengers.find((p) => p.seatId === input.seatId)
-      : activePassengers[0];
-
-    if (!targetPassenger) {
-      throw new ApiException('VALIDATION_FAILED', `Seat ${input.seatId} was not found or is cancelled.`);
-    }
+    const passengersToCheckIn = input.seatId
+      ? activePassengers.filter((p) => p.seatId === input.seatId)
+      : activePassengers;
 
     const now = new Date();
-    await this.checkIns.findOneAndUpdate(
-      {
-        tripId: new Types.ObjectId(tripId),
-        bookingId: booking._id,
-        seatId: targetPassenger.seatId,
-      },
-      {
-        $set: {
-          pnr: booking.pnr,
-          passengerName: targetPassenger.name,
-          status: 'CHECKED_IN',
-          checkedInAt: now,
-          checkInMethod: input.qrCode ? 'QR' : 'MANUAL',
-          checkedInByDriverId: Types.ObjectId.isValid(driverId) ? new Types.ObjectId(driverId) : undefined,
-        },
-      },
-      { upsert: true, new: true },
-    );
+    const method = input.qrCode ? 'QR' : 'MANUAL';
+    const driverObjectId = Types.ObjectId.isValid(driverId) ? new Types.ObjectId(driverId) : undefined;
 
-    // Update checkedInCount on trip
+    for (const pax of passengersToCheckIn) {
+      await this.checkIns.findOneAndUpdate(
+        {
+          tripId: tripObjectId,
+          bookingId: booking._id,
+          seatId: pax.seatId,
+        },
+        {
+          $set: {
+            pnr: booking.pnr,
+            passengerName: pax.name,
+            status: 'CHECKED_IN',
+            checkedInAt: now,
+            checkInMethod: method,
+            checkedInByDriverId: driverObjectId,
+          },
+        },
+        { upsert: true, new: true },
+      );
+
+      if (this.auditedChanges) {
+        void this.auditedChanges
+          .recordAudit({
+            actor: {
+              userId: (driverObjectId ?? booking.customerId).toHexString(),
+              userType: 'DRIVER',
+              dataScope: { type: 'ASSIGNED_RECORDS', operatorIds: [] },
+            } as unknown as AuthenticatedUserActor,
+            action: 'passenger.checked-in',
+            entityType: 'check_in',
+            entityId: booking._id,
+            operatorId: trip.operatorId,
+            before: { seatId: pax.seatId, status: 'BOOKED' },
+            after: {
+              tripId,
+              bookingId: bId,
+              pnr: booking.pnr,
+              seatId: pax.seatId,
+              passengerName: pax.name,
+              checkInMethod: method,
+              checkedInAt: now.toISOString(),
+            },
+          })
+          .catch(() => {});
+      }
+    }
+
     const checkedCount = await this.checkIns.countDocuments({
-      tripId: new Types.ObjectId(tripId),
+      tripId: tripObjectId,
       status: 'CHECKED_IN',
     });
-    await this.trips.updateOne(
-      { _id: new Types.ObjectId(tripId) },
-      { $set: { checkedInCount: checkedCount } },
-    );
+    await this.trips.updateOne({ _id: tripObjectId }, { $set: { checkedInCount: checkedCount } });
 
+    const primaryPax = passengersToCheckIn[0];
     return {
       success: true,
       bookingId: bId,
       pnr: booking.pnr,
-      seatId: targetPassenger.seatId,
-      passengerName: targetPassenger.name,
+      seatId: primaryPax?.seatId ?? '',
+      passengerName: primaryPax?.name ?? '',
       checkedInAt: now.toISOString(),
     };
   }

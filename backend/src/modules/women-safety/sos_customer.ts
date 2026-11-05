@@ -1,6 +1,7 @@
 import { Body, Controller, Delete, Get, Param, Post } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { z } from 'zod';
+import { AuthenticatedOnly } from '../../common/decorators/authenticated-only.decorator';
 import { CurrentActor } from '../../common/decorators/current-actor.decorator';
 import { ZodApiBody } from '../../common/openapi/zod-api-body';
 import { createZodDto } from '../../common/pipes/zod-dto.factory';
@@ -28,12 +29,13 @@ export const AddEmergencyContactSchema = z.object({
 export class AddEmergencyContactDto extends createZodDto(AddEmergencyContactSchema) {}
 
 @ApiTags('Customer Safety & SOS')
-@RequireFeature('women_safety')
+@AuthenticatedOnly()
 @Controller('customer')
 export class SosCustomerController {
   constructor(private readonly sosService: SosCoreService) {}
 
   @Post('sos')
+  @AuthenticatedOnly()
   @ApiOperation({ summary: 'Trigger emergency SOS alert' })
   @ZodApiBody(RaiseCustomerSosDto)
   async raiseSos(
@@ -44,6 +46,7 @@ export class SosCustomerController {
   }
 
   @Post('sos/:id/cancel')
+  @AuthenticatedOnly()
   @ApiOperation({ summary: 'Mark I am safe / cancel SOS' })
   async cancelSos(
     @CurrentActor() actor: AuthenticatedUserActor,
@@ -53,12 +56,16 @@ export class SosCustomerController {
   }
 
   @Get('emergency-contacts')
+  @AuthenticatedOnly()
+  @RequireFeature('women_safety')
   @ApiOperation({ summary: 'List customer emergency contacts' })
   async listContacts(@CurrentActor() actor: AuthenticatedUserActor) {
     return this.sosService.getContacts(actor.userId);
   }
 
   @Post('emergency-contacts')
+  @AuthenticatedOnly()
+  @RequireFeature('women_safety')
   @ApiOperation({ summary: 'Add an emergency contact (max 5)' })
   @ZodApiBody(AddEmergencyContactDto)
   async addContact(
@@ -69,6 +76,8 @@ export class SosCustomerController {
   }
 
   @Delete('emergency-contacts/:id')
+  @AuthenticatedOnly()
+  @RequireFeature('women_safety')
   @ApiOperation({ summary: 'Delete an emergency contact' })
   async deleteContact(
     @CurrentActor() actor: AuthenticatedUserActor,

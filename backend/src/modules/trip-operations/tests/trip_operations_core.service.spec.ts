@@ -217,5 +217,71 @@ describe('TripOperationsCoreService', () => {
       expect(mockTrip.save).not.toHaveBeenCalled();
       expect(mockBookingsModel.updateMany).not.toHaveBeenCalled();
     });
+
+    it('rejects ending a trip that has not departed yet (SCHEDULED or BOARDING)', async () => {
+      const mockTrip: any = {
+        _id: tripId,
+        operatorId,
+        driverId,
+        status: 'SCHEDULED',
+      };
+      mockTripsModel.findById.mockReturnValue({ exec: jest.fn().mockResolvedValue(mockTrip) });
+
+      await expect(service.endTrip(tripId.toHexString(), driverId.toHexString())).rejects.toThrow(
+        /has not departed yet/,
+      );
+    });
+
+    it('handles concurrent endTrip calls idempotently (contract C12)', async () => {
+      let status = 'IN_TRANSIT';
+      const mockTrip: any = {
+        _id: tripId,
+        operatorId,
+        driverId,
+        get status() {
+          return status;
+        },
+        set status(s: string) {
+          status = s;
+        },
+        save: jest.fn().mockImplementation(async () => {
+          status = 'ARRIVED';
+        }),
+      };
+      mockTripsModel.findById.mockReturnValue({ exec: jest.fn().mockResolvedValue(mockTrip) });
+
+      // Run two endTrip calls concurrently
+      const [res1, res2] = await Promise.all([
+        service.endTrip(tripId.toHexString(), driverId.toHexString()),
+        service.endTrip(tripId.toHexString(), driverId.toHexString()),
+      ]);
+
+      expect(res1.status).toBe('ARRIVED');
+      expect(res2.status).toBe('ARRIVED');
+      // The event router should have been called only once or idempotently
+      expect(mockEventRouter.handle).toHaveBeenCalledWith(
+        expect.objectContaining({ type: 'trip.arrived' }),
+      );
+    });
+  });
+
+  describe('departTrip', () => {
+    it('transitions trip status from BOARDING to DEPARTED and records departedAt', async () => {
+      const mockTrip: any = {
+        _id: tripId,
+        operatorId,
+        driverId,
+        status: 'BOARDING',
+        save: jest.fn().mockResolvedValue(true),
+      };
+      mockTripsModel.findById.mockReturnValue({ exec: jest.fn().mockResolvedValue(mockTrip) });
+      mockTripStartHook.canStartTrip.mockResolvedValue({ allowed: true });
+
+      await service.departTrip(tripId.toHexString(), driverId.toHexString());
+
+      expect(mockTrip.status).toBe('DEPARTED');
+      expect(mockTrip.departedAt).toBeInstanceOf(Date);
+      expect(mockTrip.save).toHaveBeenCalled();
+    });
   });
 });

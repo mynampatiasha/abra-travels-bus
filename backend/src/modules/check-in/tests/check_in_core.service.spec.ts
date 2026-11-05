@@ -31,7 +31,16 @@ describe('CheckInCoreService', () => {
       findOne: jest.fn(),
     };
     tripsModel = {
-      findById: jest.fn(),
+      findById: jest.fn().mockReturnValue({
+        lean: () => ({
+          exec: async () => ({
+            _id: tripId,
+            status: 'BOARDING',
+            operatorId: new Types.ObjectId(),
+            boardingPoints: [{ pointId: new Types.ObjectId('64f000000000000000000001'), name: 'Point A' }],
+          }),
+        }),
+      }),
       updateOne: jest.fn().mockResolvedValue({}),
     };
     service = new CheckInCoreService(checkInsModel, bookingsModel, tripsModel, config);
@@ -131,6 +140,58 @@ describe('CheckInCoreService', () => {
           qrCode: validQr,
         }),
       ).rejects.toThrow('This booking was cancelled.');
+    });
+
+    it('rejects check-in for a cancelled passenger (C18)', async () => {
+      const validQr = buildQr(secret, bookingId.toHexString(), pnr);
+
+      bookingsModel.findOne.mockReturnValue({
+        lean: () => ({
+          exec: async () => ({
+            _id: bookingId,
+            tripId,
+            pnr,
+            status: 'PARTIALLY_CANCELLED',
+            passengers: [
+              { seatId: '1A', name: 'Alice', status: 'CANCELLED' },
+              { seatId: '1B', name: 'Bob', status: 'ACTIVE' },
+            ],
+          }),
+        }),
+      });
+
+      await expect(
+        service.checkInPassenger(tripId.toHexString(), new Types.ObjectId().toHexString(), {
+          qrCode: validQr,
+          seatId: '1A',
+        }),
+      ).rejects.toThrow('This passenger ticket was cancelled and cannot be checked in.');
+    });
+
+    it('rejects manual check-in without seatId', async () => {
+      await expect(
+        service.checkInPassenger(tripId.toHexString(), new Types.ObjectId().toHexString(), {
+          bookingId: bookingId.toHexString(),
+        }),
+      ).rejects.toThrow('Manual check-in requires selecting a passenger row with both bookingId and seatId');
+    });
+
+    it('rejects check-in if trip has already arrived', async () => {
+      tripsModel.findById.mockReturnValue({
+        lean: () => ({
+          exec: async () => ({
+            _id: tripId,
+            status: 'ARRIVED',
+          }),
+        }),
+      });
+
+      await expect(
+        service.checkInPassenger(tripId.toHexString(), new Types.ObjectId().toHexString(), {
+          bookingId: bookingId.toHexString(),
+          seatId: '1A',
+        }),
+      ).rejects.toThrow('Check-in is only allowed while the trip is active');
     });
   });
 

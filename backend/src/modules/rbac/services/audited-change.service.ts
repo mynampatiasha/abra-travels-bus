@@ -59,4 +59,35 @@ export class AuditedChangeRunner {
       return record;
     });
   }
+
+  async recordAudit(input: {
+    actor: AuthenticatedUserActor;
+    action: AuditAction;
+    entityType: string;
+    entityId: Types.ObjectId;
+    operatorId?: Types.ObjectId;
+    before?: Record<string, unknown>;
+    after?: Record<string, unknown>;
+    reason?: string;
+    client?: ClientRequestInfo;
+  }): Promise<void> {
+    const actorRoleKeys = (await this.effectivePermissions.forActor(input.actor)).roleKeys;
+    await this.transactions.run(async (session) => {
+      await this.audit.record(
+        {
+          actor: input.actor,
+          actorRoleKeys,
+          action: input.action,
+          entityType: input.entityType,
+          entityId: input.entityId,
+          ...(input.operatorId ? { operatorId: input.operatorId } : {}),
+          before: input.before ?? {},
+          after: input.after ?? {},
+          ...(input.reason ? { reason: input.reason } : {}),
+          client: input.client,
+        },
+        session,
+      );
+    });
+  }
 }

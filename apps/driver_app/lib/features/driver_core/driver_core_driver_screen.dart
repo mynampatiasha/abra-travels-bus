@@ -7,47 +7,225 @@ import '../../routing/driver_routes.dart';
 import '../bus_documents/driver_bus_documents_screen.dart';
 import '../tracking/tracking_driver_screen.dart';
 
+// ===== 1. PROVIDERS & CONTROLLER =====
+
+final driverTripsProvider = FutureProvider.autoDispose<List<Map<String, dynamic>>>((ref) async {
+  final client = ref.watch(driverApiClientProvider);
+  try {
+    final res = await client.get('/driver/trips');
+    final list = res.data is List ? (res.data as List) : [];
+    return list.map((item) {
+      final map = item as Map<String, dynamic>;
+      final origin = map['origin'] is Map ? (map['origin'] as Map)['name'] ?? 'Origin' : 'Origin';
+      final dest = map['destination'] is Map ? (map['destination'] as Map)['name'] ?? 'Destination' : 'Destination';
+      final routeName = map['routeName'] ?? '$origin → $dest';
+      return {
+        'id': map['_id'] ?? map['id'] ?? '',
+        'route': routeName,
+        'bus': map['busRegistration'] ?? map['bus'] ?? 'Bus',
+        'status': map['status'] ?? 'SCHEDULED',
+        'depart': map['departureTime'] ?? map['scheduledDeparture'] ?? '',
+        'code': map['tripCode'] ?? map['code'] ?? map['id'] ?? '',
+        'delay': map['delayMinutes'] ?? 0,
+        'delayReason': map['delayReason'] ?? '',
+        'checkedInCount': map['checkedInSeats']?.length ?? 0,
+        'totalSeats': map['seatCount'] ?? 40,
+        'bookedSeatsCount': map['bookedSeatsCount'] ?? 0,
+      };
+    }).toList();
+  } catch (_) {
+    return <Map<String, dynamic>>[];
+  }
+});
+
+final driverCurrentTripProvider = Provider.autoDispose<Map<String, dynamic>?>((ref) {
+  final tripsAsync = ref.watch(driverTripsProvider);
+  final trips = tripsAsync.value ?? [];
+  if (trips.isEmpty) return null;
+  // First look for active trip (BOARDING, DEPARTED, IN_TRANSIT, DELAYED)
+  final active = trips.where((t) => ['BOARDING', 'DEPARTED', 'IN_TRANSIT', 'DELAYED'].contains(t['status']));
+  if (active.isNotEmpty) return active.first;
+  // Otherwise the first scheduled trip
+  final scheduled = trips.where((t) => t['status'] == 'SCHEDULED');
+  if (scheduled.isNotEmpty) return scheduled.first;
+  return trips.first;
+});
+
+final driverTripManifestProvider = FutureProvider.autoDispose.family<Map<String, dynamic>, String>((ref, tripId) async {
+  final client = ref.watch(driverApiClientProvider);
+  try {
+    final res = await client.get('/driver/trips/$tripId/manifest');
+    return (res.data as Map<String, dynamic>?) ?? <String, dynamic>{};
+  } catch (_) {
+    return <String, dynamic>{};
+  }
+});
+
+final driverProfileProvider = FutureProvider.autoDispose<Map<String, dynamic>>((ref) async {
+  final client = ref.watch(driverApiClientProvider);
+  try {
+    final res = await client.get('/driver/profile');
+    return (res.data as Map<String, dynamic>?) ?? <String, dynamic>{};
+  } catch (_) {
+    try {
+      final me = await client.get('/auth/me');
+      return (me.data as Map<String, dynamic>?) ?? <String, dynamic>{};
+    } catch (_) {
+      return <String, dynamic>{};
+    }
+  }
+});
+
 class DriverCoreController {
   DriverCoreController(this.ref);
   final Ref ref;
 
-  Map<String, dynamic>? get currentTrip => ref.watch(driverMockDbProvider).currentTrip;
-  List<Map<String, dynamic>> get myTrips => ref.watch(driverMockDbProvider).myTrips;
-  Map<String, dynamic>? get profile => ref.watch(driverMockDbProvider).myProfile;
-
-  void startBoarding(BuildContext context, String tripId) {
-    ref.read(driverMockDbProvider).setTripStatus(tripId, 'BOARDING');
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Boarding started! Passenger check-in is now open.'),
-        backgroundColor: Color(0xFF10B981),
-      ),
-    );
+  Future<void> startBoarding(BuildContext context, String tripId) async {
+    try {
+      final client = ref.read(driverApiClientProvider);
+      await client.post('/driver/trips/$tripId/board');
+      ref.invalidate(driverTripsProvider);
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Boarding started! Passenger check-in is now open.'),
+          backgroundColor: Color(0xFF10B981),
+        ),
+      );
+    } catch (e) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Failed to start boarding: $e'), backgroundColor: const Color(0xFFEF4444)),
+      );
+    }
   }
 
-  void resumeTrip(BuildContext context, String tripId) {
-    ref.read(driverMockDbProvider).setTripStatus(tripId, 'IN_TRANSIT');
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Trip resumed. Live location sharing active.'),
-        backgroundColor: Color(0xFF10B981),
-      ),
-    );
+  Future<void> startTrip(BuildContext context, String tripId) async {
+    try {
+      final client = ref.read(driverApiClientProvider);
+      await client.post('/driver/trips/$tripId/start');
+      ref.invalidate(driverTripsProvider);
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Trip started! Live location sharing active.'),
+          backgroundColor: Color(0xFF10B981),
+        ),
+      );
+    } catch (e) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Failed to start trip: $e'), backgroundColor: const Color(0xFFEF4444)),
+      );
+    }
   }
 
-  void checkInPassenger(BuildContext context, String tripId, String bookingId, String name) {
-    ref.read(driverMockDbProvider).checkInPassenger(tripId, bookingId);
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('$name checked in successfully.'),
-        backgroundColor: const Color(0xFF10B981),
-      ),
-    );
+  Future<void> resumeTrip(BuildContext context, String tripId) async {
+    await startTrip(context, tripId);
+  }
+
+  Future<void> reportDelay(BuildContext context, String tripId, int mins, String reason, String? note) async {
+    try {
+      final client = ref.read(driverApiClientProvider);
+      await client.post('/driver/trips/$tripId/delay', body: {
+        'delayMinutes': mins,
+        'reason': reason,
+        'proofNote': note ?? reason,
+      });
+      ref.invalidate(driverTripsProvider);
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Delay of $mins min reported. Passengers notified.'),
+          backgroundColor: const Color(0xFFF59E0B),
+        ),
+      );
+    } catch (e) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Failed to report delay: $e'), backgroundColor: const Color(0xFFEF4444)),
+      );
+    }
+  }
+
+  Future<void> endTrip(BuildContext context, String tripId) async {
+    try {
+      final client = ref.read(driverApiClientProvider);
+      await client.post('/driver/trips/$tripId/end');
+      ref.invalidate(driverTripsProvider);
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Trip ended. Well done!'),
+          backgroundColor: Color(0xFF10B981),
+        ),
+      );
+    } catch (e) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Failed to end trip: $e'), backgroundColor: const Color(0xFFEF4444)),
+      );
+    }
+  }
+
+  Future<void> checkInPassenger(
+    BuildContext context,
+    String tripId,
+    String bookingId,
+    String seatId,
+    String name,
+  ) async {
+    try {
+      final client = ref.read(driverApiClientProvider);
+      await client.post('/driver/trips/$tripId/check-in', body: {
+        'bookingId': bookingId,
+        'seatId': seatId,
+        'checkInMethod': 'MANUAL',
+      });
+      ref.invalidate(driverTripManifestProvider(tripId));
+      ref.invalidate(driverTripsProvider);
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('$name checked in successfully.'),
+          backgroundColor: const Color(0xFF10B981),
+        ),
+      );
+    } catch (e) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Check-in failed: $e'), backgroundColor: const Color(0xFFEF4444)),
+      );
+    }
+  }
+
+  Future<void> scanTicket(BuildContext context, String tripId, String qrText) async {
+    try {
+      final client = ref.read(driverApiClientProvider);
+      await client.post('/driver/trips/$tripId/check-in', body: {
+        'qrPayload': qrText,
+        'checkInMethod': 'QR',
+      });
+      ref.invalidate(driverTripManifestProvider(tripId));
+      ref.invalidate(driverTripsProvider);
+      if (!context.mounted) return;
+      Navigator.of(context).pop();
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Ticket verified & checked in successfully.'),
+          backgroundColor: Color(0xFF10B981),
+        ),
+      );
+    } catch (e) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Invalid ticket or check-in error: $e'), backgroundColor: const Color(0xFFEF4444)),
+      );
+    }
   }
 }
 
-final driverCoreControllerProvider =
-    Provider<DriverCoreController>((ref) => DriverCoreController(ref));
+final driverCoreControllerProvider = Provider<DriverCoreController>((ref) => DriverCoreController(ref));
 
 // ===== 2. HOME SCREEN (TAB 1) =====
 class DriverHomeScreen extends ConsumerWidget {
@@ -55,14 +233,9 @@ class DriverHomeScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final controller = ref.watch(driverCoreControllerProvider);
-    final db = ref.watch(driverMockDbProvider);
     final driverName = ref.watch(currentDriverProvider);
-    final current = controller.currentTrip;
-    final allTrips = controller.myTrips;
-    final nextTrips = allTrips.where((t) => t != current && t['status'] == 'SCHEDULED').toList();
-
-    final dueReports = db.driverReports.where((r) => ['DUE', 'OVERDUE', 'RETURNED'].contains(r['status'] as String)).length;
+    final tripsAsync = ref.watch(driverTripsProvider);
+    final current = ref.watch(driverCurrentTripProvider);
 
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
@@ -74,7 +247,6 @@ class DriverHomeScreen extends ConsumerWidget {
         backgroundColor: const Color(0xFF12304A),
         foregroundColor: Colors.white,
         actions: [
-          // The documents (RC, insurance, permit, fitness...) of the buses this driver runs
           IconButton(
             tooltip: 'Bus documents',
             icon: const Icon(Icons.folder_open_outlined),
@@ -88,220 +260,228 @@ class DriverHomeScreen extends ConsumerWidget {
           ),
         ],
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            // Due Reports Banner
-            if (dueReports > 0)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 16),
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(14),
-                  onTap: () => context.go(DriverRoutes.reports),
-                  child: Container(
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFFEF3C7),
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: const Color(0xFFF59E0B)),
+      body: tripsAsync.when(
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (err, stack) => Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.cloud_off_rounded, size: 48, color: Color(0xFF94A3B8)),
+                const SizedBox(height: 12),
+                Text('Could not load trips', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+                const SizedBox(height: 4),
+                Text('$err', textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFF64748B), fontSize: 12)),
+                const SizedBox(height: 16),
+                ElevatedButton.icon(
+                  icon: const Icon(Icons.refresh),
+                  label: const Text('Retry'),
+                  onPressed: () => ref.invalidate(driverTripsProvider),
+                ),
+              ],
+            ),
+          ),
+        ),
+        data: (allTrips) {
+          final nextTrips = allTrips.where((t) => t != current && t['status'] == 'SCHEDULED').toList();
+
+          return RefreshIndicator(
+            onRefresh: () async => ref.invalidate(driverTripsProvider),
+            child: SingleChildScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // Current Trip Hero Card
+                  if (current != null) ...[
+                    _buildTripHeroCard(context, ref, current),
+                    const SizedBox(height: 12),
+                    OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size.fromHeight(48),
+                        side: const BorderSide(color: Color(0xFF1677C8)),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      ),
+                      icon: const Icon(Icons.directions_bus, color: Color(0xFF1677C8)),
+                      label: const Text(
+                        'Open Trip Details & Passengers',
+                        style: TextStyle(fontWeight: FontWeight.w700, color: Color(0xFF1677C8)),
+                      ),
+                      onPressed: () => context.go(DriverRoutes.trip),
                     ),
-                    child: Row(
-                      children: [
-                        const Icon(Icons.warning_amber_rounded, color: Color(0xFFD97706)),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                '$dueReports report(s) need attention',
-                                style: const TextStyle(fontWeight: FontWeight.w700, color: Color(0xFF92400E)),
-                              ),
-                              const Text(
-                                'Tap to open your daily & weekly checklists.',
-                                style: TextStyle(color: Color(0xFFB45309), fontSize: 12),
-                              ),
-                            ],
+                  ] else ...[
+                    Card(
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                      child: const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 36, horizontal: 16),
+                        child: Column(
+                          children: [
+                            Icon(Icons.directions_bus_outlined, size: 48, color: Color(0xFF94A3B8)),
+                            SizedBox(height: 12),
+                            Text('No Active Trip Today',
+                                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+                            SizedBox(height: 4),
+                            Text('Assigned trips will appear here when scheduled.',
+                                style: TextStyle(color: Color(0xFF64748B), fontSize: 13)),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+
+                  const SizedBox(height: 24),
+                  const Text(
+                    'Upcoming Assigned Trips',
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: Color(0xFF0F172A)),
+                  ),
+                  const SizedBox(height: 10),
+
+                  if (nextTrips.isEmpty)
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 8),
+                      child: Text('No other assigned trips.',
+                          style: TextStyle(color: Color(0xFF64748B), fontSize: 13)),
+                    )
+                  else
+                    for (final t in nextTrips) ...[
+                      Card(
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        child: ListTile(
+                          leading: const CircleAvatar(
+                            backgroundColor: Color(0xFFF1F5F9),
+                            child: Icon(Icons.calendar_today_outlined, color: Color(0xFF475569), size: 18),
+                          ),
+                          title: Text(t['route'] as String? ?? 'Trip', style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
+                          subtitle: Text('Departs: ${t['depart']} · ${t['bus']}',
+                              style: const TextStyle(fontSize: 12, color: Color(0xFF64748B))),
+                          trailing: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                            decoration: BoxDecoration(color: const Color(0xFFF1F5F9), borderRadius: BorderRadius.circular(6)),
+                            child: Text(
+                              t['status'] as String? ?? 'SCHEDULED',
+                              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF475569)),
+                            ),
                           ),
                         ),
-                        const Icon(Icons.chevron_right, color: Color(0xFFD97706)),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-
-            // Current Trip Hero Card
-            if (current != null) ...[
-              _buildTripHeroCard(context, ref, current),
-              const SizedBox(height: 12),
-              OutlinedButton.icon(
-                style: OutlinedButton.styleFrom(
-                  minimumSize: const Size.fromHeight(48),
-                  side: const BorderSide(color: Color(0xFF1677C8)),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                ),
-                icon: const Icon(Icons.directions_bus, color: Color(0xFF1677C8)),
-                label: const Text(
-                  'Open Trip Details & Passengers',
-                  style: TextStyle(fontWeight: FontWeight.w700, color: Color(0xFF1677C8)),
-                ),
-                onPressed: () => context.go(DriverRoutes.trip),
-              ),
-            ] else ...[
-              Card(
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                child: const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 36, horizontal: 16),
-                  child: Column(
-                    children: [
-                      Icon(Icons.directions_bus_outlined, size: 48, color: Color(0xFF94A3B8)),
-                      SizedBox(height: 12),
-                      Text('No Active Trip Today',
-                          style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
-                      SizedBox(height: 4),
-                      Text('Assigned trips will appear here when scheduled.',
-                          style: TextStyle(color: Color(0xFF64748B), fontSize: 13)),
+                      ),
                     ],
-                  ),
-                ),
+                ],
               ),
-            ],
-
-            const SizedBox(height: 24),
-            const Text(
-              'Upcoming Assigned Trips',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: Color(0xFF0F172A)),
             ),
-            const SizedBox(height: 10),
-
-            if (nextTrips.isEmpty)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 8),
-                child: Text('No other assigned trips.',
-                    style: TextStyle(color: Color(0xFF64748B), fontSize: 13)),
-              )
-            else
-              for (final t in nextTrips) ...[
-                Card(
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                  child: ListTile(
-                    leading: const CircleAvatar(
-                      backgroundColor: Color(0xFFF1F5F9),
-                      child: Icon(Icons.calendar_today_outlined, color: Color(0xFF475569), size: 18),
-                    ),
-                    title: Text(t['route'] as String, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
-                    subtitle: Text('Departs: ${t['depart'].toString().substring(0, 16).replaceAll('T', ' ')} · ${t['bus']}',
-                        style: const TextStyle(fontSize: 12, color: Color(0xFF64748B))),
-                    trailing: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                      decoration: BoxDecoration(color: const Color(0xFFF1F5F9), borderRadius: BorderRadius.circular(6)),
-                      child: const Text('SCHEDULED', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 8),
-              ],
-          ],
-        ),
+          );
+        },
       ),
     );
   }
 
   Widget _buildTripHeroCard(BuildContext context, WidgetRef ref, Map<String, dynamic> trip) {
-    final status = trip['status'] as String;
-    final checkedIn = (trip['checkedIn'] as List).length;
-    final booked = trip['booked'] as int;
+    final status = trip['status'] as String? ?? 'SCHEDULED';
+    final isDelayed = status == 'DELAYED';
+
+    Color statusBg = const Color(0xFF1E3A8A);
+    Color statusFg = Colors.white;
+    String statusLabel = status;
+
+    if (status == 'BOARDING') {
+      statusBg = const Color(0xFF059669);
+      statusLabel = 'BOARDING OPEN';
+    } else if (status == 'IN_TRANSIT') {
+      statusBg = const Color(0xFF0284C7);
+      statusLabel = 'IN TRANSIT';
+    } else if (status == 'DELAYED') {
+      statusBg = const Color(0xFFD97706);
+      statusLabel = 'DELAYED';
+    }
 
     return Container(
       decoration: BoxDecoration(
         gradient: const LinearGradient(
+          colors: [Color(0xFF12304A), Color(0xFF1677C8)],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color(0xFF12304A), Color(0xFF1677C8)],
         ),
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(20),
         boxShadow: const [
-          BoxShadow(color: Colors.black12, blurRadius: 10, offset: Offset(0, 4)),
+          BoxShadow(
+            color: Color(0x3312304A),
+            blurRadius: 12,
+            offset: Offset(0, 6),
+          ),
         ],
       ),
-      padding: const EdgeInsets.all(18),
+      padding: const EdgeInsets.all(20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                trip['id'] as String,
-                style: const TextStyle(color: Color(0xFFDDF3FC), fontWeight: FontWeight.w700, fontSize: 13),
-              ),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
                   color: Colors.white24,
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(8),
                 ),
                 child: Text(
-                  status,
-                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 11),
+                  trip['code'] as String? ?? trip['id'] as String? ?? '',
+                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 12),
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: statusBg,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  statusLabel,
+                  style: TextStyle(color: statusFg, fontWeight: FontWeight.w800, fontSize: 12),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 14),
+
           Text(
-            trip['route'] as String,
-            style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800),
+            trip['route'] as String? ?? 'Route',
+            style: const TextStyle(
+              color: Colors.white,
+              fontWeight: FontWeight.w800,
+              fontSize: 18,
+            ),
           ),
           const SizedBox(height: 6),
-          Row(
-            children: [
-              const Icon(Icons.access_time_rounded, color: Color(0xFFDDF3FC), size: 14),
-              const SizedBox(width: 6),
-              Text(
-                'Departs ${trip['depart'].toString().substring(11, 16)}',
-                style: const TextStyle(color: Color(0xFFDDF3FC), fontSize: 13),
-              ),
-              const SizedBox(width: 14),
-              const Icon(Icons.directions_bus_rounded, color: Color(0xFFDDF3FC), size: 14),
-              const SizedBox(width: 6),
-              Text(
-                trip['bus'] as String,
-                style: const TextStyle(color: Color(0xFFDDF3FC), fontSize: 13),
-              ),
-            ],
+          Text(
+            'Bus: ${trip['bus']} · Departs: ${trip['depart']}',
+            style: const TextStyle(color: Colors.white70, fontSize: 13),
           ),
-          const SizedBox(height: 10),
-          Container(
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(color: Colors.white10, borderRadius: BorderRadius.circular(10)),
-            child: Row(
-              children: [
-                const Icon(Icons.people_outline, color: Colors.white, size: 18),
-                const SizedBox(width: 8),
-                Text(
-                  '$checkedIn of $booked passengers checked in',
-                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 13),
-                ),
-              ],
-            ),
-          ),
-          if (status == 'DELAYED') ...[
-            const SizedBox(height: 8),
-            Container(
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(color: const Color(0xFFFEF3C7), borderRadius: BorderRadius.circular(8)),
-              child: Text(
-                'Delayed by ${trip['delay']} min (${trip['delayReason']})',
-                style: const TextStyle(color: Color(0xFF92400E), fontWeight: FontWeight.bold, fontSize: 12),
-              ),
-            ),
-          ],
           const SizedBox(height: 16),
-          // Actions per state
+
+          if (isDelayed) ...[
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFEF3C7),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.access_time_filled, color: Color(0xFFD97706), size: 18),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Delay: ${trip['delay']} min — ${trip['delayReason']}',
+                      style: const TextStyle(color: Color(0xFF92400E), fontWeight: FontWeight.w700, fontSize: 12),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+          ],
+
           _buildActionButtons(context, ref, trip),
         ],
       ),
@@ -309,39 +489,35 @@ class DriverHomeScreen extends ConsumerWidget {
   }
 
   Widget _buildActionButtons(BuildContext context, WidgetRef ref, Map<String, dynamic> trip) {
-    final status = trip['status'] as String;
+    final status = trip['status'] as String? ?? 'SCHEDULED';
+    final tripId = trip['id'] as String;
+    final controller = ref.read(driverCoreControllerProvider);
 
     if (status == 'SCHEDULED') {
-      return Tooltip(
-        message: 'Not connected yet',
-        child: ElevatedButton.icon(
-          style: ElevatedButton.styleFrom(
-            backgroundColor: Colors.white,
-            foregroundColor: const Color(0xFF12304A),
-            minimumSize: const Size.fromHeight(52),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          ),
-          icon: const Icon(Icons.group_add_rounded),
-          label: const Text('Start Boarding', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
-          onPressed: null,
+      return ElevatedButton.icon(
+        style: ElevatedButton.styleFrom(
+          backgroundColor: Colors.white,
+          foregroundColor: const Color(0xFF12304A),
+          minimumSize: const Size.fromHeight(52),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         ),
+        icon: const Icon(Icons.group_add_rounded),
+        label: const Text('Start Boarding', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+        onPressed: () => controller.startBoarding(context, tripId),
       );
     }
 
     if (status == 'BOARDING') {
-      return Tooltip(
-        message: 'Not connected yet',
-        child: ElevatedButton.icon(
-          style: ElevatedButton.styleFrom(
-            backgroundColor: const Color(0xFF10B981),
-            foregroundColor: Colors.white,
-            minimumSize: const Size.fromHeight(52),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          ),
-          icon: const Icon(Icons.play_arrow_rounded, size: 24),
-          label: const Text('Start Trip (Pre-Trip Check)', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
-          onPressed: null,
+      return ElevatedButton.icon(
+        style: ElevatedButton.styleFrom(
+          backgroundColor: const Color(0xFF10B981),
+          foregroundColor: Colors.white,
+          minimumSize: const Size.fromHeight(52),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         ),
+        icon: const Icon(Icons.play_arrow_rounded, size: 24),
+        label: const Text('Start Trip (In Transit)', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+        onPressed: () => controller.startTrip(context, tripId),
       );
     }
 
@@ -349,36 +525,30 @@ class DriverHomeScreen extends ConsumerWidget {
       return Row(
         children: [
           Expanded(
-            child: Tooltip(
-              message: 'Not connected yet',
-              child: OutlinedButton.icon(
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: Colors.white,
-                  side: const BorderSide(color: Colors.white70),
-                  minimumSize: const Size.fromHeight(48),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                ),
-                icon: const Icon(Icons.access_time_rounded, size: 18),
-                label: const Text('Report Delay'),
-                onPressed: null,
+            child: OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(
+                foregroundColor: Colors.white,
+                side: const BorderSide(color: Colors.white70),
+                minimumSize: const Size.fromHeight(48),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
               ),
+              icon: const Icon(Icons.access_time_rounded, size: 18),
+              label: const Text('Report Delay'),
+              onPressed: () => _showDelaySheet(context, ref, tripId),
             ),
           ),
           const SizedBox(width: 10),
           Expanded(
-            child: Tooltip(
-              message: 'Not connected yet',
-              child: ElevatedButton.icon(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFFEF4444),
-                  foregroundColor: Colors.white,
-                  minimumSize: const Size.fromHeight(48),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                ),
-                icon: const Icon(Icons.flag_rounded, size: 18),
-                label: const Text('End Trip'),
-                onPressed: null,
+            child: ElevatedButton.icon(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFFEF4444),
+                foregroundColor: Colors.white,
+                minimumSize: const Size.fromHeight(48),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
               ),
+              icon: const Icon(Icons.flag_rounded, size: 18),
+              label: const Text('End Trip'),
+              onPressed: () => controller.endTrip(context, tripId),
             ),
           ),
         ],
@@ -389,36 +559,30 @@ class DriverHomeScreen extends ConsumerWidget {
       return Row(
         children: [
           Expanded(
-            child: Tooltip(
-              message: 'Not connected yet',
-              child: ElevatedButton.icon(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF10B981),
-                  foregroundColor: Colors.white,
-                  minimumSize: const Size.fromHeight(48),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                ),
-                icon: const Icon(Icons.play_arrow_rounded, size: 18),
-                label: const Text('Resume Trip'),
-                onPressed: null,
+            child: ElevatedButton.icon(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF10B981),
+                foregroundColor: Colors.white,
+                minimumSize: const Size.fromHeight(48),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
               ),
+              icon: const Icon(Icons.play_arrow_rounded, size: 18),
+              label: const Text('Resume Trip'),
+              onPressed: () => controller.resumeTrip(context, tripId),
             ),
           ),
           const SizedBox(width: 10),
           Expanded(
-            child: Tooltip(
-              message: 'Not connected yet',
-              child: ElevatedButton.icon(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFFEF4444),
-                  foregroundColor: Colors.white,
-                  minimumSize: const Size.fromHeight(48),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                ),
-                icon: const Icon(Icons.flag_rounded, size: 18),
-                label: const Text('End Trip'),
-                onPressed: null,
+            child: ElevatedButton.icon(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFFEF4444),
+                foregroundColor: Colors.white,
+                minimumSize: const Size.fromHeight(48),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
               ),
+              icon: const Icon(Icons.flag_rounded, size: 18),
+              label: const Text('End Trip'),
+              onPressed: () => controller.endTrip(context, tripId),
             ),
           ),
         ],
@@ -428,10 +592,10 @@ class DriverHomeScreen extends ConsumerWidget {
     return const SizedBox.shrink();
   }
 
-  // ignore: unused_element
   void _showDelaySheet(BuildContext context, WidgetRef ref, String tripId) {
     int selectedMins = 30;
     String selectedReason = 'Traffic';
+    final noteCtrl = TextEditingController();
 
     showModalBottomSheet<void>(
       context: context,
@@ -441,37 +605,51 @@ class DriverHomeScreen extends ConsumerWidget {
         return StatefulBuilder(
           builder: (context, setState) {
             return Padding(
-              padding: const EdgeInsets.all(20),
+              padding: EdgeInsets.only(
+                left: 20,
+                right: 20,
+                top: 20,
+                bottom: MediaQuery.of(context).viewInsets.bottom + 20,
+              ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   const Text('Report Trip Delay', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
                   const SizedBox(height: 14),
-                  const Text('How late are you? (minutes)', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+                  const Text('Estimated delay (minutes):', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
                   const SizedBox(height: 8),
                   Wrap(
                     spacing: 8,
-                    children: [15, 30, 45, 60, 90].map((m) {
+                    children: [15, 30, 45, 60, 90].map((mins) {
                       return ChoiceChip(
-                        label: Text('$m min'),
-                        selected: selectedMins == m,
-                        onSelected: (_) => setState(() => selectedMins = m),
+                        label: Text('$mins min'),
+                        selected: selectedMins == mins,
+                        onSelected: (_) => setState(() => selectedMins = mins),
                       );
                     }).toList(),
                   ),
                   const SizedBox(height: 14),
-                  const Text('Reason for delay', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+                  const Text('Reason:', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
                   const SizedBox(height: 8),
                   Wrap(
                     spacing: 8,
-                    children: ['Traffic', 'Breakdown', 'Weather', 'Police check'].map((r) {
+                    children: ['Traffic', 'Breakdown', 'Weather', 'Road block', 'Passenger medical'].map((r) {
                       return ChoiceChip(
                         label: Text(r),
                         selected: selectedReason == r,
                         onSelected: (_) => setState(() => selectedReason = r),
                       );
                     }).toList(),
+                  ),
+                  const SizedBox(height: 14),
+                  TextField(
+                    controller: noteCtrl,
+                    decoration: InputDecoration(
+                      labelText: 'Proof note / explanation (required)',
+                      hintText: 'e.g. Heavy traffic jam at Toll Plaza',
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                    ),
                   ),
                   const SizedBox(height: 20),
                   ElevatedButton(
@@ -482,14 +660,15 @@ class DriverHomeScreen extends ConsumerWidget {
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                     ),
                     onPressed: () {
-                      ref.read(driverMockDbProvider).reportDelay(tripId, selectedMins, selectedReason);
+                      final note = noteCtrl.text.trim().isEmpty ? selectedReason : noteCtrl.text.trim();
+                      ref.read(driverCoreControllerProvider).reportDelay(
+                            context,
+                            tripId,
+                            selectedMins,
+                            selectedReason,
+                            note,
+                          );
                       Navigator.of(context).pop();
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text('Delay of $selectedMins min reported. Passengers notified.'),
-                          backgroundColor: const Color(0xFFF59E0B),
-                        ),
-                      );
                     },
                     child: const Text('Confirm & Notify Passengers', style: TextStyle(fontWeight: FontWeight.w700)),
                   ),
@@ -509,9 +688,7 @@ class DriverTripScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final controller = ref.watch(driverCoreControllerProvider);
-    final db = ref.watch(driverMockDbProvider);
-    final trip = controller.currentTrip;
+    final trip = ref.watch(driverCurrentTripProvider);
 
     if (trip == null) {
       return Scaffold(
@@ -526,10 +703,8 @@ class DriverTripScreen extends ConsumerWidget {
       );
     }
 
-    final route = db.routeOfTrip(trip['routeId'] as String? ?? '');
-    final stops = (route?['stops'] as List<dynamic>?) ?? [];
-    final passengers = db.passengersOfTrip(trip['id'] as String);
-    final checkedIn = List<String>.from(trip['checkedIn'] as List);
+    final tripId = trip['id'] as String;
+    final manifestAsync = ref.watch(driverTripManifestProvider(tripId));
 
     return Scaffold(
       appBar: AppBar(
@@ -537,164 +712,151 @@ class DriverTripScreen extends ConsumerWidget {
         backgroundColor: const Color(0xFF12304A),
         foregroundColor: Colors.white,
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            // Live Tracking Progress Widget
-            TrackingDriverWidget(tripId: trip['id'] as String),
-            const SizedBox(height: 16),
+      body: RefreshIndicator(
+        onRefresh: () async {
+          ref.invalidate(driverTripManifestProvider(tripId));
+          ref.invalidate(driverTripsProvider);
+        },
+        child: SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // Live Tracking Progress Widget
+              TrackingDriverWidget(tripId: tripId),
+              const SizedBox(height: 16),
 
-            // Route Stops Section
-            Card(
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text('Route & Stops Timeline', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
-                    const SizedBox(height: 12),
-                    for (int i = 0; i < stops.length; i++) ...[
+              // Passengers Section
+              manifestAsync.when(
+                loading: () => const Center(child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator())),
+                error: (err, _) => Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Text('Could not load passengers manifest: $err'),
+                  ),
+                ),
+                data: (manifestData) {
+                  final list = (manifestData['manifest'] as List<dynamic>?) ?? [];
+                  final checkedInCount = manifestData['checkedInCount'] ?? 0;
+
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
                       Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Column(
-                            children: [
-                              CircleAvatar(
-                                radius: 7,
-                                backgroundColor: i == 0 ? const Color(0xFF10B981) : const Color(0xFF1677C8),
-                              ),
-                              if (i < stops.length - 1)
-                                Container(width: 2, height: 28, color: const Color(0xFFCBD5E1)),
-                            ],
+                          Text(
+                            'Passengers ($checkedInCount/${list.length} checked in)',
+                            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
                           ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  stops[i]['name'] as String,
-                                  style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
-                                ),
-                                Text(
-                                  '${stops[i]['city']} · ${stops[i]['type']} · +${stops[i]['offset']} min',
-                                  style: const TextStyle(color: Color(0xFF64748B), fontSize: 11),
-                                ),
-                              ],
+                          ElevatedButton.icon(
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: const Color(0xFF1677C8),
+                              foregroundColor: Colors.white,
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                             ),
+                            icon: const Icon(Icons.qr_code_scanner, size: 18),
+                            label: const Text('Scan Ticket'),
+                            onPressed: () => _showScanTicketSheet(context, ref, tripId),
                           ),
                         ],
                       ),
+                      const SizedBox(height: 12),
+
+                      if (list.isEmpty)
+                        const Padding(
+                          padding: EdgeInsets.symmetric(vertical: 24),
+                          child: Center(
+                            child: Text('No booked passengers for this trip.',
+                                style: TextStyle(color: Color(0xFF64748B), fontSize: 13)),
+                          ),
+                        )
+                      else
+                        for (final p in list) ...[
+                          _buildPassengerCard(context, ref, tripId, p as Map<String, dynamic>),
+                          const SizedBox(height: 8),
+                        ],
                     ],
-                  ],
-                ),
+                  );
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPassengerCard(BuildContext context, WidgetRef ref, String tripId, Map<String, dynamic> p) {
+    final customerName = p['passengerName'] ?? p['customerName'] ?? 'Passenger';
+    final seatId = p['seatId'] ?? p['seatNumber'] ?? '';
+    final bookingId = p['bookingId'] ?? '';
+    final isCheckedIn = p['checkedIn'] == true;
+    final pnr = p['pnr'] ?? '';
+    final board = p['boardingPoint'] ?? 'Origin';
+
+    return Card(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Row(
+          children: [
+            CircleAvatar(
+              backgroundColor: const Color(0xFFE0F2FE),
+              child: Text(
+                customerName.isNotEmpty ? customerName[0] : 'P',
+                style: const TextStyle(fontWeight: FontWeight.w700, color: Color(0xFF0369A1)),
               ),
             ),
-            const SizedBox(height: 16),
-
-            // Passengers Section Header
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  'Passengers (${passengers.length})',
-                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
-                ),
-                Tooltip(
-                  message: 'Not connected yet',
-                  child: ElevatedButton.icon(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF1677C8),
-                      foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                    ),
-                    icon: const Icon(Icons.qr_code_scanner, size: 18),
-                    label: const Text('Scan Ticket'),
-                    onPressed: null,
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(customerName, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+                  Text(
+                    'PNR: $pnr · Seat: $seatId',
+                    style: const TextStyle(color: Color(0xFF64748B), fontSize: 12),
                   ),
-                ),
-              ],
+                  Text(
+                    'Boarding: $board',
+                    style: const TextStyle(color: Color(0xFF0284C7), fontSize: 11, fontWeight: FontWeight.w600),
+                  ),
+                ],
+              ),
             ),
-            const SizedBox(height: 8),
-
-            // Passengers Manifest List
-            if (passengers.isEmpty)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 12),
-                child: Center(
-                  child: Text('No booked passengers for this trip.',
-                      style: TextStyle(color: Color(0xFF64748B), fontSize: 13)),
-                ),
+            if (isCheckedIn)
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                decoration: BoxDecoration(color: const Color(0xFFDCFCE7), borderRadius: BorderRadius.circular(8)),
+                child: const Text('Checked In', style: TextStyle(color: Color(0xFF166534), fontWeight: FontWeight.w700, fontSize: 12)),
               )
             else
-              for (final p in passengers) ...[
-                Card(
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                  child: Padding(
-                    padding: const EdgeInsets.all(12),
-                    child: Row(
-                      children: [
-                        CircleAvatar(
-                          backgroundColor: const Color(0xFFE0F2FE),
-                          child: Text(
-                            p['customer'][0] as String,
-                            style: const TextStyle(fontWeight: FontWeight.w700, color: Color(0xFF0369A1)),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(p['customer'] as String, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
-                              Text(
-                                'PNR: ${p['pnr']} · Seats: ${p['seatList']}',
-                                style: const TextStyle(color: Color(0xFF64748B), fontSize: 12),
-                              ),
-                              Text(
-                                'Boarding: ${p['board']}',
-                                style: const TextStyle(color: Color(0xFF0284C7), fontSize: 11, fontWeight: FontWeight.w600),
-                              ),
-                            ],
-                          ),
-                        ),
-                        if (checkedIn.contains(p['id']))
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                            decoration: BoxDecoration(color: const Color(0xFFDCFCE7), borderRadius: BorderRadius.circular(8)),
-                            child: const Text('Checked In', style: TextStyle(color: Color(0xFF166534), fontWeight: FontWeight.w700, fontSize: 12)),
-                          )
-                        else
-                          Tooltip(
-                            message: 'Not connected yet',
-                            child: ElevatedButton(
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: const Color(0xFFF1F5F9),
-                                foregroundColor: const Color(0xFF0F172A),
-                                elevation: 0,
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                              ),
-                              onPressed: null,
-                              child: const Text('Check In'),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFFF1F5F9),
+                  foregroundColor: const Color(0xFF0F172A),
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                 ),
-                const SizedBox(height: 8),
-              ],
-            const SizedBox(height: 24),
+                onPressed: () {
+                  ref.read(driverCoreControllerProvider).checkInPassenger(
+                        context,
+                        tripId,
+                        bookingId,
+                        seatId,
+                        customerName,
+                      );
+                },
+                child: const Text('Check In'),
+              ),
           ],
         ),
       ),
     );
   }
 
-  // ignore: unused_element
   void _showScanTicketSheet(BuildContext context, WidgetRef ref, String tripId) {
     final pnrController = TextEditingController();
     showModalBottomSheet<void>(
@@ -729,23 +891,25 @@ class DriverTripScreen extends ConsumerWidget {
               TextField(
                 controller: pnrController,
                 decoration: InputDecoration(
-                  hintText: 'Enter PNR',
+                  hintText: 'Enter PNR or Scanned QR String',
                   border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
                 ),
               ),
-               const SizedBox(height: 20),
-              Tooltip(
-                message: 'Not connected yet',
-                child: ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF1677C8),
-                    foregroundColor: Colors.white,
-                    minimumSize: const Size.fromHeight(50),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                  ),
-                  onPressed: null,
-                  child: const Text('Verify & Check In', style: TextStyle(fontWeight: FontWeight.w700)),
+              const SizedBox(height: 20),
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF1677C8),
+                  foregroundColor: Colors.white,
+                  minimumSize: const Size.fromHeight(50),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                 ),
+                onPressed: () {
+                  final text = pnrController.text.trim();
+                  if (text.isNotEmpty) {
+                    ref.read(driverCoreControllerProvider).scanTicket(context, tripId, text);
+                  }
+                },
+                child: const Text('Verify & Check In', style: TextStyle(fontWeight: FontWeight.w700)),
               ),
             ],
           ),
@@ -755,26 +919,23 @@ class DriverTripScreen extends ConsumerWidget {
   }
 }
 
-// ===== 4. PROFILE SCREEN (TAB 5) =====
+// ===== 4. DRIVER PROFILE SCREEN (TAB 3) =====
 class DriverProfileScreen extends ConsumerWidget {
   const DriverProfileScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final controller = ref.watch(driverCoreControllerProvider);
-    final driver = controller.profile;
+    final profileAsync = ref.watch(driverProfileProvider);
     final driverName = ref.watch(currentDriverProvider);
     final lang = ref.watch(driverLanguageProvider);
     final themeMode = ref.watch(driverThemeModeProvider);
     final isDark = themeMode == ThemeMode.dark;
 
-    final licenceNo = driver?['licence'] as String? ?? 'DL-1420110012345';
-    final licExp = driver?['licExp'] as String? ?? '2030-05-15';
-    final operatorName = driver?['operatorName'] as String? ?? 'Abra Travels Fleet';
-    final phone = driver?['phone'] as String? ?? '+91 98765 43210';
-
-    final tripsDoneCount = controller.myTrips.where((t) => t['status'] == 'ARRIVED').length;
-    final upcomingCount = controller.myTrips.where((t) => t['status'] == 'SCHEDULED').length;
+    final profile = profileAsync.value ?? <String, dynamic>{};
+    final licenceNo = profile['licenceNumber'] as String? ?? profile['licence'] as String? ?? '-';
+    final licExp = profile['licenceExpiry'] as String? ?? profile['licExp'] as String? ?? '-';
+    final operatorName = profile['operatorName'] as String? ?? '-';
+    final phone = profile['phone'] as String? ?? '-';
 
     return Scaffold(
       appBar: AppBar(
@@ -787,7 +948,7 @@ class DriverProfileScreen extends ConsumerWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // ── Avatar + Name card ──
+            // Avatar + Name card
             Card(
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
               child: Padding(
@@ -826,7 +987,7 @@ class DriverProfileScreen extends ConsumerWidget {
             ),
             const SizedBox(height: 16),
 
-            // ── Licence card ──
+            // Licence card
             Card(
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
               child: Padding(
@@ -852,36 +1013,7 @@ class DriverProfileScreen extends ConsumerWidget {
             ),
             const SizedBox(height: 16),
 
-            // ── Stats card ──
-            Card(
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceAround,
-                  children: [
-                    Column(
-                      children: [
-                        Text('$tripsDoneCount', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: Color(0xFF10B981))),
-                        const SizedBox(height: 2),
-                        Text(t('trips_done', lang), style: const TextStyle(color: Color(0xFF64748B), fontSize: 12)),
-                      ],
-                    ),
-                    Container(height: 36, width: 1, color: const Color(0xFFCBD5E1)),
-                    Column(
-                      children: [
-                        Text('$upcomingCount', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: Color(0xFF1677C8))),
-                        const SizedBox(height: 2),
-                        Text(t('upcoming', lang), style: const TextStyle(color: Color(0xFF64748B), fontSize: 12)),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
-
-            // ── Language switcher ──
+            // Language switcher
             Card(
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
               child: Padding(
@@ -909,7 +1041,7 @@ class DriverProfileScreen extends ConsumerWidget {
             ),
             const SizedBox(height: 16),
 
-            // ── Dark mode toggle ──
+            // Dark mode toggle
             Card(
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
               child: SwitchListTile(
@@ -925,7 +1057,7 @@ class DriverProfileScreen extends ConsumerWidget {
             ),
             const SizedBox(height: 24),
 
-            // ── Sign out ──
+            // Sign out
             OutlinedButton.icon(
               style: OutlinedButton.styleFrom(
                 foregroundColor: const Color(0xFFEF4444),
@@ -980,4 +1112,3 @@ class DriverProfileScreen extends ConsumerWidget {
     );
   }
 }
-

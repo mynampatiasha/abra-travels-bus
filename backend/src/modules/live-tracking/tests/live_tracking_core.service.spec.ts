@@ -72,6 +72,7 @@ describe('LiveTrackingCoreService', () => {
         _id: tripId,
         operatorId,
         driverId,
+        status: 'IN_TRANSIT',
         bus: { registrationNumber: 'AP 09 CD 4321' },
         route: 'Hyderabad to Bengaluru',
       };
@@ -120,6 +121,7 @@ describe('LiveTrackingCoreService', () => {
         _id: tripId,
         operatorId,
         driverId: otherDriverId,
+        status: 'IN_TRANSIT',
       };
       mockTripsModel.findById.mockReturnValue({
         lean: jest.fn().mockReturnValue({
@@ -133,6 +135,49 @@ describe('LiveTrackingCoreService', () => {
           longitude: 78.486,
         }),
       ).rejects.toThrow(ApiException);
+    });
+
+    it('rejects GPS updates for a trip in ARRIVED status', async () => {
+      const mockTrip: any = {
+        _id: tripId,
+        operatorId,
+        driverId,
+        status: 'ARRIVED',
+      };
+      mockTripsModel.findById.mockReturnValue({
+        lean: jest.fn().mockReturnValue({
+          exec: jest.fn().mockResolvedValue(mockTrip),
+        }),
+      });
+
+      await expect(
+        service.recordLocation(tripId.toHexString(), driverId.toHexString(), {
+          latitude: 17.385,
+          longitude: 78.486,
+        }),
+      ).rejects.toThrow(/only accepted while the trip is active/);
+    });
+
+    it('rate limits GPS updates to one per 2 seconds', async () => {
+      const mockTrip: any = {
+        _id: tripId,
+        operatorId,
+        driverId,
+        status: 'IN_TRANSIT',
+      };
+      mockTripsModel.findById.mockReturnValue({
+        lean: jest.fn().mockReturnValue({
+          exec: jest.fn().mockResolvedValue(mockTrip),
+        }),
+      });
+      mockRateLimiter.hit.mockResolvedValueOnce({ allowed: false, retryAfterSeconds: 2 });
+
+      await expect(
+        service.recordLocation(tripId.toHexString(), driverId.toHexString(), {
+          latitude: 17.385,
+          longitude: 78.486,
+        }),
+      ).rejects.toThrow(/rate limited/);
     });
   });
 

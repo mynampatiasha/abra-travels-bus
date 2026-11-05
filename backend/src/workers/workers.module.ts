@@ -4,12 +4,14 @@ import { InventoryModule } from '../modules/inventory/inventory.module';
 import { EventRouterModule } from '../modules/notifications/event_router_core';
 import { PaymentsModule } from '../modules/payments/payments.module';
 import { OperatorStaffModule } from '../modules/operator-staff/crew_client_manage';
+import { WomenSafetyModule } from '../modules/women-safety/women-safety.module';
 import { BusDocumentReminderWorker } from './bus-document-reminder.worker';
 import { CrewDocumentReminderWorker } from './crew-document-reminder.worker';
 import { DomainEventDispatchProcessor } from './domain-event-dispatch.processor';
 import { OutboxRelayWorker } from './outbox-relay.worker';
 import { QueueWorkerHost } from './queue-worker-host.service';
 import { SeatLockExpiryWorker } from './seat-lock-expiry.worker';
+import { SosEscalationWorker } from './sos-escalation.worker';
 
 /** Background processing. Imported only by WorkerModule — never by the HTTP API. */
 @Module({
@@ -19,6 +21,7 @@ import { SeatLockExpiryWorker } from './seat-lock-expiry.worker';
     EventRouterModule,
     InventoryModule,
     PaymentsModule,
+    WomenSafetyModule,
   ],
   providers: [
     DomainEventDispatchProcessor,
@@ -27,6 +30,7 @@ import { SeatLockExpiryWorker } from './seat-lock-expiry.worker';
     CrewDocumentReminderWorker,
     BusDocumentReminderWorker,
     SeatLockExpiryWorker,
+    SosEscalationWorker,
   ],
   exports: [QueueWorkerHost, OutboxRelayWorker],
 })

@@ -57,7 +57,7 @@ export const sosAlertSchema = new Schema<SosAlert>(
     raisedBy: { type: String, enum: ['CUSTOMER', 'DRIVER'], required: true },
     raisedById: { type: Schema.Types.ObjectId, required: true, index: true },
     raisedByName: { type: String, required: true },
-    contactPhone: { type: String, required: true },
+    contactPhone: { type: String, default: '' },
     latitude: { type: Number },
     longitude: { type: Number },
     address: { type: String },

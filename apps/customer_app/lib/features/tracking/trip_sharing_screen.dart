@@ -85,15 +85,23 @@ class _TripSharingScreenState extends ConsumerState<TripSharingScreen> {
                         gutter,
                         AbraSpacing.md,
                       ),
-                      child: const Tooltip(
-                        message: 'Not connected yet',
-                        child: AbraButton(
-                          label: 'Share live trip',
-                          variant: AbraButtonVariant.primary,
-                          expand: true,
-                          onPressed: null,
-                        ),
-                      ),
+                      child: state.isActive
+                          ? AbraButton(
+                              label: 'Stop sharing',
+                              variant: AbraButtonVariant.secondary,
+                              expand: true,
+                              onPressed: () => ref
+                                  .read(shareStateProvider(widget.bookingId).notifier)
+                                  .stop(),
+                            )
+                          : AbraButton(
+                              label: 'Share live trip',
+                              variant: AbraButtonVariant.primary,
+                              expand: true,
+                              onPressed: () => ref
+                                  .read(shareStateProvider(widget.bookingId).notifier)
+                                  .start(),
+                            ),
                     ),
                   ),
                 ),

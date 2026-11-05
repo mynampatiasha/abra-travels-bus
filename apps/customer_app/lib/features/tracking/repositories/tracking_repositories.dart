@@ -39,12 +39,12 @@ class ApiTrackingRepository implements TrackingRepository {
     return TrackingSnapshot(
       busNumber: data['busRegistration'] as String? ?? 'Bus',
       busTypeName: 'AC Sleeper',
-      operatorName: 'Abra Travels',
+      operatorName: data['operatorName'] as String? ?? 'Abra Travels',
       driverName: data['driverName'] as String? ?? 'Driver',
       stopName: nextStopName,
       etaMinutes: (data['etaMinutes'] as num?)?.toInt() ?? 15,
       lastPingAt: recAt,
-      busProgress: isArrived ? 1.0 : 0.65,
+      busProgress: isArrived ? 1.0 : ((data['progress'] as num?)?.toDouble() ?? 0.65),
       stopProgress: 0.85,
       isDelayed: isDelayed,
       distanceKm: (data['distanceRemainingKm'] as num?)?.toDouble() ?? 12.5,
@@ -63,6 +63,9 @@ abstract interface class SafetyRepository {
     required String phone,
     required String relation,
   });
+
+  /// `DELETE /customer/emergency-contacts/:id`.
+  Future<void> deleteContact(String id);
 
   /// Sends the SOS: contacts, the safety team and, for the police, the
   /// control room are told with the live location (`POST /customer/sos`).
@@ -112,6 +115,11 @@ class ApiSafetyRepository implements SafetyRepository {
   }
 
   @override
+  Future<void> deleteContact(String id) async {
+    await client.delete('/customer/emergency-contacts/$id');
+  }
+
+  @override
   Future<SosAlert> triggerSos(String bookingId) async {
     final res = await client.post('/customer/sos', body: {
       'bookingId': bookingId,
@@ -121,7 +129,7 @@ class ApiSafetyRepository implements SafetyRepository {
     return SosAlert(
       id: map['_id'] as String? ?? map['id'] as String? ?? '',
       sentAt: DateTime.now(),
-      contactsNotified: 2,
+      contactsNotified: (map['contactsNotifiedCount'] as num?)?.toInt() ?? 2,
     );
   }
 
@@ -151,12 +159,32 @@ class ApiSharingRepository implements SharingRepository {
   Future<ShareState> state(String bookingId) async {
     final res = await client.get('/customer/trip-shares');
     final list = (res.data as List<dynamic>?) ?? [];
-    if (list.isEmpty) return const ShareState.off();
-    final first = list.first as Map<String, dynamic>;
+    final matching = list.where((item) {
+      if (item is! Map<String, dynamic>) return false;
+      final bId = item['bookingId'] as String?;
+      final isRevoked = item['isRevoked'] as bool? ?? false;
+      return bId == bookingId && !isRevoked;
+    }).toList();
+
+    if (matching.isEmpty) return const ShareState.off();
+    final first = matching.first as Map<String, dynamic>;
+    final token = first['token'] as String? ?? '';
+    final shareUrl = first['shareUrl'] as String? ?? 'abratravels.com/share/$token';
+
+    final people = <SharePerson>[];
+    if (first['sharedWithName'] != null) {
+      people.add(
+        SharePerson(
+          name: first['sharedWithName'] as String,
+          viewedAt: first['openedAt'] != null ? DateTime.tryParse(first['openedAt'] as String) : null,
+        ),
+      );
+    }
+
     return ShareState(
       isActive: !(first['isRevoked'] as bool? ?? false),
-      url: 'abratravels.com/share/${first['token']}',
-      people: const <SharePerson>[],
+      url: shareUrl,
+      people: people,
       endsAt: DateTime.tryParse(first['expiresAt'] as String? ?? '') ??
           DateTime.now().add(const Duration(hours: 12)),
     );
@@ -164,101 +192,78 @@ class ApiSharingRepository implements SharingRepository {
 
   @override
   Future<ShareState> start(String bookingId) async {
+    // 1. Get real tripId from booking tracking
+    String tripId = bookingId;
+    try {
+      final trackRes = await client.get('/customer/bookings/$bookingId/tracking');
+      final trackData = trackRes.data as Map<String, dynamic>?;
+      if (trackData != null && trackData['tripId'] != null) {
+        tripId = trackData['tripId'] as String;
+      }
+    } catch (_) {}
+
+    // 2. Read user's emergency contacts to pick recipient
+    String sharedName = 'Family';
+    String sharedPhone = '9876543210';
+    try {
+      final contactsRes = await client.get('/customer/emergency-contacts');
+      final cList = contactsRes.data as List<dynamic>?;
+      if (cList != null && cList.isNotEmpty && cList.first is Map) {
+        final firstC = cList.first as Map<String, dynamic>;
+        sharedName = firstC['name'] as String? ?? sharedName;
+        sharedPhone = firstC['phone'] as String? ?? sharedPhone;
+      }
+    } catch (_) {}
+
+    // 3. Create the share link
     final res = await client.post('/customer/trip-shares', body: {
-      'tripId': bookingId,
+      'tripId': tripId,
       'bookingId': bookingId,
-      'sharedWithName': 'Family',
-      'sharedWithPhone': '9876543210',
+      'sharedWithName': sharedName,
+      'sharedWithPhone': sharedPhone,
     });
     final map = res.data as Map<String, dynamic>;
+    final token = map['token'] as String? ?? '';
+    final shareUrl = map['shareUrl'] as String? ?? 'abratravels.com/share/$token';
+
     return ShareState(
       isActive: true,
-      url: 'abratravels.com/share/${map['token']}',
-      people: const <SharePerson>[],
-      endsAt: DateTime.now().add(const Duration(hours: 12)),
+      url: shareUrl,
+      people: [SharePerson(name: sharedName, viewedAt: null)],
+      endsAt: DateTime.tryParse(map['expiresAt'] as String? ?? '') ??
+          DateTime.now().add(const Duration(hours: 12)),
     );
   }
 
   @override
   Future<ShareState> stop(String bookingId) async {
+    try {
+      final res = await client.get('/customer/trip-shares');
+      final list = (res.data as List<dynamic>?) ?? [];
+      for (final item in list) {
+        if (item is Map<String, dynamic> && item['bookingId'] == bookingId && !(item['isRevoked'] as bool? ?? false)) {
+          final shareId = item['_id'] as String? ?? item['id'] as String?;
+          if (shareId != null) {
+            await client.delete('/customer/trip-shares/$shareId');
+          }
+        }
+      }
+    } catch (_) {}
     return const ShareState.off();
   }
 }
 
 final trackingRepositoryProvider = Provider<TrackingRepository>((ref) {
-  try {
-    final client = ref.watch(appDependenciesProvider).apiClient;
-    return ApiTrackingRepository(client);
-  } catch (_) {
-    return const _FallbackTrackingRepository();
-  }
+  final client = ref.watch(appDependenciesProvider).apiClient;
+  return ApiTrackingRepository(client);
 });
 
 final safetyRepositoryProvider = Provider<SafetyRepository>((ref) {
-  try {
-    final client = ref.watch(appDependenciesProvider).apiClient;
-    return ApiSafetyRepository(client);
-  } catch (_) {
-    return const _FallbackSafetyRepository();
-  }
+  final client = ref.watch(appDependenciesProvider).apiClient;
+  return ApiSafetyRepository(client);
 });
 
 final sharingRepositoryProvider = Provider<SharingRepository>((ref) {
-  try {
-    final client = ref.watch(appDependenciesProvider).apiClient;
-    return ApiSharingRepository(client);
-  } catch (_) {
-    return const _FallbackSharingRepository();
-  }
+  final client = ref.watch(appDependenciesProvider).apiClient;
+  return ApiSharingRepository(client);
 });
-
-class _FallbackTrackingRepository implements TrackingRepository {
-  const _FallbackTrackingRepository();
-  @override
-  Future<TrackingSnapshot> snapshot(String bookingId, {bool retry = false}) async =>
-      TrackingSnapshot(
-        busNumber: 'MH 04 AB 1234',
-        busTypeName: 'AC Sleeper',
-        operatorName: 'Abra Travels',
-        driverName: 'Driver',
-        stopName: 'Next Stop',
-        etaMinutes: 15,
-        lastPingAt: DateTime.now(),
-        busProgress: 0.5,
-        stopProgress: 0.8,
-        isDelayed: false,
-      );
-}
-
-class _FallbackSafetyRepository implements SafetyRepository {
-  const _FallbackSafetyRepository();
-  @override
-  Future<List<EmergencyContact>> contacts() async => const [];
-  @override
-  Future<EmergencyContact> addContact({
-    required String name,
-    required String phone,
-    required String relation,
-  }) async =>
-      EmergencyContact(id: 'c1', name: name, phone: phone, relation: relation);
-  @override
-  Future<SosAlert> triggerSos(String bookingId) async =>
-      SosAlert(id: 'sos_1', sentAt: DateTime.now(), contactsNotified: 1);
-  @override
-  Future<void> cancelSos(String alertId) async {}
-}
-
-class _FallbackSharingRepository implements SharingRepository {
-  const _FallbackSharingRepository();
-  @override
-  Future<ShareState> state(String bookingId) async => const ShareState.off();
-  @override
-  Future<ShareState> start(String bookingId) async => ShareState(
-        isActive: true,
-        url: 'abratravels.com/share/demo',
-        people: const <SharePerson>[],
-        endsAt: DateTime.now().add(const Duration(hours: 12)),
-      );
-  @override
-  Future<ShareState> stop(String bookingId) async => const ShareState.off();
-}

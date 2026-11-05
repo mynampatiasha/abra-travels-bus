@@ -147,6 +147,16 @@ export const AUDIT_ACTION_LABELS: Readonly<Record<AuditAction, string>> = {
   'safety.incident.deleted': 'Deleted a safety incident',
   'safety.incident.restored': 'Restored a safety incident',
   'safety.share.revoked': 'Revoked a trip sharing link',
+  'trip.boarding-started': 'Trip boarding started',
+  'trip.started': 'Trip started',
+  'trip.departed': 'Trip departed',
+  'trip.ended': 'Trip ended',
+  'passenger.checked-in': 'Passenger checked in',
+  'safety.sos.raised': 'SOS alert raised',
+  'safety.sos.safe': 'Reported safe after SOS',
+  'safety.contact.added': 'Added emergency contact',
+  'safety.contact.deleted': 'Deleted emergency contact',
+  'safety.share.created': 'Created trip sharing link',
 };
 
 /**

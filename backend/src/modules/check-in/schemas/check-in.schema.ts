@@ -30,7 +30,7 @@ export const checkInRecordSchema = new Schema<CheckInRecord>(
     checkInMethod: { type: String, enum: ['QR', 'MANUAL'] },
     checkedInByDriverId: { type: Schema.Types.ObjectId },
   },
-  { collection: 'check_ins', timestamps: true, versionKey: false },
+  { collection: 'check_in_records', timestamps: true, versionKey: false },
 );
 
 checkInRecordSchema.index({ tripId: 1, bookingId: 1, seatId: 1 }, { unique: true });

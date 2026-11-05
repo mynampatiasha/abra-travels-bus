@@ -1,4 +1,4 @@
-import { Body, Controller, Param, Post } from '@nestjs/common';
+import { Body, Controller, HttpCode, Param, Post } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { z } from 'zod';
 import { CurrentActor } from '../../common/decorators/current-actor.decorator';
@@ -6,6 +6,8 @@ import { ApiException } from '../../common/errors/api-exception';
 import { ZodApiBody } from '../../common/openapi/zod-api-body';
 import { createZodDto } from '../../common/pipes/zod-dto.factory';
 import { type AuthenticatedUserActor } from '../../common/request-context/request-actor';
+import { RequireFeature } from '../feature-flags/flags_admin_manage.service';
+import { RequirePermission } from '../rbac/decorators/require-permission.decorator';
 import { LiveTrackingCoreService } from './live_tracking_core.service';
 
 export const LocationUpdateSchema = z.object({
@@ -24,11 +26,15 @@ export const LocationUpdateSchema = z.object({
 export class LocationUpdateDto extends createZodDto(LocationUpdateSchema) {}
 
 @ApiTags('Driver Tracking')
+@RequireFeature('live_tracking')
+@RequirePermission('trips.read')
 @Controller('driver/trips')
 export class TrackingDriverController {
   constructor(private readonly trackingService: LiveTrackingCoreService) {}
 
   @Post(':id/location')
+  @HttpCode(200)
+  @RequirePermission('trips.read')
   @ApiOperation({ summary: 'Driver pings GPS coordinates' })
   @ZodApiBody(LocationUpdateDto)
   async updateLocation(
@@ -36,7 +42,7 @@ export class TrackingDriverController {
     @Param('id') id: string,
     @Body() body: LocationUpdateDto,
   ) {
-    if (actor.userType !== 'DRIVER' && actor.userType !== 'STAFF') {
+    if (actor.userType !== 'DRIVER') {
       throw new ApiException('PERMISSION_DENIED', 'Only drivers can send GPS location.');
     }
     return this.trackingService.recordLocation(id, actor.userId, body);
