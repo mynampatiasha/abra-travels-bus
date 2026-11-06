@@ -18,8 +18,8 @@ const ticket: TicketPdfInput['ticket'] = {
   arrivalAt: '2026-11-02T01:00:00.000Z',
   durationMinutes: 540,
   passengers: [
-    { name: 'Asha Rao', seatId: '1', age: 31, gender: 'FEMALE' },
-    { name: 'Ravi Rao', seatId: '2', age: 34, gender: 'MALE' },
+    { name: 'Asha Rao', seatId: '1', age: 31, gender: 'FEMALE', status: 'ACTIVE' },
+    { name: 'Ravi Rao', seatId: '2', age: 34, gender: 'MALE', status: 'ACTIVE' },
   ],
   boarding: { name: 'Ameerpet Metro', time: '2026-11-01T16:00:00.000Z', address: 'Ameerpet Metro Station, Hyderabad' },
   dropping: { name: 'Majestic', time: '2026-11-02T01:00:00.000Z', address: 'Kempegowda Bus Station, Bengaluru' },
@@ -57,7 +57,7 @@ describe('the ticket PDF', () => {
     const many = {
       ...ticket,
       discountPaise: 0,
-      passengers: Array.from({ length: 6 }, (_, i) => ({ name: `Passenger number ${i + 1} with a rather long name`, seatId: `${i + 1}`, age: 20 + i, gender: 'OTHER' })),
+      passengers: Array.from({ length: 6 }, (_, i) => ({ name: `Passenger number ${i + 1} with a rather long name`, seatId: `${i + 1}`, age: 20 + i, gender: 'OTHER', status: 'ACTIVE' })),
       boarding: { name: 'A very long boarding point name that goes on and on', time: ticket.boarding.time },
     };
     const long = Array.from({ length: 30 }, (_, i) => `${i + 1}. ${DEFAULT_TERMS[i % DEFAULT_TERMS.length] ?? ''}`);

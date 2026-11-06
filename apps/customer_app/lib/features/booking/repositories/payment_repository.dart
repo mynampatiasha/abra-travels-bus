@@ -51,7 +51,11 @@ class ApiPaymentRepository implements PaymentRepository {
         'payments/${order.paymentId}/dev-complete',
         body: const <String, Object?>{'outcome': 'success'},
       )).decodeObject(paymentResultFromJson);
-      return paymentOutcomeOf(done, bookingId: bookingId, reference: order.gatewayOrderId);
+      return paymentOutcomeOf(
+        done,
+        bookingId: bookingId,
+        reference: order.gatewayOrderId,
+      );
     }
 
     final outcome = await _checkout.open(
@@ -59,7 +63,7 @@ class ApiPaymentRepository implements PaymentRepository {
         keyId: order.keyId,
         orderId: order.gatewayOrderId,
         amountPaise: order.amountPaise > 0 ? order.amountPaise : amountPaise,
-        name: 'Abra Travels',
+        name: order.accountName,
         description: 'Bus ticket',
       ),
     );
@@ -67,9 +71,16 @@ class ApiPaymentRepository implements PaymentRepository {
       case RazorpayPaid(:final paymentId, :final signature):
         final report = (await _client.post(
           'payments/${order.paymentId}/client-callback',
-          body: <String, Object?>{'gatewayPaymentId': paymentId, 'signature': signature},
+          body: <String, Object?>{
+            'gatewayPaymentId': paymentId,
+            'signature': signature,
+          },
         )).decodeObject(paymentResultFromJson);
-        return paymentOutcomeOf(report, bookingId: bookingId, reference: paymentId);
+        return paymentOutcomeOf(
+          report,
+          bookingId: bookingId,
+          reference: paymentId,
+        );
       case RazorpayClosed():
         return _failed(order, 'CANCELLED');
       case RazorpayFailed(:final reason):
@@ -98,7 +109,10 @@ class ApiPaymentRepository implements PaymentRepository {
     } on Object {
       // The hold runs out by itself
     }
-    return PaymentResult.failed(failureCode: reason, reference: order.gatewayOrderId);
+    return PaymentResult.failed(
+      failureCode: reason,
+      reference: order.gatewayOrderId,
+    );
   }
 }
 
@@ -112,9 +126,13 @@ class PaymentOrder {
     required this.gatewayOrderId,
     required this.keyId,
     this.amountPaise = 0,
+    this.accountName = 'Abra Travels',
   });
 
   final int amountPaise;
+
+  /// The Razorpay account name saved by admin; shown at the top of the checkout.
+  final String accountName;
 
   final String paymentId;
   final String gatewayOrderId;
@@ -126,6 +144,11 @@ PaymentOrder paymentOrderFromJson(JsonMap json) => PaymentOrder(
   gatewayOrderId: '${json['gatewayOrderId']}',
   keyId: '${json['keyId']}',
   amountPaise: (json['amountPaise'] as num?)?.toInt() ?? 0,
+  accountName:
+      json['accountName'] is String &&
+          (json['accountName'] as String).isNotEmpty
+      ? json['accountName'] as String
+      : 'Abra Travels',
 );
 
 /// What the backend says happened to a payment.
@@ -158,7 +181,10 @@ PaymentResult paymentOutcomeOf(
     return PaymentResult.success(bookingId: bookingId);
   }
   if (report.refundDue) return const PaymentResult.timeout();
-  return PaymentResult.failed(failureCode: 'PAYMENT_FAILED', reference: reference);
+  return PaymentResult.failed(
+    failureCode: 'PAYMENT_FAILED',
+    reference: reference,
+  );
 }
 
 /// Not connected yet - built in Phase 3.
@@ -174,11 +200,10 @@ class NotConnectedPaymentRepository implements PaymentRepository {
     required String bookingId,
     required int amountPaise,
     required PaymentInstrument instrument,
-  }) async =>
-      const PaymentResult.failed(
-        failureCode: 'NOT_CONNECTED',
-        reference: 'REF-PHASE-3',
-      );
+  }) async => const PaymentResult.failed(
+    failureCode: 'NOT_CONNECTED',
+    reference: 'REF-PHASE-3',
+  );
 }
 
 final paymentRepositoryProvider = Provider<PaymentRepository>(

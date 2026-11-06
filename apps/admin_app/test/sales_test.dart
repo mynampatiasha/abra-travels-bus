@@ -53,6 +53,8 @@ Future<void> tapOn(WidgetTester tester, Finder finder) async {
 }
 
 void main() {
+  refundTests();
+
   group('the amounts and words of the sales pages', () {
     test('money is in rupees, with groups, and paise only when there are some', () {
       expect(money(85000), '₹850');
@@ -184,6 +186,136 @@ void main() {
       expect(find.text('Refund due'), findsOneWidget);
       expect(find.text('₹941.50'), findsNWidgets(2));
       expect(find.text('Razorpay'), findsOneWidget);
+    });
+  });
+}
+
+Map<String, Object?> refundJson({String id = 'r1', String status = 'INITIATED', bool rejected = false}) => <String, Object?>{
+  'id': id,
+  'refundNo': 'RF-${id.toUpperCase()}AAAA',
+  'bookingId': 'b1',
+  'pnr': 'ABR7K2M9QX',
+  'customerName': 'Asha Rao',
+  'customerPhone': '9876543210',
+  'operatorName': 'Demo Travels',
+  'route': 'Hyderabad to Bengaluru',
+  'seatIds': <Object?>['2'],
+  'amountPaise': 67500,
+  'refundPercent': 75,
+  'farePaise': 90000,
+  'chargePaise': 22500,
+  'taxAndFeePaise': 0,
+  'reason': 'Cancelled by customer: Change of plans',
+  'bearer': 'OPERATOR',
+  'status': status,
+  'rejected': rejected,
+  'rejectReason': rejected ? 'Already paid by bank' : null,
+  'reference': null,
+  'requestedAt': '2026-11-04T10:00:00.000Z',
+  'proofCount': 0,
+  'attempts': 0,
+  'lastError': null,
+};
+
+void refundTests() {
+  group('Admin refunds', () {
+    testWidgets('shows the number cards, the demo columns and Approve for a refund waiting', (tester) async {
+      final backend = FakeBackend(Persona.superAdmin);
+      final asked = <Map<String, dynamic>>[];
+      var approved = 0;
+      backend.overrides['GET admin/refunds/summary'] =
+          (request) => FakeResponse.ok(<String, Object?>{'waiting': 1, 'processing': 2, 'completed': 3, 'failed': 4});
+      backend.overrides['GET admin/refunds'] = (request) {
+        asked.add(Map<String, dynamic>.of(request.options.queryParameters));
+        return paged(<Object?>[refundJson(), refundJson(id: 'r2', status: 'FAILED')]);
+      };
+      backend.overrides['POST admin/refunds/r1/approve'] = (request) {
+        approved++;
+        return FakeResponse.ok(refundJson(status: 'PROCESSING'));
+      };
+      final app = TestAdmin.signedIn(backend);
+      await app.pump(tester, size: const Size(1600, 1000));
+      await open(tester, AdminRoutes.refunds);
+
+      expect(find.text('Approve, track and retry refunds.'), findsOneWidget);
+      expect(find.text('Waiting for approval'), findsOneWidget);
+      expect(find.text('4'), findsWidgets);
+      for (final column in <String>['Refund', 'Customer', 'Amount', 'Reason', 'Proof', 'Paid by', 'Status', 'Started ▼']) {
+        expect(find.text(column), findsWidgets);
+      }
+      expect(find.text('₹675'), findsNWidgets(2));
+      expect(find.text('Retry'), findsOneWidget);
+
+      await tapOn(tester, find.text('Approve'));
+      expect(approved, 1);
+      expect(find.text('Refund sent to the gateway'), findsOneWidget);
+
+      await tapOn(tester, find.text('Failed').first);
+      expect(asked.last['status'], 'FAILED');
+    });
+
+    testWidgets('a rejection needs a reason and a proof before it is sent', (tester) async {
+      final backend = FakeBackend(Persona.superAdmin);
+      var rejected = 0;
+      backend.overrides['GET admin/refunds/summary'] =
+          (request) => FakeResponse.ok(<String, Object?>{'waiting': 1, 'processing': 0, 'completed': 0, 'failed': 0});
+      backend.overrides['GET admin/refunds'] = (request) => paged(<Object?>[refundJson()]);
+      backend.overrides['POST admin/refunds/r1/reject'] = (request) {
+        rejected++;
+        return FakeResponse.ok(refundJson(status: 'FAILED', rejected: true));
+      };
+      final app = TestAdmin.signedIn(backend);
+      await app.pump(tester, size: const Size(1600, 1000));
+      await open(tester, AdminRoutes.refunds);
+
+      await tapOn(tester, find.text('Reject').first);
+      expect(find.text('Reject refund'), findsOneWidget);
+      await tester.enterText(find.widgetWithText(TextField, 'Reason (customer reads it) *'), 'Already paid by bank');
+      await tapOn(tester, find.widgetWithText(FilledButton, 'Reject'));
+      expect(find.text('Attach a proof for the rejection'), findsOneWidget);
+      expect(rejected, 0);
+    });
+
+    testWidgets('a view-only role sees the list but no buttons that change refunds', (tester) async {
+      final backend = FakeBackend(
+        const Persona(name: 'Ana Accounts', userType: 'STAFF', roleKey: 'ACCOUNTS', permissions: <String>{'refunds.read'}),
+      );
+      backend.overrides['GET admin/refunds/summary'] =
+          (request) => FakeResponse.ok(<String, Object?>{'waiting': 1, 'processing': 0, 'completed': 0, 'failed': 0});
+      backend.overrides['GET admin/refunds'] = (request) => paged(<Object?>[refundJson()]);
+      final app = TestAdmin.signedIn(backend);
+      await app.pump(tester, size: const Size(1600, 1000));
+      await open(tester, AdminRoutes.refunds);
+      expect(find.text('RF-R1AAAA'), findsOneWidget);
+      expect(find.text('Approve'), findsNothing);
+      expect(find.text('Reject'), findsNothing);
+      expect(find.text('Export CSV'), findsNothing);
+    });
+  });
+
+  group('Admin cancel booking', () {
+    testWidgets('cancels chosen seats with the admin percent and a reason', (tester) async {
+      final backend = FakeBackend(Persona.superAdmin);
+      Object? sent;
+      backend.overrides['GET admin/bookings'] = (request) => paged(<Object?>[bookingJson()]);
+      backend.overrides['GET admin/bookings/b1'] = (request) => FakeResponse.ok(detailJson());
+      backend.overrides['POST admin/bookings/b1/cancel'] = (request) {
+        sent = request.options.data;
+        return FakeResponse.ok(<String, Object?>{'bookingId': 'b1', 'status': 'PARTIALLY_CANCELLED'});
+      };
+      final app = TestAdmin.signedIn(backend);
+      await app.pump(tester, size: const Size(1440, 1000));
+      await open(tester, AdminRoutes.bookings);
+      await tapOn(tester, find.text('View'));
+
+      await tapOn(tester, find.text('Cancel booking'));
+      expect(find.text('Cancel booking ABR7K2M9QX'), findsOneWidget);
+      await tapOn(tester, find.text('Seat 1'));
+      await tester.enterText(find.widgetWithText(TextField, 'Refund percent (admin override)'), '50');
+      await tester.enterText(find.widgetWithText(TextField, 'Reason *'), 'Bus breakdown');
+      await tapOn(tester, find.text('Cancel and refund'));
+      expect(sent, <String, Object?>{'reason': 'Bus breakdown', 'seatIds': <String>['2'], 'refundPercent': 50});
+      expect(find.text('Cancelled. Seats returned to sale.'), findsOneWidget);
     });
   });
 }

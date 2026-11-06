@@ -51,6 +51,7 @@ function build(options: {
         notificationTemplateName: options.whatsApp?.template,
         notificationTemplateLanguage: options.whatsApp?.template ? 'en' : undefined,
         approvedTemplateKeys: options.whatsApp?.approved ?? [],
+        templateLanguages: { booking_confirmed: 'en_GB' },
       }),
   };
   const sms = { send: jest.fn(options.smsSend ?? (() => Promise.resolve())) };
@@ -157,29 +158,58 @@ describe('MessageSenderService', () => {
     expect(view.detail).toBe('WhatsApp did not accept it.');
   });
 
-  it('sends a template Meta approved as itself, with its own parameters and button', async () => {
+  it('sends a template Meta approved as itself, in its own language, with no button parameter', async () => {
     const { sender, whatsApp } = build({
-      whatsApp: { enabled: true, template: 'abra_update', approved: ['booking_confirmed'] },
+      whatsApp: { enabled: true, template: 'abra_update', approved: ['booking_cancelled'] },
     });
     const view = await sender.send({
       ...emailInput,
       channel: 'WHATSAPP',
       address: '+919876543210',
-      template: {
-        key: 'booking_confirmed',
-        parameters: ['Priya', 'ABRK1234A'],
-        buttonParameter: 'b1',
-      },
+      template: { key: 'booking_cancelled', parameters: ['Priya', 'ABRK1234A'] },
     });
     expect(view.status).toBe('SENT');
+    const sent = (whatsApp.sendTemplate.mock.calls[0] as unknown as [Record<string, unknown>])[0];
+    expect(sent).toMatchObject({
+      templateName: 'booking_cancelled',
+      languageCode: 'en',
+      bodyParameters: ['Priya', 'ABRK1234A'],
+    });
+    expect(sent.urlButtonParameter).toBeUndefined();
+  });
+
+  it('sends the ticket PDF as the header of booking_confirmed, and does not send it without one', async () => {
+    const ticket = {
+      filename: 'abra-ticket-ABRK1234A.pdf',
+      content: Buffer.from('%PDF-1.3'),
+      contentType: 'application/pdf',
+    };
+    const { sender, whatsApp } = build({
+      whatsApp: { enabled: true, template: 'abra_update', approved: ['booking_confirmed'] },
+    });
+    const withPdf = await sender.send({
+      ...emailInput,
+      channel: 'WHATSAPP',
+      address: '+919876543210',
+      template: { key: 'booking_confirmed', parameters: ['Priya', 'ABRK1234A'] },
+      attachment: ticket,
+    });
+    expect(withPdf.status).toBe('SENT');
     expect(whatsApp.sendTemplate).toHaveBeenCalledWith(
       expect.objectContaining({
         templateName: 'booking_confirmed',
-        languageCode: 'en',
-        bodyParameters: ['Priya', 'ABRK1234A'],
-        urlButtonParameter: 'b1',
+        languageCode: 'en_GB',
+        documentHeader: ticket,
       }),
     );
+    const without = await sender.send({
+      ...emailInput,
+      channel: 'WHATSAPP',
+      address: '+919876543211',
+      template: { key: 'booking_confirmed', parameters: ['Priya', 'ABRK1234A'] },
+    });
+    expect(without.status).toBe('FAILED');
+    expect(whatsApp.sendTemplate).toHaveBeenCalledTimes(1);
   });
 
   it('uses the general template for a template Meta has not approved yet', async () => {

@@ -37,7 +37,13 @@ export interface PaymentRow {
   refundDue?: 'LOCK_EXPIRED_AFTER_PAYMENT';
   /** Money sent back so far, in paise. */
   refundedPaise?: number;
-  refunds?: Array<{ gatewayRefundId: string; amountPaise: number; reason: string; status: 'PENDING' | 'COMPLETED'; at: Date }>;
+  refunds?: Array<{
+    gatewayRefundId: string;
+    amountPaise: number;
+    reason: string;
+    status: 'PENDING' | 'COMPLETED';
+    at: Date;
+  }>;
   paidAt?: Date;
   /** The link made for someone else to pay this order (one per payment). */
   shareLink?: { linkId: string; url: string; expiresAt: Date };
@@ -72,7 +78,11 @@ export const paymentSchema = new Schema<PaymentRow>(
       default: [],
     },
     paidAt: { type: Date },
-    shareLink: { type: { linkId: String, url: String, expiresAt: Date }, required: false, _id: false },
+    shareLink: {
+      type: { linkId: String, url: String, expiresAt: Date },
+      required: false,
+      _id: false,
+    },
   },
   { collection: 'payments', timestamps: true, versionKey: false },
 );
@@ -110,6 +120,8 @@ export const paymentEventSchema = new Schema<PaymentEventRow>(
 paymentEventSchema.index({ gateway: 1, eventId: 1 }, { unique: true });
 
 export interface PaymentOrderView {
+  /** The name the customer sees in the checkout: the Razorpay account name saved in Settings. */
+  accountName: string;
   paymentId: string;
   bookingId: string;
   gateway: string;
@@ -162,21 +174,26 @@ export class PaymentsCustomerService {
   }
 
   private objectId(id: string, what: string): Types.ObjectId {
-    if (!Types.ObjectId.isValid(id)) throw new ApiException('RESOURCE_NOT_FOUND', `${what} not found`);
+    if (!Types.ObjectId.isValid(id))
+      throw new ApiException('RESOURCE_NOT_FOUND', `${what} not found`);
     return new Types.ObjectId(id);
   }
 
   private async ownPayment(actor: AuthenticatedUserActor, paymentId: string): Promise<PaymentDoc> {
     const row = await this.payments
-      .findOne({ _id: this.objectId(paymentId, 'Payment'), customerId: new Types.ObjectId(actor.userId) })
+      .findOne({
+        _id: this.objectId(paymentId, 'Payment'),
+        customerId: new Types.ObjectId(actor.userId),
+      })
       .lean<PaymentDoc>()
       .exec();
     if (!row) throw new ApiException('RESOURCE_NOT_FOUND', 'Payment not found.');
     return row;
   }
 
-  private orderView(payment: PaymentDoc): PaymentOrderView {
+  private async orderView(payment: PaymentDoc): Promise<PaymentOrderView> {
     return {
+      accountName: await this.gateways.accountName(),
       paymentId: payment._id.toHexString(),
       bookingId: payment.bookingId.toHexString(),
       gateway: payment.gateway,
@@ -190,7 +207,10 @@ export class PaymentsCustomerService {
   // ----- order -----
 
   /** The order to pay for a booking. Asking again while one is open gives the same order. */
-  async createOrder(actor: AuthenticatedUserActor, bookingIdText: string): Promise<PaymentOrderView> {
+  async createOrder(
+    actor: AuthenticatedUserActor,
+    bookingIdText: string,
+  ): Promise<PaymentOrderView> {
     if (actor.userType !== 'CUSTOMER') {
       throw new ApiException('PERMISSION_DENIED', 'Only a customer account can pay for a booking.');
     }
@@ -201,13 +221,22 @@ export class PaymentsCustomerService {
       .exec();
     if (!booking) throw new ApiException('RESOURCE_NOT_FOUND', 'Booking not found.');
     if (booking.status !== 'PAYMENT_PENDING') {
-      throw new ApiException('INVALID_STATE_TRANSITION', `This booking is ${booking.status.toLowerCase()} and cannot be paid.`);
+      throw new ApiException(
+        'INVALID_STATE_TRANSITION',
+        `This booking is ${booking.status.toLowerCase()} and cannot be paid.`,
+      );
     }
     if (booking.holdExpiresAt <= new Date()) {
-      throw new ApiException('SEAT_LOCK_EXPIRED', 'Your seat hold ran out. Please choose your seats again.');
+      throw new ApiException(
+        'SEAT_LOCK_EXPIRED',
+        'Your seat hold ran out. Please choose your seats again.',
+      );
     }
-    const open = await this.payments.findOne({ bookingId: booking._id, status: 'CREATED' }).lean<PaymentDoc>().exec();
-    if (open) return this.orderView(open);
+    const open = await this.payments
+      .findOne({ bookingId: booking._id, status: 'CREATED' })
+      .lean<PaymentDoc>()
+      .exec();
+    if (open) return await this.orderView(open);
 
     const gateway = await this.gateways.current();
     const order = await gateway.createOrder({
@@ -225,7 +254,7 @@ export class PaymentsCustomerService {
       currency: booking.currency,
       status: 'CREATED',
     });
-    return this.orderView(created.toObject() as PaymentDoc);
+    return await this.orderView(created.toObject() as PaymentDoc);
   }
 
   // ----- a link for someone else to pay -----
@@ -238,7 +267,10 @@ export class PaymentsCustomerService {
   async shareLink(actor: AuthenticatedUserActor, paymentIdText: string): Promise<ShareLinkView> {
     const payment = await this.ownPayment(actor, paymentIdText);
     if (payment.status !== 'CREATED') {
-      throw new ApiException('INVALID_STATE_TRANSITION', 'This payment is already done, so it cannot be shared.');
+      throw new ApiException(
+        'INVALID_STATE_TRANSITION',
+        'This payment is already done, so it cannot be shared.',
+      );
     }
     const booking = await this.bookings.findById(payment.bookingId).lean<BookingDoc>().exec();
     if (!booking || booking.status !== 'PAYMENT_PENDING') {
@@ -251,7 +283,8 @@ export class PaymentsCustomerService {
       currency: payment.currency,
       expiresAt: link.expiresAt.toISOString(),
     });
-    if (payment.shareLink && payment.shareLink.expiresAt > new Date()) return view(payment.shareLink);
+    if (payment.shareLink && payment.shareLink.expiresAt > new Date())
+      return view(payment.shareLink);
 
     const gateway = await this.gateways.current();
     const made = await gateway.createPaymentLink({
@@ -296,7 +329,8 @@ export class PaymentsCustomerService {
         outcome: 'RECEIVED',
       });
     } catch (error) {
-      if ((error as { code?: number }).code === 11000) return { received: true, outcome: 'DUPLICATE' };
+      if ((error as { code?: number }).code === 11000)
+        return { received: true, outcome: 'DUPLICATE' };
       throw error;
     }
 
@@ -304,7 +338,10 @@ export class PaymentsCustomerService {
     if (event.type === 'payment.captured' && event.gatewayOrderId && event.gatewayPaymentId) {
       // Paid through a shared link, the order is the link's own: our payment is named in the notes
       const payment =
-        (await this.payments.findOne({ gatewayOrderId: event.gatewayOrderId }).lean<PaymentDoc>().exec()) ??
+        (await this.payments
+          .findOne({ gatewayOrderId: event.gatewayOrderId })
+          .lean<PaymentDoc>()
+          .exec()) ??
         (event.notePaymentId && Types.ObjectId.isValid(event.notePaymentId)
           ? await this.payments.findById(event.notePaymentId).lean<PaymentDoc>().exec()
           : null);
@@ -317,13 +354,27 @@ export class PaymentsCustomerService {
         // The gateway took a different amount than the booking: never confirm, flag it
         await this.payments.updateOne(
           { _id: payment._id, status: 'CREATED' },
-          { $set: { status: 'FAILED', failureReason: 'AMOUNT_MISMATCH', gatewayPaymentId: event.gatewayPaymentId } },
+          {
+            $set: {
+              status: 'FAILED',
+              failureReason: 'AMOUNT_MISMATCH',
+              gatewayPaymentId: event.gatewayPaymentId,
+            },
+          },
         );
         outcome = 'AMOUNT_MISMATCH';
       } else {
         const result = await this.handlePaid(payment._id, event.gatewayPaymentId);
         outcome = result.status === 'SUCCESS' ? 'CONFIRMED' : 'NOT_CONFIRMED';
       }
+    }
+    // The gateway finished a refund: the refund worker closes the refund record from this line
+    if (event.type === 'refund.processed' && event.gatewayRefundId) {
+      const done = await this.payments.updateOne(
+        { refunds: { $elemMatch: { gatewayRefundId: event.gatewayRefundId, status: 'PENDING' } } },
+        { $set: { 'refunds.$.status': 'COMPLETED' } },
+      );
+      outcome = done.modifiedCount === 1 ? 'REFUND_PROCESSED' : 'UNKNOWN_REFUND';
     }
     // A failed attempt is not the end of the order (the customer may try again), so it changes nothing here
     await this.events.updateOne({ gateway: gateway.key, eventId }, { $set: { outcome } });
@@ -340,7 +391,13 @@ export class PaymentsCustomerService {
   ): Promise<PaymentResultView> {
     const payment = await this.ownPayment(actor, paymentId);
     const gateway = await this.gateways.current();
-    if (!gateway.verifyPaymentSignature(payment.gatewayOrderId, input.gatewayPaymentId, input.signature)) {
+    if (
+      !gateway.verifyPaymentSignature(
+        payment.gatewayOrderId,
+        input.gatewayPaymentId,
+        input.signature,
+      )
+    ) {
       throw new ApiException('VALIDATION_FAILED', 'The payment could not be verified.');
     }
     return this.handlePaid(payment._id, input.gatewayPaymentId);
@@ -364,7 +421,11 @@ export class PaymentsCustomerService {
   }
 
   /** The app says the payment failed or was cancelled. */
-  async clientFailed(actor: AuthenticatedUserActor, paymentId: string, reason: string): Promise<PaymentResultView> {
+  async clientFailed(
+    actor: AuthenticatedUserActor,
+    paymentId: string,
+    reason: string,
+  ): Promise<PaymentResultView> {
     const payment = await this.ownPayment(actor, paymentId);
     return this.handleFailed(payment._id, reason);
   }
@@ -383,7 +444,10 @@ export class PaymentsCustomerService {
   }
 
   /** The one place a payment becomes SUCCESS and the booking CONFIRMED. */
-  async handlePaid(paymentId: Types.ObjectId, gatewayPaymentId: string): Promise<PaymentResultView> {
+  async handlePaid(
+    paymentId: Types.ObjectId,
+    gatewayPaymentId: string,
+  ): Promise<PaymentResultView> {
     const payment = await this.payments.findById(paymentId).lean<PaymentDoc>().exec();
     if (!payment) throw new ApiException('RESOURCE_NOT_FOUND', 'Payment not found.');
     // Already handled: the webhook and the app can both report the same payment
@@ -392,8 +456,14 @@ export class PaymentsCustomerService {
     const booking = await this.bookings.findById(payment.bookingId).lean<BookingDoc>().exec();
     if (!booking) throw new ApiException('RESOURCE_NOT_FOUND', 'Booking not found.');
     if (payment.amountPaise !== booking.amountPaise || payment.currency !== booking.currency) {
-      await this.payments.updateOne({ _id: paymentId, status: 'CREATED' }, { $set: { status: 'FAILED', failureReason: 'AMOUNT_MISMATCH', gatewayPaymentId } });
-      throw new ApiException('PAYMENT_AMOUNT_MISMATCH', 'The amount paid does not match the booking.');
+      await this.payments.updateOne(
+        { _id: paymentId, status: 'CREATED' },
+        { $set: { status: 'FAILED', failureReason: 'AMOUNT_MISMATCH', gatewayPaymentId } },
+      );
+      throw new ApiException(
+        'PAYMENT_AMOUNT_MISMATCH',
+        'The amount paid does not match the booking.',
+      );
     }
 
     const confirmation = await confirmationPayload(this.connection, booking);
@@ -407,25 +477,55 @@ export class PaymentsCustomerService {
         );
         if (!claimed) return;
         await this.takeSeats(booking, session);
-        await this.bookings.updateOne({ _id: booking._id }, { $set: { status: 'CONFIRMED' } }, { session });
+        await this.bookings.updateOne(
+          { _id: booking._id },
+          { $set: { status: 'CONFIRMED' } },
+          { session },
+        );
         await this.connection
           .collection('seat_lock_groups')
-          .updateOne({ lockId: booking.lockId }, { $set: { status: 'CONSUMED' }, $unset: { idempotencyKey: '' } }, { session });
+          .updateOne(
+            { lockId: booking.lockId },
+            { $set: { status: 'CONSUMED' }, $unset: { idempotencyKey: '' } },
+            { session },
+          );
         await this.connection
           .collection('coupon_redemptions')
-          .updateOne({ bookingId: booking._id, status: 'RESERVED' }, { $set: { status: 'REDEEMED' } }, { session });
+          .updateOne(
+            { bookingId: booking._id, status: 'RESERVED' },
+            { $set: { status: 'REDEEMED' } },
+            { session },
+          );
         await this.seatLocks.recount(booking.tripId, session);
         // Told in the same transaction: the messages go out if and only if the booking is confirmed
         const aggregateId = booking._id.toHexString();
-        await this.outbox.record({ type: 'booking.confirmed', aggregateType: 'booking', aggregateId, payload: confirmation }, session);
-        await this.outbox.record({ type: 'booking.created', aggregateType: 'booking', aggregateId, payload: confirmation }, session);
+        await this.outbox.record(
+          {
+            type: 'booking.confirmed',
+            aggregateType: 'booking',
+            aggregateId,
+            payload: confirmation,
+          },
+          session,
+        );
+        await this.outbox.record(
+          { type: 'booking.created', aggregateType: 'booking', aggregateId, payload: confirmation },
+          session,
+        );
       });
     } catch (error) {
       if (!(error instanceof SeatsLost)) throw error;
       // The money was taken but another customer has the seats: keep the facts, owe a refund
       await this.payments.updateOne(
         { _id: paymentId, status: 'CREATED' },
-        { $set: { status: 'SUCCESS', gatewayPaymentId, paidAt: new Date(), refundDue: 'LOCK_EXPIRED_AFTER_PAYMENT' } },
+        {
+          $set: {
+            status: 'SUCCESS',
+            gatewayPaymentId,
+            paidAt: new Date(),
+            refundDue: 'LOCK_EXPIRED_AFTER_PAYMENT',
+          },
+        },
       );
       await this.release(booking._id, 'EXPIRED');
       try {
@@ -433,7 +533,10 @@ export class PaymentsCustomerService {
       } catch (refundError) {
         // The facts are kept (refundDue); a later run sends the money back
         this.logger.warn(
-          { paymentId: paymentId.toHexString(), message: refundError instanceof Error ? refundError.message : 'unknown' },
+          {
+            paymentId: paymentId.toHexString(),
+            message: refundError instanceof Error ? refundError.message : 'unknown',
+          },
           'A refund could not be sent yet',
         );
       }
@@ -445,7 +548,11 @@ export class PaymentsCustomerService {
    * Sends money back for a paid payment, never more than was paid. The gateway call comes first and
    * is recorded, so asking again for the same reason after it worked changes nothing.
    */
-  async refund(paymentId: Types.ObjectId, amountPaise: number, reason: string): Promise<{ refundedPaise: number }> {
+  async refund(
+    paymentId: Types.ObjectId,
+    amountPaise: number,
+    reason: string,
+  ): Promise<{ refundedPaise: number }> {
     const payment = await this.payments.findById(paymentId).lean<PaymentDoc>().exec();
     if (!payment || payment.status !== 'SUCCESS' || !payment.gatewayPaymentId) {
       throw new ApiException('INVALID_STATE_TRANSITION', 'Only a paid payment can be refunded.');
@@ -457,7 +564,9 @@ export class PaymentsCustomerService {
     if (amountPaise <= 0 || already + amountPaise > payment.amountPaise) {
       throw new ApiException('VALIDATION_FAILED', 'The refund is more than what was paid.');
     }
-    const sent = await (await this.gateways.current()).createRefund({
+    const sent = await (
+      await this.gateways.current()
+    ).createRefund({
       gatewayPaymentId: payment.gatewayPaymentId,
       amountPaise,
       receipt: `${payment._id.toHexString()}-${reason}`.slice(0, 40),
@@ -466,7 +575,15 @@ export class PaymentsCustomerService {
       { _id: paymentId },
       {
         $inc: { refundedPaise: amountPaise },
-        $push: { refunds: { gatewayRefundId: sent.gatewayRefundId, amountPaise, reason, status: sent.status, at: new Date() } },
+        $push: {
+          refunds: {
+            gatewayRefundId: sent.gatewayRefundId,
+            amountPaise,
+            reason,
+            status: sent.status,
+            at: new Date(),
+          },
+        },
       },
     );
     return { refundedPaise: already + amountPaise };
@@ -487,7 +604,11 @@ export class PaymentsCustomerService {
           { status: 'LOCKED', 'lock.expiresAt': { $lte: now } },
         ],
       },
-      { $set: { status: 'BOOKED', bookingId: booking._id, updatedAt: now }, $unset: { lock: '' }, $inc: { version: 1 } },
+      {
+        $set: { status: 'BOOKED', bookingId: booking._id, updatedAt: now },
+        $unset: { lock: '' },
+        $inc: { version: 1 },
+      },
       { session },
     );
     if (result.modifiedCount !== numbers.length) throw new SeatsLost();
@@ -497,7 +618,10 @@ export class PaymentsCustomerService {
     const payment = await this.payments.findById(paymentId).lean<PaymentDoc>().exec();
     if (!payment) throw new ApiException('RESOURCE_NOT_FOUND', 'Payment not found.');
     if (payment.status === 'CREATED') {
-      await this.payments.updateOne({ _id: paymentId, status: 'CREATED' }, { $set: { status: 'FAILED', failureReason: reason.slice(0, 80) } });
+      await this.payments.updateOne(
+        { _id: paymentId, status: 'CREATED' },
+        { $set: { status: 'FAILED', failureReason: reason.slice(0, 80) } },
+      );
       await this.release(payment.bookingId, 'FAILED');
     }
     return this.result(paymentId);
@@ -510,7 +634,11 @@ export class PaymentsCustomerService {
   async release(bookingId: Types.ObjectId, status: 'FAILED' | 'EXPIRED'): Promise<boolean> {
     return this.transactions.run(async (session) => {
       const booking = await this.bookings
-        .findOneAndUpdate({ _id: bookingId, status: 'PAYMENT_PENDING' }, { $set: { status } }, { session, new: true })
+        .findOneAndUpdate(
+          { _id: bookingId, status: 'PAYMENT_PENDING' },
+          { $set: { status } },
+          { session, new: true },
+        )
         .lean<BookingDoc>()
         .exec();
       if (!booking) return false;
@@ -521,16 +649,30 @@ export class PaymentsCustomerService {
       );
       await this.connection
         .collection('seat_lock_groups')
-        .updateOne({ lockId: booking.lockId, status: 'ACTIVE' }, { $set: { status: 'RELEASED' }, $unset: { idempotencyKey: '' } }, { session });
+        .updateOne(
+          { lockId: booking.lockId, status: 'ACTIVE' },
+          { $set: { status: 'RELEASED' }, $unset: { idempotencyKey: '' } },
+          { session },
+        );
       const redemption = await this.connection
         .collection('coupon_redemptions')
-        .findOneAndUpdate({ bookingId, status: 'RESERVED' }, { $set: { status: 'RELEASED' } }, { session });
+        .findOneAndUpdate(
+          { bookingId, status: 'RESERVED' },
+          { $set: { status: 'RELEASED' } },
+          { session },
+        );
       if (redemption) {
-        await this.connection.collection('coupons').updateOne({ _id: redemption.couponId }, { $inc: { usedCount: -1 } }, { session });
+        await this.connection
+          .collection('coupons')
+          .updateOne({ _id: redemption.couponId }, { $inc: { usedCount: -1 } }, { session });
       }
       // An expired booking keeps its open payment: a payment that still arrives is handled as a late payment
       if (status === 'FAILED') {
-        await this.payments.updateMany({ bookingId, status: 'CREATED' }, { $set: { status: 'FAILED', failureReason: status } }, { session });
+        await this.payments.updateMany(
+          { bookingId, status: 'CREATED' },
+          { $set: { status: 'FAILED', failureReason: status } },
+          { session },
+        );
       }
       await this.seatLocks.recount(booking.tripId, session);
       return true;
@@ -550,7 +692,10 @@ export class PaymentsCustomerService {
         if (await this.release(booking._id, 'EXPIRED')) released++;
       } catch (error) {
         this.logger.warn(
-          { bookingId: booking._id.toHexString(), message: error instanceof Error ? error.message : 'unknown' },
+          {
+            bookingId: booking._id.toHexString(),
+            message: error instanceof Error ? error.message : 'unknown',
+          },
           'An unpaid booking could not be released; it will be tried again',
         );
       }

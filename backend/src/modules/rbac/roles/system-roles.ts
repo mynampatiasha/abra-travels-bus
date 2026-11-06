@@ -87,7 +87,7 @@ export const SYSTEM_ROLES: readonly RoleDefinition[] = [
     description: 'Looks at commission and the audit trail for the money side of the platform.',
     userType: 'STAFF',
     dataScopeType: 'ALL',
-    permissionKeys: ['commissions.read', 'commissions.export', 'audit.read'],
+    permissionKeys: ['commissions.read', 'commissions.export', 'audit.read', 'refunds.read', 'refunds.manage', 'refunds.export'],
   },
   {
     key: 'OPERATOR_ADMIN',

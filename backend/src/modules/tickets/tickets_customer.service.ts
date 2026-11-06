@@ -15,7 +15,7 @@ import { renderTicketPdf } from './ticket_pdf';
  */
 
 const QR_PREFIX = 'ABR1';
-const TICKET_STATUSES = ['CONFIRMED', 'PARTIALLY_CANCELLED', 'COMPLETED'];
+export const TICKET_STATUSES = ['CONFIRMED', 'PARTIALLY_CANCELLED', 'COMPLETED'];
 
 export interface TicketPointView {
   name: string;
@@ -39,7 +39,7 @@ export interface TicketView {
   departureAt: string;
   arrivalAt: string;
   durationMinutes: number;
-  passengers: Array<{ name: string; seatId: string; age: number; gender: string }>;
+  passengers: Array<{ name: string; seatId: string; age: number; gender: string; status: string }>;
   boarding: TicketPointView;
   dropping: TicketPointView;
   baseFarePaise: number;
@@ -105,14 +105,27 @@ export class TicketsCustomerService {
 
   /** The ticket PDF of a paid booking for the message worker: there is no customer behind this call. */
   async pdfForBooking(bookingIdText: string): Promise<{ fileName: string; body: Buffer }> {
-    if (!Types.ObjectId.isValid(bookingIdText)) throw new ApiException('RESOURCE_NOT_FOUND', 'Ticket not found.');
-    const row = await this.bookings.findById(bookingIdText).lean<BookingRow & { _id: Types.ObjectId }>().exec();
+    if (!Types.ObjectId.isValid(bookingIdText))
+      throw new ApiException('RESOURCE_NOT_FOUND', 'Ticket not found.');
+    const row = await this.bookings
+      .findById(bookingIdText)
+      .lean<BookingRow & { _id: Types.ObjectId }>()
+      .exec();
     if (!row) throw new ApiException('RESOURCE_NOT_FOUND', 'Ticket not found.');
-    return this.pdf({ userId: row.customerId.toHexString(), userType: 'CUSTOMER' } as unknown as AuthenticatedUserActor, bookingIdText);
+    return this.pdf(
+      {
+        userId: row.customerId.toHexString(),
+        userType: 'CUSTOMER',
+      } as unknown as AuthenticatedUserActor,
+      bookingIdText,
+    );
   }
 
   /** The ticket as a PDF, with this booking's own cancellation policy. Same rules as the ticket: the owner, after payment. */
-  async pdf(actor: AuthenticatedUserActor, bookingIdText: string): Promise<{ fileName: string; body: Buffer }> {
+  async pdf(
+    actor: AuthenticatedUserActor,
+    bookingIdText: string,
+  ): Promise<{ fileName: string; body: Buffer }> {
     const ticket = await this.ticket(actor, bookingIdText);
     const row = await this.bookings
       .findById(new Types.ObjectId(bookingIdText))
@@ -124,29 +137,55 @@ export class TicketsCustomerService {
   }
 
   async ticket(actor: AuthenticatedUserActor, bookingIdText: string): Promise<TicketView> {
-    if (!Types.ObjectId.isValid(bookingIdText)) throw new ApiException('RESOURCE_NOT_FOUND', 'Ticket not found.');
+    if (!Types.ObjectId.isValid(bookingIdText))
+      throw new ApiException('RESOURCE_NOT_FOUND', 'Ticket not found.');
     const booking = await this.bookings
-      .findOne({ _id: new Types.ObjectId(bookingIdText), customerId: new Types.ObjectId(actor.userId) })
+      .findOne({
+        _id: new Types.ObjectId(bookingIdText),
+        customerId: new Types.ObjectId(actor.userId),
+      })
       .lean<BookingRow & { _id: Types.ObjectId }>()
       .exec();
     if (!booking) throw new ApiException('RESOURCE_NOT_FOUND', 'Ticket not found.');
     if (!TICKET_STATUSES.includes(booking.status)) {
-      throw new ApiException('INVALID_STATE_TRANSITION', 'The ticket is ready once the payment is done.');
+      throw new ApiException(
+        'INVALID_STATE_TRANSITION',
+        'The ticket is ready once the payment is done.',
+      );
     }
+    return this.viewOf(booking, false);
+  }
 
-    const trip = await this.connection.collection<TripDoc>('trips').findOne({ _id: booking.tripId });
+  /**
+   * The ticket of a booking. The ticket itself (and its QR) only lists the seats still booked;
+   * My Trips asks with `withCancelled` to show a cancelled booking and its cancelled seats.
+   */
+  async viewOf(
+    booking: BookingRow & { _id: Types.ObjectId },
+    withCancelled: boolean,
+  ): Promise<TicketView> {
+    const trip = await this.connection
+      .collection<TripDoc>('trips')
+      .findOne({ _id: booking.tripId });
     if (!trip) throw new ApiException('RESOURCE_NOT_FOUND', 'Ticket not found.');
     const operator = trip.operatorId
       ? await this.connection
-          .collection<{ displayName?: string; companyName?: string; contact?: { supportPhone?: string } }>('operators')
+          .collection<{
+            displayName?: string;
+            companyName?: string;
+            contact?: { supportPhone?: string };
+          }>('operators')
           .findOne({ _id: trip.operatorId })
       : null;
-    const cityIds = [trip.originCityId, trip.destinationCityId].filter((id): id is Types.ObjectId => !!id);
+    const cityIds = [trip.originCityId, trip.destinationCityId].filter(
+      (id): id is Types.ObjectId => !!id,
+    );
     const cities = await this.connection
       .collection<{ _id: Types.ObjectId; name: string }>('cities')
       .find({ _id: { $in: cityIds } })
       .toArray();
-    const cityName = (id?: Types.ObjectId) => cities.find((c) => id && c._id.equals(id))?.name ?? '';
+    const cityName = (id?: Types.ObjectId) =>
+      cities.find((c) => id && c._id.equals(id))?.name ?? '';
 
     const point = (list: TripPoint[] | undefined, id?: string): TicketPointView => {
       const found = (list ?? []).find((p) => p.pointId.toHexString() === id) ?? (list ?? [])[0];
@@ -174,8 +213,18 @@ export class TicketsCustomerService {
       timezone: trip.timezone ?? 'Asia/Kolkata',
       departureAt: trip.departureAt.toISOString(),
       arrivalAt: arrivalAt.toISOString(),
-      durationMinutes: trip.durationMinutes ?? Math.round((arrivalAt.getTime() - trip.departureAt.getTime()) / 60_000),
-      passengers: booking.passengers.map((p) => ({ name: p.name, seatId: p.seatId, age: p.age, gender: p.gender })),
+      durationMinutes:
+        trip.durationMinutes ??
+        Math.round((arrivalAt.getTime() - trip.departureAt.getTime()) / 60_000),
+      passengers: booking.passengers
+        .filter((p) => withCancelled || p.status !== 'CANCELLED')
+        .map((p) => ({
+          name: p.name,
+          seatId: p.seatId,
+          age: p.age,
+          gender: p.gender,
+          status: p.status ?? 'ACTIVE',
+        })),
       boarding: point(trip.boardingPoints, booking.boardingPointId),
       dropping: point(trip.droppingPoints, booking.droppingPointId),
       baseFarePaise: booking.baseFarePaise,
@@ -185,7 +234,10 @@ export class TicketsCustomerService {
       paidPaise: booking.amountPaise,
       currency: booking.currency,
       contactEmail: booking.contact.email,
-      qrPayload: buildQr(this.config.get('OTP_HASH_SECRET'), bookingId, booking.pnr),
+      // A booking with no seat left has no ticket to show at the door
+      qrPayload: TICKET_STATUSES.includes(booking.status)
+        ? buildQr(this.config.get('OTP_HASH_SECRET'), bookingId, booking.pnr)
+        : '',
     };
   }
 }

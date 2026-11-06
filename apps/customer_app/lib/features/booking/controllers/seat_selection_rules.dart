@@ -49,9 +49,17 @@ abstract final class SeatSelectionRules {
 
   /// The chosen seats that still exist and can be bought in [map], in the
   /// order they were chosen. Seats that were booked meanwhile drop out.
-  static List<Seat> chosenSeats(SeatMap map, List<String> chosen) => <Seat>[
+  /// The chosen seats that can still be had. Once this customer holds them
+  /// ([heldByMe]), the seat map shows them as taken to everybody, this
+  /// customer included, so they count as chosen without being selectable.
+  static List<Seat> chosenSeats(
+    SeatMap map,
+    List<String> chosen, {
+    bool heldByMe = false,
+  }) => <Seat>[
     for (final id in chosen)
-      if (map.byId(id) case final Seat seat when seat.isSelectable) seat,
+      if (map.byId(id) case final Seat seat when heldByMe || seat.isSelectable)
+        seat,
   ];
 
   /// Sum of the fares of [seats], in paise.

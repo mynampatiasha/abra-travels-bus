@@ -157,6 +157,12 @@ export const AUDIT_ACTION_LABELS: Readonly<Record<AuditAction, string>> = {
   'safety.contact.added': 'Added emergency contact',
   'safety.contact.deleted': 'Deleted emergency contact',
   'safety.share.created': 'Created trip sharing link',
+  'booking.cancelled': 'Cancelled a booking',
+  'booking.seats-cancelled': 'Cancelled seats of a booking',
+  'refund.approved': 'Approved a refund',
+  'refund.rejected': 'Rejected a refund',
+  'refund.retried': 'Retried a refund',
+  'refund.marked-paid': 'Marked a refund paid',
 };
 
 /**
@@ -164,6 +170,8 @@ export const AUDIT_ACTION_LABELS: Readonly<Record<AuditAction, string>> = {
  * marks these "Sensitive" and shows what changed (before and after) when the entry is opened.
  */
 export const SENSITIVE_ACTIONS: ReadonlySet<AuditAction> = new Set<AuditAction>([
+  'refund.rejected',
+  'refund.marked-paid',
   'payout.settings-changed',
   'payout.slab-added',
   'payout.slab-removed',

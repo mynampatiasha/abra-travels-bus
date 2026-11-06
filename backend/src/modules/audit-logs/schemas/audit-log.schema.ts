@@ -143,6 +143,12 @@ export const AUDIT_ACTIONS = [
   'safety.contact.added',
   'safety.contact.deleted',
   'safety.share.created',
+  'booking.cancelled',
+  'booking.seats-cancelled',
+  'refund.approved',
+  'refund.rejected',
+  'refund.retried',
+  'refund.marked-paid',
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 

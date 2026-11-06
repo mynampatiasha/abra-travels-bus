@@ -10,7 +10,9 @@ class FeeRates {
 
   factory FeeRates.fromJson(Map<String, Object?> json) => FeeRates(
     gstPercent: (json['gstPercent'] as num?) ?? standard.gstPercent,
-    convenienceFeePaise: (json['convenienceFeePaise'] as num?)?.toInt() ?? standard.convenienceFeePaise,
+    convenienceFeePaise:
+        (json['convenienceFeePaise'] as num?)?.toInt() ??
+        standard.convenienceFeePaise,
   );
 
   final num gstPercent;
@@ -45,6 +47,8 @@ abstract final class FareCalculator {
 
   /// [gstPercent] of [basePaise], rounded to the nearest paisa (half up). Worked in basis points, as the
   /// backend does, so a rate such as 5.5 gives the same paise on both sides.
-  static int gstOf(int basePaise, [num gstPercent = FareCalculator.gstPercent]) =>
-      (basePaise * (gstPercent * 100).round() + 5000) ~/ 10000;
+  static int gstOf(
+    int basePaise, [
+    num gstPercent = FareCalculator.gstPercent,
+  ]) => (basePaise * (gstPercent * 100).round() + 5000) ~/ 10000;
 }

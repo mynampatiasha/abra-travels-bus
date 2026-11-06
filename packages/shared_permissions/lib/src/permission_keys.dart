@@ -100,6 +100,9 @@ abstract final class PermissionKeys {
   static const safetyExport = 'safety.export';
   static const safetyDelete = 'safety.delete';
   static const trackingSend = 'tracking.send';
+  static const refundsRead = 'refunds.read';
+  static const refundsManage = 'refunds.manage';
+  static const refundsExport = 'refunds.export';
 
   /// Every key above.
   static const Set<String> all = <String>{
@@ -196,5 +199,8 @@ abstract final class PermissionKeys {
     safetyExport,
     safetyDelete,
     trackingSend,
+    refundsRead,
+    refundsManage,
+    refundsExport,
   };
 }

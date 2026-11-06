@@ -60,7 +60,7 @@ export interface CustomerBookingView {
 }
 
 export interface CustomerDetailView extends CustomerRowView {
-  blocked: { reason: string; at: string } | null;
+  blocked: { reason: string; at: string; proofs: Array<{ id: string; name: string }> } | null;
   recentBookings: CustomerBookingView[];
   devices: SessionSummary[];
 }
@@ -98,8 +98,14 @@ export class CustomersAdminService {
       match.$or = [{ name: pattern }, { email: pattern }, { phone: pattern }];
     }
     const method = query.signInMethod;
-    if (method === 'google') match.$and = [{ $or: [{ googleFirebaseUid: { $type: 'string' } }, { authProvider: 'google' }] }];
-    if (method === 'apple') match.$and = [{ $or: [{ appleFirebaseUid: { $type: 'string' } }, { authProvider: 'apple' }] }];
+    if (method === 'google')
+      match.$and = [
+        { $or: [{ googleFirebaseUid: { $type: 'string' } }, { authProvider: 'google' }] },
+      ];
+    if (method === 'apple')
+      match.$and = [
+        { $or: [{ appleFirebaseUid: { $type: 'string' } }, { authProvider: 'apple' }] },
+      ];
     if (method === 'password') {
       match.passwordHash = { $type: 'string' };
       match.authProvider = { $ne: 'whatsapp' };
@@ -115,7 +121,9 @@ export class CustomersAdminService {
     const [found] = await this.users
       .aggregate<{ items: StoredCustomerUser[]; total: Array<{ n: number }> }>([
         { $match: match },
-        { $lookup: { from: 'customers', localField: '_id', foreignField: 'userId', as: 'profile' } },
+        {
+          $lookup: { from: 'customers', localField: '_id', foreignField: 'userId', as: 'profile' },
+        },
         { $match: { profile: { $not: { $elemMatch: { deletedAt: { $ne: null } } } } } },
         {
           $facet: {
@@ -151,7 +159,17 @@ export class CustomersAdminService {
     return {
       ...this.rowOf(user, totals.get(user._id.toHexString())),
       blocked: profile?.blocked
-        ? { reason: profile.blocked.reason, at: profile.blocked.at.toISOString() }
+        ? {
+            reason: profile.blocked.reason,
+            at: profile.blocked.at.toISOString(),
+            // The demo's "Block proof": the files attached when the account was blocked
+            proofs: (
+              await this.connection
+                .collection<{ _id: Types.ObjectId; originalName: string }>('proof_files')
+                .find({ subjectType: 'customer-block', subjectId: user._id })
+                .toArray()
+            ).map((file) => ({ id: file._id.toHexString(), name: file.originalName })),
+          }
         : null,
       recentBookings: recent,
       devices,
@@ -241,7 +259,9 @@ export class CustomersAdminService {
           at: new Date(),
           by: new Types.ObjectId(actor.userId),
         };
-        await this.customers.updateOne({ userId: before._id }, { $set: { blocked } }, { session }).exec();
+        await this.customers
+          .updateOne({ userId: before._id }, { $set: { blocked } }, { session })
+          .exec();
         await this.proofFiles.attach(
           input.proofFileIds,
           { type: 'customer-block', id: before._id },
@@ -278,7 +298,9 @@ export class CustomersAdminService {
           { $set: { status: 'ACTIVE' }, $inc: { permissionVersion: 1 } },
           session,
         );
-        await this.customers.updateOne({ userId: before._id }, { $set: { blocked: null } }, { session }).exec();
+        await this.customers
+          .updateOne({ userId: before._id }, { $set: { blocked: null } }, { session })
+          .exec();
         return saved;
       },
       describe: (user) => this.describe(user),
@@ -301,9 +323,13 @@ export class CustomersAdminService {
       entityType: 'customer',
       before: this.describe(user),
       apply: async (session) => {
-        signedOut = await this.sessions.revokeAllForUser(user._id.toHexString(), 'REVOKED_BY_USER', {
-          dbSession: session,
-        });
+        signedOut = await this.sessions.revokeAllForUser(
+          user._id.toHexString(),
+          'REVOKED_BY_USER',
+          {
+            dbSession: session,
+          },
+        );
         return user;
       },
       describe: (record) => ({ ...this.describe(record), signedOut }),
@@ -372,7 +398,11 @@ export class CustomersAdminService {
           session,
         );
         await this.customers
-          .updateOne({ userId: before._id }, { $set: { deletedAt: null, blocked: null } }, { session })
+          .updateOne(
+            { userId: before._id },
+            { $set: { deletedAt: null, blocked: null } },
+            { session },
+          )
           .exec();
         return saved;
       },

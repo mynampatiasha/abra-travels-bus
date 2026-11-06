@@ -350,7 +350,15 @@ export const CORE_EVENT_RULES: readonly EventRule[] = [
         goTo: '/my-trips',
       },
     ],
-    messages: [{ template: 'booking_confirmed', channels: ALL_CHANNELS, contact: BOOKING_CONTACT }],
+    // Meta's booking_confirmed carries the ticket PDF as its header
+    messages: [
+      {
+        template: 'booking_confirmed',
+        channels: ALL_CHANNELS,
+        contact: BOOKING_CONTACT,
+        attachTicketPdf: true,
+      },
+    ],
   },
   {
     event: 'booking.cancelled',
@@ -370,7 +378,22 @@ export const CORE_EVENT_RULES: readonly EventRule[] = [
         data: ['bookingId'],
       },
     ],
-    messages: [{ template: 'booking_cancelled', channels: ALL_CHANNELS, contact: BOOKING_CONTACT }],
+    messages: [
+      // "Cancelled as requested": the customer or the admin cancelled
+      {
+        template: 'booking_cancelled',
+        channels: ALL_CHANNELS,
+        contact: BOOKING_CONTACT,
+        when: (payload) => payload.cancelledBy !== 'TRIP_CANCELLED',
+      },
+      // The operator cancelled the trip: the refund worker cancels each booking (contract C22)
+      {
+        template: 'trip_cancelled',
+        channels: ALL_CHANNELS,
+        contact: BOOKING_CONTACT,
+        when: (payload) => payload.cancelledBy === 'TRIP_CANCELLED',
+      },
+    ],
   },
   {
     // Sent by the reminder job 24 hours (`reminder: '24H'`) and 2 hours (`'2H'`) before departure
@@ -378,7 +401,8 @@ export const CORE_EVENT_RULES: readonly EventRule[] = [
     notices: [
       {
         to: [CUSTOMER],
-        title: (p) => (isTwoHourReminder(p) ? 'Your bus leaves in 2 hours' : 'Your trip is tomorrow'),
+        title: (p) =>
+          isTwoHourReminder(p) ? 'Your bus leaves in 2 hours' : 'Your trip is tomorrow',
         body: (p) =>
           isTwoHourReminder(p)
             ? `Bus ${text(p.busRegistration)} from ${text(p.boardingPoint)}`
@@ -407,7 +431,9 @@ export const CORE_EVENT_RULES: readonly EventRule[] = [
   },
   {
     event: 'booking.boarding-started',
-    messages: [{ template: 'boarding_started', channels: PHONE_CHANNELS, contact: BOOKING_CONTACT }],
+    messages: [
+      { template: 'boarding_started', channels: PHONE_CHANNELS, contact: BOOKING_CONTACT },
+    ],
   },
   {
     // The app notices come from `trip.cancelled`; this is the message to each booking's contact
@@ -424,7 +450,15 @@ export const CORE_EVENT_RULES: readonly EventRule[] = [
         goTo: '/my-trips',
       },
     ],
-    messages: [{ template: 'bus_changed', channels: ALL_CHANNELS, contact: BOOKING_CONTACT }],
+    // Meta's bus_changed carries the updated ticket PDF as its header
+    messages: [
+      {
+        template: 'bus_changed',
+        channels: ALL_CHANNELS,
+        contact: BOOKING_CONTACT,
+        attachTicketPdf: true,
+      },
+    ],
   },
   {
     // The app notice comes from `trip.arrived`; this asks each booking's contact for a rating
@@ -467,7 +501,7 @@ export const CORE_EVENT_RULES: readonly EventRule[] = [
         template: 'refund_processed',
         channels: ALL_CHANNELS,
         contact: BOOKING_CONTACT,
-        when: (payload) => payload.status === 'PAID',
+        when: (payload) => payload.status === 'COMPLETED',
       },
     ],
   },

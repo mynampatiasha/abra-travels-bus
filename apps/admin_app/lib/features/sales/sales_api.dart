@@ -245,6 +245,26 @@ class SalesApi {
     await _client.post('admin/bookings/${Uri.encodeComponent(id)}/resend-ticket');
   }
 
+  /// "Cancel and refund" (`POST /admin/bookings/:id/cancel`): the seats go back on sale and the
+  /// refund waits for approval on the Refunds page. No percent: the slab that applies now.
+  Future<void> cancelBooking(
+    String id, {
+    required String reason,
+    required List<String> seatIds,
+    int? refundPercent,
+    List<String> proofFileIds = const <String>[],
+  }) async {
+    await _client.post(
+      'admin/bookings/${Uri.encodeComponent(id)}/cancel',
+      body: <String, Object?>{
+        'reason': reason,
+        'seatIds': seatIds,
+        'refundPercent': ?refundPercent,
+        if (proofFileIds.isNotEmpty) 'proofFileIds': proofFileIds,
+      },
+    );
+  }
+
   Future<SalesPage<PaymentRow>> payments(SalesQuery query) => _page('admin/payments', query, PaymentRow.fromJson);
 
   /// The file the server makes from the same filters.

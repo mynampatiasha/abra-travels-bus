@@ -1,9 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_localization/shared_localization.dart';
+import 'package:shared_permissions/shared_permissions.dart';
 import 'package:shared_theme/shared_theme.dart';
 
+import '../../app/providers.dart';
 import '../../core/async_value_view.dart';
 import '../../core/browser_files.dart';
+import '../../core/failure_text.dart';
+import 'admin_refunds_page.dart' show pickRefundProof, refundsApiProvider;
 import 'sales_api.dart';
 import 'sales_widgets.dart';
 
@@ -213,6 +218,22 @@ class _DetailBody extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final row = detail.row;
     final paid = const <String>['CONFIRMED', 'PARTIALLY_CANCELLED', 'COMPLETED'].contains(row.status);
+    final cancellable = const <String>['CONFIRMED', 'PARTIALLY_CANCELLED'].contains(row.status) &&
+        ref.watch(accessProvider).can(PermissionKeys.bookingsCancel);
+    Future<void> cancel() async {
+      final messenger = ScaffoldMessenger.of(context);
+      final active = <String>[
+        for (final p in detail.passengers)
+          if ('${p['status']}' != 'CANCELLED') '${p['seatId']}',
+      ];
+      final done = await showDialog<bool>(
+        context: context,
+        builder: (_) => _CancelBookingDialog(id: row.id, pnr: row.pnr, seats: active),
+      );
+      if (done != true) return;
+      messenger.showSnackBar(const SnackBar(content: Text('Cancelled. Seats returned to sale.')));
+      ref.invalidate(adminBookingDetailProvider(row.id));
+    }
     Future<void> resend() async {
       final messenger = ScaffoldMessenger.of(context);
       try {
@@ -232,6 +253,15 @@ class _DetailBody extends ConsumerWidget {
             const SizedBox(width: AbraSpacing.md),
             StatusWord(row.status),
             const Spacer(),
+            if (cancellable) ...<Widget>[
+              OutlinedButton.icon(
+                onPressed: cancel,
+                style: OutlinedButton.styleFrom(foregroundColor: AbraColors.orangeDark),
+                icon: const Icon(Icons.close, size: 16),
+                label: const Text('Cancel booking'),
+              ),
+              const SizedBox(width: AbraSpacing.sm),
+            ],
             FilledButton.icon(
               onPressed: paid ? resend : null,
               icon: const Icon(Icons.send, size: 16),
@@ -292,4 +322,144 @@ class _DetailBody extends ConsumerWidget {
       ],
     );
   }
+}
+
+/// "Cancel booking" with the PNR (demo D.17): the seats, a refund percent that overrides the slab, a
+/// reason and an optional proof. "Cancel and refund" frees the seats and starts the refund.
+class _CancelBookingDialog extends ConsumerStatefulWidget {
+  const _CancelBookingDialog({required this.id, required this.pnr, required this.seats});
+
+  final String id;
+  final String pnr;
+  final List<String> seats;
+
+  @override
+  ConsumerState<_CancelBookingDialog> createState() => _CancelBookingDialogState();
+}
+
+class _CancelBookingDialogState extends ConsumerState<_CancelBookingDialog> {
+  final _percent = TextEditingController();
+  final _reason = TextEditingController();
+  late final Set<String> _chosen = widget.seats.toSet();
+  final List<(String, String)> _files = <(String, String)>[];
+  String? _problem;
+  bool _busy = false;
+
+  @override
+  void dispose() {
+    _percent.dispose();
+    _reason.dispose();
+    super.dispose();
+  }
+
+  Future<void> _addFile() async {
+    final picked = await pickRefundProof();
+    if (picked == null) return;
+    setState(() => _busy = true);
+    try {
+      final id = await ref.read(refundsApiProvider).uploadProof(picked.$1, picked.$2);
+      setState(() => _files.add((id, picked.$1)));
+    } on Object {
+      setState(() => _problem = 'The file could not be uploaded. Use a PDF, image or text file under 600 KB.');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _submit() async {
+    final percentText = _percent.text.trim();
+    final percent = percentText.isEmpty ? null : int.tryParse(percentText);
+    if (_chosen.isEmpty) return setState(() => _problem = 'Choose at least one seat');
+    if (percentText.isNotEmpty && (percent == null || percent < 0 || percent > 100)) {
+      return setState(() => _problem = 'Refund percent must be 0 to 100');
+    }
+    if (_reason.text.trim().length < 3) return setState(() => _problem = 'Write the reason');
+    setState(() {
+      _busy = true;
+      _problem = null;
+    });
+    try {
+      await ref.read(salesApiProvider).cancelBooking(
+        widget.id,
+        reason: _reason.text.trim(),
+        seatIds: widget.seats.where(_chosen.contains).toList(),
+        refundPercent: percent,
+        proofFileIds: _files.map((f) => f.$1).toList(),
+      );
+      if (mounted) Navigator.of(context).pop(true);
+    } on Object catch (error) {
+      setState(() => _problem = failureText(AbraLocalizations.of(context), error));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: Text('Cancel booking ${widget.pnr}'),
+    content: SizedBox(
+      width: 440,
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            const Text('Seats to cancel', style: TextStyle(fontSize: 13)),
+            Wrap(
+              spacing: 8,
+              children: <Widget>[
+                for (final seat in widget.seats)
+                  FilterChip(
+                    label: Text('Seat $seat'),
+                    selected: _chosen.contains(seat),
+                    onSelected: (on) => setState(() => on ? _chosen.add(seat) : _chosen.remove(seat)),
+                  ),
+              ],
+            ),
+            const SizedBox(height: AbraSpacing.md),
+            TextField(
+              controller: _percent,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(
+                labelText: 'Refund percent (admin override)',
+                helperText: 'Leave empty to use the refund slab that applies now.',
+              ),
+            ),
+            const SizedBox(height: AbraSpacing.md),
+            TextField(controller: _reason, minLines: 2, maxLines: 4, decoration: const InputDecoration(labelText: 'Reason *')),
+            const SizedBox(height: AbraSpacing.md),
+            const Text('Proof (screenshot or file)', style: TextStyle(fontSize: 13)),
+            const SizedBox(height: 4),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: <Widget>[
+                for (final file in _files)
+                  InputChip(
+                    avatar: const Icon(Icons.attach_file, size: 16),
+                    label: Text(file.$2),
+                    onDeleted: () => setState(() => _files.remove(file)),
+                  ),
+                OutlinedButton.icon(
+                  onPressed: _busy || _files.length >= 5 ? null : _addFile,
+                  icon: const Icon(Icons.upload_file, size: 16),
+                  label: const Text('Add file'),
+                ),
+              ],
+            ),
+            if (_problem != null)
+              Padding(padding: const EdgeInsets.only(top: 8), child: Text(_problem!, style: const TextStyle(color: AbraColors.orangeDark))),
+          ],
+        ),
+      ),
+    ),
+    actions: <Widget>[
+      TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Keep booking')),
+      FilledButton(
+        style: FilledButton.styleFrom(backgroundColor: AbraColors.orangeDark),
+        onPressed: _busy ? null : _submit,
+        child: const Text('Cancel and refund'),
+      ),
+    ],
+  );
 }
