@@ -272,7 +272,9 @@ class _MessageDetailsDialogState extends ConsumerState<_MessageDetailsDialog> {
     final theme = Theme.of(context);
     final record = widget.record;
     final id = '${record['id'] ?? ''}';
-    final isWhatsApp = '${record['channel'] ?? ''}'.toUpperCase() == 'WHATSAPP';
+    final channel = '${record['channel'] ?? ''}'.toUpperCase();
+    final isWhatsApp = channel == 'WHATSAPP';
+    final isPush = channel == 'PUSH';
     final name = record['toName'] ?? record['recipientName'] ?? record['name'] ?? '';
     final address = '${record['address'] ?? ''}';
     final subject = '${record['subject'] ?? ''}';
@@ -282,7 +284,7 @@ class _MessageDetailsDialogState extends ConsumerState<_MessageDetailsDialog> {
     final timeStr = AdminMessagesPage._formatTime(record['at'] ?? record['sentAt']);
     final bookingId = record['bookingId'] as String?;
     final isFailed = '${record['status'] ?? ''}'.toUpperCase() == 'FAILED';
-    final canResend = ref.watch(accessProvider).can(PermissionKeys.messagesResend);
+    final canResend = !isPush && ref.watch(accessProvider).can(PermissionKeys.messagesResend);
 
     return Dialog(
       clipBehavior: Clip.antiAlias,
@@ -327,7 +329,7 @@ class _MessageDetailsDialogState extends ConsumerState<_MessageDetailsDialog> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
                     // Key-value list
-                    _kvRow(l10n.text(AdminStrings.msgDetailChannel), isWhatsApp ? 'WhatsApp' : 'Email'),
+                    _kvRow(l10n.text(AdminStrings.msgDetailChannel), isWhatsApp ? 'WhatsApp' : isPush ? 'Push' : 'Email'),
                     _kvRow(l10n.text(AdminStrings.msgDetailTo), '$name - $address'),
                     _kvRow(l10n.text(AdminStrings.msgDetailType), kind),
                     _kvRow(l10n.text(AdminStrings.msgDetailSent), at),
@@ -435,8 +437,9 @@ class _MessageDetailsDialogState extends ConsumerState<_MessageDetailsDialog> {
                     onPressed: () => Navigator.of(context).pop(),
                     child: Text(l10n.text(AdminStrings.commClose)),
                   ),
-                  const SizedBox(width: AbraSpacing.md),
-                  AbraButton(
+                  if (!isPush) ...[
+                    const SizedBox(width: AbraSpacing.md),
+                    AbraButton(
                     label: l10n.text(AdminStrings.msgActionSendAgain),
                     icon: Icons.send,
                     isLoading: _busy,
@@ -474,7 +477,8 @@ class _MessageDetailsDialogState extends ConsumerState<_MessageDetailsDialog> {
                               if (mounted) setState(() => _busy = false);
                             }
                           },
-                  ),
+                    ),
+                  ],
                 ],
               ),
             ),

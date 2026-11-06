@@ -123,5 +123,35 @@ void main() {
 
       expect(deletedId, 'an_2');
     });
+
+    testWidgets('route announcement disables Save and Send buttons until a route is picked', (tester) async {
+      final backend = withAnnouncements();
+      backend.overrides['GET routes'] = (_) => FakeResponse.ok(<Object?>[
+        <String, Object?>{'id': 'r_1', 'name': 'Hyderabad to Bangalore'},
+      ]);
+
+      final app = TestAdmin.signedIn(backend);
+      await app.pump(tester, size: const Size(1920, 1080));
+      await open(tester, AdminRoutes.announcements);
+
+      final newBtn = find.text('New announcement');
+      await tester.ensureVisible(newBtn);
+      await tester.tap(newBtn);
+      await settle(tester);
+
+      // Select "Customers on a route"
+      final audienceDropdown = find.widgetWithText(DropdownButtonFormField<String>, 'All customers');
+      await tester.tap(audienceDropdown);
+      await settle(tester);
+      await tester.tap(find.text('Customers on a route').last);
+      await settle(tester);
+
+      // Buttons should be disabled because no route is picked
+      final saveDraftBtn = tester.widget<OutlinedButton>(find.widgetWithText(OutlinedButton, 'Save draft'));
+      expect(saveDraftBtn.onPressed, isNull);
+
+      final sendBtn = tester.widget<ElevatedButton>(find.widgetWithText(ElevatedButton, 'Send'));
+      expect(sendBtn.onPressed, isNull);
+    });
   });
 }

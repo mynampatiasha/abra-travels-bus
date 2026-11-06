@@ -10,6 +10,7 @@ import 'package:shared_theme/shared_theme.dart';
 
 import '../../app/providers.dart';
 import '../../core/browser_files.dart';
+import '../catalogue/catalogue_repository.dart';
 
 // ============================================================================
 // 1. MODELS
@@ -758,8 +759,6 @@ class _AnnouncementFormDialogState
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _titleController;
   late final TextEditingController _bodyController;
-  late final TextEditingController _routeController;
-  late final TextEditingController _tripController;
   late String _audience;
   late String _channel;
   late String _when;
@@ -783,16 +782,21 @@ class _AnnouncementFormDialogState
     'WhatsApp',
   ];
 
+  String? _selectedRouteId;
+  String? _selectedRouteName;
+  String? _selectedTripId;
+  String? _selectedTripName;
+
   @override
   void initState() {
     super.initState();
     _titleController =
         TextEditingController(text: widget.existing?.title ?? '');
     _bodyController = TextEditingController(text: widget.existing?.body ?? '');
-    _routeController =
-        TextEditingController(text: widget.existing?.targetRouteId ?? '');
-    _tripController =
-        TextEditingController(text: widget.existing?.targetTripId ?? '');
+    _selectedRouteId = widget.existing?.targetRouteId;
+    _selectedRouteName = widget.existing?.targetRouteId;
+    _selectedTripId = widget.existing?.targetTripId;
+    _selectedTripName = widget.existing?.targetTripId;
     _audience = widget.existing?.audience ?? _audienceOptions.first;
     _channel = widget.existing?.channel ?? _channelOptions.first;
     _when = widget.existing?.scheduledAt != null ? 'later' : 'now';
@@ -803,8 +807,6 @@ class _AnnouncementFormDialogState
   void dispose() {
     _titleController.dispose();
     _bodyController.dispose();
-    _routeController.dispose();
-    _tripController.dispose();
     super.dispose();
   }
 
@@ -839,6 +841,20 @@ class _AnnouncementFormDialogState
 
   Future<void> _submit(String action) async {
     if (!_formKey.currentState!.validate()) return;
+    final isRoute = _audience == 'Customers on a route';
+    final isTrip = _audience == 'Customers of one trip';
+    if (isRoute && (_selectedRouteId == null || _selectedRouteId!.trim().isEmpty)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Select a route for route-specific announcements.')),
+      );
+      return;
+    }
+    if (isTrip && (_selectedTripId == null || _selectedTripId!.trim().isEmpty)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Select a trip for trip-specific announcements.')),
+      );
+      return;
+    }
     if (_when == 'later' && _scheduledDate == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Please pick a date and time for schedule')),
@@ -859,10 +875,10 @@ class _AnnouncementFormDialogState
         'sendTime': _when,
         if (_when == 'later' && _scheduledDate != null)
           'scheduledAt': _scheduledDate!.toIso8601String(),
-        if (_audience == 'Customers on a route')
-          'targetRouteId': _routeController.text.trim(),
-        if (_audience == 'Customers of one trip')
-          'targetTripId': _tripController.text.trim(),
+        if (isRoute)
+          'targetRouteId': _selectedRouteId,
+        if (isTrip)
+          'targetTripId': _selectedTripId,
       };
 
       if (widget.existing != null) {
@@ -899,6 +915,18 @@ class _AnnouncementFormDialogState
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isRoute = _audience == 'Customers on a route';
+    final isTrip = _audience == 'Customers of one trip';
+    final routeMissing = isRoute && (_selectedRouteId == null || _selectedRouteId!.trim().isEmpty);
+    final tripMissing = isTrip && (_selectedTripId == null || _selectedTripId!.trim().isEmpty);
+    final canSaveOrSend = !_isSubmitting && !routeMissing && !tripMissing;
+
+    final routesAsync = isRoute
+        ? ref.watch(resourceListProvider(const ResourceQuery('routes', pageSize: 100)))
+        : null;
+    final tripsAsync = isTrip
+        ? ref.watch(resourceListProvider(const ResourceQuery('trips', pageSize: 100)))
+        : null;
 
     return Dialog(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
@@ -1037,41 +1065,158 @@ class _AnnouncementFormDialogState
                                 style: TextStyle(fontWeight: FontWeight.w600),
                               ),
                               const SizedBox(height: 6),
-                              TextFormField(
-                                controller: _routeController,
-                                decoration: const InputDecoration(
-                                  hintText: 'e.g. Hyderabad to Bangalore',
-                                  border: OutlineInputBorder(),
-                                  contentPadding: EdgeInsets.symmetric(
-                                    horizontal: 12,
-                                    vertical: 10,
-                                  ),
-                                ),
-                                validator: (val) => val == null || val.trim().isEmpty
-                                    ? 'Select a route for route-specific announcements'
-                                    : null,
+                              Autocomplete<JsonMap>(
+                                initialValue: TextEditingValue(text: _selectedRouteName ?? ''),
+                                displayStringForOption: (option) =>
+                                    (option['name'] as String?) ?? (option['id'] as String? ?? ''),
+                                optionsBuilder: (textEditingValue) {
+                                  final items = routesAsync?.asData?.value.items ?? const <JsonMap>[];
+                                  if (textEditingValue.text.isEmpty) return items;
+                                  final q = textEditingValue.text.toLowerCase();
+                                  return items.where((r) {
+                                    final name = (r['name'] as String? ?? '').toLowerCase();
+                                    final id = (r['id'] as String? ?? '').toLowerCase();
+                                    return name.contains(q) || id.contains(q);
+                                  });
+                                },
+                                onSelected: (selection) {
+                                  setState(() {
+                                    _selectedRouteId = selection['id'] as String;
+                                    _selectedRouteName =
+                                        selection['name'] as String? ?? selection['id'] as String;
+                                  });
+                                },
+                                fieldViewBuilder: (context, controller, focusNode, onFieldSubmitted) {
+                                  return TextFormField(
+                                    controller: controller,
+                                    focusNode: focusNode,
+                                    decoration: InputDecoration(
+                                      hintText: 'Search and select route',
+                                      border: const OutlineInputBorder(),
+                                      contentPadding: const EdgeInsets.symmetric(
+                                        horizontal: 12,
+                                        vertical: 10,
+                                      ),
+                                      suffixIcon: _selectedRouteId != null
+                                          ? IconButton(
+                                              icon: const Icon(Icons.clear, size: 16),
+                                              onPressed: () {
+                                                controller.clear();
+                                                setState(() {
+                                                  _selectedRouteId = null;
+                                                  _selectedRouteName = null;
+                                                });
+                                              },
+                                            )
+                                          : (routesAsync?.isLoading ?? false)
+                                              ? const SizedBox(
+                                                  width: 16,
+                                                  height: 16,
+                                                  child: Center(
+                                                    child: CircularProgressIndicator(strokeWidth: 2),
+                                                  ),
+                                                )
+                                              : const Icon(Icons.search, size: 18),
+                                    ),
+                                    onChanged: (text) {
+                                      if (_selectedRouteId != null && text != _selectedRouteName) {
+                                        setState(() {
+                                          _selectedRouteId = null;
+                                          _selectedRouteName = null;
+                                        });
+                                      }
+                                    },
+                                    validator: (_) {
+                                      if (_selectedRouteId == null || _selectedRouteId!.trim().isEmpty) {
+                                        return 'Select a route for route-specific announcements.';
+                                      }
+                                      return null;
+                                    },
+                                  );
+                                },
                               ),
                             ],
                             if (_audience == 'Customers of one trip') ...[
                               const SizedBox(height: 14),
                               const Text(
-                                'Target trip ID or code *',
+                                'Target trip *',
                                 style: TextStyle(fontWeight: FontWeight.w600),
                               ),
                               const SizedBox(height: 6),
-                              TextFormField(
-                                controller: _tripController,
-                                decoration: const InputDecoration(
-                                  hintText: 'e.g. TRP-1001 or Trip ID',
-                                  border: OutlineInputBorder(),
-                                  contentPadding: EdgeInsets.symmetric(
-                                    horizontal: 12,
-                                    vertical: 10,
-                                  ),
-                                ),
-                                validator: (val) => val == null || val.trim().isEmpty
-                                    ? 'Select a trip for trip-specific announcements'
-                                    : null,
+                              Autocomplete<JsonMap>(
+                                initialValue: TextEditingValue(text: _selectedTripName ?? ''),
+                                displayStringForOption: (option) {
+                                  final code = option['code'] ?? option['tripCode'] ?? option['id'] ?? '';
+                                  final route = option['route'] ?? '';
+                                  return route.toString().isNotEmpty ? '$code - $route' : '$code';
+                                },
+                                optionsBuilder: (textEditingValue) {
+                                  final items = tripsAsync?.asData?.value.items ?? const <JsonMap>[];
+                                  if (textEditingValue.text.isEmpty) return items;
+                                  final q = textEditingValue.text.toLowerCase();
+                                  return items.where((t) {
+                                    final code = (t['code'] ?? t['tripCode'] ?? '').toString().toLowerCase();
+                                    final route = (t['route'] ?? '').toString().toLowerCase();
+                                    final id = (t['id'] ?? '').toString().toLowerCase();
+                                    return code.contains(q) || route.contains(q) || id.contains(q);
+                                  });
+                                },
+                                onSelected: (selection) {
+                                  setState(() {
+                                    _selectedTripId = selection['id'] as String;
+                                    final code = selection['code'] ?? selection['tripCode'] ?? selection['id'] ?? '';
+                                    final route = selection['route'] ?? '';
+                                    _selectedTripName = route.toString().isNotEmpty ? '$code - $route' : '$code';
+                                  });
+                                },
+                                fieldViewBuilder: (context, controller, focusNode, onFieldSubmitted) {
+                                  return TextFormField(
+                                    controller: controller,
+                                    focusNode: focusNode,
+                                    decoration: InputDecoration(
+                                      hintText: 'Search and select trip',
+                                      border: const OutlineInputBorder(),
+                                      contentPadding: const EdgeInsets.symmetric(
+                                        horizontal: 12,
+                                        vertical: 10,
+                                      ),
+                                      suffixIcon: _selectedTripId != null
+                                          ? IconButton(
+                                              icon: const Icon(Icons.clear, size: 16),
+                                              onPressed: () {
+                                                controller.clear();
+                                                setState(() {
+                                                  _selectedTripId = null;
+                                                  _selectedTripName = null;
+                                                });
+                                              },
+                                            )
+                                          : (tripsAsync?.isLoading ?? false)
+                                              ? const SizedBox(
+                                                  width: 16,
+                                                  height: 16,
+                                                  child: Center(
+                                                    child: CircularProgressIndicator(strokeWidth: 2),
+                                                  ),
+                                                )
+                                              : const Icon(Icons.search, size: 18),
+                                    ),
+                                    onChanged: (text) {
+                                      if (_selectedTripId != null && text != _selectedTripName) {
+                                        setState(() {
+                                          _selectedTripId = null;
+                                          _selectedTripName = null;
+                                        });
+                                      }
+                                    },
+                                    validator: (_) {
+                                      if (_selectedTripId == null || _selectedTripId!.trim().isEmpty) {
+                                        return 'Select a trip for trip-specific announcements.';
+                                      }
+                                      return null;
+                                    },
+                                  );
+                                },
                               ),
                             ],
                             const SizedBox(height: 14),
@@ -1339,7 +1484,7 @@ class _AnnouncementFormDialogState
                   ),
                   const SizedBox(width: 12),
                   OutlinedButton(
-                    onPressed: _isSubmitting ? null : () => _submit('DRAFT'),
+                    onPressed: canSaveOrSend ? () => _submit('DRAFT') : null,
                     child: const Text('Save draft'),
                   ),
                   const SizedBox(width: 12),
@@ -1348,7 +1493,7 @@ class _AnnouncementFormDialogState
                       backgroundColor: AbraColors.blue,
                       foregroundColor: Colors.white,
                     ),
-                    onPressed: _isSubmitting ? null : () => _submit('SEND'),
+                    onPressed: canSaveOrSend ? () => _submit('SEND') : null,
                     child: _isSubmitting
                         ? const SizedBox(
                             width: 16,

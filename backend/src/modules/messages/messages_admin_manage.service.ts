@@ -182,6 +182,9 @@ export interface SendMessageInput {
   variables?: Readonly<Record<string, string | undefined>> | undefined;
   /** The ticket PDF, sent with the email and as the WhatsApp header. Not stored with the message. */
   attachment?: { filename: string; content: Buffer; contentType: string } | undefined;
+  /** Pre-determined delivery outcome (used e.g. for PUSH logged from notification dispatcher). */
+  status?: MessageStatus | undefined;
+  detail?: string | null | undefined;
 }
 
 /** What is only needed while the message is being delivered. */
@@ -224,6 +227,48 @@ export class MessageSenderService {
       : null;
     // The same event again: leave what was delivered alone, retry only what failed
     if (existing && existing.status !== 'FAILED') return toMessageView(existing);
+
+    if (input.channel === 'PUSH') {
+      const status = input.status ?? 'SENT';
+      const detail = input.detail ?? null;
+      const now = new Date();
+      if (existing) {
+        const updated = await this.model
+          .findByIdAndUpdate(
+            existing._id,
+            {
+              $set: {
+                status,
+                detail,
+                lastAttemptAt: now,
+                ...(status === 'SENT' ? { sentAt: now } : {}),
+              },
+              $inc: { attempts: 1 },
+            },
+            { new: true },
+          )
+          .lean<StoredMessage>()
+          .exec();
+        return toMessageView(updated ?? { ...existing, status, detail });
+      }
+      const doc = await this.model.create({
+        channel: 'PUSH',
+        kind: input.kind,
+        ...(input.userId ? { userId: input.userId } : {}),
+        recipientName: input.recipientName,
+        address: input.address,
+        subject: input.subject,
+        body: input.body,
+        ...(input.bookingId ? { bookingId: input.bookingId } : {}),
+        ...(input.eventId ? { eventId: input.eventId } : {}),
+        status,
+        detail,
+        attempts: 1,
+        lastAttemptAt: now,
+        ...(status === 'SENT' ? { sentAt: now } : {}),
+      });
+      return toMessageView(doc.toObject() as StoredMessage);
+    }
 
     const record =
       existing ??
@@ -435,6 +480,9 @@ export class MessagesAdminManageService {
     client: ClientRequestInfo,
   ): Promise<MessageView> {
     const message = await this.find(id);
+    if (message.channel === 'PUSH') {
+      throw new ApiException('VALIDATION_FAILED', 'Push notifications cannot be resent.');
+    }
     // The channel is tried first, outside any database transaction; the audit entry follows
     const result = await this.sender.attempt(message);
     await this.changes.run<StoredMessage>({

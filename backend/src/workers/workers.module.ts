@@ -1,9 +1,11 @@
 import { Module } from '@nestjs/common';
+import { AnnouncementsModule } from '../modules/announcements/announcements.module';
 import { BusDocumentsModule } from '../modules/buses/bus_documents_client_manage';
 import { InventoryModule } from '../modules/inventory/inventory.module';
 import { EventRouterModule } from '../modules/notifications/event_router_core';
 import { PaymentsModule } from '../modules/payments/payments.module';
 import { OperatorStaffModule } from '../modules/operator-staff/crew_client_manage';
+import { AnnouncementSchedulerWorker } from './announcement-scheduler.worker';
 import { BusDocumentReminderWorker } from './bus-document-reminder.worker';
 import { CrewDocumentReminderWorker } from './crew-document-reminder.worker';
 import { DomainEventDispatchProcessor } from './domain-event-dispatch.processor';
@@ -14,6 +16,7 @@ import { SeatLockExpiryWorker } from './seat-lock-expiry.worker';
 /** Background processing. Imported only by WorkerModule — never by the HTTP API. */
 @Module({
   imports: [
+    AnnouncementsModule,
     OperatorStaffModule,
     BusDocumentsModule,
     EventRouterModule,
@@ -27,6 +30,7 @@ import { SeatLockExpiryWorker } from './seat-lock-expiry.worker';
     CrewDocumentReminderWorker,
     BusDocumentReminderWorker,
     SeatLockExpiryWorker,
+    AnnouncementSchedulerWorker,
   ],
   exports: [QueueWorkerHost, OutboxRelayWorker],
 })

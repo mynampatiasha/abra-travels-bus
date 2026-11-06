@@ -166,6 +166,18 @@ describe('Announcements e2e', () => {
       expect(errorCodeOf(res)).toBe('VALIDATION_FAILED');
     });
 
+    it('refuses to create route announcement without targetRouteId', async () => {
+      const res = await asStaff(superAdmin, 'post', '', {
+        title: 'Route test',
+        body: 'Route body',
+        audience: 'Customers on a route',
+        channel: 'Push',
+        action: 'DRAFT',
+      }).expect(400);
+
+      expect(errorCodeOf(res)).toBe('VALIDATION_FAILED');
+    });
+
     it('refuses to delete a scheduled announcement', async () => {
       const scheduledRes = await asStaff(superAdmin, 'post', '', {
         title: 'Scheduled not deletable',

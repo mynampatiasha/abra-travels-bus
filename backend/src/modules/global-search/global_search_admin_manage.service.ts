@@ -5,6 +5,7 @@ import { ApiException } from '../../common/errors/api-exception';
 import { escapeRegExp } from '../../common/pipes/list-query';
 import { RateLimiterService } from '../../common/rate-limit/rate-limiter.service';
 import { type AuthenticatedUserActor } from '../../common/request-context/request-actor';
+import { maskPhoneNumber, normalizePhoneNumber } from '../../common/validation/contact-identifiers';
 import { AuthorizationService } from '../rbac/services/authorization.service';
 import { BOOKING_MODEL, type BookingRow } from '../bookings/bookings_customer.service';
 import { OPERATOR_MODEL, type Operator } from '../operators/schemas/operator.schema';
@@ -45,10 +46,31 @@ export interface GlobalSearchGroupProvider {
   search(query: string, actor: AuthenticatedUserActor): Promise<GlobalSearchGroupResult | null>;
 }
 
-export function maskPhoneNumber(phone?: string | null): string {
+export { maskPhoneNumber } from '../../common/validation/contact-identifiers';
+
+export function safeMaskPhone(phone?: string | null): string {
   if (!phone) return '';
-  const clean = phone.trim();
-  return clean.length <= 7 ? '***' : `${clean.slice(0, 3)}******${clean.slice(-4)}`;
+  return maskPhoneNumber(phone);
+}
+
+export function resolvePhoneSearchPatterns(raw: string): string[] {
+  const compact = raw.replace(/[\s()-]/g, '');
+  if (!compact) return [];
+  const patterns = new Set<string>();
+
+  if (compact.startsWith('+')) {
+    patterns.add(`^${escapeRegExp(compact)}`);
+  } else if (/^\d+$/.test(compact)) {
+    // If Indian mobile or partial starting with 6-9 (e.g. 98765 or 9876501234)
+    if (/^[6-9]\d*$/.test(compact)) {
+      patterns.add(`^\\+91${compact}`);
+    } else if (compact.startsWith('91') && compact.length > 2) {
+      patterns.add(`^\\+${compact}`);
+    }
+    // Also match bare digits prefix
+    patterns.add(`^${compact}`);
+  }
+  return Array.from(patterns);
 }
 
 export function maskEmail(email?: string | null): string {
@@ -131,21 +153,24 @@ export class GlobalSearchAdminManageService {
   }
 
   private registerDefaultProviders(): void {
-    // 1. Bookings provider: prefix match on indexed PNR and contact phone
+    // 1. Bookings provider: prefix match on indexed PNR and normalized contact phone
     this.registerProvider({
       name: 'bookings',
       requiredPermission: 'bookings.read',
       search: async (q, actor) => {
         const canEdit = await this.authorization.can(actor, 'bookings.update');
-        const prefix = `^${escapeRegExp(q)}`;
-        const filter: Record<string, unknown> = {
-          $or: [
-            { pnr: { $regex: prefix, $options: 'i' } },
-            { 'contact.mobile': { $regex: prefix } },
-            { 'contact.email': { $regex: prefix, $options: 'i' } },
-            { 'passengers.name': { $regex: prefix, $options: 'i' } },
-          ],
-        };
+        const upperPrefix = `^${escapeRegExp(q.toUpperCase())}`;
+        const namePrefix = `^${escapeRegExp(q)}`;
+        const phonePatterns = resolvePhoneSearchPatterns(q);
+        const orConditions: Array<Record<string, unknown>> = [
+          { pnr: { $regex: upperPrefix } },
+          { 'passengers.name': { $regex: namePrefix, $options: 'i' } },
+          { 'contact.email': { $regex: namePrefix, $options: 'i' } },
+        ];
+        for (const p of phonePatterns) {
+          orConditions.push({ 'contact.mobile': { $regex: p } });
+        }
+        const filter: Record<string, unknown> = { $or: orConditions };
 
         const raw = await this.bookings
           .find(filter)
@@ -166,7 +191,7 @@ export class GlobalSearchAdminManageService {
           seeAllRoute: `/bookings?search=${encodeURIComponent(q)}`,
           items: items.map((x) => {
             const customer = x.passengers?.[0]?.name || 'Passenger';
-            const phone = canEdit ? x.contact?.mobile : maskPhoneNumber(x.contact?.mobile);
+            const phone = canEdit ? x.contact?.mobile : safeMaskPhone(x.contact?.mobile);
             return {
               id: x._id.toHexString(),
               type: 'Booking',
@@ -180,22 +205,26 @@ export class GlobalSearchAdminManageService {
       },
     });
 
-    // 2. Operators provider: prefix match on companyName (uses companyName: 1 index)
+    // 2. Operators provider: prefix match on companyName and normalized supportPhone
     this.registerProvider({
       name: 'operators',
       requiredPermission: 'operators.read',
       search: async (q, actor) => {
         const canEdit = await this.authorization.can(actor, 'operators.update');
-        const prefix = `^${escapeRegExp(q)}`;
+        const namePrefix = `^${escapeRegExp(q)}`;
+        const phonePatterns = resolvePhoneSearchPatterns(q);
+        const orConditions: Array<Record<string, unknown>> = [
+          { companyName: { $regex: namePrefix, $options: 'i' } },
+          { displayName: { $regex: namePrefix, $options: 'i' } },
+          { 'contact.city': { $regex: namePrefix, $options: 'i' } },
+          { 'contact.ownerName': { $regex: namePrefix, $options: 'i' } },
+        ];
+        for (const p of phonePatterns) {
+          orConditions.push({ 'contact.supportPhone': { $regex: p } });
+        }
         const filter = {
           deletedAt: null,
-          $or: [
-            { companyName: { $regex: prefix, $options: 'i' } },
-            { displayName: { $regex: prefix, $options: 'i' } },
-            { 'contact.city': { $regex: prefix, $options: 'i' } },
-            { 'contact.ownerName': { $regex: prefix, $options: 'i' } },
-            { 'contact.supportPhone': { $regex: prefix } },
-          ],
+          $or: orConditions,
         };
 
         const raw = await this.operators
@@ -217,7 +246,7 @@ export class GlobalSearchAdminManageService {
           seeAllRoute: `/operators?search=${encodeURIComponent(q)}`,
           items: items.map((x) => {
             const city = x.contact?.city ? ` - ${x.contact.city}` : '';
-            const phone = canEdit ? x.contact?.supportPhone : maskPhoneNumber(x.contact?.supportPhone);
+            const phone = canEdit ? x.contact?.supportPhone : safeMaskPhone(x.contact?.supportPhone);
             return {
               id: x._id.toHexString(),
               type: 'Operator',
@@ -231,17 +260,18 @@ export class GlobalSearchAdminManageService {
       },
     });
 
-    // 3. Buses provider: prefix match on indexed registrationNumber
+    // 3. Buses provider: prefix match on indexed registrationNumber (fixed-case uppercase)
     this.registerProvider({
       name: 'buses',
       requiredPermission: 'buses.read',
       search: async (q) => {
-        const prefix = `^${escapeRegExp(q)}`;
+        const upperPrefix = `^${escapeRegExp(q.toUpperCase())}`;
+        const namePrefix = `^${escapeRegExp(q)}`;
         const filter = {
           deletedAt: null,
           $or: [
-            { registrationNumber: { $regex: prefix, $options: 'i' } },
-            { name: { $regex: prefix, $options: 'i' } },
+            { registrationNumber: { $regex: upperPrefix } },
+            { name: { $regex: namePrefix, $options: 'i' } },
           ],
         };
 
@@ -273,17 +303,18 @@ export class GlobalSearchAdminManageService {
       },
     });
 
-    // 4. Trips provider: prefix match on indexed tripCode
+    // 4. Trips provider: prefix match on indexed tripCode (fixed-case uppercase)
     this.registerProvider({
       name: 'trips',
       requiredPermission: 'trips.read',
       search: async (q) => {
-        const prefix = `^${escapeRegExp(q)}`;
+        const upperPrefix = `^${escapeRegExp(q.toUpperCase())}`;
+        const namePrefix = `^${escapeRegExp(q)}`;
         const filter: Record<string, unknown> = {
           deletedAt: null,
           $or: [
-            { tripCode: { $regex: prefix, $options: 'i' } },
-            { route: { $regex: prefix, $options: 'i' } },
+            { tripCode: { $regex: upperPrefix } },
+            { route: { $regex: namePrefix, $options: 'i' } },
           ],
         };
 
@@ -323,15 +354,19 @@ export class GlobalSearchAdminManageService {
         const canEdit =
           (await this.authorization.can(actor, 'customers.update')) ||
           (await this.authorization.can(actor, 'users.update'));
-        const prefix = `^${escapeRegExp(q)}`;
+        const namePrefix = `^${escapeRegExp(q)}`;
+        const phonePatterns = resolvePhoneSearchPatterns(q);
+        const orConditions: Array<Record<string, unknown>> = [
+          { name: { $regex: namePrefix, $options: 'i' } },
+          { email: { $regex: namePrefix, $options: 'i' } },
+        ];
+        for (const p of phonePatterns) {
+          orConditions.push({ phone: { $regex: p } });
+        }
         const filter: Record<string, unknown> = {
           userType: 'CUSTOMER',
           deletedAt: null,
-          $or: [
-            { phone: { $regex: prefix } },
-            { name: { $regex: prefix, $options: 'i' } },
-            { email: { $regex: prefix, $options: 'i' } },
-          ],
+          $or: orConditions,
         };
 
         const raw = await this.users
@@ -352,7 +387,7 @@ export class GlobalSearchAdminManageService {
           total,
           seeAllRoute: `/customers?search=${encodeURIComponent(q)}`,
           items: items.map((x) => {
-            const phone = canEdit ? x.phone : maskPhoneNumber(x.phone);
+            const phone = canEdit ? x.phone : safeMaskPhone(x.phone);
             const email = canEdit ? x.email : maskEmail(x.email);
             return {
               id: x._id.toHexString(),
@@ -367,19 +402,20 @@ export class GlobalSearchAdminManageService {
       },
     });
 
-    // 6. Support Tickets provider: prefix match on indexed shortId
+    // 6. Support Tickets provider: prefix match on indexed shortId (fixed-case uppercase)
     this.registerProvider({
       name: 'tickets',
       requiredPermission: 'support.read',
       search: async (q, actor) => {
         const canEdit = await this.authorization.can(actor, 'support.update');
-        const prefix = `^${escapeRegExp(q)}`;
+        const upperPrefix = `^${escapeRegExp(q.toUpperCase())}`;
+        const namePrefix = `^${escapeRegExp(q)}`;
         const filter = {
           $or: [
-            { shortId: { $regex: prefix, $options: 'i' } },
-            { subject: { $regex: prefix, $options: 'i' } },
-            { customerName: { $regex: prefix, $options: 'i' } },
-            { bookingRef: { $regex: prefix, $options: 'i' } },
+            { shortId: { $regex: upperPrefix } },
+            { bookingRef: { $regex: upperPrefix } },
+            { subject: { $regex: namePrefix, $options: 'i' } },
+            { customerName: { $regex: namePrefix, $options: 'i' } },
           ],
         };
 

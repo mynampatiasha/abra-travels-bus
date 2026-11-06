@@ -11,6 +11,7 @@ describe('AnnouncementsAdminManageService', () => {
   let usersModel: any;
   let operatorsModel: any;
   let bookingsModel: any;
+  let tripsModel: any;
   let notificationsModel: any;
   let messagesModel: any;
   let dispatcher: any;
@@ -57,8 +58,23 @@ describe('AnnouncementsAdminManageService', () => {
       find: jest.fn(),
     };
 
+    tripsModel = {
+      find: jest.fn().mockReturnValue({
+        select: jest.fn().mockReturnValue({
+          lean: jest.fn().mockReturnValue({
+            exec: jest.fn().mockResolvedValue([]),
+          }),
+        }),
+      }),
+    };
+
     notificationsModel = {
       countDocuments: jest.fn().mockResolvedValue(1),
+      findOne: jest.fn().mockReturnValue({
+        lean: jest.fn().mockReturnValue({
+          exec: jest.fn().mockResolvedValue(null),
+        }),
+      }),
     };
 
     messagesModel = {
@@ -103,6 +119,7 @@ describe('AnnouncementsAdminManageService', () => {
       usersModel,
       operatorsModel,
       bookingsModel,
+      tripsModel,
       notificationsModel,
       messagesModel,
       dispatcher,
@@ -220,6 +237,14 @@ describe('AnnouncementsAdminManageService', () => {
 
     it('selects customers of a route', async () => {
       const customerId = new Types.ObjectId();
+      const tripId = new Types.ObjectId();
+      tripsModel.find.mockReturnValue({
+        select: jest.fn().mockReturnValue({
+          lean: jest.fn().mockReturnValue({
+            exec: jest.fn().mockResolvedValue([{ _id: tripId }]),
+          }),
+        }),
+      });
       bookingsModel.find.mockReturnValue({
         select: jest.fn().mockReturnValue({
           lean: jest.fn().mockReturnValue({
@@ -257,6 +282,51 @@ describe('AnnouncementsAdminManageService', () => {
 
       await expect(service.resolveAudience(announcement)).rejects.toThrow(
         'Select a route for route-specific announcements.',
+      );
+    });
+
+    it('selects customers for "Customers on a route" by looking up trips by routeId', async () => {
+      const routeId = new Types.ObjectId();
+      const tripId = new Types.ObjectId();
+      const customerId = new Types.ObjectId();
+
+      tripsModel.find.mockReturnValue({
+        select: jest.fn().mockReturnValue({
+          lean: jest.fn().mockReturnValue({
+            exec: jest.fn().mockResolvedValue([{ _id: tripId }]),
+          }),
+        }),
+      });
+
+      bookingsModel.find.mockReturnValue({
+        select: jest.fn().mockReturnValue({
+          lean: jest.fn().mockReturnValue({
+            exec: jest.fn().mockResolvedValue([{ customerId }]),
+          }),
+        }),
+      });
+
+      usersModel.find.mockReturnValue({
+        select: jest.fn().mockReturnValue({
+          lean: jest.fn().mockReturnValue({
+            exec: jest.fn().mockResolvedValue([
+              { _id: customerId, name: 'Ravi', phone: '+919876500001' },
+            ]),
+          }),
+        }),
+      });
+
+      const result = await service.resolveAudience({
+        _id: new Types.ObjectId(),
+        audience: 'Customers on a route',
+        targetRouteId: routeId.toHexString(),
+        channel: 'Push',
+      } as any);
+
+      expect(result).toHaveLength(1);
+      expect(tripsModel.find).toHaveBeenCalledWith({ routeId });
+      expect(bookingsModel.find).toHaveBeenCalledWith(
+        expect.objectContaining({ tripId: { $in: [tripId] } }),
       );
     });
 
@@ -540,6 +610,50 @@ describe('AnnouncementsAdminManageService', () => {
       await expect(
         service.send(mockActor, announcementId.toHexString(), clientInfo),
       ).rejects.toThrow('This announcement has already been sent.');
+    });
+
+    it('send rejects route announcement if targetRouteId is missing before changing status', async () => {
+      const announcementId = new Types.ObjectId();
+      announcementsModel.findOne.mockReturnValue({
+        lean: jest.fn().mockReturnValue({
+          exec: jest.fn().mockResolvedValue({
+            _id: announcementId,
+            status: 'DRAFT',
+            title: 'Route Announcement',
+            body: 'Body',
+            audience: 'Customers on a route',
+            channel: 'Push',
+            targetRouteId: undefined,
+          }),
+        }),
+      });
+
+      await expect(
+        service.send(mockActor, announcementId.toHexString(), clientInfo),
+      ).rejects.toThrow('Select a route for route-specific announcements.');
+      expect(announcementsModel.findOneAndUpdate).not.toHaveBeenCalled();
+    });
+
+    it('send rejects trip announcement if targetTripId is missing before changing status', async () => {
+      const announcementId = new Types.ObjectId();
+      announcementsModel.findOne.mockReturnValue({
+        lean: jest.fn().mockReturnValue({
+          exec: jest.fn().mockResolvedValue({
+            _id: announcementId,
+            status: 'DRAFT',
+            title: 'Trip Announcement',
+            body: 'Body',
+            audience: 'Customers of one trip',
+            channel: 'Push',
+            targetTripId: undefined,
+          }),
+        }),
+      });
+
+      await expect(
+        service.send(mockActor, announcementId.toHexString(), clientInfo),
+      ).rejects.toThrow('Select a trip for trip-specific announcements.');
+      expect(announcementsModel.findOneAndUpdate).not.toHaveBeenCalled();
     });
 
     it('validates message character length (max 240)', async () => {

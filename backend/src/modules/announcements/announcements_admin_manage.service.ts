@@ -13,8 +13,12 @@ import { OutboxService } from '../../events/outbox.service';
 import { TransactionRunner } from '../../database/transaction-runner.service';
 import { AuditedChangeRunner } from '../rbac/services/audited-change.service';
 import { NotificationDispatcher } from '../notifications/services/notification-dispatcher.service';
-import { MessageSenderService } from '../messages/messages_admin_manage.service';
-import { MESSAGE_MODEL, type Message } from '../messages/messages_admin_manage.service';
+import {
+  MESSAGE_MODEL,
+  MessageSenderService,
+  type Message,
+  type MessageStatus,
+} from '../messages/messages_admin_manage.service';
 import {
   NOTIFICATION_MODEL,
   type Notification,
@@ -29,6 +33,7 @@ import {
 import { USER_MODEL, type User } from '../users/schemas/user.schema';
 import { OPERATOR_MODEL, type Operator } from '../operators/schemas/operator.schema';
 import { BOOKING_MODEL, type BookingRow } from '../bookings/bookings_customer.service';
+import { TRIP_MODEL, type Trip } from '../trips/schemas/trip.schema';
 
 export interface AnnouncementRowView {
   id: string;
@@ -106,6 +111,7 @@ export class AnnouncementsAdminManageService implements DomainEventHandler, OnMo
     @InjectModel(USER_MODEL) private readonly users: Model<User>,
     @InjectModel(OPERATOR_MODEL) private readonly operators: Model<Operator>,
     @InjectModel(BOOKING_MODEL) private readonly bookings: Model<BookingRow>,
+    @InjectModel(TRIP_MODEL) private readonly trips: Model<Trip>,
     @InjectModel(NOTIFICATION_MODEL) private readonly notificationsModel: Model<Notification>,
     @InjectModel(MESSAGE_MODEL) private readonly messagesModel: Model<Message>,
     private readonly dispatcher: NotificationDispatcher,
@@ -352,6 +358,14 @@ export class AnnouncementsAdminManageService implements DomainEventHandler, OnMo
       throw new ApiException('VALIDATION_FAILED', 'This announcement has already been sent.');
     }
 
+    const aud = (existing.audience || '').toLowerCase().trim();
+    if (aud.includes('route') && (!existing.targetRouteId || existing.targetRouteId.trim().length === 0)) {
+      throw new ApiException('VALIDATION_FAILED', 'Select a route for route-specific announcements.');
+    }
+    if (aud.includes('trip') && (!existing.targetTripId || existing.targetTripId.trim().length === 0)) {
+      throw new ApiException('VALIDATION_FAILED', 'Select a trip for trip-specific announcements.');
+    }
+
     await this.checkRateLimit(actor.userId);
 
     const updated = await this.changes.run<StoredAnnouncement>({
@@ -478,6 +492,16 @@ export class AnnouncementsAdminManageService implements DomainEventHandler, OnMo
 
     let processed = 0;
     for (const item of due) {
+      const aud = (item.audience || '').toLowerCase().trim();
+      if (aud.includes('route') && (!item.targetRouteId || item.targetRouteId.trim().length === 0)) {
+        this.logger.warn(`Skipping scheduled announcement ${item._id}: route not specified`);
+        continue;
+      }
+      if (aud.includes('trip') && (!item.targetTripId || item.targetTripId.trim().length === 0)) {
+        this.logger.warn(`Skipping scheduled announcement ${item._id}: trip not specified`);
+        continue;
+      }
+
       const updated = await this.transactions.run(async (session) => {
         const doc = await this.announcements
           .findOneAndUpdate(
@@ -547,6 +571,8 @@ export class AnnouncementsAdminManageService implements DomainEventHandler, OnMo
           const personEventId = `announcement:${announcementId}:${person._id.toHexString()}`;
 
           // 1. In-app notification & Push (via NotificationDispatcher with EMAIL & WHATSAPP off)
+          let pushStatus: MessageStatus = 'SKIPPED';
+          let pushDetail: string | null = wantsPush ? 'No device registered.' : 'Push is turned off.';
           try {
             await this.dispatcher.deliver(
               {
@@ -566,7 +592,21 @@ export class AnnouncementsAdminManageService implements DomainEventHandler, OnMo
               },
               { off: offChannels },
             );
+
+            if (wantsPush) {
+              const notif = await this.notificationsModel
+                .findOne({ 'data.announcementId': announcementId, userId: person._id })
+                .lean()
+                .exec();
+              const pushDelivery = notif?.deliveries?.find((d) => d.channel === 'PUSH');
+              if (pushDelivery) {
+                pushStatus = pushDelivery.status as MessageStatus;
+                pushDetail = pushDelivery.detail ?? null;
+              }
+            }
           } catch (error) {
+            pushStatus = 'FAILED';
+            pushDetail = String(error);
             this.logger.warn(`Notification delivery failed for user ${person._id}: ${String(error)}`);
           }
 
@@ -582,6 +622,8 @@ export class AnnouncementsAdminManageService implements DomainEventHandler, OnMo
                 subject: announcement.title,
                 body: announcement.body,
                 eventId: personEventId,
+                status: pushStatus,
+                detail: pushDetail,
               });
             } catch (error) {
               this.logger.warn(`Push message logging failed for user ${person._id}: ${String(error)}`);
@@ -695,14 +737,20 @@ export class AnnouncementsAdminManageService implements DomainEventHandler, OnMo
         .exec();
     }
 
-    // 3. Customers on a route: must specify route, never fall back to all customers
+    // 3. Customers on a route: must specify route by id, never fall back to all customers
     if (aud.includes('route')) {
       if (!announcement.targetRouteId || announcement.targetRouteId.trim().length === 0) {
         throw new ApiException('VALIDATION_FAILED', 'Select a route for route-specific announcements.');
       }
+      const routeQuery: Record<string, unknown> = Types.ObjectId.isValid(announcement.targetRouteId)
+        ? { routeId: new Types.ObjectId(announcement.targetRouteId) }
+        : { route: announcement.targetRouteId };
+      const matchedTrips = await this.trips.find(routeQuery).select('_id').lean().exec();
+      const tripIds = matchedTrips.map((t) => t._id);
+      if (tripIds.length === 0) return [];
       const routeBookings = await this.bookings
         .find({
-          route: { $regex: escapeRegExp(announcement.targetRouteId), $options: 'i' },
+          tripId: { $in: tripIds },
           status: { $in: ['CONFIRMED', 'PARTIALLY_CANCELLED', 'COMPLETED'] },
         })
         .select('customerId')

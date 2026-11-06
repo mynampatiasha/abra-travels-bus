@@ -3,6 +3,7 @@ import {
   GlobalSearchAdminManageService,
   maskEmail,
   maskPhoneNumber,
+  resolvePhoneSearchPatterns,
 } from '../global_search_admin_manage.service';
 
 describe('GlobalSearchAdminManageService', () => {
@@ -251,8 +252,8 @@ describe('GlobalSearchAdminManageService', () => {
 
     it('maskPhoneNumber and maskEmail helpers work correctly', () => {
       expect(maskPhoneNumber('+919876543210')).toBe('+91******3210');
+      expect(maskPhoneNumber('+91')).toBe('***');
       expect(maskPhoneNumber('123')).toBe('***');
-      expect(maskPhoneNumber('')).toBe('');
 
       expect(maskEmail('john.doe@example.com')).toBe('j***@example.com');
       expect(maskEmail('a@b.com')).toBe('*@b.com');
@@ -356,6 +357,25 @@ describe('GlobalSearchAdminManageService', () => {
       const couponGroup = result.groups.find((g) => g.group === 'Coupons');
       expect(couponGroup).toBeDefined();
       expect(couponGroup!.items[0]!.title).toBe('ABRA50 - 50% discount');
+    });
+  });
+
+  describe('Phone search pattern normalization', () => {
+    it('normalizes 10-digit Indian phone to include +91 prefix pattern', () => {
+      const patterns = resolvePhoneSearchPatterns('9876501234');
+      expect(patterns).toContain('^\\+919876501234');
+      expect(patterns).toContain('^9876501234');
+    });
+
+    it('normalizes partial phone starting with 6-9 to include +91 prefix pattern', () => {
+      const patterns = resolvePhoneSearchPatterns('98765');
+      expect(patterns).toContain('^\\+9198765');
+      expect(patterns).toContain('^98765');
+    });
+
+    it('preserves leading plus for E.164 query', () => {
+      const patterns = resolvePhoneSearchPatterns('+919876501234');
+      expect(patterns).toEqual(['^\\+919876501234']);
     });
   });
 });

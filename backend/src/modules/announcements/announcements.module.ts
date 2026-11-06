@@ -13,11 +13,11 @@ import { OPERATOR_MODEL, operatorSchema } from '../operators/schemas/operator.sc
 import { RateLimitModule } from '../../common/rate-limit/rate-limit.module';
 import { RbacModule } from '../rbac/rbac.module';
 import { RealtimeModule } from '../realtime/live_updates_channel';
+import { TRIP_MODEL, tripSchema } from '../trips/schemas/trip.schema';
 import { USER_MODEL, userSchema } from '../users/schemas/user.schema';
 import { AnnouncementsAdminController } from './announcements_admin_manage';
 import { AnnouncementsAdminManageService } from './announcements_admin_manage.service';
 import { ANNOUNCEMENT_MODEL, announcementSchema } from './schemas/announcement.schema';
-import { AnnouncementSchedulerWorker } from '../../workers/announcement-scheduler.worker';
 
 @Module({
   imports: [
@@ -26,6 +26,7 @@ import { AnnouncementSchedulerWorker } from '../../workers/announcement-schedule
       { name: USER_MODEL, schema: userSchema },
       { name: OPERATOR_MODEL, schema: operatorSchema },
       { name: BOOKING_MODEL, schema: bookingSchema },
+      { name: TRIP_MODEL, schema: tripSchema },
       { name: NOTIFICATION_MODEL, schema: notificationSchema },
       { name: MESSAGE_MODEL, schema: messageSchema },
     ]),
@@ -40,7 +41,7 @@ import { AnnouncementSchedulerWorker } from '../../workers/announcement-schedule
     RealtimeModule,
   ],
   controllers: [AnnouncementsAdminController],
-  providers: [AnnouncementsAdminManageService, AnnouncementSchedulerWorker],
-  exports: [AnnouncementsAdminManageService, AnnouncementSchedulerWorker],
+  providers: [AnnouncementsAdminManageService],
+  exports: [AnnouncementsAdminManageService],
 })
 export class AnnouncementsModule {}
