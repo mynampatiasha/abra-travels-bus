@@ -28,6 +28,8 @@ export interface EffectiveWhatsAppSettings {
   notificationTemplateName: string | undefined;
   notificationTemplateLanguage: string | undefined;
   approvedTemplateKeys: string[];
+  /** Language code per template key; a key not here uses notificationTemplateLanguage. */
+  templateLanguages: Record<string, string>;
 }
 
 /** Fields an administrator can change. `undefined` leaves a field alone, `null` clears it. */
@@ -44,6 +46,7 @@ export interface WhatsAppSettingsChange {
   notificationTemplateName?: string | null | undefined;
   notificationTemplateLanguage?: string | null | undefined;
   approvedTemplateKeys?: string[] | undefined;
+  templateLanguages?: Record<string, string> | undefined;
 }
 
 const CACHE_MS = 15_000;
@@ -143,5 +146,6 @@ export function resolveWhatsAppSettings(
     notificationTemplateName: stored?.notificationTemplateName ?? undefined,
     notificationTemplateLanguage: stored?.notificationTemplateLanguage ?? undefined,
     approvedTemplateKeys: stored?.approvedTemplateKeys ?? [],
+    templateLanguages: stored?.templateLanguages ?? {},
   };
 }

@@ -35,6 +35,8 @@ export interface WhatsAppSettings {
    * own key. These are sent as themselves; every other message goes through the general template.
    */
   approvedTemplateKeys?: string[];
+  /** Meta's language code of each approved template (`en`, `en_US`); read it from WhatsApp Manager. */
+  templateLanguages?: Record<string, string>;
   updatedByUserId?: Types.ObjectId;
   createdAt?: Date;
   updatedAt?: Date;
@@ -57,6 +59,7 @@ export const whatsAppSettingsSchema = new Schema<WhatsAppSettings>(
     notificationTemplateName: { type: String, maxlength: 512, default: null },
     notificationTemplateLanguage: { type: String, maxlength: 8, default: null },
     approvedTemplateKeys: { type: [String], default: undefined },
+    templateLanguages: { type: Schema.Types.Mixed, default: undefined },
     updatedByUserId: { type: Schema.Types.ObjectId },
   },
   { collection: 'whatsapp_settings', timestamps: true, versionKey: false },

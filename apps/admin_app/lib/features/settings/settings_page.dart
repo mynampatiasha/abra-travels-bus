@@ -735,7 +735,15 @@ class _WhatsAppFormState extends ConsumerState<_WhatsAppForm>
     _approved
       ..clear()
       ..addAll(_keys('approvedTemplateKeys'));
+    final languages = view['templateLanguages'];
+    for (final key in _keys('templateKeys')) {
+      final value = languages is Map ? languages[key] : null;
+      (_languages[key] ??= TextEditingController()).text = value is String ? value : '';
+    }
   }
+
+  /// Meta's language code of each template, copied from WhatsApp Manager.
+  final Map<String, TextEditingController> _languages = <String, TextEditingController>{};
 
   /// A list of template names from the settings view; anything else is ignored.
   List<String> _keys(String field) {
@@ -754,6 +762,7 @@ class _WhatsAppFormState extends ConsumerState<_WhatsAppForm>
       _templateLanguage,
       _notificationTemplate,
       _notificationLanguage,
+      ..._languages.values,
     ]) {
       controller.dispose();
     }
@@ -950,6 +959,18 @@ class _WhatsAppFormState extends ConsumerState<_WhatsAppForm>
                 ),
             ],
           ),
+          for (final key in _keys('templateKeys'))
+            if (_approved.contains(key)) ...<Widget>[
+              const SizedBox(height: AbraSpacing.sm),
+              TextField(
+                controller: _languages[key] ??= TextEditingController(),
+                enabled: editable,
+                decoration: InputDecoration(
+                  labelText: l10n.text(AdminStrings.settingsTemplateLanguage, <String, Object?>{'name': key}),
+                  hintText: 'en',
+                ),
+              ),
+            ],
         ],
         if (editable) ...<Widget>[
           _gap(),
@@ -991,6 +1012,13 @@ class _WhatsAppFormState extends ConsumerState<_WhatsAppForm>
                         for (final key in _keys('templateKeys'))
                           if (_approved.contains(key)) key,
                       ],
+                    if (_approved.any((key) => (_languages[key]?.text.trim() ?? '').isNotEmpty))
+                      'templateLanguages': <String, String>{
+                        for (final key in _keys('templateKeys'))
+                          if (_approved.contains(key) &&
+                              (_languages[key]?.text.trim() ?? '').isNotEmpty)
+                            key: _languages[key]!.text.trim(),
+                      },
                   }),
                 ),
               ),
@@ -1455,6 +1483,7 @@ class _RazorpayFormState extends ConsumerState<_RazorpayForm>
   SettingsChannel get channel => SettingsChannel.razorpay;
 
   final _keyId = TextEditingController();
+  final _accountName = TextEditingController();
   final _webhookSecret = TextEditingController();
   bool _enabled = true;
 
@@ -1464,11 +1493,13 @@ class _RazorpayFormState extends ConsumerState<_RazorpayForm>
     initSupport(widget.initial);
     _enabled = view['enabled'] != false;
     _keyId.text = text('keyId') ?? '';
+    _accountName.text = text('accountName') ?? '';
   }
 
   @override
   void dispose() {
     _keyId.dispose();
+    _accountName.dispose();
     _webhookSecret.dispose();
     disposeSupport();
     super.dispose();
@@ -1500,6 +1531,16 @@ class _RazorpayFormState extends ConsumerState<_RazorpayForm>
           controller: _keyId,
           enabled: editable,
           decoration: const InputDecoration(labelText: 'Key ID'),
+        ),
+        _gap(),
+        TextField(
+          controller: _accountName,
+          enabled: editable,
+          decoration: const InputDecoration(
+            labelText: 'Account name',
+            hintText: 'Abra Travels',
+            helperText: 'Customers see this name in the Razorpay checkout.',
+          ),
         ),
         _gap(),
         TextField(
@@ -1538,6 +1579,7 @@ class _RazorpayFormState extends ConsumerState<_RazorpayForm>
                 onPressed: () => run(() => save(<String, Object?>{
                   'enabled': _enabled,
                   'keyId': orNull(_keyId),
+                  'accountName': orNull(_accountName),
                   if (secret.text.isNotEmpty) 'keySecret': secret.text,
                   if (_webhookSecret.text.isNotEmpty) 'webhookSecret': _webhookSecret.text,
                 })),

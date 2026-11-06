@@ -4,6 +4,7 @@ import { BusDocumentsModule } from '../modules/buses/bus_documents_client_manage
 import { InventoryModule } from '../modules/inventory/inventory.module';
 import { EventRouterModule } from '../modules/notifications/event_router_core';
 import { PaymentsModule } from '../modules/payments/payments.module';
+import { RefundsModule } from '../modules/refunds/refunds.module';
 import { OperatorStaffModule } from '../modules/operator-staff/crew_client_manage';
 import { AnnouncementSchedulerWorker } from './announcement-scheduler.worker';
 import { BusDocumentReminderWorker } from './bus-document-reminder.worker';
@@ -11,6 +12,7 @@ import { CrewDocumentReminderWorker } from './crew-document-reminder.worker';
 import { DomainEventDispatchProcessor } from './domain-event-dispatch.processor';
 import { OutboxRelayWorker } from './outbox-relay.worker';
 import { QueueWorkerHost } from './queue-worker-host.service';
+import { RefundWorker } from './refund.worker';
 import { SeatLockExpiryWorker } from './seat-lock-expiry.worker';
 
 /** Background processing. Imported only by WorkerModule — never by the HTTP API. */
@@ -22,6 +24,7 @@ import { SeatLockExpiryWorker } from './seat-lock-expiry.worker';
     EventRouterModule,
     InventoryModule,
     PaymentsModule,
+    RefundsModule,
   ],
   providers: [
     DomainEventDispatchProcessor,
@@ -31,6 +34,7 @@ import { SeatLockExpiryWorker } from './seat-lock-expiry.worker';
     BusDocumentReminderWorker,
     SeatLockExpiryWorker,
     AnnouncementSchedulerWorker,
+    RefundWorker,
   ],
   exports: [QueueWorkerHost, OutboxRelayWorker],
 })

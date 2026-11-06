@@ -205,7 +205,7 @@ class _EmptyList extends ConsumerWidget {
           ),
           const SizedBox(height: AbraSpacing.sm),
           Text(
-            'Not connected yet - built in Phase 4',
+            l10n.text(message),
             textAlign: TextAlign.center,
             style: textTheme.bodyMedium?.copyWith(
               color: AbraColors.textSecondary,

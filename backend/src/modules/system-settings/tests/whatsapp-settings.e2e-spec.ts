@@ -105,6 +105,7 @@ describe('System settings e2e: WhatsApp', () => {
       notificationTemplateName: null,
       notificationTemplateLanguage: null,
       approvedTemplateKeys: [],
+      templateLanguages: {},
       templateKeys: [
         'booking_confirmed',
         'payment_failed',
@@ -119,7 +120,6 @@ describe('System settings e2e: WhatsApp', () => {
         'trip_completed_feedback',
         'support_replied',
         'sos_acknowledged',
-        'sos_emergency_contact',
         'trip_share',
       ],
       graphApiVersion: null,

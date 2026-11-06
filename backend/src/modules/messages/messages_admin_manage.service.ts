@@ -1,6 +1,7 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { ABRA_LOGO_PNG_BASE64 } from '../tickets/ticket_logo';
-import { EMAIL_LOGO_CID, renderEmail, whatsAppFor } from './message_templates';
+import { CUSTOMER_MESSAGE_TEMPLATES } from '../notification-templates/customer_message_templates';
+import { EMAIL_LOGO_CID, renderEmail } from './message_templates';
 import { InjectModel } from '@nestjs/mongoose';
 import { type QueryFilter, isValidObjectId, type Model, Schema, Types } from 'mongoose';
 import { ApiException } from '../../common/errors/api-exception';
@@ -170,7 +171,8 @@ export interface SendMessageInput {
   subject: string;
   body: string;
   /** The template the text was made from, with the values of its own WhatsApp parameters. */
-  template?: { key: string; parameters: string[]; buttonParameter?: string | undefined } | undefined;
+  template?:
+    { key: string; parameters: string[]; buttonParameter?: string | undefined } | undefined;
   bookingId?: Types.ObjectId | undefined;
   /** The domain event that caused this message: sending it twice for one event does nothing. */
   eventId?: string | undefined;
@@ -341,25 +343,17 @@ export class MessageSenderService {
             `<p><strong>${escapeHtml(record.subject)}</strong></p><p>${escapeHtml(record.body).replaceAll('\n', '<br>')}</p>`,
           attachments: [
             ...(branded
-              ? [{ filename: 'abra-logo.png', content: Buffer.from(ABRA_LOGO_PNG_BASE64, 'base64'), contentType: 'image/png', cid: EMAIL_LOGO_CID }]
+              ? [
+                  {
+                    filename: 'abra-logo.png',
+                    content: Buffer.from(ABRA_LOGO_PNG_BASE64, 'base64'),
+                    contentType: 'image/png',
+                    cid: EMAIL_LOGO_CID,
+                  },
+                ]
               : []),
             ...(extras.attachment ? [extras.attachment] : []),
           ],
-        });
-        return { status: 'SENT' };
-      }
-      const templated = extras.variables ? whatsAppFor(record.kind, extras.variables) : null;
-      if (templated) {
-        // The approved template of this kind: its name and blanks are fixed in message_templates.ts
-        const own = await this.whatsAppSettings.effective();
-        if (!own.enabled) return { status: 'SKIPPED', detail: 'WhatsApp is not set up.' };
-        await this.whatsApp.sendTemplate({
-          to: record.address,
-          templateName: templated.template.name,
-          languageCode: templated.template.language,
-          bodyParameters: templated.parameters,
-          purpose: 'NOTIFICATION',
-          ...(templated.template.withDocument && extras.attachment ? { documentHeader: extras.attachment } : {}),
         });
         return { status: 'SENT' };
       }
@@ -378,11 +372,31 @@ export class MessageSenderService {
       }
       // The template's own version once Meta approved it; the general template until then
       if (record.templateKey && settings.approvedTemplateKeys.includes(record.templateKey)) {
+        // The template's own language code from WhatsApp Manager; never guessed
+        const languageCode =
+          settings.templateLanguages[record.templateKey] ?? settings.notificationTemplateLanguage;
+        if (!languageCode) {
+          return {
+            status: 'SKIPPED',
+            detail: `No language code is set for the template ${record.templateKey}.`,
+          };
+        }
+        const withDocument = CUSTOMER_MESSAGE_TEMPLATES.some(
+          (template) =>
+            template.key === record.templateKey && 'document' in template && template.document,
+        );
+        if (withDocument && !extras.attachment) {
+          return {
+            status: 'FAILED',
+            detail: 'The ticket PDF for the document header could not be made.',
+          };
+        }
         await this.whatsApp.sendTemplate({
           to: record.address,
           templateName: record.templateKey,
-          languageCode: settings.notificationTemplateLanguage ?? 'en',
+          languageCode,
           bodyParameters: record.templateParameters ?? [],
+          ...(withDocument && extras.attachment ? { documentHeader: extras.attachment } : {}),
           ...(record.templateButtonParameter
             ? { urlButtonParameter: record.templateButtonParameter }
             : {}),

@@ -121,12 +121,21 @@ class _PaymentFlow extends ConsumerWidget {
               expectedAmountPaise: amount,
             ),
           );
-      final total = formatRupees(l10n, amount, currencyCode: booking.trip.currency);
+      final total = formatRupees(
+        l10n,
+        amount,
+        currencyCode: booking.trip.currency,
+      );
       await ref.read(shareTextProvider)(
-        l10n.text(CustomerStrings.payShareMessage, <String, Object?>{'amount': total, 'link': link}),
+        l10n.text(CustomerStrings.payShareMessage, <String, Object?>{
+          'amount': total,
+          'link': link,
+        }),
       );
     } on Object {
-      messenger.showSnackBar(SnackBar(content: Text(l10n.text(CustomerStrings.payShareFailed))));
+      messenger.showSnackBar(
+        SnackBar(content: Text(l10n.text(CustomerStrings.payShareFailed))),
+      );
     }
   }
 

@@ -46,10 +46,7 @@ Ticket ticketFromJson(JsonMap json) => Ticket(
     if (json['passengers'] is List)
       for (final item in json['passengers'] as List<Object?>)
         if (item is Map)
-          TicketPassenger(
-            name: '${item['name']}',
-            seatId: '${item['seatId']}',
-          ),
+          TicketPassenger(name: '${item['name']}', seatId: '${item['seatId']}'),
   ],
   boarding: _ticketPointFromJson(json['boarding']),
   dropping: _ticketPointFromJson(json['dropping']),

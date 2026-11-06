@@ -21,6 +21,8 @@ final class RefundInfo {
     this.processingAt,
     this.refundedAt,
     this.utr,
+    this.failed = false,
+    this.rejectReason,
   });
 
   final int amountPaise;
@@ -37,6 +39,12 @@ final class RefundInfo {
 
   /// The bank's reference, known once the refund is made.
   final String? utr;
+
+  /// The gateway refused it or Abra rejected it.
+  final bool failed;
+
+  /// Set when Abra rejected the refund; the customer reads why.
+  final String? rejectReason;
 }
 
 /// One booking of the signed-in customer, as My trips lists it.

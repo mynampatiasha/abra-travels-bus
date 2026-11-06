@@ -43,8 +43,8 @@ final bookingProvider = FutureProvider.autoDispose.family<Booking, String>((
 });
 
 /// The bookings that belong in [kind]. Upcoming and completed lists hold
-/// bookings that still have seats; the cancelled list holds fully cancelled
-/// bookings.
+/// bookings that still have seats; the cancelled list holds bookings with any
+/// cancelled seat.
 List<Booking> bookingsOfKind(List<Booking> all, TripListKind kind) {
   final matching = all.where((booking) {
     switch (kind) {
@@ -53,7 +53,9 @@ List<Booking> bookingsOfKind(List<Booking> all, TripListKind kind) {
       case TripListKind.completed:
         return booking.status == BookingStatus.completed;
       case TripListKind.cancelled:
-        return booking.status == BookingStatus.cancelled;
+        // As in the demo: a booking with some seats cancelled shows here too
+        return booking.status == BookingStatus.cancelled ||
+            booking.cancelledSeatIds.isNotEmpty;
     }
   }).toList();
   // The next trip first; past and cancelled trips newest first.

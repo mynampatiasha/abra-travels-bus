@@ -460,6 +460,7 @@
   "fieldNotificationLanguage": "Notification template language",
   "settingsNotificationHelp": "An approved template with two body values: {{1}} the title and {{2}} the message.",
   "settingsApprovedTemplates": "Templates approved by Meta",
+  "settingsTemplateLanguage": "Language code of {name} (from WhatsApp Manager)",
   "settingsApprovedTemplatesHelp": "Tick each customer message template Meta has approved under exactly this name. A ticked template is sent as itself; the others go through the notification template above.",
   "listEmptyMessage": "Records you add will appear here.",
   "listEmptyAction": "Add the first one",

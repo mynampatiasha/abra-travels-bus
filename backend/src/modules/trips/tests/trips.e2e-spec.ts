@@ -85,11 +85,13 @@ describe('Trips & Seat Inventory Management e2e (abra_supply_test)', () => {
       { _id: new Types.ObjectId(network.bus.id) },
       { $set: { activeSeatLayoutVersionId: layoutId, seatCapacity: 30 } },
     );
-  });
+    // Starting the app and building the network takes well over 30 seconds on a slow machine
+  }, 180_000);
 
   afterAll(async () => {
-    await context.app.close();
-  });
+    // close() also deletes this run's queue keys; a failed start leaves nothing to close
+    await context?.close();
+  }, 60_000);
 
   it('allows an operator to create a draft trip and list it', async () => {
     const res = await call(operatorA).post('/client/trips', {

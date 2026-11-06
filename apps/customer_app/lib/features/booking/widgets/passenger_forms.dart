@@ -89,7 +89,9 @@ class PassengerCard extends StatefulWidget {
   final PassengerEntry entry;
   final PassengerErrors errors;
   final bool showErrors;
-  final ValueChanged<PassengerEntry> onChanged;
+
+  /// Called with the change to apply to the saved entry (so a quick second change never undoes the first).
+  final ValueChanged<PassengerEntry Function(PassengerEntry entry)> onChanged;
 
   @override
   State<PassengerCard> createState() => _PassengerCardState();
@@ -166,7 +168,7 @@ class _PassengerCardState extends State<PassengerCard> {
               ),
             ),
             onChanged: (value) =>
-                widget.onChanged(widget.entry.copyWith(name: value)),
+                widget.onChanged((entry) => entry.copyWith(name: value)),
           ),
           const SizedBox(height: AbraSpacing.md),
           TextField(
@@ -183,7 +185,7 @@ class _PassengerCardState extends State<PassengerCard> {
               errorText: message(errors.age, CustomerStrings.passengerAgeError),
             ),
             onChanged: (value) =>
-                widget.onChanged(widget.entry.copyWith(age: value)),
+                widget.onChanged((entry) => entry.copyWith(age: value)),
           ),
           const SizedBox(height: AbraSpacing.md),
           Semantics(
@@ -201,8 +203,9 @@ class _PassengerCardState extends State<PassengerCard> {
                   SelectChip(
                     label: l10n.text(key),
                     selected: widget.entry.gender == gender,
-                    onSelected: (_) =>
-                        widget.onChanged(widget.entry.copyWith(gender: gender)),
+                    onSelected: (_) => widget.onChanged(
+                      (entry) => entry.copyWith(gender: gender),
+                    ),
                   ),
               ],
             ),
@@ -240,7 +243,9 @@ class ContactCard extends StatefulWidget {
   final ContactEntry contact;
   final bool showMobileError;
   final bool showEmailError;
-  final ValueChanged<ContactEntry> onChanged;
+
+  /// Called with the change to apply to the saved contact.
+  final ValueChanged<ContactEntry Function(ContactEntry contact)> onChanged;
 
   @override
   State<ContactCard> createState() => _ContactCardState();
@@ -308,8 +313,9 @@ class _ContactCardState extends State<ContactCard> {
                         ? l10n.text(CustomerStrings.contactMobileError)
                         : null,
                   ),
-                  onChanged: (value) =>
-                      widget.onChanged(widget.contact.copyWith(mobile: value)),
+                  onChanged: (value) => widget.onChanged(
+                    (contact) => contact.copyWith(mobile: value),
+                  ),
                 ),
               ),
             ],
@@ -327,7 +333,7 @@ class _ContactCardState extends State<ContactCard> {
                   : null,
             ),
             onChanged: (value) =>
-                widget.onChanged(widget.contact.copyWith(email: value)),
+                widget.onChanged((contact) => contact.copyWith(email: value)),
           ),
         ],
       ),
@@ -348,7 +354,9 @@ class GstFields extends StatefulWidget {
   final GstEntry gst;
   final bool showGstinError;
   final bool showCompanyError;
-  final ValueChanged<GstEntry> onChanged;
+
+  /// Called with the change to apply to the saved GST details.
+  final ValueChanged<GstEntry Function(GstEntry gst)> onChanged;
 
   @override
   State<GstFields> createState() => _GstFieldsState();
@@ -389,7 +397,7 @@ class _GstFieldsState extends State<GstFields> {
                 : null,
           ),
           onChanged: (value) =>
-              widget.onChanged(widget.gst.copyWith(gstin: value)),
+              widget.onChanged((gst) => gst.copyWith(gstin: value)),
         ),
         const SizedBox(height: AbraSpacing.md),
         TextField(
@@ -403,7 +411,7 @@ class _GstFieldsState extends State<GstFields> {
                 : null,
           ),
           onChanged: (value) =>
-              widget.onChanged(widget.gst.copyWith(company: value)),
+              widget.onChanged((gst) => gst.copyWith(company: value)),
         ),
       ],
     );

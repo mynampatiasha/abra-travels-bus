@@ -147,8 +147,8 @@ describe('Tickets e2e (abra_supply_test)', () => {
       contactEmail: 'asha@example.com',
     });
     expect(t.passengers).toEqual([
-      { name: 'Asha Rao', seatId: '1', age: 31, gender: 'FEMALE' },
-      { name: 'Ravi Rao', seatId: '2', age: 32, gender: 'MALE' },
+      { name: 'Asha Rao', seatId: '1', age: 31, gender: 'FEMALE', status: 'ACTIVE' },
+      { name: 'Ravi Rao', seatId: '2', age: 32, gender: 'MALE', status: 'ACTIVE' },
     ]);
     expect(t.boarding).toMatchObject({ name: 'Ameerpet Metro', address: 'Ameerpet, Hyderabad' });
     expect(t.dropping).toMatchObject({ name: 'Majestic' });
