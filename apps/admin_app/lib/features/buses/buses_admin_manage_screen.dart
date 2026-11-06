@@ -132,7 +132,9 @@ final adminBusTypesOptionsProvider =
 // ===== 2. MAIN ADMIN BUSES SCREEN =====
 
 class BusesAdminManageScreen extends ConsumerStatefulWidget {
-  const BusesAdminManageScreen({super.key});
+  const BusesAdminManageScreen({this.initialSearch, super.key});
+
+  final String? initialSearch;
 
   @override
   ConsumerState<BusesAdminManageScreen> createState() =>
@@ -143,6 +145,20 @@ class _BusesAdminManageScreenState
     extends ConsumerState<BusesAdminManageScreen> {
   final Set<String> _selectedBusIds = <String>{};
   final TextEditingController _searchController = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    final search = widget.initialSearch?.trim() ?? '';
+    if (search.isNotEmpty) {
+      _searchController.text = search;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          ref.read(adminBusesFilterProvider.notifier).setSearch(search);
+        }
+      });
+    }
+  }
 
   @override
   void dispose() {

@@ -66,6 +66,7 @@ abstract final class PermissionKeys {
   static const partnersUpdate = 'partners.update';
   static const notificationsRead = 'notifications.read';
   static const notificationsManage = 'notifications.manage';
+  static const notificationsDelete = 'notifications.delete';
   static const settingsRead = 'settings.read';
   static const settingsUpdate = 'settings.update';
   static const auditRead = 'audit.read';
@@ -165,6 +166,7 @@ abstract final class PermissionKeys {
     partnersUpdate,
     notificationsRead,
     notificationsManage,
+    notificationsDelete,
     settingsRead,
     settingsUpdate,
     auditRead,

@@ -333,6 +333,11 @@ export const NOTIFICATION_PERMISSIONS = definePermissions('notifications', {
     description: 'Manage templates and resend notifications.',
     grantableTo: PLATFORM_ONLY,
   },
+  delete: {
+    name: 'Delete notifications',
+    description: 'Delete draft announcements and notifications.',
+    grantableTo: PLATFORM_ONLY,
+  },
 });
 
 export const MESSAGE_PERMISSIONS = definePermissions('messages', {

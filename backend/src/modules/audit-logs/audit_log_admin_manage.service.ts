@@ -163,6 +163,9 @@ export const AUDIT_ACTION_LABELS: Readonly<Record<AuditAction, string>> = {
   'refund.rejected': 'Rejected a refund',
   'refund.retried': 'Retried a refund',
   'refund.marked-paid': 'Marked a refund paid',
+  'announcement.saved': 'Saved an announcement',
+  'announcement.sent': 'Sent an announcement',
+  'announcement.deleted': 'Deleted an announcement',
 };
 
 /**

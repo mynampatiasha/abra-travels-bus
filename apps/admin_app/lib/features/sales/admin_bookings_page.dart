@@ -27,23 +27,27 @@ const _bookingStatuses = <String>[
 /// Admin Bookings: every booking, filtered and paged, one booking in full, and the ticket
 /// message sent again. The list and the file both come from the server.
 class AdminBookingsPage extends ConsumerStatefulWidget {
-  const AdminBookingsPage({this.initialBookingId, super.key});
+  const AdminBookingsPage({this.initialBookingId, this.initialSearch, super.key});
 
   final String? initialBookingId;
+  final String? initialSearch;
 
   @override
   ConsumerState<AdminBookingsPage> createState() => _AdminBookingsPageState();
 }
 
 class _AdminBookingsPageState extends ConsumerState<AdminBookingsPage> {
-  final _search = TextEditingController();
-  SalesQuery _query = const SalesQuery();
+  late final TextEditingController _search;
+  late SalesQuery _query;
   String? _openId;
 
   @override
   void initState() {
     super.initState();
     _openId = widget.initialBookingId;
+    final search = widget.initialSearch ?? '';
+    _search = TextEditingController(text: search);
+    _query = SalesQuery(search: search);
   }
 
   @override

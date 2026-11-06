@@ -149,6 +149,9 @@ export const AUDIT_ACTIONS = [
   'refund.rejected',
   'refund.retried',
   'refund.marked-paid',
+  'announcement.saved',
+  'announcement.sent',
+  'announcement.deleted',
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 

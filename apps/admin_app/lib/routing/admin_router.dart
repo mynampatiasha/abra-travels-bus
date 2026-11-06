@@ -16,7 +16,6 @@ import '../features/catalogue/pages/document_types_page.dart';
 import '../features/catalogue/pages/locations_page.dart';
 import '../features/catalogue/pages/operators_page.dart';
 import '../features/catalogue/pages/routes_page.dart';
-import '../features/payout/payout_cfg_admin_manage_screen.dart';
 import '../features/commission/commission_admin_manage_screen.dart';
 import '../features/customers/admin_customers.dart';
 import '../features/dashboard/admin_dashboard_page.dart';
@@ -30,6 +29,7 @@ import '../features/operations/admin_tracking_page.dart';
 import '../features/operators/admin_driver_reports_page.dart';
 import '../features/operators/admin_driver_rules_page.dart';
 import '../features/operators/operators_admin_manage_screen.dart';
+import '../features/payout/payout_cfg_admin_manage_screen.dart';
 import '../features/places/places_admin_manage_screen.dart';
 import '../features/reports/admin_reports_page.dart';
 import '../features/reviews/review_detail_page.dart';
@@ -161,16 +161,28 @@ final adminRouterProvider = Provider<GoRouter>((ref) {
           for (final entry in pages.entries)
             GoRoute(
               path: entry.key,
-              pageBuilder: (context, state) => CustomTransitionPage<void>(
-                key: state.pageKey,
-                transitionDuration: AbraDurations.fast,
-                reverseTransitionDuration: AbraDurations.fast,
-                transitionsBuilder: (context, animation, _, child) =>
-                    AbraMotion.isReduced(context)
-                    ? child
-                    : FadeTransition(opacity: animation, child: child),
-                child: _PermissionGate(path: entry.key, child: entry.value),
-              ),
+              pageBuilder: (context, state) {
+                final search = state.uri.queryParameters['search'];
+                final Widget page = switch (entry.key) {
+                  AdminRoutes.bookings => AdminBookingsPage(initialSearch: search),
+                  AdminRoutes.operators => OperatorsPage(initialSearch: search),
+                  AdminRoutes.buses => BusesAdminManageScreen(initialSearch: search),
+                  AdminRoutes.trips => AdminTripsPage(initialSearch: search),
+                  AdminRoutes.customers => AdminCustomersPage(initialSearch: search),
+                  AdminRoutes.tickets => AdminTicketsPage(initialSearch: search),
+                  _ => entry.value,
+                };
+                return CustomTransitionPage<void>(
+                  key: state.pageKey,
+                  transitionDuration: AbraDurations.fast,
+                  reverseTransitionDuration: AbraDurations.fast,
+                  transitionsBuilder: (context, animation, _, child) =>
+                      AbraMotion.isReduced(context)
+                      ? child
+                      : FadeTransition(opacity: animation, child: child),
+                  child: _PermissionGate(path: entry.key, child: page),
+                );
+              },
             ),
           GoRoute(
             path: '${AdminRoutes.operators}/:id',
