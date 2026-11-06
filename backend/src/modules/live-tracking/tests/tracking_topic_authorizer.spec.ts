@@ -22,7 +22,10 @@ describe('Tracking topic authorization', () => {
     conductorId,
   };
 
+  let mockBookingStatus = 'CONFIRMED';
+
   beforeEach(() => {
+    mockBookingStatus = 'CONFIRMED';
     registry = {
       register: jest.fn().mockImplementation((auth: TopicAuthorizer) => {
         registeredAuthorizer = auth;
@@ -70,11 +73,14 @@ describe('Tracking topic authorization', () => {
                 (query.tripId?.equals?.(tripId) || query.tripId?.toString?.() === tripId.toString()) &&
                 (query.customerId?.equals?.(customerId) || query.customerId?.toString?.() === customerId.toString())
               ) {
+                if (query.status?.$in && !query.status.$in.includes(mockBookingStatus)) {
+                  return Promise.resolve(null);
+                }
                 return Promise.resolve({
                   _id: new Types.ObjectId(),
                   tripId,
                   customerId,
-                  status: 'CONFIRMED',
+                  status: mockBookingStatus,
                 });
               }
               return Promise.resolve(null);
@@ -177,6 +183,54 @@ describe('Tracking topic authorization', () => {
     };
     const allowed = await registeredAuthorizer.authorize(customerSubject, tripId.toHexString());
     expect(allowed).toBe(true);
+  });
+
+  it('allows a customer with a PARTIALLY_CANCELLED or COMPLETED booking', async () => {
+    const customerSubject: LiveSubject = {
+      userId: customerId.toHexString(),
+      userType: 'CUSTOMER',
+      sessionId: 'sess-part',
+      permissionVersion: 1,
+    };
+    mockBookingStatus = 'PARTIALLY_CANCELLED';
+    expect(await registeredAuthorizer.authorize(customerSubject, tripId.toHexString())).toBe(true);
+
+    mockBookingStatus = 'COMPLETED';
+    expect(await registeredAuthorizer.authorize(customerSubject, tripId.toHexString())).toBe(true);
+  });
+
+  it('refuses a customer whose booking is INITIATED or EXPIRED', async () => {
+    const customerSubject: LiveSubject = {
+      userId: customerId.toHexString(),
+      userType: 'CUSTOMER',
+      sessionId: 'sess-init',
+      permissionVersion: 1,
+    };
+    mockBookingStatus = 'INITIATED';
+    expect(await registeredAuthorizer.authorize(customerSubject, tripId.toHexString())).toBe(false);
+
+    mockBookingStatus = 'EXPIRED';
+    expect(await registeredAuthorizer.authorize(customerSubject, tripId.toHexString())).toBe(false);
+
+    mockBookingStatus = 'PAYMENT_PENDING';
+    expect(await registeredAuthorizer.authorize(customerSubject, tripId.toHexString())).toBe(false);
+
+    mockBookingStatus = 'FAILED';
+    expect(await registeredAuthorizer.authorize(customerSubject, tripId.toHexString())).toBe(false);
+  });
+
+  it('refuses a customer whose booking is CANCELLED or REFUNDED', async () => {
+    const customerSubject: LiveSubject = {
+      userId: customerId.toHexString(),
+      userType: 'CUSTOMER',
+      sessionId: 'sess-canc',
+      permissionVersion: 1,
+    };
+    mockBookingStatus = 'CANCELLED';
+    expect(await registeredAuthorizer.authorize(customerSubject, tripId.toHexString())).toBe(false);
+
+    mockBookingStatus = 'REFUNDED';
+    expect(await registeredAuthorizer.authorize(customerSubject, tripId.toHexString())).toBe(false);
   });
 
   it('refuses a customer without a booking on that trip', async () => {

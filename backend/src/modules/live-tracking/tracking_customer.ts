@@ -39,8 +39,14 @@ export class TrackingCustomerController {
       throw new ApiException('PERMISSION_DENIED', 'This booking does not belong to you.');
     }
 
-    if (['CANCELLED', 'REFUNDED'].includes(booking.status)) {
-      throw new ApiException('VALIDATION_FAILED', 'Cannot track a cancelled booking.');
+    const ALLOWED_STATUSES = ['CONFIRMED', 'PARTIALLY_CANCELLED', 'COMPLETED'];
+    if (!ALLOWED_STATUSES.includes(booking.status)) {
+      throw new ApiException(
+        'VALIDATION_FAILED',
+        ['CANCELLED', 'REFUNDED'].includes(booking.status)
+          ? 'Cannot track a cancelled booking.'
+          : 'Cannot track a booking that is not confirmed.',
+      );
     }
 
     return this.trackingService.getTripTracking(booking.tripId.toHexString());

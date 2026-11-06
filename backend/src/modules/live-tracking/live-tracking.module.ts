@@ -88,13 +88,13 @@ export class LiveTrackingModule implements OnModuleInit {
         const conductorIdStr = trip.conductorId ? trip.conductorId.toString() : null;
         if (subject.userId === driverIdStr || subject.userId === conductorIdStr) return true;
 
-        // 4. Customer with an ACTIVE booking on that trip
+        // 4. Customer with an active confirmed booking on that trip
         if (Types.ObjectId.isValid(subject.userId)) {
           const userOid = new Types.ObjectId(subject.userId);
           const activeBooking = await this.connection.collection('bookings').findOne({
             tripId: tripOid,
             customerId: userOid,
-            status: { $nin: ['CANCELLED', 'REFUNDED'] },
+            status: { $in: ['CONFIRMED', 'PARTIALLY_CANCELLED', 'COMPLETED'] },
           });
           if (activeBooking) return true;
         }

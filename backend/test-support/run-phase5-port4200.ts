@@ -294,7 +294,11 @@ async function main() {
   }
 }
 
-main().catch((err) => {
-  console.error('Fatal error during real flow on port 4200:', err);
-  process.exit(1);
-});
+main()
+  .then(() => {
+    process.exit(0);
+  })
+  .catch((err) => {
+    console.error('Fatal error during real flow on port 4200:', err);
+    process.exit(1);
+  });
