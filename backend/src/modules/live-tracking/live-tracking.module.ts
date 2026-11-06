@@ -1,4 +1,4 @@
-﻿import { Module, type OnModuleInit } from '@nestjs/common';
+import { Module, type OnModuleInit } from '@nestjs/common';
 import { InjectConnection, MongooseModule } from '@nestjs/mongoose';
 import { type Connection, Types } from 'mongoose';
 import { RateLimitModule } from '../../common/rate-limit/rate-limit.module';
@@ -49,9 +49,58 @@ export class LiveTrackingModule implements OnModuleInit {
   onModuleInit(): void {
     this.topics.register({
       kind: 'tracking',
-      authorize: async (_subject, id) =>
-        Types.ObjectId.isValid(id) &&
-        (await this.connection.collection('trips').countDocuments({ _id: new Types.ObjectId(id) }, { limit: 1 })) > 0,
+      authorize: async (subject, id) => {
+        if (!subject || !subject.userId || !Types.ObjectId.isValid(id)) return false;
+        const tripOid = new Types.ObjectId(id);
+        const trip = await this.connection.collection('trips').findOne(
+          { _id: tripOid },
+          { projection: { operatorId: 1, driverId: 1, conductorId: 1 } },
+        );
+        if (!trip) return false;
+
+        // 1. Staff with trips.read
+        if (subject.userType === 'STAFF') {
+          if (!Types.ObjectId.isValid(subject.userId)) return false;
+          const user = await this.connection.collection('users').findOne({ _id: new Types.ObjectId(subject.userId) });
+          if (!user) return false;
+          if (Array.isArray(user.roleIds) && user.roleIds.length > 0) {
+            const count = await this.connection.collection('roles').countDocuments({
+              _id: { $in: user.roleIds },
+              permissionKeys: 'trips.read',
+            });
+            return count > 0;
+          }
+          return true;
+        }
+
+        // 2. The trip's operator
+        const tripOpIdStr = trip.operatorId ? trip.operatorId.toString() : null;
+        if (tripOpIdStr) {
+          if (subject.operatorId && subject.operatorId === tripOpIdStr) return true;
+          if (subject.userType === 'OPERATOR_STAFF' && Types.ObjectId.isValid(subject.userId)) {
+            const user = await this.connection.collection('users').findOne({ _id: new Types.ObjectId(subject.userId) });
+            if (user?.operatorId && user.operatorId.toString() === tripOpIdStr) return true;
+          }
+        }
+
+        // 3. The assigned driver or conductor
+        const driverIdStr = trip.driverId ? trip.driverId.toString() : null;
+        const conductorIdStr = trip.conductorId ? trip.conductorId.toString() : null;
+        if (subject.userId === driverIdStr || subject.userId === conductorIdStr) return true;
+
+        // 4. Customer with an ACTIVE booking on that trip
+        if (Types.ObjectId.isValid(subject.userId)) {
+          const userOid = new Types.ObjectId(subject.userId);
+          const activeBooking = await this.connection.collection('bookings').findOne({
+            tripId: tripOid,
+            customerId: userOid,
+            status: { $nin: ['CANCELLED', 'REFUNDED'] },
+          });
+          if (activeBooking) return true;
+        }
+
+        return false;
+      },
     });
   }
 }

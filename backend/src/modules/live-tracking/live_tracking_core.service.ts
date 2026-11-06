@@ -183,7 +183,6 @@ export class LiveTrackingCoreService {
 
     try {
       this.livePublisher.toTopic('tracking', tripId, 'tracking.location', topicPayload);
-      this.livePublisher.toTopic('trip', tripId, 'tracking.location', topicPayload);
       this.livePublisher.toStaff('tracking.location', topicPayload);
       if (trip.operatorId) {
         this.livePublisher.toOperator(trip.operatorId.toHexString(), 'tracking.location', topicPayload);

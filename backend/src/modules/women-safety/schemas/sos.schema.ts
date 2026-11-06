@@ -14,6 +14,7 @@ export interface SosNote {
 }
 
 export interface SosAlert {
+  _id?: Types.ObjectId;
   alertNumber: string;
   tripId?: Types.ObjectId;
   bookingId?: Types.ObjectId;

@@ -27,6 +27,7 @@ describe('SosCoreService', () => {
       create: jest.fn(),
       findById: jest.fn(),
       find: jest.fn(),
+      findOneAndUpdate: jest.fn(),
     };
     mockContactsModel = {
       countDocuments: jest.fn(),
@@ -113,7 +114,6 @@ describe('SosCoreService', () => {
         alertNumber: 'SOS-2026-1002',
         status: 'TRIGGERED',
         operatorId: new Types.ObjectId(),
-        save: jest.fn().mockResolvedValue(true),
       };
       mockSosAlertsModel.findById.mockReturnValue({
         lean: jest.fn().mockReturnValue({
@@ -121,16 +121,51 @@ describe('SosCoreService', () => {
         }),
         exec: jest.fn().mockResolvedValue(mockAlert),
       });
+      const updatedAlert = {
+        ...mockAlert,
+        status: 'ACKNOWLEDGED',
+        acknowledgedBy: new Types.ObjectId(actor.userId),
+      };
+      mockSosAlertsModel.findOneAndUpdate.mockReturnValue({
+        exec: jest.fn().mockResolvedValue(updatedAlert),
+      });
 
-      await service.acknowledgeSos(alertId.toHexString(), actor, requestInfo);
+      const res = await service.acknowledgeSos(alertId.toHexString(), actor, requestInfo);
 
-      expect(mockAlert.status).toBe('ACKNOWLEDGED');
-      expect(mockAlert.acknowledgedBy).toEqual(new Types.ObjectId(actor.userId));
+      expect(res.status).toBe('ACKNOWLEDGED');
+      expect(mockSosAlertsModel.findOneAndUpdate).toHaveBeenCalledWith(
+        { _id: alertId, status: 'TRIGGERED' },
+        expect.anything(),
+        expect.anything(),
+      );
       expect(mockAuditedChanges.run).toHaveBeenCalledWith(
         expect.objectContaining({
           action: 'safety.sos.acknowledged',
         }),
       );
+    });
+
+    it('throws INVALID_STATE when acknowledging an already closed or missing alert', async () => {
+      const alertId = new Types.ObjectId();
+      const mockAlert: any = {
+        _id: alertId,
+        alertNumber: 'SOS-2026-1002',
+        status: 'RESOLVED',
+        operatorId: new Types.ObjectId(),
+      };
+      mockSosAlertsModel.findById.mockReturnValue({
+        lean: jest.fn().mockReturnValue({
+          exec: jest.fn().mockResolvedValue(mockAlert),
+        }),
+        exec: jest.fn().mockResolvedValue(mockAlert),
+      });
+      mockSosAlertsModel.findOneAndUpdate.mockReturnValue({
+        exec: jest.fn().mockResolvedValue(null),
+      });
+
+      await expect(
+        service.acknowledgeSos(alertId.toHexString(), actor, requestInfo),
+      ).rejects.toThrow('This SOS alert was already closed or not found.');
     });
   });
 
@@ -142,7 +177,6 @@ describe('SosCoreService', () => {
         alertNumber: 'SOS-2026-1003',
         status: 'ACKNOWLEDGED',
         operatorId: new Types.ObjectId(),
-        save: jest.fn().mockResolvedValue(true),
       };
       mockSosAlertsModel.findById.mockReturnValue({
         lean: jest.fn().mockReturnValue({
@@ -150,22 +184,58 @@ describe('SosCoreService', () => {
         }),
         exec: jest.fn().mockResolvedValue(mockAlert),
       });
+      const resolvedAlert = {
+        ...mockAlert,
+        status: 'RESOLVED',
+        resolutionReason: 'Passenger contacted and safe',
+      };
+      mockSosAlertsModel.findOneAndUpdate.mockReturnValue({
+        exec: jest.fn().mockResolvedValue(resolvedAlert),
+      });
 
-      await service.resolveSos(
+      const res = await service.resolveSos(
         alertId.toHexString(),
         actor,
         { reason: 'Passenger contacted and safe', proofFileIds: ['file-sos-proof'] },
         requestInfo,
       );
 
-      expect(mockAlert.status).toBe('RESOLVED');
-      expect(mockAlert.resolutionReason).toBe('Passenger contacted and safe');
-      expect(mockProofFiles.attach).toHaveBeenCalledWith(['file-sos-proof'], expect.anything());
+      expect(res.status).toBe('RESOLVED');
+      expect(res.resolutionReason).toBe('Passenger contacted and safe');
+      expect(mockProofFiles.attach).toHaveBeenCalledWith(['file-sos-proof'], expect.anything(), expect.anything());
       expect(mockAuditedChanges.run).toHaveBeenCalledWith(
         expect.objectContaining({
           action: 'safety.sos.resolved',
         }),
       );
+    });
+
+    it('throws INVALID_STATE when resolving an alert that was already resolved', async () => {
+      const alertId = new Types.ObjectId();
+      const mockAlert: any = {
+        _id: alertId,
+        alertNumber: 'SOS-2026-1003',
+        status: 'RESOLVED',
+        operatorId: new Types.ObjectId(),
+      };
+      mockSosAlertsModel.findById.mockReturnValue({
+        lean: jest.fn().mockReturnValue({
+          exec: jest.fn().mockResolvedValue(mockAlert),
+        }),
+        exec: jest.fn().mockResolvedValue(mockAlert),
+      });
+      mockSosAlertsModel.findOneAndUpdate.mockReturnValue({
+        exec: jest.fn().mockResolvedValue(null),
+      });
+
+      await expect(
+        service.resolveSos(
+          alertId.toHexString(),
+          actor,
+          { reason: 'Duplicate resolution' },
+          requestInfo,
+        ),
+      ).rejects.toThrow('This SOS alert was already closed or not found.');
     });
   });
 

@@ -113,6 +113,12 @@ describe('LiveTrackingCoreService', () => {
         'tracking.location',
         expect.anything(),
       );
+      expect(mockLivePublisher.toTopic).not.toHaveBeenCalledWith(
+        'trip',
+        expect.anything(),
+        expect.anything(),
+        expect.anything(),
+      );
     });
 
     it('denies location update if driver is not assigned', async () => {

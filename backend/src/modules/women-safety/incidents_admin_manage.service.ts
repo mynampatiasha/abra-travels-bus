@@ -110,17 +110,14 @@ export class IncidentsAdminManageService {
         });
 
         if (input.proofFileIds && input.proofFileIds.length > 0) {
-          if (session && 'id' in session) {
-            await this.proofFiles.attach(input.proofFileIds, {
+          await this.proofFiles.attach(
+            input.proofFileIds,
+            {
               type: 'incident',
               id: created._id,
-            }, session);
-          } else {
-            await this.proofFiles.attach(input.proofFileIds, {
-              type: 'incident',
-              id: created._id,
-            });
-          }
+            },
+            session,
+          );
         }
 
         return created as any;
@@ -152,17 +149,14 @@ export class IncidentsAdminManageService {
       before: { status: existing.status, severity: existing.severity },
       apply: async (session) => {
         if (input.proofFileIds && input.proofFileIds.length > 0) {
-          if (session && 'id' in session) {
-            await this.proofFiles.attach(input.proofFileIds, {
+          await this.proofFiles.attach(
+            input.proofFileIds,
+            {
               type: 'incident',
               id: incidentOid,
-            }, session);
-          } else {
-            await this.proofFiles.attach(input.proofFileIds, {
-              type: 'incident',
-              id: incidentOid,
-            });
-          }
+            },
+            session,
+          );
         }
 
         const doc = await this.incidents.findById(incidentOid).exec();

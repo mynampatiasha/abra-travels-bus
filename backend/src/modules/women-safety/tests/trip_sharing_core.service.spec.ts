@@ -21,6 +21,7 @@ describe('TripSharingCoreService', () => {
       findOne: jest.fn(),
       find: jest.fn(),
       findById: jest.fn(),
+      findOneAndUpdate: jest.fn(),
     };
     mockTripsModel = {
       findById: jest.fn(),
@@ -159,7 +160,6 @@ describe('TripSharingCoreService', () => {
         _id: shareId,
         customerId: new Types.ObjectId(actor.userId),
         isRevoked: false,
-        save: jest.fn().mockResolvedValue(true),
       };
       mockSharesModel.findById.mockReturnValue({
         lean: jest.fn().mockReturnValue({
@@ -167,15 +167,48 @@ describe('TripSharingCoreService', () => {
         }),
         exec: jest.fn().mockResolvedValue(mockShare),
       });
+      mockSharesModel.findOneAndUpdate.mockReturnValue({
+        exec: jest.fn().mockResolvedValue({
+          ...mockShare,
+          isRevoked: true,
+        }),
+      });
 
-      await service.revokeShare(shareId.toHexString(), actor, { ip: '127.0.0.1' } as any);
+      const res = await service.revokeShare(shareId.toHexString(), actor, { ip: '127.0.0.1' } as any);
 
-      expect(mockShare.isRevoked).toBe(true);
+      expect(res.success).toBe(true);
+      expect(mockSharesModel.findOneAndUpdate).toHaveBeenCalledWith(
+        { _id: shareId, isRevoked: false },
+        { $set: { isRevoked: true } },
+        expect.anything(),
+      );
       expect(mockAuditedChanges.run).toHaveBeenCalledWith(
         expect.objectContaining({
           action: 'safety.share.revoked',
         }),
       );
+    });
+
+    it('throws INVALID_STATE when revoking an already revoked share', async () => {
+      const shareId = new Types.ObjectId();
+      const mockShare: any = {
+        _id: shareId,
+        customerId: new Types.ObjectId(actor.userId),
+        isRevoked: true,
+      };
+      mockSharesModel.findById.mockReturnValue({
+        lean: jest.fn().mockReturnValue({
+          exec: jest.fn().mockResolvedValue(mockShare),
+        }),
+        exec: jest.fn().mockResolvedValue(mockShare),
+      });
+      mockSharesModel.findOneAndUpdate.mockReturnValue({
+        exec: jest.fn().mockResolvedValue(null),
+      });
+
+      await expect(
+        service.revokeShare(shareId.toHexString(), actor, { ip: '127.0.0.1' } as any),
+      ).rejects.toThrow('This share was already revoked or not found.');
     });
   });
 });

@@ -390,26 +390,23 @@ export class SosCoreService {
       operatorIdOf: (r) => existing.operatorId,
       before: { status: existing.status },
       describe: () => ({ status: 'ACKNOWLEDGED', acknowledgedAt: now.toISOString() }),
-      apply: async () => {
-        if (typeof this.sosAlerts.findByIdAndUpdate === 'function') {
-          const doc = await this.sosAlerts.findByIdAndUpdate(
-            id,
-            {
-              $set: {
-                status: 'ACKNOWLEDGED',
-                acknowledgedAt: now,
-                acknowledgedBy: new Types.ObjectId(actor.userId),
-                acknowledgedByName: 'Staff Member',
-              },
+      apply: async (session) => {
+        const doc = await this.sosAlerts.findOneAndUpdate(
+          { _id: id, status: 'TRIGGERED' },
+          {
+            $set: {
+              status: 'ACKNOWLEDGED',
+              acknowledgedAt: now,
+              acknowledgedBy: new Types.ObjectId(actor.userId),
+              acknowledgedByName: 'Staff Member',
             },
-            { new: true },
-          ).exec();
-          if (doc) return doc as any;
+          },
+          { new: true, session },
+        ).exec();
+        if (!doc) {
+          throw new ApiException('INVALID_STATE_TRANSITION', 'This SOS alert was already closed or not found.');
         }
-        (existing as any).status = 'ACKNOWLEDGED';
-        (existing as any).acknowledgedAt = now;
-        (existing as any).acknowledgedBy = new Types.ObjectId(actor.userId);
-        return existing as any;
+        return doc as any;
       },
     });
 
@@ -446,24 +443,22 @@ export class SosCoreService {
       operatorIdOf: () => existing.operatorId,
       before: { status: existing.status },
       describe: () => ({ status: 'ESCALATED', escalatedTo, escalatedAt: now.toISOString() }),
-      apply: async () => {
-        if (typeof this.sosAlerts.findByIdAndUpdate === 'function') {
-          const doc = await this.sosAlerts.findByIdAndUpdate(
-            id,
-            {
-              $set: {
-                status: 'ESCALATED',
-                escalatedAt: now,
-                escalatedTo: escalatedTo.trim(),
-              },
+      apply: async (session) => {
+        const doc = await this.sosAlerts.findOneAndUpdate(
+          { _id: id, status: { $in: ['TRIGGERED', 'ACKNOWLEDGED'] } },
+          {
+            $set: {
+              status: 'ESCALATED',
+              escalatedAt: now,
+              escalatedTo: escalatedTo.trim(),
             },
-            { new: true },
-          ).exec();
-          if (doc) return doc as any;
+          },
+          { new: true, session },
+        ).exec();
+        if (!doc) {
+          throw new ApiException('INVALID_STATE_TRANSITION', 'This SOS alert was already closed or not found.');
         }
-        (existing as any).status = 'ESCALATED';
-        (existing as any).escalatedTo = escalatedTo.trim();
-        return existing as any;
+        return doc as any;
       },
     });
   }
@@ -491,41 +486,34 @@ export class SosCoreService {
       describe: () => ({ status: 'RESOLVED', resolutionReason: (input.reason ?? '').trim(), resolvedAt: now.toISOString() }),
       apply: async (session) => {
         if (input.proofFileIds && input.proofFileIds.length > 0) {
-          if (session && 'id' in session) {
-            await this.proofFiles.attach(input.proofFileIds, {
+          await this.proofFiles.attach(
+            input.proofFileIds,
+            {
               type: 'sos-resolve',
               id,
               operatorId: existing.operatorId,
-            }, session);
-          } else {
-            await this.proofFiles.attach(input.proofFileIds, {
-              type: 'sos-resolve',
-              id,
-              operatorId: existing.operatorId,
-            });
-          }
+            },
+            session,
+          );
         }
 
-        if (typeof this.sosAlerts.findByIdAndUpdate === 'function') {
-          const doc = await this.sosAlerts.findByIdAndUpdate(
-            id,
-            {
-              $set: {
-                status: 'RESOLVED',
-                resolvedAt: now,
-                resolvedById: new Types.ObjectId(actor.userId),
-                resolutionReason: (input.reason ?? '').trim(),
-                proofFileIds: input.proofFileIds ?? [],
-              },
+        const doc = await this.sosAlerts.findOneAndUpdate(
+          { _id: id, status: { $in: ['TRIGGERED', 'ACKNOWLEDGED', 'ESCALATED'] } },
+          {
+            $set: {
+              status: 'RESOLVED',
+              resolvedAt: now,
+              resolvedById: new Types.ObjectId(actor.userId),
+              resolutionReason: (input.reason ?? '').trim(),
+              proofFileIds: input.proofFileIds ?? [],
             },
-            { new: true, session },
-          ).exec();
-          if (doc) return doc as any;
+          },
+          { new: true, session },
+        ).exec();
+        if (!doc) {
+          throw new ApiException('INVALID_STATE_TRANSITION', 'This SOS alert was already closed or not found.');
         }
-        (existing as any).status = 'RESOLVED';
-        (existing as any).resolutionReason = (input.reason ?? '').trim();
-        (existing as any).proofFileIds = input.proofFileIds ?? [];
-        return existing as any;
+        return doc as any;
       },
     });
 
@@ -561,41 +549,34 @@ export class SosCoreService {
       describe: () => ({ status: 'FALSE_ALARM', resolutionReason: (input.reason ?? '').trim(), resolvedAt: now.toISOString() }),
       apply: async (session) => {
         if (input.proofFileIds && input.proofFileIds.length > 0) {
-          if (session && 'id' in session) {
-            await this.proofFiles.attach(input.proofFileIds, {
+          await this.proofFiles.attach(
+            input.proofFileIds,
+            {
               type: 'sos-false-alarm',
               id,
               operatorId: existing.operatorId,
-            }, session);
-          } else {
-            await this.proofFiles.attach(input.proofFileIds, {
-              type: 'sos-false-alarm',
-              id,
-              operatorId: existing.operatorId,
-            });
-          }
+            },
+            session,
+          );
         }
 
-        if (typeof this.sosAlerts.findByIdAndUpdate === 'function') {
-          const doc = await this.sosAlerts.findByIdAndUpdate(
-            id,
-            {
-              $set: {
-                status: 'FALSE_ALARM',
-                resolvedAt: now,
-                resolvedById: new Types.ObjectId(actor.userId),
-                resolutionReason: (input.reason ?? '').trim(),
-                proofFileIds: input.proofFileIds ?? [],
-              },
+        const doc = await this.sosAlerts.findOneAndUpdate(
+          { _id: id, status: { $in: ['TRIGGERED', 'ACKNOWLEDGED', 'ESCALATED'] } },
+          {
+            $set: {
+              status: 'FALSE_ALARM',
+              resolvedAt: now,
+              resolvedById: new Types.ObjectId(actor.userId),
+              resolutionReason: (input.reason ?? '').trim(),
+              proofFileIds: input.proofFileIds ?? [],
             },
-            { new: true, session },
-          ).exec();
-          if (doc) return doc as any;
+          },
+          { new: true, session },
+        ).exec();
+        if (!doc) {
+          throw new ApiException('INVALID_STATE_TRANSITION', 'This SOS alert was already closed or not found.');
         }
-        (existing as any).status = 'FALSE_ALARM';
-        (existing as any).resolutionReason = (input.reason ?? '').trim();
-        (existing as any).proofFileIds = input.proofFileIds ?? [];
-        return existing as any;
+        return doc as any;
       },
     });
 

@@ -22,27 +22,97 @@ class TrackingController extends AsyncNotifier<TrackingSnapshot> {
   TrackingController(this.bookingId);
 
   final String bookingId;
+  StreamSubscription<dynamic>? _topicSub;
+  StreamSubscription<dynamic>? _eventsSub;
+  String? _subscribedTripId;
 
   @override
-  Future<TrackingSnapshot> build() {
-    // 1. Live Socket.IO subscription
+  Future<TrackingSnapshot> build() async {
+    // 1. Slow fallback timer when socket is down
+    final timer = Timer.periodic(trackingPollEvery, (_) => refresh());
+    ref.onDispose(() {
+      timer.cancel();
+      _topicSub?.cancel();
+      _eventsSub?.cancel();
+    });
+
+    // 2. Fetch initial snapshot
+    final initial = await ref.read(trackingRepositoryProvider).snapshot(bookingId);
+
+    // 3. Follow trip tracking topic and listen to live events
+    if (initial.tripId != null && initial.tripId!.isNotEmpty) {
+      _wireLiveTracking(initial.tripId!);
+    }
+
+    return initial;
+  }
+
+  void _wireLiveTracking(String tripId) {
+    if (_subscribedTripId == tripId) return;
+    _subscribedTripId = tripId;
+
+    // Follow tracking topic
     try {
-      final notifications = ref.read(appDependenciesProvider).notifications;
-      if (notifications != null) {
-        final sub = notifications.liveEvents.listen((event) {
-          final type = event['type'] as String? ?? '';
-          if (type == 'tracking.location' || type == 'trip.status-changed') {
-            refresh();
-          }
-        });
-        ref.onDispose(sub.cancel);
+      final follower = ref.read(liveTopicFollowerProvider);
+      if (follower != null) {
+        _topicSub?.cancel();
+        _topicSub = follower.follow('tracking:$tripId').listen((_) {});
       }
     } catch (_) {}
 
-    // 2. Slow fallback timer when socket is down
-    final timer = Timer.periodic(trackingPollEvery, (_) => refresh());
-    ref.onDispose(timer.cancel);
-    return ref.read(trackingRepositoryProvider).snapshot(bookingId);
+    // Listen to live channel events
+    try {
+      final notifications = ref.read(appDependenciesProvider).notifications;
+      if (notifications != null) {
+        _eventsSub?.cancel();
+        _eventsSub = notifications.liveEvents.listen((event) {
+          final type = event['type'] as String? ?? '';
+          if (type == 'tracking.location') {
+            final topic = event['topic'] as String? ?? '';
+            final data = event['data'];
+            final mapData = data is Map ? Map<String, dynamic>.from(data) : null;
+            final eventTripId = mapData?['tripId']?.toString() ??
+                (topic.startsWith('tracking:') ? topic.substring('tracking:'.length) : null);
+
+            if (eventTripId == null || eventTripId == tripId) {
+              if (mapData != null) {
+                _applyLocationUpdate(mapData);
+              } else {
+                refresh();
+              }
+            }
+          } else if (type == 'trip.status-changed') {
+            refresh();
+          }
+        });
+      }
+    } catch (_) {}
+  }
+
+  void _applyLocationUpdate(Map<String, dynamic> data) {
+    final current = state.value;
+    if (current == null || !ref.mounted) return;
+
+    final recAt = data['recordedAt'] != null
+        ? DateTime.tryParse(data['recordedAt'].toString()) ?? DateTime.now()
+        : DateTime.now();
+    final eta = (data['etaMinutes'] as num?)?.toInt() ?? current.etaMinutes;
+    final nextStop = data['nextStopName'] as String? ?? current.stopName;
+    final isDelayed = data['state'] == 'DELAYED';
+    final isArrived = data['state'] == 'ARRIVED';
+    final progress = isArrived ? 1.0 : ((data['progress'] as num?)?.toDouble() ?? current.busProgress);
+    final distanceKm = (data['distanceRemainingKm'] as num?)?.toDouble() ?? current.distanceKm;
+
+    state = AsyncData<TrackingSnapshot>(
+      current.copyWith(
+        stopName: nextStop,
+        etaMinutes: eta,
+        lastPingAt: recAt,
+        busProgress: progress,
+        isDelayed: isDelayed,
+        distanceKm: distanceKm,
+      ),
+    );
   }
 
   /// Asks again. [retry] is the customer pressing "Retry" on a lost signal.
@@ -52,7 +122,12 @@ class TrackingController extends AsyncNotifier<TrackingSnapshot> {
       final next = await ref
           .read(trackingRepositoryProvider)
           .snapshot(bookingId, retry: retry);
-      if (ref.mounted) state = AsyncData<TrackingSnapshot>(next);
+      if (ref.mounted) {
+        state = AsyncData<TrackingSnapshot>(next);
+        if (next.tripId != null && next.tripId!.isNotEmpty && _subscribedTripId != next.tripId) {
+          _wireLiveTracking(next.tripId!);
+        }
+      }
     } on Object catch (error, stack) {
       if (!ref.mounted) return;
       // Keep what is on screen; only a first load can fail visibly.

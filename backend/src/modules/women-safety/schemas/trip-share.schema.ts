@@ -3,6 +3,7 @@ import { Schema, type Types } from 'mongoose';
 export const TRIP_SHARE_MODEL = 'TripShare';
 
 export interface TripShare {
+  _id?: Types.ObjectId;
   token: string;
   tripId: Types.ObjectId;
   bookingId?: Types.ObjectId;

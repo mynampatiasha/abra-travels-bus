@@ -213,12 +213,16 @@ export class TripSharingCoreService {
       entityType: 'trip_share',
       before: { isRevoked: existing.isRevoked },
       describe: () => ({ isRevoked: true }),
-      apply: async () => {
-        if (typeof this.shares.updateOne === 'function') {
-          await this.shares.updateOne({ _id: id }, { $set: { isRevoked: true } });
+      apply: async (session) => {
+        const doc = await this.shares.findOneAndUpdate(
+          { _id: id, isRevoked: false },
+          { $set: { isRevoked: true } },
+          { new: true, session },
+        ).exec();
+        if (!doc) {
+          throw new ApiException('INVALID_STATE_TRANSITION', 'This share was already revoked or not found.');
         }
-        (existing as any).isRevoked = true;
-        return existing;
+        return doc as any;
       },
     });
 

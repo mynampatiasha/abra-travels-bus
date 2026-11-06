@@ -48,6 +48,7 @@ class ApiTrackingRepository implements TrackingRepository {
       stopProgress: 0.85,
       isDelayed: isDelayed,
       distanceKm: (data['distanceRemainingKm'] as num?)?.toDouble() ?? 12.5,
+      tripId: data['tripId'] as String?,
     );
   }
 }
@@ -145,7 +146,12 @@ abstract interface class SharingRepository {
   Future<ShareState> state(String bookingId);
 
   /// Creates a link (`POST /customer/trip-shares`).
-  Future<ShareState> start(String bookingId, {String? recipientName, String? recipientPhone});
+  Future<ShareState> start(
+    String bookingId, {
+    String? recipientName,
+    String? recipientPhone,
+    String? tripId,
+  });
 
   /// Ends the link at once (`DELETE /customer/trip-shares/:id`).
   Future<ShareState> stop(String bookingId);
@@ -191,24 +197,33 @@ class ApiSharingRepository implements SharingRepository {
   }
 
   @override
-  Future<ShareState> start(String bookingId, {String? recipientName, String? recipientPhone}) async {
-    // 1. Get real tripId from booking tracking or booking details
-    String? tripId;
-    try {
-      final trackRes = await client.get('/customer/bookings/$bookingId/tracking');
-      final trackData = trackRes.data as Map<String, dynamic>?;
-      if (trackData != null && trackData['tripId'] != null) {
-        tripId = trackData['tripId'] as String;
-      }
-    } catch (_) {}
-
-    if (tripId == null || tripId.isEmpty) {
-      final bookingRes = await client.get('/customer/bookings/$bookingId');
-      final bData = bookingRes.data as Map<String, dynamic>?;
-      tripId = bData?['tripId'] as String?;
+  Future<ShareState> start(
+    String bookingId, {
+    String? recipientName,
+    String? recipientPhone,
+    String? tripId,
+  }) async {
+    // 1. Get real tripId from parameter, booking tracking, or real booking detail route
+    String? resolvedTripId = tripId;
+    if (resolvedTripId == null || resolvedTripId.isEmpty) {
+      try {
+        final trackRes = await client.get('/customer/bookings/$bookingId/tracking');
+        final trackData = trackRes.data as Map<String, dynamic>?;
+        if (trackData != null && trackData['tripId'] != null) {
+          resolvedTripId = trackData['tripId'] as String;
+        }
+      } catch (_) {}
     }
 
-    if (tripId == null || tripId.isEmpty) {
+    if (resolvedTripId == null || resolvedTripId.isEmpty) {
+      try {
+        final bookingRes = await client.get('/bookings/$bookingId');
+        final bData = bookingRes.data as Map<String, dynamic>?;
+        resolvedTripId = bData?['tripId'] as String?;
+      } catch (_) {}
+    }
+
+    if (resolvedTripId == null || resolvedTripId.isEmpty) {
       throw Exception('Trip not found for booking $bookingId.');
     }
 
@@ -233,7 +248,7 @@ class ApiSharingRepository implements SharingRepository {
 
     // 3. Create the share link
     final res = await client.post('/customer/trip-shares', body: {
-      'tripId': tripId,
+      'tripId': resolvedTripId,
       'bookingId': bookingId,
       'sharedWithName': sharedName,
       'sharedWithPhone': sharedPhone,
