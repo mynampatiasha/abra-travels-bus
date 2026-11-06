@@ -261,6 +261,36 @@ export const SETTLEMENT_PERMISSIONS = definePermissions('settlements', {
     description: 'View settlement statements.',
     grantableTo: WITH_PARTNERS,
   },
+  // Phase 6 (appended, C8): the money-out actions.
+  manage: {
+    name: 'Manage settlements',
+    description:
+      'Generate settlements, approve them, put them on hold and release them, add adjustments and answer operator queries.',
+    grantableTo: PLATFORM_ONLY,
+  },
+  pay: {
+    name: 'Pay settlements',
+    description:
+      'Download the payout file, mark a settlement paid with its bank reference, and send approved settlements to the payout batch.',
+    grantableTo: PLATFORM_ONLY,
+    sensitive: true,
+  },
+  export: {
+    name: 'Export settlements',
+    description: 'Download settlements as CSV or Excel, and the settlement statements.',
+    grantableTo: PLATFORM_AND_OPERATOR,
+  },
+  query: {
+    name: 'Raise settlement queries',
+    description: 'Raise a query on a settlement and add a note to it (the operator side).',
+    grantableTo: PLATFORM_AND_OPERATOR,
+  },
+  gst: {
+    name: 'GST statement',
+    description: 'Download the draft GST statement (not accountant-approved).',
+    grantableTo: PLATFORM_ONLY,
+    sensitive: true,
+  },
 });
 
 export const CUSTOMER_PERMISSIONS = definePermissions('customers', {

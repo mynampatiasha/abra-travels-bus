@@ -126,6 +126,20 @@ export const AUDIT_ACTIONS = [
   'refund.rejected',
   'refund.retried',
   'refund.marked-paid',
+  'settlement.generated',
+  'settlement.approved',
+  'settlement.held',
+  'settlement.hold-released',
+  'settlement.adjusted',
+  'settlement.marked-paid',
+  'settlement.query-raised',
+  'settlement.query-answered',
+  'settlement.noted',
+  'settlement.carried-forward',
+  'payout.batch-created',
+  'payout.batch-cancelled',
+  'gst-statement.downloaded',
+  'payout-file.downloaded',
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 

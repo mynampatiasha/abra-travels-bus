@@ -97,6 +97,11 @@ abstract final class PermissionKeys {
   static const refundsRead = 'refunds.read';
   static const refundsManage = 'refunds.manage';
   static const refundsExport = 'refunds.export';
+  static const settlementsManage = 'settlements.manage';
+  static const settlementsPay = 'settlements.pay';
+  static const settlementsExport = 'settlements.export';
+  static const settlementsQuery = 'settlements.query';
+  static const settlementsGst = 'settlements.gst';
 
   /// Every key above.
   static const Set<String> all = <String>{
@@ -190,5 +195,10 @@ abstract final class PermissionKeys {
     refundsRead,
     refundsManage,
     refundsExport,
+    settlementsManage,
+    settlementsPay,
+    settlementsExport,
+    settlementsQuery,
+    settlementsGst,
   };
 }

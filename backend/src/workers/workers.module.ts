@@ -4,12 +4,14 @@ import { InventoryModule } from '../modules/inventory/inventory.module';
 import { EventRouterModule } from '../modules/notifications/event_router_core';
 import { PaymentsModule } from '../modules/payments/payments.module';
 import { RefundsModule } from '../modules/refunds/refunds.module';
+import { SettlementsModule } from '../modules/settlements/settlements.module';
 import { OperatorStaffModule } from '../modules/operator-staff/crew_client_manage';
 import { BusDocumentReminderWorker } from './bus-document-reminder.worker';
 import { CrewDocumentReminderWorker } from './crew-document-reminder.worker';
 import { DomainEventDispatchProcessor } from './domain-event-dispatch.processor';
 import { OutboxRelayWorker } from './outbox-relay.worker';
 import { QueueWorkerHost } from './queue-worker-host.service';
+import { PayoutWorker } from './payout.worker';
 import { RefundWorker } from './refund.worker';
 import { SeatLockExpiryWorker } from './seat-lock-expiry.worker';
 
@@ -22,6 +24,7 @@ import { SeatLockExpiryWorker } from './seat-lock-expiry.worker';
     InventoryModule,
     PaymentsModule,
     RefundsModule,
+    SettlementsModule,
   ],
   providers: [
     DomainEventDispatchProcessor,
@@ -31,6 +34,7 @@ import { SeatLockExpiryWorker } from './seat-lock-expiry.worker';
     BusDocumentReminderWorker,
     SeatLockExpiryWorker,
     RefundWorker,
+    PayoutWorker,
   ],
   exports: [QueueWorkerHost, OutboxRelayWorker],
 })
