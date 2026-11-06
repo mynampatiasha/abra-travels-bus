@@ -146,11 +146,15 @@ class PaymentController extends Notifier<PaymentState> {
   Future<String> shareLink({required BookingRequest request}) async {
     var bookingId = state.bookingId;
     if (bookingId == null) {
-      final created = await ref.read(bookingRepositoryProvider).createBooking(request);
+      final created = await ref
+          .read(bookingRepositoryProvider)
+          .createBooking(request);
       bookingId = created.bookingId;
       state = state.copyWith(bookingId: bookingId);
     }
-    return ref.read(paymentRepositoryProvider).createShareLink(bookingId: bookingId);
+    return ref
+        .read(paymentRepositoryProvider)
+        .createShareLink(bookingId: bookingId);
   }
 
   /// Pays [amountPaise] with what is chosen. Returns the result so the
