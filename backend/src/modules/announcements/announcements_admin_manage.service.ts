@@ -33,6 +33,7 @@ import {
 import { USER_MODEL, type User } from '../users/schemas/user.schema';
 import { OPERATOR_MODEL, type Operator } from '../operators/schemas/operator.schema';
 import { BOOKING_MODEL, type BookingRow } from '../bookings/bookings_customer.service';
+import { ROUTE_MODEL, type Route } from '../routes/schemas/route.schema';
 import { TRIP_MODEL, type Trip } from '../trips/schemas/trip.schema';
 
 export interface AnnouncementRowView {
@@ -112,6 +113,7 @@ export class AnnouncementsAdminManageService implements DomainEventHandler, OnMo
     @InjectModel(OPERATOR_MODEL) private readonly operators: Model<Operator>,
     @InjectModel(BOOKING_MODEL) private readonly bookings: Model<BookingRow>,
     @InjectModel(TRIP_MODEL) private readonly trips: Model<Trip>,
+    @InjectModel(ROUTE_MODEL) private readonly routes: Model<Route>,
     @InjectModel(NOTIFICATION_MODEL) private readonly notificationsModel: Model<Notification>,
     @InjectModel(MESSAGE_MODEL) private readonly messagesModel: Model<Message>,
     private readonly dispatcher: NotificationDispatcher,
@@ -175,6 +177,7 @@ export class AnnouncementsAdminManageService implements DomainEventHandler, OnMo
     info: ClientRequestInfo,
   ): Promise<AnnouncementRowView> {
     this.validateInput(input);
+    await this.assertTargetExists(input.audience, input.targetRouteId, input.targetTripId);
 
     const isSend = input.action === 'SEND';
     const isLater = input.sendTime === 'later';
@@ -270,6 +273,7 @@ export class AnnouncementsAdminManageService implements DomainEventHandler, OnMo
     }
 
     this.validateInput(input);
+    await this.assertTargetExists(input.audience, input.targetRouteId, input.targetTripId);
 
     const isSend = input.action === 'SEND';
     const isLater = input.sendTime === 'later';
@@ -365,6 +369,8 @@ export class AnnouncementsAdminManageService implements DomainEventHandler, OnMo
     if (aud.includes('trip') && (!existing.targetTripId || existing.targetTripId.trim().length === 0)) {
       throw new ApiException('VALIDATION_FAILED', 'Select a trip for trip-specific announcements.');
     }
+
+    await this.assertTargetExists(existing.audience, existing.targetRouteId, existing.targetTripId);
 
     await this.checkRateLimit(actor.userId);
 
@@ -493,13 +499,32 @@ export class AnnouncementsAdminManageService implements DomainEventHandler, OnMo
     let processed = 0;
     for (const item of due) {
       const aud = (item.audience || '').toLowerCase().trim();
-      if (aud.includes('route') && (!item.targetRouteId || item.targetRouteId.trim().length === 0)) {
-        this.logger.warn(`Skipping scheduled announcement ${item._id}: route not specified`);
-        continue;
+      if (aud.includes('route')) {
+        if (!item.targetRouteId || item.targetRouteId.trim().length === 0 || !Types.ObjectId.isValid(item.targetRouteId)) {
+          this.logger.warn(`Skipping scheduled announcement ${item._id}: route not specified or invalid`);
+          continue;
+        }
+        const exists = await this.routes.exists({
+          _id: new Types.ObjectId(item.targetRouteId),
+          isDeleted: { $ne: true },
+        });
+        if (!exists) {
+          this.logger.warn(`Skipping scheduled announcement ${item._id}: route ${item.targetRouteId} does not exist`);
+          continue;
+        }
       }
-      if (aud.includes('trip') && (!item.targetTripId || item.targetTripId.trim().length === 0)) {
-        this.logger.warn(`Skipping scheduled announcement ${item._id}: trip not specified`);
-        continue;
+      if (aud.includes('trip')) {
+        if (!item.targetTripId || item.targetTripId.trim().length === 0 || !Types.ObjectId.isValid(item.targetTripId)) {
+          this.logger.warn(`Skipping scheduled announcement ${item._id}: trip not specified or invalid`);
+          continue;
+        }
+        const exists = await this.trips.exists({
+          _id: new Types.ObjectId(item.targetTripId),
+        });
+        if (!exists) {
+          this.logger.warn(`Skipping scheduled announcement ${item._id}: trip ${item.targetTripId} does not exist`);
+          continue;
+        }
       }
 
       const updated = await this.transactions.run(async (session) => {
@@ -906,6 +931,42 @@ export class AnnouncementsAdminManageService implements DomainEventHandler, OnMo
     }
     if (aud.includes('trip') && (!input.targetTripId || input.targetTripId.trim().length === 0)) {
       throw new ApiException('VALIDATION_FAILED', 'Select a trip for trip-specific announcements.');
+    }
+  }
+
+  private async assertTargetExists(
+    audience?: string | null,
+    targetRouteId?: string | null,
+    targetTripId?: string | null,
+  ): Promise<void> {
+    const aud = (audience ?? '').toLowerCase().trim();
+    const hasRouteTarget = aud.includes('route') || Boolean(targetRouteId && targetRouteId.trim().length > 0);
+    if (hasRouteTarget) {
+      const routeId = targetRouteId?.trim();
+      if (!routeId || !Types.ObjectId.isValid(routeId)) {
+        throw new ApiException('VALIDATION_FAILED', 'The selected route was not found.');
+      }
+      const exists = await this.routes.exists({
+        _id: new Types.ObjectId(routeId),
+        isDeleted: { $ne: true },
+      });
+      if (!exists) {
+        throw new ApiException('VALIDATION_FAILED', 'The selected route was not found.');
+      }
+    }
+
+    const hasTripTarget = aud.includes('trip') || Boolean(targetTripId && targetTripId.trim().length > 0);
+    if (hasTripTarget) {
+      const tripId = targetTripId?.trim();
+      if (!tripId || !Types.ObjectId.isValid(tripId)) {
+        throw new ApiException('VALIDATION_FAILED', 'The selected trip was not found.');
+      }
+      const exists = await this.trips.exists({
+        _id: new Types.ObjectId(tripId),
+      });
+      if (!exists) {
+        throw new ApiException('VALIDATION_FAILED', 'The selected trip was not found.');
+      }
     }
   }
 

@@ -13,6 +13,7 @@ import { OPERATOR_MODEL, operatorSchema } from '../operators/schemas/operator.sc
 import { RateLimitModule } from '../../common/rate-limit/rate-limit.module';
 import { RbacModule } from '../rbac/rbac.module';
 import { RealtimeModule } from '../realtime/live_updates_channel';
+import { ROUTE_MODEL, routeSchema } from '../routes/schemas/route.schema';
 import { TRIP_MODEL, tripSchema } from '../trips/schemas/trip.schema';
 import { USER_MODEL, userSchema } from '../users/schemas/user.schema';
 import { AnnouncementsAdminController } from './announcements_admin_manage';
@@ -27,6 +28,7 @@ import { ANNOUNCEMENT_MODEL, announcementSchema } from './schemas/announcement.s
       { name: OPERATOR_MODEL, schema: operatorSchema },
       { name: BOOKING_MODEL, schema: bookingSchema },
       { name: TRIP_MODEL, schema: tripSchema },
+      { name: ROUTE_MODEL, schema: routeSchema },
       { name: NOTIFICATION_MODEL, schema: notificationSchema },
       { name: MESSAGE_MODEL, schema: messageSchema },
     ]),

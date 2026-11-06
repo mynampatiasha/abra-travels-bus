@@ -12,6 +12,7 @@ describe('AnnouncementsAdminManageService', () => {
   let operatorsModel: any;
   let bookingsModel: any;
   let tripsModel: any;
+  let routesModel: any;
   let notificationsModel: any;
   let messagesModel: any;
   let dispatcher: any;
@@ -59,6 +60,7 @@ describe('AnnouncementsAdminManageService', () => {
     };
 
     tripsModel = {
+      exists: jest.fn().mockResolvedValue(true),
       find: jest.fn().mockReturnValue({
         select: jest.fn().mockReturnValue({
           lean: jest.fn().mockReturnValue({
@@ -66,6 +68,11 @@ describe('AnnouncementsAdminManageService', () => {
           }),
         }),
       }),
+    };
+
+    routesModel = {
+      exists: jest.fn().mockResolvedValue(true),
+      find: jest.fn(),
     };
 
     notificationsModel = {
@@ -120,6 +127,7 @@ describe('AnnouncementsAdminManageService', () => {
       operatorsModel,
       bookingsModel,
       tripsModel,
+      routesModel,
       notificationsModel,
       messagesModel,
       dispatcher,
@@ -656,6 +664,94 @@ describe('AnnouncementsAdminManageService', () => {
       expect(announcementsModel.findOneAndUpdate).not.toHaveBeenCalled();
     });
 
+    it('create rejects route announcement if route does not exist', async () => {
+      routesModel.exists.mockResolvedValueOnce(null);
+      const fakeRouteId = new Types.ObjectId().toHexString();
+
+      await expect(
+        service.create(
+          mockActor,
+          {
+            title: 'Route test',
+            body: 'Route message',
+            audience: 'Customers on a route',
+            targetRouteId: fakeRouteId,
+            channel: 'Push',
+            action: 'DRAFT',
+          },
+          clientInfo,
+        ),
+      ).rejects.toThrow('The selected route was not found.');
+    });
+
+    it('create rejects trip announcement if trip does not exist', async () => {
+      tripsModel.exists.mockResolvedValueOnce(null);
+      const fakeTripId = new Types.ObjectId().toHexString();
+
+      await expect(
+        service.create(
+          mockActor,
+          {
+            title: 'Trip test',
+            body: 'Trip message',
+            audience: 'Customers of one trip',
+            targetTripId: fakeTripId,
+            channel: 'Push',
+            action: 'DRAFT',
+          },
+          clientInfo,
+        ),
+      ).rejects.toThrow('The selected trip was not found.');
+    });
+
+    it('send rejects route announcement if route does not exist in db', async () => {
+      routesModel.exists.mockResolvedValueOnce(null);
+      const announcementId = new Types.ObjectId();
+      const fakeRouteId = new Types.ObjectId().toHexString();
+      announcementsModel.findOne.mockReturnValue({
+        lean: jest.fn().mockReturnValue({
+          exec: jest.fn().mockResolvedValue({
+            _id: announcementId,
+            status: 'DRAFT',
+            title: 'Route Announcement',
+            body: 'Body',
+            audience: 'Customers on a route',
+            channel: 'Push',
+            targetRouteId: fakeRouteId,
+          }),
+        }),
+      });
+
+      await expect(
+        service.send(mockActor, announcementId.toHexString(), clientInfo),
+      ).rejects.toThrow('The selected route was not found.');
+      expect(announcementsModel.findOneAndUpdate).not.toHaveBeenCalled();
+    });
+
+    it('send rejects trip announcement if trip does not exist in db', async () => {
+      tripsModel.exists.mockResolvedValueOnce(null);
+      const announcementId = new Types.ObjectId();
+      const fakeTripId = new Types.ObjectId().toHexString();
+      announcementsModel.findOne.mockReturnValue({
+        lean: jest.fn().mockReturnValue({
+          exec: jest.fn().mockResolvedValue({
+            _id: announcementId,
+            status: 'DRAFT',
+            title: 'Trip Announcement',
+            body: 'Body',
+            audience: 'Customers of one trip',
+            channel: 'Push',
+            targetTripId: fakeTripId,
+          }),
+        }),
+      });
+
+      await expect(
+        service.send(mockActor, announcementId.toHexString(), clientInfo),
+      ).rejects.toThrow('The selected trip was not found.');
+      expect(announcementsModel.findOneAndUpdate).not.toHaveBeenCalled();
+    });
+
     it('validates message character length (max 240)', async () => {
       const longMessage = 'A'.repeat(241);
       await expect(
@@ -736,6 +832,30 @@ describe('AnnouncementsAdminManageService', () => {
       const processed = await service.processScheduled();
       expect(processed).toBe(0);
       expect(outbox.record).not.toHaveBeenCalled();
+    });
+
+    it('skips scheduled announcement if target route does not exist', async () => {
+      routesModel.exists.mockResolvedValueOnce(null);
+      const dueDoc = {
+        _id: new Types.ObjectId(),
+        status: 'SCHEDULED',
+        scheduledAt: new Date(Date.now() - 60_000),
+        title: 'Scheduled Route',
+        body: 'Special offer today!',
+        audience: 'Customers on a route',
+        targetRouteId: new Types.ObjectId().toHexString(),
+        channel: 'Push',
+      };
+
+      announcementsModel.find.mockReturnValue({
+        lean: jest.fn().mockReturnValue({
+          exec: jest.fn().mockResolvedValue([dueDoc]),
+        }),
+      });
+
+      const processed = await service.processScheduled();
+      expect(processed).toBe(0);
+      expect(announcementsModel.findOneAndUpdate).not.toHaveBeenCalled();
     });
   });
 });

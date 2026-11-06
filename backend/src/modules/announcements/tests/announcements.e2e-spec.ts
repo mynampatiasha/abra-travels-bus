@@ -1,3 +1,4 @@
+import { Types } from 'mongoose';
 import {
   type AuthTestContext,
   bearer,
@@ -176,6 +177,36 @@ describe('Announcements e2e', () => {
       }).expect(400);
 
       expect(errorCodeOf(res)).toBe('VALIDATION_FAILED');
+    });
+
+    it('refuses to create route announcement when route does not exist', async () => {
+      const nonExistentRouteId = new Types.ObjectId().toHexString();
+      const res = await asStaff(superAdmin, 'post', '', {
+        title: 'Route test',
+        body: 'Route body',
+        audience: 'Customers on a route',
+        targetRouteId: nonExistentRouteId,
+        channel: 'Push',
+        action: 'DRAFT',
+      }).expect(400);
+
+      expect(errorCodeOf(res)).toBe('VALIDATION_FAILED');
+      expect((res.body as any).error?.message).toBe('The selected route was not found.');
+    });
+
+    it('refuses to create trip announcement when trip does not exist', async () => {
+      const nonExistentTripId = new Types.ObjectId().toHexString();
+      const res = await asStaff(superAdmin, 'post', '', {
+        title: 'Trip test',
+        body: 'Trip body',
+        audience: 'Customers of one trip',
+        targetTripId: nonExistentTripId,
+        channel: 'Push',
+        action: 'DRAFT',
+      }).expect(400);
+
+      expect(errorCodeOf(res)).toBe('VALIDATION_FAILED');
+      expect((res.body as any).error?.message).toBe('The selected trip was not found.');
     });
 
     it('refuses to delete a scheduled announcement', async () => {
