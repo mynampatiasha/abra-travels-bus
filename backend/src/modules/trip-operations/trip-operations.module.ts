@@ -9,6 +9,7 @@ import { NotificationsModule } from '../notifications/notifications.module';
 import { RbacModule } from '../rbac/rbac.module';
 import { RealtimeModule } from '../realtime/live_updates_channel';
 import { TRIP_MODEL, tripSchema } from '../trips/schemas/trip.schema';
+import { TRIP_CHECK_MODEL, tripCheckSchema } from '../drivers/schemas/trip-check.schema';
 import { TripOperationsCoreService } from './trip_operations_core.service';
 import { TripStartHookService } from './trip_start_hook.service';
 
@@ -17,6 +18,7 @@ import { TripStartHookService } from './trip_start_hook.service';
     MongooseModule.forFeature([
       { name: TRIP_MODEL, schema: tripSchema },
       { name: BOOKING_MODEL, schema: bookingSchema },
+      { name: TRIP_CHECK_MODEL, schema: tripCheckSchema },
     ]),
     DatabaseModule,
     EventsModule,

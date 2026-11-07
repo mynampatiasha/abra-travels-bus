@@ -77,6 +77,7 @@ export const SYSTEM_ROLES: readonly RoleDefinition[] = [
       'messages.resend',
       'support.read',
       'support.manage',
+      'driver-reports.read',
     ],
   },
   {
@@ -134,6 +135,12 @@ export const SYSTEM_ROLES: readonly RoleDefinition[] = [
       'operators.update',
       'notifications.read',
       'audit.read',
+      'driver-rules.read',
+      'driver-rules.manage',
+      'driver-rules.export',
+      'driver-reports.read',
+      'driver-reports.manage',
+      'driver-reports.export',
     ],
   },
   {
@@ -165,6 +172,12 @@ export const SYSTEM_ROLES: readonly RoleDefinition[] = [
       'bookings.update',
       'customers.read',
       'reports.read',
+      'driver-rules.read',
+      'driver-rules.manage',
+      'driver-rules.export',
+      'driver-reports.read',
+      'driver-reports.manage',
+      'driver-reports.export',
     ],
   },
   {
@@ -182,6 +195,7 @@ export const SYSTEM_ROLES: readonly RoleDefinition[] = [
       'trips.read',
       'buses.read',
       'fares.read',
+      'driver-reports.read',
     ],
   },
   {

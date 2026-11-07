@@ -1,0 +1,259 @@
+import { Types } from 'mongoose';
+import { ApiException } from '../../../common/errors/api-exception';
+import { DriverReportsDriverService } from '../driver_reports_driver.service';
+import { DriverReportsClientManageService } from '../driver_reports_client_manage.service';
+
+describe('DriverReports Driver & Client Services', () => {
+  let driverService: DriverReportsDriverService;
+  let clientService: DriverReportsClientManageService;
+
+  let mockDriverReportsModel: any;
+  let mockDriverRulesModel: any;
+  let mockRuleDefaultsModel: any;
+  let mockTripsModel: any;
+  let mockBookingsModel: any;
+  let mockTripChecksModel: any;
+  let mockUsersModel: any;
+  let mockOutbox: any;
+  let mockAudit: any;
+  let mockPermissions: any;
+  let mockTransactions: any;
+
+  const driverId = new Types.ObjectId();
+  const operatorId = new Types.ObjectId();
+  const actor: any = {
+    userId: driverId.toHexString(),
+    userType: 'DRIVER',
+    name: 'Driver John',
+  };
+
+  beforeEach(() => {
+    mockDriverReportsModel = {
+      findOne: jest.fn().mockReturnValue({
+        exec: jest.fn().mockResolvedValue(null),
+      }),
+      find: jest.fn(),
+      create: jest.fn(),
+      countDocuments: jest.fn(),
+      findOneAndUpdate: jest.fn(),
+    };
+    mockDriverRulesModel = {
+      findOne: jest.fn(),
+    };
+    mockRuleDefaultsModel = {
+      findOne: jest.fn(),
+    };
+    mockTripsModel = {
+      find: jest.fn().mockReturnValue({
+        sort: jest.fn().mockReturnValue({
+          lean: jest.fn().mockReturnValue({
+            exec: jest.fn().mockResolvedValue([]),
+          }),
+        }),
+      }),
+      findOne: jest.fn().mockReturnValue({
+        lean: jest.fn().mockReturnValue({
+          exec: jest.fn().mockResolvedValue(null),
+        }),
+      }),
+    };
+    mockBookingsModel = {
+      find: jest.fn().mockReturnValue({
+        lean: jest.fn().mockReturnValue({
+          exec: jest.fn().mockResolvedValue([]),
+        }),
+      }),
+    };
+    mockTripChecksModel = {
+      find: jest.fn().mockReturnValue({
+        lean: jest.fn().mockReturnValue({
+          exec: jest.fn().mockResolvedValue([]),
+        }),
+      }),
+    };
+    mockUsersModel = {
+      findById: jest.fn().mockReturnValue({
+        lean: jest.fn().mockReturnValue({
+          exec: jest.fn().mockResolvedValue({
+            _id: driverId,
+            name: 'Driver John',
+            operatorId,
+          }),
+        }),
+      }),
+    };
+    mockOutbox = {
+      record: jest.fn().mockResolvedValue(undefined),
+    };
+    mockAudit = {
+      record: jest.fn().mockResolvedValue(undefined),
+    };
+    mockPermissions = {
+      forActor: jest.fn().mockResolvedValue({ roleKeys: ['DRIVER'] }),
+    };
+    mockTransactions = {
+      run: jest.fn().mockImplementation(async (fn: any) => fn({})),
+    };
+
+    driverService = new DriverReportsDriverService(
+      mockDriverReportsModel,
+      mockDriverRulesModel,
+      mockRuleDefaultsModel,
+      mockTripsModel,
+      mockBookingsModel,
+      mockTripChecksModel,
+      mockUsersModel,
+      mockOutbox,
+      mockAudit,
+      mockPermissions,
+      mockTransactions,
+    );
+
+    clientService = new DriverReportsClientManageService(
+      mockDriverReportsModel,
+      mockTripChecksModel,
+      mockUsersModel,
+      mockOutbox,
+      mockAudit,
+      mockPermissions,
+      mockTransactions,
+    );
+  });
+
+  describe('DriverReportsDriverService', () => {
+    it('submits a daily report and records outbox and audit events', async () => {
+      mockDriverRulesModel.findOne.mockReturnValue({
+        lean: jest.fn().mockReturnValue({
+          exec: jest.fn().mockResolvedValue(null),
+        }),
+      });
+      mockRuleDefaultsModel.findOne.mockReturnValue({
+        lean: jest.fn().mockReturnValue({
+          exec: jest.fn().mockResolvedValue({
+            reports: [
+              {
+                id: 'daily',
+                name: 'Daily trip report',
+                frequency: 'DAILY',
+                fields: [],
+              },
+            ],
+          }),
+        }),
+      });
+
+      const savedReportDoc: any = {
+        _id: new Types.ObjectId(),
+        driverId,
+        driver: 'Driver John',
+        operatorId,
+        typeId: 'daily',
+        typeName: 'Daily trip report',
+        period: '2026-11-06',
+        status: 'SUBMITTED',
+        toObject: function () {
+          return this;
+        },
+      };
+
+      mockDriverReportsModel.findOneAndUpdate.mockReturnValue({
+        exec: jest.fn().mockResolvedValue(savedReportDoc),
+      });
+
+      const res = await driverService.createOrUpdateReport(
+        driverId.toHexString(),
+        actor,
+        {
+          typeId: 'daily',
+          period: '2026-11-06',
+          submit: true,
+          answers: { fuelLiters: 45, expenses: 200 },
+        },
+      );
+
+      expect(res).toBeDefined();
+      expect(res.status).toBe('SUBMITTED');
+      expect(mockOutbox.record).toHaveBeenCalled();
+      expect(mockAudit.record).toHaveBeenCalled();
+    });
+  });
+
+  describe('DriverReportsClientManageService', () => {
+    it('approves a report and writes audit log', async () => {
+      const reportId = new Types.ObjectId();
+      const reportDoc: any = {
+        _id: reportId,
+        operatorId,
+        driverId,
+        driver: 'Driver John',
+        typeName: 'Daily trip report',
+        period: '2026-11-06',
+        status: 'SUBMITTED',
+        save: jest.fn().mockResolvedValue(true),
+        toObject: function () {
+          return this;
+        },
+      };
+
+      mockDriverReportsModel.findOne.mockReturnValue({
+        exec: jest.fn().mockResolvedValue(reportDoc),
+      });
+
+      const clientActor: any = {
+        userId: new Types.ObjectId().toHexString(),
+        userType: 'OPERATOR_STAFF',
+        operatorId: operatorId.toHexString(),
+        name: 'Operator Admin',
+      };
+
+      const res = await clientService.approveReport(
+        operatorId.toHexString(),
+        reportId.toHexString(),
+        clientActor,
+      );
+
+      expect(res.status).toBe('APPROVED');
+      expect(mockOutbox.record).toHaveBeenCalled();
+      expect(mockAudit.record).toHaveBeenCalled();
+    });
+
+    it('returns a report with note and writes audit log', async () => {
+      const reportId = new Types.ObjectId();
+      const reportDoc: any = {
+        _id: reportId,
+        operatorId,
+        driverId,
+        driver: 'Driver John',
+        typeName: 'Daily trip report',
+        period: '2026-11-06',
+        status: 'SUBMITTED',
+        save: jest.fn().mockResolvedValue(true),
+        toObject: function () {
+          return this;
+        },
+      };
+
+      mockDriverReportsModel.findOne.mockReturnValue({
+        exec: jest.fn().mockResolvedValue(reportDoc),
+      });
+
+      const clientActor: any = {
+        userId: new Types.ObjectId().toHexString(),
+        userType: 'OPERATOR_STAFF',
+        operatorId: operatorId.toHexString(),
+        name: 'Operator Admin',
+      };
+
+      const res = await clientService.returnReport(
+        operatorId.toHexString(),
+        reportId.toHexString(),
+        'Fuel receipt missing',
+        clientActor,
+      );
+
+      expect(res.status).toBe('RETURNED');
+      expect(mockOutbox.record).toHaveBeenCalled();
+      expect(mockAudit.record).toHaveBeenCalled();
+    });
+  });
+});

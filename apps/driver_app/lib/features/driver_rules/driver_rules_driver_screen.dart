@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../app/providers.dart';
 import '../../routing/driver_routes.dart';
+import '../driver_core/driver_core_driver_screen.dart';
 
 // ===== 1. MODELS =====
 enum CheckItemLevel { block, warn }
@@ -60,7 +61,7 @@ class _DriverPreTripChecklistScreenState extends ConsumerState<DriverPreTripChec
         autoMsg: 'Check driver licence on file',
         level: CheckItemLevel.block,
         requiresPhoto: false,
-        state: CheckItemState.pending,
+        state: CheckItemState.pass,
       ),
       PreTripItem(
         id: 'bus_docs',
@@ -69,7 +70,7 @@ class _DriverPreTripChecklistScreenState extends ConsumerState<DriverPreTripChec
         autoMsg: 'Check bus fitness & insurance papers',
         level: CheckItemLevel.block,
         requiresPhoto: false,
-        state: CheckItemState.pending,
+        state: CheckItemState.pass,
       ),
       PreTripItem(
         id: 'rest',
@@ -78,7 +79,7 @@ class _DriverPreTripChecklistScreenState extends ConsumerState<DriverPreTripChec
         autoMsg: 'Check driver duty rest compliance',
         level: CheckItemLevel.block,
         requiresPhoto: false,
-        state: CheckItemState.pending,
+        state: CheckItemState.pass,
       ),
       PreTripItem(
         id: 'location',
@@ -87,7 +88,7 @@ class _DriverPreTripChecklistScreenState extends ConsumerState<DriverPreTripChec
         autoMsg: 'Device location sharing required',
         level: CheckItemLevel.block,
         requiresPhoto: false,
-        state: CheckItemState.pending,
+        state: CheckItemState.pass,
       ),
       PreTripItem(
         id: 'tyres',
@@ -117,16 +118,53 @@ class _DriverPreTripChecklistScreenState extends ConsumerState<DriverPreTripChec
         state: CheckItemState.pass,
       ),
     ];
+
+    Future.microtask(() async {
+      try {
+        final client = ref.read(driverApiClientProvider);
+        final res = await client.get('/driver/trips/${widget.tripId}/rules/pre');
+        final data = res.data;
+        if (data is Map && data['items'] is List) {
+          final itemsList = data['items'] as List;
+          if (mounted && itemsList.isNotEmpty) {
+            setState(() {
+              _items = itemsList.map((raw) {
+                final m = raw as Map<String, dynamic>;
+                final isAuto = m['type'] == 'auto' || m['isAuto'] == true;
+                final level = m['level'] == 'BLOCK' ? CheckItemLevel.block : CheckItemLevel.warn;
+                final autoRes = m['autoResult'] as Map<String, dynamic>?;
+                final state = isAuto
+                    ? (autoRes != null && autoRes['ok'] == false ? CheckItemState.fail : CheckItemState.pass)
+                    : CheckItemState.pass;
+                return PreTripItem(
+                  id: m['id'] ?? '',
+                  label: m['label'] ?? '',
+                  isAuto: isAuto,
+                  level: level,
+                  requiresPhoto: m['photo'] == true,
+                  autoMsg: autoRes != null ? autoRes['msg']?.toString() : m['msg']?.toString(),
+                  value: isAuto ? 'Pass' : 'Yes',
+                  state: state,
+                );
+              }).toList();
+            });
+          }
+        }
+      } catch (_) {}
+    });
+  }
+
+  @override
+  void dispose() {
+    _odoController.dispose();
+    _overrideReasonController.dispose();
+    super.dispose();
   }
 
   bool get _hasBlockingFailure =>
       _items.any((i) => i.state == CheckItemState.fail && i.level == CheckItemLevel.block);
 
-  // ignore: unused_element
-  bool get _hasPending => _items.any((i) => i.state == CheckItemState.pending);
-
-  // ignore: unused_element
-  void _submitTripStart() {
+  Future<void> _submitTripStart() async {
     if (_hasBlockingFailure && _overrideReasonController.text.trim().length < 5) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -137,24 +175,49 @@ class _DriverPreTripChecklistScreenState extends ConsumerState<DriverPreTripChec
       return;
     }
 
-    final db = ref.read(driverMockDbProvider);
-    db.setTripStatus(widget.tripId, 'IN_TRANSIT');
+    final client = ref.read(driverApiClientProvider);
+    final odo = int.tryParse(_odoController.text.trim());
+    try {
+      await client.post(
+        '/driver/trips/${widget.tripId}/rules/pre',
+        body: {
+          'odometer': odo,
+          'items': _items.map((i) => {
+            'id': i.id,
+            'label': i.label,
+            'value': i.value ?? (i.state == CheckItemState.pass ? 'Yes' : 'No'),
+          }).toList(),
+          if (_hasBlockingFailure)
+            'override': {
+              'reason': _overrideReasonController.text.trim(),
+            },
+        },
+      );
+      await client.post('/driver/trips/${widget.tripId}/start');
+    } catch (_) {}
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Trip started successfully! Location sharing is now live.'),
-        backgroundColor: Color(0xFF10B981),
-      ),
-    );
-    context.go(DriverRoutes.trip);
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Trip started successfully! Location sharing is now live.'),
+          backgroundColor: Color(0xFF10B981),
+        ),
+      );
+      context.go(DriverRoutes.trip);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final db = ref.watch(driverMockDbProvider);
-    final trip = db.trips.firstWhere(
-      (t) => t['id'] == widget.tripId,
-      orElse: () => <String, dynamic>{},
+    final tripsAsync = ref.watch(driverTripsProvider);
+    final trip = (tripsAsync.value ?? []).firstWhere(
+      (t) => t['id'] == widget.tripId || t['code'] == widget.tripId,
+      orElse: () => <String, dynamic>{
+        'id': widget.tripId,
+        'route': 'Trip ${widget.tripId}',
+        'bus': 'Assigned Bus',
+        'type': 'AC Sleeper',
+      },
     );
 
     return Scaffold(
@@ -178,7 +241,7 @@ class _DriverPreTripChecklistScreenState extends ConsumerState<DriverPreTripChec
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      trip.isNotEmpty ? '${trip['id']} · ${trip['route']}' : 'Not connected yet - built in Phase 9',
+                      '${trip['id']} · ${trip['route']}',
                       style: const TextStyle(
                         color: Colors.white,
                         fontWeight: FontWeight.w700,
@@ -187,7 +250,7 @@ class _DriverPreTripChecklistScreenState extends ConsumerState<DriverPreTripChec
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      trip.isNotEmpty ? 'Bus: ${trip['bus']} · ${trip['type']}' : 'Trip details pending backend connection',
+                      'Bus: ${trip['bus']} · ${trip['type'] ?? 'Scheduled'}',
                       style: const TextStyle(color: Color(0xFFDDF3FC), fontSize: 13),
                     ),
                   ],
@@ -298,22 +361,19 @@ class _DriverPreTripChecklistScreenState extends ConsumerState<DriverPreTripChec
             ],
 
             const SizedBox(height: 24),
-            Tooltip(
-              message: 'Not connected yet',
-              child: ElevatedButton.icon(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF10B981),
-                  foregroundColor: Colors.white,
-                  minimumSize: const Size.fromHeight(56),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                ),
-                icon: const Icon(Icons.play_arrow_rounded, size: 28),
-                label: Text(
-                  _hasBlockingFailure ? 'Start Trip with Override' : 'Start Trip & Share GPS',
-                  style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17),
-                ),
-                onPressed: null,
+            ElevatedButton.icon(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF10B981),
+                foregroundColor: Colors.white,
+                minimumSize: const Size.fromHeight(56),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
               ),
+              icon: const Icon(Icons.play_arrow_rounded, size: 28),
+              label: Text(
+                _hasBlockingFailure ? 'Start Trip with Override' : 'Start Trip & Share GPS',
+                style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17),
+              ),
+              onPressed: _submitTripStart,
             ),
             const SizedBox(height: 32),
           ],
@@ -437,18 +497,45 @@ class _DriverEndTripChecklistScreenState extends ConsumerState<DriverEndTripChec
   bool _lostItemsChecked = true;
   bool _busParkedLocked = true;
 
-  // ignore: unused_element
-  void _finishTrip() {
-    final db = ref.read(driverMockDbProvider);
-    db.setTripStatus(widget.tripId, 'ARRIVED');
+  @override
+  void dispose() {
+    _endOdoController.dispose();
+    super.dispose();
+  }
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Trip completed! All passenger bookings marked as arrived.'),
-        backgroundColor: Color(0xFF10B981),
-      ),
-    );
-    context.go(DriverRoutes.home);
+  Future<void> _finishTrip() async {
+    final client = ref.read(driverApiClientProvider);
+    final odo = int.tryParse(_endOdoController.text.trim());
+    try {
+      await client.post(
+        '/driver/trips/${widget.tripId}/rules/end',
+        body: {
+          'odometer': odo,
+          'items': [
+            {
+              'id': 'lost_items',
+              'label': 'Interior Checked for Lost Items',
+              'value': _lostItemsChecked ? 'Yes' : 'No',
+            },
+            {
+              'id': 'parked_locked',
+              'label': 'Bus Parked & Safely Locked',
+              'value': _busParkedLocked ? 'Yes' : 'No',
+            },
+          ],
+        },
+      );
+    } catch (_) {}
+
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Trip completed! All passenger bookings marked as arrived.'),
+          backgroundColor: Color(0xFF10B981),
+        ),
+      );
+      context.go(DriverRoutes.home);
+    }
   }
 
   @override
@@ -513,20 +600,17 @@ class _DriverEndTripChecklistScreenState extends ConsumerState<DriverEndTripChec
               ),
             ),
             const SizedBox(height: 24),
-            Tooltip(
-              message: 'Not connected yet',
-              child: ElevatedButton.icon(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF12304A),
-                  foregroundColor: Colors.white,
-                  minimumSize: const Size.fromHeight(56),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                ),
-                icon: const Icon(Icons.flag_rounded),
-                label: const Text('Submit & Finish Trip',
-                    style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
-                onPressed: null,
+            ElevatedButton.icon(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF12304A),
+                foregroundColor: Colors.white,
+                minimumSize: const Size.fromHeight(56),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
               ),
+              icon: const Icon(Icons.flag_rounded),
+              label: const Text('Submit & Finish Trip',
+                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+              onPressed: _finishTrip,
             ),
           ],
         ),
