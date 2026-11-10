@@ -217,7 +217,6 @@ class _State extends ConsumerState<ClientDriverReportsScreen> {
         ],
       ),
     );
-    reason.dispose();
     if (comment == null || comment.isEmpty) return false;
     try {
       await _api.sendBack(id, comment);
