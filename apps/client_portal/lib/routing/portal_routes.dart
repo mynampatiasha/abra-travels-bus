@@ -43,6 +43,8 @@ abstract final class PortalRoutes {
     company: PermissionKeys.operatorsRead,
     companyProfile: PermissionKeys.operatorsRead,
     kycVerification: PermissionKeys.documentsView,
+    driverReports: PermissionKeys.driverReportsRead,
+    driverRules: PermissionKeys.driverRulesRead,
   };
 
   static const List<String> sections = <String>[

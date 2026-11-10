@@ -121,6 +121,7 @@ export class DriverReportsAdminManageService {
       operator: string;
       reportType: string;
       typeId: string;
+      period: string;
       due: string;
       state: 'DUE' | 'OVERDUE';
     }> = [];
@@ -148,6 +149,7 @@ export class DriverReportsAdminManageService {
           operator: opMap.get(opId) ?? 'Operator',
           reportType: 'Daily report',
           typeId: 'daily',
+          period: today,
           due: `${today} 22:00`,
           state: now.getUTCHours() >= 22 ? 'OVERDUE' : 'DUE',
         });

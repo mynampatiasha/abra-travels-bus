@@ -250,10 +250,13 @@ export class DriverRulesClientManageService {
     }
 
     if (dto.type !== undefined && !item.locked) item.type = dto.type;
-    if (dto.opts !== undefined) item.opts = dto.opts;
-    if (dto.bad !== undefined) item.bad = dto.bad;
+    // The Abra minimum keeps its wording, answers and scope: an operator can only ask for a photo on top
+    if (!item.locked) {
+      if (dto.opts !== undefined) item.opts = dto.opts;
+      if (dto.bad !== undefined) item.bad = dto.bad;
+      if (dto.scope !== undefined) item.scope = dto.scope;
+    }
     if (dto.photo !== undefined) item.photo = dto.photo;
-    if (dto.scope !== undefined) item.scope = dto.scope;
     if (dto.active !== undefined) {
       if (item.locked && !dto.active) {
         throw new ApiException('VALIDATION_FAILED', 'This is part of the Abra minimum and cannot be turned off');

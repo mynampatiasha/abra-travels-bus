@@ -56,7 +56,7 @@ export async function computeDriverSnapshot(params: {
     ? await params.bookingsModel
         .find({
           tripId: { $in: tripIds },
-          status: { $nin: ['CANCELLED'] },
+          status: { $in: ['CONFIRMED', 'PARTIALLY_CANCELLED', 'COMPLETED'] },
         })
         .lean<BookingRow[]>()
         .exec()
@@ -71,6 +71,22 @@ export async function computeDriverSnapshot(params: {
         .exec()
     : [];
 
+  // Real results recorded by Phase 5: no-shows per passenger (C13) and SOS alerts on these trips
+  const db = params.tripsModel.db;
+  const noShowByTrip = new Map<string, number>();
+  let sosTotal = 0;
+  if (db && tripIds.length) {
+    const noShows = await db
+      .collection('check_in_records')
+      .aggregate<{ _id: Types.ObjectId; n: number }>([
+        { $match: { tripId: { $in: tripIds }, status: 'NO_SHOW' } },
+        { $group: { _id: '$tripId', n: { $sum: 1 } } },
+      ])
+      .toArray();
+    for (const row of noShows) noShowByTrip.set(row._id.toString(), row.n);
+    sosTotal = await db.collection('sos_alerts').countDocuments({ tripId: { $in: tripIds } });
+  }
+
   const tripsDetail = trips.map((t) => {
     const tripBk = bookings.filter((b) => b.tripId && b.tripId.toString() === t._id.toString());
     const pre = checks.find((c) => c.tripId && c.tripId.toString() === t._id.toString() && c.kind === 'PRE');
@@ -79,10 +95,10 @@ export async function computeDriverSnapshot(params: {
     const o1 = pre?.odometer;
     const o2 = endChk?.odometer;
     const byOdo = o1 !== undefined && o2 !== undefined && o2 >= o1;
-    const km = byOdo ? o2 - o1 : (t.status === 'ARRIVED' ? 350 : 0);
+    // Only what the odometer says; no guessed distance
+    const km = byOdo ? o2 - o1 : 0;
 
-    const checkedInCount = t.checkedInCount ?? 0;
-    const noshow = t.status === 'ARRIVED' ? Math.max(0, tripBk.length - checkedInCount) : 0;
+    const noshow = noShowByTrip.get(t._id.toString()) ?? 0;
     const hasWarnings = [pre, endChk].some(
       (c) => c && (c.result === 'WARNINGS' || c.result === 'OVERRIDDEN'),
     );
@@ -95,7 +111,10 @@ export async function computeDriverSnapshot(params: {
       status: t.status,
       done: t.status === 'ARRIVED',
       running: t.status === 'IN_TRANSIT' || t.status === 'BOARDING',
-      pax: tripBk.reduce((acc, b) => acc + (b.passengers?.length ?? 1), 0),
+      pax: tripBk.reduce(
+        (acc, b) => acc + ((b.passengers ?? []).filter((p) => (p as { status?: string }).status !== 'CANCELLED').length || 0),
+        0,
+      ),
       bookings: tripBk.length,
       noshow,
       delay: t.delayMinutes ?? 0,
@@ -124,7 +143,7 @@ export async function computeDriverSnapshot(params: {
     delays: tripsDetail.filter((x) => x.delay > 0).length,
     delayMin: tripsDetail.reduce((acc, x) => acc + x.delay, 0),
     onTime,
-    sos: 0,
+    sos: sosTotal,
     warn: tripsDetail.filter((x) => x.hasWarnings).length,
   };
 
