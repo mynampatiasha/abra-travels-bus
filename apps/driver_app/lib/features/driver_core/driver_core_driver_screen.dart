@@ -517,7 +517,7 @@ class DriverHomeScreen extends ConsumerWidget {
         ),
         icon: const Icon(Icons.play_arrow_rounded, size: 24),
         label: const Text('Start Trip (In Transit)', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
-        onPressed: () => controller.startTrip(context, tripId),
+        onPressed: () => context.push(DriverRoutes.preTripPath(tripId)),
       );
     }
 
@@ -548,7 +548,7 @@ class DriverHomeScreen extends ConsumerWidget {
               ),
               icon: const Icon(Icons.flag_rounded, size: 18),
               label: const Text('End Trip'),
-              onPressed: () => controller.endTrip(context, tripId),
+              onPressed: () => context.push(DriverRoutes.endTripPath(tripId)),
             ),
           ),
         ],
@@ -582,7 +582,7 @@ class DriverHomeScreen extends ConsumerWidget {
               ),
               icon: const Icon(Icons.flag_rounded, size: 18),
               label: const Text('End Trip'),
-              onPressed: () => controller.endTrip(context, tripId),
+              onPressed: () => context.push(DriverRoutes.endTripPath(tripId)),
             ),
           ),
         ],

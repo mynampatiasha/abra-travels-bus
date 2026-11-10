@@ -1,622 +1,388 @@
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../app/providers.dart';
-import '../../core/l10n/driver_strings.dart';
+import '../driver_rules/driver_api_helpers.dart';
 
-// ===== 1. PROVIDERS =====
+List<Map<String, dynamic>> _maps(Object? value) =>
+    ((value as List?) ?? const <Object?>[]).whereType<Map>().map((m) => m.cast<String, dynamic>()).toList();
 
-final driverReportsListProvider = FutureProvider.autoDispose<List<Map<String, dynamic>>>((ref) async {
-  final client = ref.watch(driverApiClientProvider);
-  try {
-    final res = await client.get('/driver/reports');
-    final data = res.data;
-    if (data is Map && data['items'] is List) {
-      return (data['items'] as List).cast<Map<String, dynamic>>();
-    } else if (data is List) {
-      return data.cast<Map<String, dynamic>>();
-    }
-    return <Map<String, dynamic>>[];
-  } catch (_) {
-    return <Map<String, dynamic>>[];
-  }
-});
-
+/// What is due: `GET /driver/reports/due` (daily and weekly reports with their state).
 final driverDueReportsProvider = FutureProvider.autoDispose<List<Map<String, dynamic>>>((ref) async {
-  final client = ref.watch(driverApiClientProvider);
-  try {
-    final res = await client.get('/driver/reports/due');
-    final data = res.data;
-    if (data is Map && data['missing'] is List) {
-      final list = data['missing'] as List;
-      return list.map((item) {
-        final m = item as Map<String, dynamic>;
-        final type = m['type'] as Map<String, dynamic>? ?? {};
-        return {
-          'id': m['key'] ?? 'due-${type['id']}-${m['period']}',
-          'typeId': type['id'] ?? 'daily',
-          'typeName': type['name'] ?? 'Daily Report',
-          'period': m['period'] ?? '',
-          'status': m['status'] ?? 'DUE',
-          'due': m['due'] ?? '',
-          'late': m['status'] == 'OVERDUE',
-          'answers': <String, dynamic>{},
-        };
-      }).toList();
-    }
-    return <Map<String, dynamic>>[];
-  } catch (_) {
-    return <Map<String, dynamic>>[];
-  }
+  final res = await ref.watch(driverApiClientProvider).get('/driver/reports/due');
+  final data = res.data;
+  return data is Map ? _maps(data['dueList']) : <Map<String, dynamic>>[];
 });
 
-// ===== 2. REPORTS SCREEN =====
+/// The "when it happens" reports (incident, bus problem, expense...): `GET /driver/reports/types`.
+final driverEventReportTypesProvider = FutureProvider.autoDispose<List<Map<String, dynamic>>>((ref) async {
+  final res = await ref.watch(driverApiClientProvider).get('/driver/reports/types');
+  return _maps(res.data).where((t) => t['freq'] == 'EVENT').toList();
+});
+
+/// The reports this driver has already started or sent: `GET /driver/reports`.
+final driverReportsListProvider = FutureProvider.autoDispose<List<Map<String, dynamic>>>((ref) async {
+  final res = await ref.watch(driverApiClientProvider).get('/driver/reports');
+  return _maps(res.data);
+});
+
+const _stateColors = <String, Color>{
+  'DUE': Color(0xFF2563EB),
+  'OVERDUE': Color(0xFFDC2626),
+  'DRAFT': Color(0xFF64748B),
+  'SUBMITTED': Color(0xFFD97706),
+  'APPROVED': Color(0xFF16A34A),
+  'RETURNED': Color(0xFFDC2626),
+};
+
+const _stateWords = <String, String>{
+  'DUE': 'Due',
+  'OVERDUE': 'Late',
+  'DRAFT': 'Draft',
+  'SUBMITTED': 'Sent, waiting',
+  'APPROVED': 'Approved',
+  'RETURNED': 'Sent back',
+};
+
+class _StateChip extends StatelessWidget {
+  const _StateChip(this.state);
+  final String state;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = _stateColors[state] ?? const Color(0xFF64748B);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+      decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(20)),
+      child: Text(_stateWords[state] ?? state, style: TextStyle(color: color, fontSize: 12, fontWeight: FontWeight.w700)),
+    );
+  }
+}
+
+// ===== Reports tab =====
 class DriverReportsScreen extends ConsumerWidget {
   const DriverReportsScreen({super.key});
 
+  Future<void> _open(BuildContext context, WidgetRef ref, Map<String, dynamic> type, String period, Map<String, dynamic>? existing) async {
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => DriverReportFormScreen(typeId: '${type['id']}', typeName: '${type['name']}', period: period, existing: existing),
+    ));
+    ref.invalidate(driverDueReportsProvider);
+    ref.invalidate(driverReportsListProvider);
+  }
+
+  Widget _error(Object e, VoidCallback retry) => Padding(
+        padding: const EdgeInsets.all(12),
+        child: Row(children: [
+          Expanded(child: Text(plainError(e), style: const TextStyle(color: Color(0xFFB91C1C)))),
+          TextButton(onPressed: retry, child: const Text('Try again')),
+        ]),
+      );
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final lang = ref.watch(driverLanguageProvider);
-    final reportsAsync = ref.watch(driverReportsListProvider);
-    final dueAsync = ref.watch(driverDueReportsProvider);
-
-    final submittedReports = reportsAsync.value ?? [];
-    final dueReports = dueAsync.value ?? [];
-
-    final toSend = [
-      ...dueReports,
-      ...submittedReports.where((r) => r['status'] == 'DRAFT' || r['status'] == 'RETURNED'),
-    ];
-    final sent = submittedReports.where((r) => r['status'] == 'SUBMITTED' || r['status'] == 'APPROVED').toList();
-
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(t('tab_reports', lang), style: const TextStyle(fontWeight: FontWeight.w700)),
-        backgroundColor: const Color(0xFF12304A),
-        foregroundColor: Colors.white,
-      ),
-      body: RefreshIndicator(
-        onRefresh: () async {
-          ref.invalidate(driverReportsListProvider);
-          ref.invalidate(driverDueReportsProvider);
-        },
-        child: SingleChildScrollView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                t('reports_intro', lang),
-                style: const TextStyle(color: Color(0xFF64748B), fontSize: 13),
-              ),
-              const SizedBox(height: 18),
-
-              // To Send Section
-              Text(
-                t('to_send', lang),
-                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: Color(0xFF0F172A)),
-              ),
-              const SizedBox(height: 8),
-              if (toSend.isEmpty)
-                Card(
-                  color: const Color(0xFFF8FAFC),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                  child: const Padding(
-                    padding: EdgeInsets.all(16),
-                    child: Center(
-                      child: Text('No pending reports to send. You are all caught up!',
-                          style: TextStyle(color: Color(0xFF64748B))),
+    final due = ref.watch(driverDueReportsProvider);
+    final events = ref.watch(driverEventReportTypesProvider);
+    final mine = ref.watch(driverReportsListProvider);
+    return RefreshIndicator(
+      onRefresh: () async {
+        ref.invalidate(driverDueReportsProvider);
+        ref.invalidate(driverReportsListProvider);
+        ref.invalidate(driverEventReportTypesProvider);
+      },
+      child: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          const Text('Reports', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 12),
+          const Text('To send', style: TextStyle(fontWeight: FontWeight.w800)),
+          due.when(
+            loading: () => const Padding(padding: EdgeInsets.all(16), child: LinearProgressIndicator()),
+            error: (e, _) => _error(e, () => ref.invalidate(driverDueReportsProvider)),
+            data: (list) {
+              final open = list.where((d) => d['state'] != 'SUBMITTED' && d['state'] != 'APPROVED').toList();
+              if (open.isEmpty) {
+                return const Padding(padding: EdgeInsets.symmetric(vertical: 12), child: Text('Nothing is due. You are up to date.'));
+              }
+              return Column(children: [
+                for (final d in open)
+                  Card(
+                    key: Key('due-${d['key']}'),
+                    child: ListTile(
+                      title: Text('${(d['type'] as Map)['name']} · ${d['label']}'),
+                      trailing: _StateChip('${d['state']}'),
+                      onTap: () => _open(context, ref, (d['type'] as Map).cast<String, dynamic>(), '${d['period']}', (d['report'] as Map?)?.cast<String, dynamic>()),
                     ),
                   ),
-                )
-              else
-                for (final r in toSend) ...[
-                  _buildReportCard(context, ref, r, lang: lang, isPending: true),
-                  const SizedBox(height: 8),
-                ],
-
-              const SizedBox(height: 20),
-
-              // Report Something Now
-              Text(
-                t('report_now', lang),
-                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: Color(0xFF0F172A)),
-              ),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  _eventButton(context, ref, lang, 'Incident Report', 'incident'),
-                  _eventButton(context, ref, lang, 'Bus Defect / Problem', 'defect'),
-                  _eventButton(context, ref, lang, 'Fuel & Expense Claim', 'expense'),
-                ],
-              ),
-
-              const SizedBox(height: 24),
-
-              // Sent History
-              Text(
-                t('sent_by_you', lang),
-                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: Color(0xFF0F172A)),
-              ),
-              const SizedBox(height: 8),
-              if (sent.isEmpty)
-                Card(
-                  color: const Color(0xFFF8FAFC),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                  child: const Padding(
-                    padding: EdgeInsets.all(16),
-                    child: Center(
-                      child: Text('No submitted reports yet.', style: TextStyle(color: Color(0xFF64748B))),
-                    ),
-                  ),
-                )
-              else
-                for (final r in sent) ...[
-                  _buildReportCard(context, ref, r, lang: lang, isPending: false),
-                  const SizedBox(height: 8),
-                ],
-            ],
+              ]);
+            },
           ),
-        ),
-      ),
-    );
-  }
-
-  Widget _eventButton(BuildContext context, WidgetRef ref, String lang, String title, String typeId) {
-    return ElevatedButton.icon(
-      style: ElevatedButton.styleFrom(
-        backgroundColor: Colors.white,
-        foregroundColor: const Color(0xFF1677C8),
-        side: const BorderSide(color: Color(0xFFCBD5E1)),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      ),
-      icon: const Icon(Icons.add, size: 18),
-      label: Text(title, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
-      onPressed: () => _openReportForm(context, ref, typeId, title),
-    );
-  }
-
-  Widget _buildReportCard(
-    BuildContext context,
-    WidgetRef ref,
-    Map<String, dynamic> r, {
-    required String lang,
-    required bool isPending,
-  }) {
-    final status = (r['status'] ?? 'DUE') as String;
-    final isOverdue = status == 'OVERDUE' || status == 'RETURNED';
-
-    Color chipBg;
-    Color chipText;
-    switch (status) {
-      case 'APPROVED':
-        chipBg = const Color(0xFFDCFCE7);
-        chipText = const Color(0xFF166534);
-        break;
-      case 'SUBMITTED':
-        chipBg = const Color(0xFFE0F2FE);
-        chipText = const Color(0xFF0284C7);
-        break;
-      case 'RETURNED':
-        chipBg = const Color(0xFFFEE2E2);
-        chipText = const Color(0xFF991B1B);
-        break;
-      case 'OVERDUE':
-        chipBg = const Color(0xFFFEE2E2);
-        chipText = const Color(0xFFDC2626);
-        break;
-      default:
-        chipBg = const Color(0xFFFEF3C7);
-        chipText = const Color(0xFF92400E);
-        break;
-    }
-
-    return Card(
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: BorderSide(
-          color: isOverdue ? const Color(0xFFFCA5A5) : const Color(0xFFE2E8F0),
-        ),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          const SizedBox(height: 16),
+          const Text('Report something that happened', style: TextStyle(fontWeight: FontWeight.w800)),
+          events.when(
+            loading: () => const Padding(padding: EdgeInsets.all(16), child: LinearProgressIndicator()),
+            error: (e, _) => _error(e, () => ref.invalidate(driverEventReportTypesProvider)),
+            data: (types) => Wrap(
+              spacing: 8,
               children: [
-                Expanded(
-                  child: Text(
-                    r['typeName'] ?? 'Report',
-                    style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+                for (final t in types)
+                  ActionChip(
+                    key: Key('event-${t['id']}'),
+                    avatar: const Icon(Icons.add, size: 18),
+                    label: Text('${t['name']}'),
+                    onPressed: () => _open(context, ref, t, DateTime.now().toIso8601String().substring(0, 10), null),
                   ),
-                ),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: chipBg,
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                  child: Text(
-                    status,
-                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: chipText),
-                  ),
-                ),
               ],
             ),
-            const SizedBox(height: 6),
-            Text(
-              'Period: ${r['period'] ?? ''}',
-              style: const TextStyle(color: Color(0xFF64748B), fontSize: 13),
-            ),
-            if (r['reviewComment'] != null && (r['reviewComment'] as String).isNotEmpty) ...[
-              const SizedBox(height: 8),
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFFEF2F2),
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: Row(
-                  children: [
-                    const Icon(Icons.info_outline, size: 16, color: Color(0xFFEF4444)),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: Text(
-                        'Operator note: ${r['reviewComment']}',
-                        style: const TextStyle(fontSize: 12, color: Color(0xFF991B1B)),
+          ),
+          const SizedBox(height: 16),
+          const Text('My reports', style: TextStyle(fontWeight: FontWeight.w800)),
+          mine.when(
+            loading: () => const Padding(padding: EdgeInsets.all(16), child: LinearProgressIndicator()),
+            error: (e, _) => _error(e, () => ref.invalidate(driverReportsListProvider)),
+            data: (list) => list.isEmpty
+                ? const Padding(padding: EdgeInsets.symmetric(vertical: 12), child: Text('You have not sent a report yet.'))
+                : Column(children: [
+                    for (final r in list)
+                      Card(
+                        key: Key('report-${r['id']}'),
+                        child: ListTile(
+                          title: Text('${r['typeName']} · ${r['period']}'),
+                          subtitle: r['status'] == 'RETURNED' && '${r['reviewComment'] ?? ''}'.isNotEmpty ? Text('Your company says: ${r['reviewComment']}') : null,
+                          trailing: _StateChip('${r['status']}'),
+                          onTap: () => _open(context, ref, {'id': r['typeId'], 'name': r['typeName']}, '${r['period']}', r),
+                        ),
                       ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-            if (isPending) ...[
-              const SizedBox(height: 12),
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF1677C8),
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                  ),
-                  onPressed: () => _openReportForm(
-                    context,
-                    ref,
-                    r['typeId'] ?? 'daily',
-                    r['typeName'] ?? 'Daily Report',
-                    existing: r,
-                  ),
-                  child: Text(
-                    status == 'RETURNED' ? 'Fix and Resend Report' : 'Fill and Send Report',
-                    style: const TextStyle(fontWeight: FontWeight.w600),
-                  ),
-                ),
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-
-  void _openReportForm(
-    BuildContext context,
-    WidgetRef ref,
-    String typeId,
-    String typeName, {
-    Map<String, dynamic>? existing,
-  }) {
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => DriverReportFormScreen(
-          typeId: typeId,
-          typeName: typeName,
-          existing: existing,
-        ),
+                  ]),
+          ),
+        ],
       ),
     );
   }
 }
 
-// ===== 3. REPORT FORM SCREEN =====
+// ===== One report =====
 class DriverReportFormScreen extends ConsumerStatefulWidget {
   const DriverReportFormScreen({
     required this.typeId,
     required this.typeName,
+    required this.period,
     this.existing,
     super.key,
   });
 
   final String typeId;
   final String typeName;
+  final String period;
   final Map<String, dynamic>? existing;
 
   @override
-  ConsumerState<DriverReportFormScreen> createState() => _DriverReportFormScreenState();
+  ConsumerState<DriverReportFormScreen> createState() => _ReportFormState();
 }
 
-class _DriverReportFormScreenState extends ConsumerState<DriverReportFormScreen> {
-  final TextEditingController _fuelController = TextEditingController();
-  final TextEditingController _tollController = TextEditingController();
-  final TextEditingController _notesController = TextEditingController();
-  bool _hasIncident = false;
-  final List<PlatformFile> _attachedFiles = [];
-  Map<String, dynamic>? _previewSnapshot;
-  bool _loadingPreview = false;
+class _ReportFormState extends ConsumerState<DriverReportFormScreen> {
+  Map<String, dynamic>? _preview;
+  String? _loadError;
+  String? _error;
+  bool _busy = false;
+  final Map<String, TextEditingController> _text = <String, TextEditingController>{};
+  final Map<String, String> _choice = <String, String>{};
+  final Map<String, List<String>> _files = <String, List<String>>{};
+
+  bool get _locked => const ['SUBMITTED', 'APPROVED'].contains(widget.existing?['status']);
 
   @override
   void initState() {
     super.initState();
-    final period = widget.existing?['period'] ?? DateTime.now().toIso8601String().substring(0, 10);
-    _loadPreview(period);
-  }
-
-  Future<void> _loadPreview(String period) async {
-    setState(() => _loadingPreview = true);
-    try {
-      final client = ref.read(driverApiClientProvider);
-      final res = await client.get('/driver/reports/preview?typeId=${widget.typeId}&period=$period');
-      final data = res.data;
-      if (data is Map && data['snapshot'] is Map) {
-        setState(() {
-          _previewSnapshot = (data['snapshot'] as Map).cast<String, dynamic>();
-        });
-      }
-    } catch (_) {
-      // preview error fallback
-    } finally {
-      if (mounted) setState(() => _loadingPreview = false);
-    }
+    final answers = (widget.existing?['answers'] as Map?) ?? const {};
+    final files = (widget.existing?['files'] as Map?) ?? const {};
+    answers.forEach((k, v) {
+      _text['$k'] = TextEditingController(text: '$v');
+      _choice['$k'] = '$v';
+    });
+    files.forEach((k, v) => _files['$k'] = ((v as List?) ?? const []).map((e) => '$e').toList());
+    _load();
   }
 
   @override
   void dispose() {
-    _fuelController.dispose();
-    _tollController.dispose();
-    _notesController.dispose();
+    for (final c in _text.values) {
+      c.dispose();
+    }
     super.dispose();
   }
 
-  Future<void> _submit(bool isFinal) async {
-    final lang = ref.read(driverLanguageProvider);
+  TextEditingController _controller(String id) => _text.putIfAbsent(id, () => TextEditingController());
 
-    if (isFinal && _fuelController.text.trim().isEmpty && widget.typeId == 'expense') {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Please enter fuel amount before submitting.'),
-          backgroundColor: Color(0xFFEF4444),
-        ),
-      );
-      return;
-    }
-
-    final period = widget.existing?['period'] ?? DateTime.now().toIso8601String().substring(0, 10);
-    final answers = {
-      'fuel_amt': _fuelController.text.trim(),
-      'toll': _tollController.text.trim(),
-      'incident': _hasIncident ? 'Yes' : 'No',
-      'notes': _notesController.text.trim(),
-    };
-
-    final fileNames = _attachedFiles.map((f) => f.name).toList();
-
+  Future<void> _load() async {
     try {
-      final client = ref.read(driverApiClientProvider);
-      await client.post(
-        '/driver/reports',
-        body: {
-          'typeId': widget.typeId,
-          'period': period,
-          'answers': answers,
-          'files': {'attachments': fileNames},
-          'submit': isFinal,
-        },
-      );
-    } catch (_) {}
+      final res = await ref
+          .read(driverApiClientProvider)
+          .get('/driver/reports/preview', query: {'type': widget.typeId, 'period': widget.period});
+      setState(() => _preview = (res.data as Map).cast<String, dynamic>());
+    } catch (e) {
+      setState(() => _loadError = plainError(e));
+    }
+  }
 
-    ref.invalidate(driverReportsListProvider);
-    ref.invalidate(driverDueReportsProvider);
+  Map<String, Object?> _answers(List<Map<String, dynamic>> questions) {
+    final out = <String, Object?>{};
+    for (final q in questions) {
+      final id = '${q['id']}';
+      final type = '${q['type']}';
+      if (type == 'auto' || type == 'photo' || type == 'file') continue;
+      final value = (type == 'yesno' || type == 'choice') ? _choice[id] : _controller(id).text.trim();
+      if (value != null && value.isNotEmpty) out[id] = type == 'number' ? (num.tryParse(value) ?? value) : value;
+    }
+    return out;
+  }
 
-    if (mounted) {
+  Future<void> _save(List<Map<String, dynamic>> questions, {required bool send}) async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await ref.read(driverApiClientProvider).post('/driver/reports', body: <String, Object?>{
+        'typeId': widget.typeId,
+        'period': widget.period,
+        'answers': _answers(questions),
+        'files': _files,
+        'submit': send,
+      });
+      if (!mounted) return;
       Navigator.of(context).pop();
-      final message = isFinal
-          ? '${t('send_report', lang)} ✓ Sent to your company!'
-          : '${t('save_draft', lang)} saved.';
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(message),
-          backgroundColor: const Color(0xFF10B981),
-        ),
-      );
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(send ? 'Report sent to your company.' : 'Draft saved.')));
+    } catch (e) {
+      if (mounted) setState(() => _error = plainError(e));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _attach(String id) async {
+    try {
+      final picked = await ref.read(proofPickerProvider)();
+      if (picked.isEmpty) return;
+      final ids = <String>[for (final f in picked) await uploadProof(ref, f)];
+      setState(() => _files[id] = [...?_files[id], ...ids]);
+    } catch (e) {
+      setState(() => _error = plainError(e));
+    }
+  }
+
+  Widget _field(Map<String, dynamic> q) {
+    final id = '${q['id']}';
+    final type = '${q['type']}';
+    final label = '${q['label']}${q['required'] == true ? ' *' : ''}';
+    final enabled = !_locked;
+    switch (type) {
+      case 'auto':
+        return ListTile(
+          key: Key('auto-$id'),
+          dense: true,
+          contentPadding: EdgeInsets.zero,
+          title: Text('${q['label']}'),
+          subtitle: Text('${q['computedValue'] ?? ''}'),
+          leading: const Icon(Icons.lock_outline, size: 18),
+        );
+      case 'yesno':
+      case 'choice':
+        final options = type == 'yesno' ? const ['Yes', 'No'] : ((q['opts'] as List?) ?? const []).map((e) => '$e').toList();
+        return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(label, style: const TextStyle(fontWeight: FontWeight.w600)),
+          Wrap(spacing: 8, children: [
+            for (final o in options)
+              ChoiceChip(
+                key: Key('q-$id-$o'),
+                label: Text(o),
+                selected: _choice[id] == o,
+                onSelected: enabled ? (_) => setState(() => _choice[id] = o) : null,
+              ),
+          ]),
+        ]);
+      case 'photo':
+      case 'file':
+        return Row(children: [
+          Expanded(child: Text(label, style: const TextStyle(fontWeight: FontWeight.w600))),
+          if ((_files[id] ?? const []).isNotEmpty) Padding(padding: const EdgeInsets.only(right: 8), child: Text('${_files[id]!.length} attached')),
+          OutlinedButton.icon(
+            key: Key('q-$id'),
+            icon: const Icon(Icons.attach_file, size: 18),
+            label: const Text('Attach'),
+            onPressed: enabled ? () => _attach(id) : null,
+          ),
+        ]);
+      default:
+        return TextField(
+          key: Key('q-$id'),
+          controller: _controller(id),
+          enabled: enabled,
+          keyboardType: type == 'number' ? TextInputType.number : TextInputType.multiline,
+          maxLines: type == 'number' ? 1 : null,
+          decoration: InputDecoration(labelText: label, border: const OutlineInputBorder()),
+        );
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final lang = ref.watch(driverLanguageProvider);
-
+    final questions = _maps(_preview?['questions']);
+    final status = '${widget.existing?['status'] ?? ''}';
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.typeName, style: const TextStyle(fontWeight: FontWeight.w700)),
+        title: Text('${widget.typeName} · ${widget.period}', style: const TextStyle(fontWeight: FontWeight.w700)),
         backgroundColor: const Color(0xFF12304A),
         foregroundColor: Colors.white,
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            // ── System computed card ──
-            Card(
-              color: const Color(0xFFF1F5F9),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+      body: _loadError != null
+          ? Center(child: Padding(padding: const EdgeInsets.all(24), child: Text(_loadError!, textAlign: TextAlign.center)))
+          : _preview == null
+              ? const Center(child: CircularProgressIndicator())
+              : ListView(
+                  padding: const EdgeInsets.all(16),
                   children: [
-                    const Text(
-                      'System Numbers (Auto-calculated)',
-                      style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: Color(0xFF1E293B)),
-                    ),
-                    const SizedBox(height: 8),
-                    if (_loadingPreview)
-                      const Text('Calculating system totals...',
-                          style: TextStyle(fontSize: 13, color: Color(0xFF475569)))
-                    else if (_previewSnapshot != null)
-                      Text(
-                        'Trips: ${_previewSnapshot!['tripsCount'] ?? 0} · '
-                        'Distance: ${_previewSnapshot!['distanceKm'] ?? 0} km · '
-                        'Passengers: ${_previewSnapshot!['passengersCount'] ?? 0} · '
-                        'On-time: ${_previewSnapshot!['onTimePercent'] ?? 100}% · '
-                        'Delay: ${_previewSnapshot!['delayMinutes'] ?? 0}m · '
-                        'Checklists: ${_previewSnapshot!['checklistsPassed'] ?? 0} passed',
-                        style: const TextStyle(fontSize: 13, color: Color(0xFF475569), height: 1.4),
-                      )
-                    else
-                      const Text(
-                        'Period: Today · System totals will be frozen and verified upon sending.',
-                        style: TextStyle(fontSize: 13, color: Color(0xFF475569), height: 1.4),
+                    if (status == 'RETURNED')
+                      Container(
+                        key: const Key('returned-note'),
+                        margin: const EdgeInsets.only(bottom: 12),
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(color: const Color(0xFFFEF2F2), borderRadius: BorderRadius.circular(10)),
+                        child: Text('Sent back by your company: ${widget.existing?['reviewComment'] ?? ''}'),
                       ),
+                    if (_locked) Padding(padding: const EdgeInsets.only(bottom: 12), child: Text(status == 'APPROVED' ? 'Approved by your company.' : 'Sent. Waiting for your company.')),
+                    if (_error != null)
+                      Container(
+                        key: const Key('report-error'),
+                        margin: const EdgeInsets.only(bottom: 12),
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(color: const Color(0xFFFEF2F2), borderRadius: BorderRadius.circular(10)),
+                        child: Text(_error!, style: const TextStyle(color: Color(0xFFB91C1C), fontWeight: FontWeight.w600)),
+                      ),
+                    for (final q in questions) Padding(padding: const EdgeInsets.only(bottom: 14), child: _field(q)),
+                    if (!_locked) ...[
+                      const SizedBox(height: 4),
+                      Row(children: [
+                        Expanded(
+                          child: OutlinedButton(
+                            key: const Key('save-draft'),
+                            style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(50)),
+                            onPressed: _busy ? null : () => _save(questions, send: false),
+                            child: const Text('Save draft'),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: FilledButton(
+                            key: const Key('send-report'),
+                            style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)),
+                            onPressed: _busy ? null : () => _save(questions, send: true),
+                            child: const Text('Send report'),
+                          ),
+                        ),
+                      ]),
+                    ],
                   ],
                 ),
-              ),
-            ),
-            const SizedBox(height: 16),
-
-            // ── Form inputs ──
-            Card(
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text('Fuel Expense (₹)', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
-                    const SizedBox(height: 8),
-                    TextField(
-                      controller: _fuelController,
-                      keyboardType: TextInputType.number,
-                      decoration: InputDecoration(
-                        hintText: 'e.g. 8500',
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    const Text('Toll / Parking / Other (₹)', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
-                    const SizedBox(height: 8),
-                    TextField(
-                      controller: _tollController,
-                      keyboardType: TextInputType.number,
-                      decoration: InputDecoration(
-                        hintText: 'e.g. 1200',
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    SwitchListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: const Text('Incident / Breakdown Occurred?', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
-                      value: _hasIncident,
-                      onChanged: (v) => setState(() => _hasIncident = v),
-                    ),
-                    const SizedBox(height: 16),
-                    const Text('Driver Notes / Comments', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
-                    const SizedBox(height: 8),
-                    TextField(
-                      controller: _notesController,
-                      maxLines: 3,
-                      decoration: InputDecoration(
-                        hintText: 'Traffic delays, passenger feedback or route notes...',
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-                        contentPadding: const EdgeInsets.all(12),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
-
-            // ── Attachments ──
-            Card(
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text('Attached Receipts & Photos', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
-                    const SizedBox(height: 8),
-                    if (_attachedFiles.isEmpty)
-                      const Text('No receipts attached yet.', style: TextStyle(color: Color(0xFF94A3B8), fontSize: 13))
-                    else
-                      Wrap(
-                        spacing: 8,
-                        children: _attachedFiles.map((f) => Chip(
-                          label: Text(f.name, style: const TextStyle(fontSize: 12)),
-                          onDeleted: () => setState(() => _attachedFiles.remove(f)),
-                        )).toList(),
-                      ),
-                    const SizedBox(height: 12),
-                    OutlinedButton.icon(
-                      icon: const Icon(Icons.attach_file),
-                      label: const Text('Attach Fuel Bill or Photo'),
-                      onPressed: () async {
-                        final result = await FilePicker.pickFiles(allowMultiple: true);
-                        if (result != null) {
-                          setState(() => _attachedFiles.addAll(result.files));
-                        }
-                      },
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 24),
-
-            // ── Action buttons ──
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton(
-                    style: OutlinedButton.styleFrom(
-                      minimumSize: const Size.fromHeight(52),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                    ),
-                    onPressed: () => _submit(false),
-                    child: Text(t('save_draft', lang)),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  flex: 2,
-                  child: ElevatedButton(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF1677C8),
-                      foregroundColor: Colors.white,
-                      minimumSize: const Size.fromHeight(52),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                    ),
-                    onPressed: () => _submit(true),
-                    child: Text(t('send_report', lang), style: const TextStyle(fontWeight: FontWeight.w700)),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 32),
-          ],
-        ),
-      ),
     );
   }
 }

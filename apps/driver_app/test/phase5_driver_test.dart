@@ -5,7 +5,9 @@ import 'package:driver_app/features/sos/sos_driver_screen.dart';
 import 'package:driver_app/features/tracking/tracking_driver_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:driver_app/features/driver_rules/driver_rules_driver_screen.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:shared_core/shared_core.dart';
 import 'package:shared_network/shared_network.dart';
 
@@ -125,39 +127,54 @@ void main() {
       expect(boardCalled, isTrue);
     });
 
-    testWidgets('DriverHomeScreen displays Start Trip button when status is BOARDING', (tester) async {
+    testWidgets('DriverHomeScreen Start Trip opens the "Before you start" checklist (nothing starts yet)', (tester) async {
       var startCalled = false;
-      final (adapter, app) = await _screen((req) async {
+      final adapter = FakeHttpAdapter((req) async {
         final path = _pathOf(req);
         if (path == 'driver/trips') {
           return FakeResponse.ok(<Object?>[
             <String, Object?>{
               'id': 'trip-102',
               'routeName': 'Hyderabad → Mumbai',
-              'busRegistration': 'TS 09 AB 5678',
+              'busRegistration': 'TS 10 CD 5678',
               'status': 'BOARDING',
               'departureTime': '2026-11-05T21:00:00Z',
               'tripCode': 'HYD-MUM-01',
             },
           ]);
         }
-        if (path == 'driver/trips/trip-102/start' && req.method == 'POST') {
-          startCalled = true;
-          return FakeResponse.ok(<String, Object?>{'success': true, 'status': 'IN_TRANSIT'});
+        if (path == 'driver/trips/trip-102/start' && req.method == 'POST') startCalled = true;
+        if (path == 'driver/trips/trip-102/checklist') {
+          return FakeResponse.ok(<String, Object?>{'route': 'Hyderabad → Mumbai', 'busRegistration': 'TS 10 CD 5678', 'items': <Object?>[]});
         }
         return FakeResponse.error(404, 'NOT_FOUND');
-      }, const DriverHomeScreen());
-
-      await tester.pumpWidget(app);
+      });
+      final client = ApiClient(
+        config: AppConfig(
+          environment: AppEnvironment.test,
+          appKind: AppKind.driver,
+          apiBaseUrl: Uri.parse('http://localhost:4000'),
+          clientType: ClientType.mobile,
+        ),
+        dio: Dio()..httpClientAdapter = adapter,
+        logger: DeveloperLogger(),
+      )..attachTokenSource(_SignedIn());
+      final router = GoRouter(routes: [
+        GoRoute(path: '/', builder: (_, _) => const Scaffold(body: DriverHomeScreen())),
+        GoRoute(path: '/pre-trip/:tripId', builder: (_, s) => DriverPreTripChecklistScreen(tripId: s.pathParameters['tripId']!)),
+      ]);
+      await tester.pumpWidget(ProviderScope(
+        overrides: [driverApiClientProvider.overrideWithValue(client)],
+        child: MaterialApp.router(routerConfig: router),
+      ));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
 
-      expect(find.text('Start Trip (In Transit)'), findsOneWidget);
       await tester.tap(find.text('Start Trip (In Transit)'));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pumpAndSettle();
 
-      expect(startCalled, isTrue);
+      expect(find.text('Before you start'), findsOneWidget);
+      expect(startCalled, isFalse);
     });
 
     testWidgets('DriverTripScreen lists manifest passengers and allows manual check-in', (tester) async {

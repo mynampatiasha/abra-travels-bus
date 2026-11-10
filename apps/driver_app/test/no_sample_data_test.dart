@@ -4,10 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   test('Driver app contains no sample data outside allow list', () {
     // Files still using sample data or containing mock in name, each with the session responsible for removing it.
-    const allowList = <String, String>{
-      'core/mock/driver_mock_db.dart':
-          'CONNECT session (connect-group-a) connects driver auth and assistant',
-    };
+    const allowList = <String, String>{};
 
     final libDir = Directory('lib');
     expect(libDir.existsSync(), isTrue, reason: 'lib directory must exist');
