@@ -1,3 +1,87 @@
+# Phase 9 fixes, round 3 (Claude tester, 10 November 2026)
+
+Result: **FIXES READY round 3** (not PASSED). B and C are proven fixed. A is fixed for what it promised first (two End-of-trip sheets at once, and the database refusing a second END or PRE row), but I found that the part "three simultaneous first Before-you-start sheets all succeed and leave one record with history kept" is **not reliable**: the fixer's own test failed once for me in the sweep, and my probe loop shows that a simultaneous send often answers 400 "try again" and, rarely, loses an earlier submission without a trace (A-new-1 below). Also, the app **refuses to start** on a database that already holds duplicate END rows (A-new-2, reported plainly as asked). Everything else (tsc, unit, Phase 9 and Phase 5 e2e, wide sweep, Flutter) shows nothing new.
+
+Tested commit: **cdc07f8** (phase9-cloud, plus my start file a3243a0). Tester-start file: handoff/phase9/TESTER3_STARTED.txt.
+
+## Merge of origin/main
+`git log origin/main -1` = **7bf3286**. It is already contained in phase9-cloud (`git merge-base --is-ancestor origin/main HEAD` true, the fixer merged it in round 3). Nothing to merge, so no main line changed. The permission count is **108** (main's 102 + Phase 9's 6): `shared_permissions_test.dart` has `hasLength(108)` for the backend catalogue and `flutter test` in packages/shared_permissions passes (below).
+
+## What I ran (Node 24.22.1, MongoDB 7.0 replica set from conda-forge, Redis, Flutter 3.47.9; fresh mongod before every e2e run)
+- `npx tsc --noEmit` (backend): **0 errors**.
+- `npm test` (whole backend unit suite): **109 suites, 1098 tests, all passed**.
+- Phase 9 e2e `driver-phase9.e2e-spec.ts`: **45 of 45 passed** on the first run; in the sweep (batch 3) it ran again and **44 of 45**: the new test "A: three first Before you start sheets at once" got `[200, 200, 400]` instead of `[200,200,200]`. Four more single runs: 45 of 45 each. So 1 failed run in 6 (see A-new-1).
+- Phase 5 e2e `trip-operations.e2e-spec.ts`: **14 of 14 passed**.
+- Wide e2e sweep on this branch: all **82** `*.e2e-spec.ts` in backend/src except redis-outage = 11 batches of at most 8 (the last has 2), fresh mongod per batch, `--runInBand`:
+
+| batch | files | tests passed / total | note |
+|---|---|---|---|
+| 0 | 8 | 72 / 73 | the one failure is `transaction-layer` "runs against the abra_travels_test database": my run named the database `abra_sw_batch_00_test`, the test insists on `abra_travels_test`. Re-run alone with that name: **8 of 8 passed**. So batch 0 = 73 of 73. |
+| 1 | 8 | 111 / 111 | |
+| 2 | 8 | 106 / 106 | |
+| 3 | 8 | 128 / 129 | the A-new-1 timing failure above |
+| 4 | 8 | 93 / 93 | |
+| 5 | 8 | 88 / 88 | |
+| 6 | 8 | 82 / 82 | |
+| 7 | 8 | 79 / 79 | |
+| 8 | 8 | 117 / 117 | |
+| 9 | 8 | 142 / 142 | |
+| 10 | 2 | 12 / 12 | |
+
+  Total **1032 tests, 1030 passed, 2 failed**: one is my database-name override (transaction-layer, passes 8 of 8 when named correctly), the other is the A-new-1 timing flake. The old `authorization.e2e-spec.ts` failure is gone (main's operator-admin role fix is in).
+- Flutter (flutter pub get touched `pubspec.lock` and `apps/driver_app/analysis_options.yaml`; I reverted both, nothing of mine in the tree):
+  - packages/shared_permissions: analyze no issues; `flutter test` **16 passed**.
+  - apps/driver_app: analyze **no issues**; `flutter test` **26 passed** (was 25; +1 for the location hint).
+  - apps/client_portal: analyze **1 issue**, the known `places_client_manage_screen.dart:649` (use_null_aware_elements, from main); `flutter test` **88 passed**.
+  - apps/admin_app: analyze **16 issues** (same as main); `flutter test` **297 passed, 12 failed**: 10 in payout_test.dart, 1 in admin_app_test.dart (operators detail tabs), 1 in phase5_admin_safety_test.dart. Exactly the 12 known; nothing new. No Dart file of admin_app or client_portal changed in round 3.
+- My own probe specs (4 temporary files, ran against the real app and database, deleted, never committed; `git status` clean apart from this report).
+
+## Item A: unique END/PRE record
+Code: `trip-check.schema.ts` adds the unique index `trip_check_one_per_kind` on `{kind, tripId}`; the real app builds indexes at start through `IndexBootstrapService` (`autoIndex` is off in `database.module.ts`). `driver_rules_driver.service.ts` turns code 11000 on the END save into the "already sent" sentence (400).
+- **Two simultaneous End sheets: FIXED.** Five rounds of 2 simultaneous `POST /driver/trips/:id/end-checklist` on an IN_TRANSIT trip, and one round of 6: every round gave exactly **one 200 and the rest 400** "End of trip was already sent for this trip and cannot be changed.", exactly **one END record**, trip **ARRIVED**.
+- **Database refuses a second row: PROVEN.** Inserting a copy of the END row straight into `tripChecks` gave **code 11000**; inserting a PRE row twice gave 11000 on the second. Index list on the live database shows `trip_check_one_per_kind {kind:1, tripId:1} unique` next to the old non-unique `tripId_1_kind_1`.
+- **Round 2 item 3 still holds.** "Before you start" on DEPARTED, IN_TRANSIT, DELAYED, ARRIVED, CANCELLED, COMPLETED: all **400**. "End of trip" on SCHEDULED, BOARDING, CANCELLED: **400** with **0** check records. A re-send before departure: first send with a failed `tyres` item and an override reason "Spare tyre fitted" (OVERRIDDEN), then a clean re-send: one record (PASSED) whose `history` holds the first submission with `override.reason` "Spare tyre fitted" and the failed item `tyres`.
+- **A-new-1 (low/medium, new): simultaneous first "Before you start" sheets are not reliably "all 200, one record, history kept".** Probe: 40 trips, each with 3 or 5 simultaneous first sends of the same sheet. Always exactly one PRE record, never a 500. But: of 20 triples only 8 gave `200,200,200` with history 2; 10 gave `200,200,400` (the 400 says "The check was just changed by another request. Please try again."); 2 gave `200,200,200` with **history 1** (a submission is missing); once `200,200,400` with **history 0** (two accepted sends, the first one's answers overwritten, no history entry). Cause in `saveCheckKeepingHistory`: (1) when two requests both read "no record yet", both do an upsert; the second upsert simply matches the record the first created and `$set`s over it, so the first sheet is lost with no history (the duplicate-key retry only covers the case where both upserts insert at the very same moment); (2) the re-send guard `at: existing.at` compares millisecond timestamps, so two writers with the same `at` both match and one history entry is lost. The "try again" 400 is the round 2 design and is harmless. The loss of the earlier sheet is the part that matters (evidence for an override reason can vanish); it needs two sends within a few milliseconds, which a double tap on a slow connection can produce. The fixer's e2e test for this is timing dependent (it failed once in 6 runs here) and its assertion `[200,200,200]` is stricter than the code guarantees. Not fixed by me.
+- **A-new-2 (reported plainly, not fixed): a database that already holds duplicate END rows makes the app fail to start.** I created `tripChecks` with the old non-unique index and two END rows for one trip, then booted the real application module against it: start **FAILED** with `Index creation failed for model TripCheck: Index build failed ... E11000 duplicate key error collection ... index: trip_check_one_per_kind dup key: { kind: "END", tripId: ... }`. Not silent, not a warning, no unhandled rejection: a hard error naming the index and the trip. The fixer already said no live database should hold Phase 9 records (Phase 9 is not on main); the fix for such a database is to delete the extra row first. Still, any environment that ran the old code (a staging database, the round 2 probe database) needs that clean-up before this build can start.
+
+## Item B: operator unlock
+**FIXED.** As OPERATOR_ADMIN against the real database, `PATCH /client/driver-rules/items/:id?kind=pre` for each of licence_valid, bus_docs_valid, location_on, fit, alcohol: `{locked:false}` and `{scope:'LONG',locked:false}` both **400 "This is part of the Abra minimum and cannot be unlocked."** (10 of 10). `{scope:'LONG'}` alone on licence_valid: **200** with the item identical before and after (scope still ALL, locked true). Admin side on the defaults for licence_valid: `{locked:false}` 400 "cannot be unlocked", `{scope:'LONG',locked:false}` 400 same, `{active:false}` 400 "cannot be turned off", `{level:'WARN'}` 400 "Cannot change severity of locked Abra minimum item." Unchanged from round 2.
+
+## Item C: automatic checks with no data
+**FIXED.** Probed with the default rules, one trip per case (BOARDING), each driver sending a sheet with every driver-answered item correct:
+- Driver with **no crew/licence record**: licence_valid FAIL "No licence expiry date on file. Ask your operator to add it."; submit 400 "...this check is part of Abra's minimum and cannot be overridden"; Start trip 400 "You cannot start yet: "Your driving licence is valid" is not OK..."; the same with an override reason written: still 400 both times.
+- Crew record with a licence document **without a date**, and crew record with **no licence document**: same FAIL message, same refusals, override refused.
+- Bus with **no papers**, bus with only an **undated** paper, and a trip with **no busId**: bus_docs_valid FAIL "No bus papers on file for this bus. Ask your operator to add them."; submit and Start refused; override refused.
+- Adding a valid licence (to the no-record driver) and a valid RC (to the no-papers bus): licence PASS "Valid till 10 Nov 2027", bus PASS "Papers on file and valid" (old messages). Expired licence: FAIL "Licence expired on 10/11/2025. Give the new copy to your company."; expired RC: FAIL "Expired: RC. Upload the new copy." (unchanged).
+- **Location**: the item comes back as `type yesno`, `bad "No"`, `hint "Is location sharing on? Switch it on in your phone settings, then answer Yes."` and no autoResult. No answer: 400; "No": 400; "No" with an override reason: 400 (locked); Start before a good sheet: 400; "Yes": 200; Start trip then **200, trip IN_TRANSIT**.
+- Read of `evaluateAutoCheck` in full, every automatic item and what it does with no data:
+  - `licence` (licence_valid, locked, BLOCK): no data = FAIL.
+  - `busdocs` (bus_docs_valid, locked, BLOCK): no bus papers with a date, or no busId = FAIL; a bus that is not ACTIVE = FAIL; an expired paper = FAIL.
+  - `location` (location_on, locked, BLOCK): never auto; driver must answer Yes.
+  - `rest` (not locked, BLOCK): **no earlier ARRIVED trip for the driver = PASS "Rest hours verified"**, and an invalid driver id also passes. That is the only item that passes with no data. It is arguably right (no previous trip means nothing to rest from) and the owner's decision named licence, papers and location only, but it is not "fails when data is missing". Operators may switch it off, it is not locked. Flag for the owner.
+  - `manifest` (WARN, never blocks): no bookings = PASS "Everyone is checked in". Fine (nothing to check in).
+  - Any other auto kind falls through to PASS "Check completed". Not reachable through the API (operator and admin item creation store `auto: ''`, and an item with no auto kind is treated as an ordinary question), only through a hand-edited stored rule. Low; worth a FAIL default if the owner wants the rule "missing = fail" to be complete.
+  - End-of-trip and report "auto" items are computed numbers for the frozen snapshot, not pass/fail checks.
+
+## Phase 5 start flow and the changed test
+Phase 5 `trip-operations.e2e-spec.ts` passes 14 of 14. `git diff 2c98f34 HEAD` of that file: **only test data seeded** (one `operator_crew`, one `crew_documents` DRIVING_LICENCE with a future `validTill`, one `bus_documents` RC with a future `validTill`, a `tripBusId` used as the trip's `busId` instead of a random id). 8 lines added, 1 changed, **no assertion removed or weakened**, no Phase 5 source changed.
+
+## Anything else new
+- Nothing else new. The `Duplicate schema index on {"operatorId":1} for model "DriverRule"` mongoose warning prints at start (index declared twice in `driver-rule.schema.ts`); harmless, noted.
+
+## NOT RUN
+- `redis-outage.e2e-spec.ts` (5 tests): needs Docker, not available here.
+- No Flutter app was run against a live backend; screens not compared with prototypes (the new hint line is only covered by the fixer's widget test).
+- `POST /files/proofs` upload not exercised.
+- Main itself was not re-run for the Flutter comparison; I used the known numbers (admin_app 16 issues / 12 failures, client_portal 1 issue).
+
+## To fix before PASSED (small)
+1. `saveCheckKeepingHistory` (driver_rules_driver.service.ts): make the first-send path unable to overwrite an existing record (insert, or upsert with the whole record only in `$setOnInsert`, and on "already exists" go to the re-send path), and make the re-send guard compare something that cannot collide (a version counter or the history length instead of the millisecond `at`). Then the e2e assertion `[200,200,200]` is true every time, or loosen it to "no 500, one record, no sheet lost" if a "try again" 400 is acceptable.
+2. Decide and tell the owner: a database with duplicate END rows blocks start (A-new-2). Either a one-off clean-up note in the deploy steps, or have the bootstrap log a clear message.
+3. Owner: `rest` passes with no earlier trip; unknown auto kinds pass.
+
+---
+
 # Phase 9 fixes, round 2 (Claude tester, 10 November 2026)
 
 Result: **FIXES READY round 2**. Items 1 to 4 are proven fixed against the real app and database, and tsc, unit, the Phase 9 and Phase 5 e2e and Flutter show nothing new. I did not set PASSED because I found two small new problems (A and B below), one of them in the new round 2 code, and one place where the brief said "must be refused" but the server answers 200 (B). Both are low.
