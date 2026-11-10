@@ -364,4 +364,97 @@ describe('DriverRulesDriverService', () => {
       expect(storedChecks[0].odometer).toBe(9);
     });
   });
+
+  describe('round 3: automatic checks when data is missing', () => {
+    const base = { scope: 'ALL', active: true, level: 'BLOCK', locked: true, type: 'auto' };
+    const autoRules = [
+      { ...base, id: 'licence_valid', label: 'Your driving licence is valid', auto: 'licence' },
+      { ...base, id: 'bus_docs_valid', label: 'Bus papers are valid', auto: 'busdocs' },
+      { ...base, id: 'location_on', label: 'Location sharing is on', auto: 'location' },
+    ];
+    const rows: Record<string, any[]> = {};
+    const getIds = () => [tripId.toHexString(), driverId.toHexString()] as const;
+    const submitIds = () => [tripId.toHexString(), driverId.toHexString(), actor] as const;
+
+    beforeEach(() => {
+      for (const k of Object.keys(rows)) delete rows[k];
+      tripDoc.busId = new Types.ObjectId();
+      mockRuleDefaultsModel.findOne.mockReturnValue({
+        lean: () => ({ exec: async () => ({ pre: autoRules, end: [] }) }),
+      });
+      mockConnection.collection.mockImplementation((name: string) => ({
+        findOne: jest.fn().mockResolvedValue(name === 'operator_crew' ? { _id: new Types.ObjectId() } : null),
+        find: jest.fn().mockReturnValue({ toArray: async () => rows[name] ?? [] }),
+      }));
+    });
+
+    const autoOf = async (id: string) => {
+      const res = await service.getPreTripChecklist(...getIds());
+      return res.items.find((i) => i.id === id)!;
+    };
+
+    it('no licence expiry date on file fails with the plain message', async () => {
+      rows['crew_documents'] = [{ docType: 'DRIVING_LICENCE' }];
+      expect((await autoOf('licence_valid')).autoResult).toEqual({ ok: false, msg: 'No licence expiry date on file. Ask your operator to add it.' });
+      rows['crew_documents'] = [];
+      expect((await autoOf('licence_valid')).autoResult?.ok).toBe(false);
+    });
+
+    it('a valid licence passes and an expired one fails with the old message', async () => {
+      rows['crew_documents'] = [{ validTill: new Date(Date.now() + 86_400_000 * 30) }];
+      expect((await autoOf('licence_valid')).autoResult?.ok).toBe(true);
+      rows['crew_documents'] = [{ validTill: new Date('2020-01-01') }];
+      const res = (await autoOf('licence_valid')).autoResult!;
+      expect(res.ok).toBe(false);
+      expect(res.msg).toMatch(/^Licence expired on .*Give the new copy to your company\.$/);
+    });
+
+    it('no bus papers with a date on file fails with the plain message', async () => {
+      rows['bus_documents'] = [];
+      expect((await autoOf('bus_docs_valid')).autoResult).toEqual({ ok: false, msg: 'No bus papers on file for this bus. Ask your operator to add them.' });
+      rows['bus_documents'] = [{ docType: 'RC' }];
+      expect((await autoOf('bus_docs_valid')).autoResult?.ok).toBe(false);
+    });
+
+    it('valid bus papers pass and an expired one fails with the old message', async () => {
+      rows['bus_documents'] = [{ docType: 'RC', validTill: new Date(Date.now() + 86_400_000) }];
+      expect((await autoOf('bus_docs_valid')).autoResult).toEqual({ ok: true, msg: 'Papers on file and valid' });
+      rows['bus_documents'] = [{ docType: 'PERMIT', docName: 'Permit', validTill: new Date('2020-01-01') }];
+      expect((await autoOf('bus_docs_valid')).autoResult).toEqual({ ok: false, msg: 'Expired: Permit. Upload the new copy.' });
+    });
+
+    it('location sharing is shown as a yes/no question, not an automatic pass', async () => {
+      const item = await autoOf('location_on');
+      expect(item).toMatchObject({ type: 'yesno', bad: 'No', hint: 'Is location sharing on? Switch it on in your phone settings, then answer Yes.' });
+      expect(item.autoResult).toBeUndefined();
+    });
+
+    it('location: no answer or No fails; Yes passes (valid licence and papers present)', async () => {
+      rows['crew_documents'] = [{ validTill: new Date(Date.now() + 86_400_000 * 30) }];
+      rows['bus_documents'] = [{ docType: 'RC', validTill: new Date(Date.now() + 86_400_000 * 30) }];
+      await expect(service.submitPreTripChecklist(...submitIds(), { items: [] } as any)).rejects.toThrow(/Location sharing is on/);
+      await expect(
+        service.submitPreTripChecklist(...submitIds(), { items: [{ id: 'location_on', label: 'x', value: 'No' }] } as any),
+      ).rejects.toThrow(/cannot be overridden/);
+      const ok = await service.submitPreTripChecklist(...submitIds(), { items: [{ id: 'location_on', label: 'x', value: 'Yes' }] } as any);
+      expect(ok.result).toBe('PASSED');
+      expect(ok.items.find((i: any) => i.id === 'location_on')).toMatchObject({ state: 'PASS', value: 'Yes' });
+    });
+
+    it('missing licence or papers cannot be overridden and nothing is started', async () => {
+      await expect(
+        service.submitPreTripChecklist(...submitIds(), { items: [{ id: 'location_on', label: 'x', value: 'Yes' }], override: { reason: 'please' } } as any),
+      ).rejects.toThrow(/cannot be overridden/);
+    });
+  });
+
+  describe('round 3: a duplicate END record is turned into the plain sentence', () => {
+    it('a duplicate-key error from the unique index answers "already sent"', async () => {
+      tripDoc.status = 'IN_TRANSIT';
+      mockTripChecksModel.create.mockRejectedValueOnce(Object.assign(new Error('E11000 duplicate key'), { code: 11000 }));
+      await expect(
+        service.submitEndTripChecklist(tripId.toHexString(), driverId.toHexString(), actor, { odometer: 1, items: [] } as any),
+      ).rejects.toThrow('End of trip was already sent for this trip and cannot be changed.');
+    });
+  });
 });

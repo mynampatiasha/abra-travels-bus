@@ -86,13 +86,21 @@ describe('Phase 5 Safety & Operations e2e (abra_phase5_test)', () => {
     // Seed trips
     const driverId = new Types.ObjectId(driver.id);
     const otherDriverId = new Types.ObjectId(otherDriver.id);
+    // Round 3 of Phase 9: "Before you start" now fails when the licence or bus papers have no date on file,
+    // so the driver's trip gets a valid licence and valid bus papers
+    const tripBusId = new Types.ObjectId();
+    const crewId = new Types.ObjectId();
+    const validTill = new Date(Date.now() + 365 * 86_400_000);
+    await context.connection.collection('operator_crew').insertOne({ _id: crewId, userId: driverId, operatorId });
+    await context.connection.collection('crew_documents').insertOne({ crewId, docType: 'DRIVING_LICENCE', validTill });
+    await context.connection.collection('bus_documents').insertOne({ busId: tripBusId, docType: 'RC', validTill });
     await context.connection.collection('trips').insertMany([
       {
         _id: tripId,
         operatorId,
         driverId,
         routeId: new Types.ObjectId(),
-        busId: new Types.ObjectId(),
+        busId: tripBusId,
         status: 'SCHEDULED',
         travelDate: departureAt.toISOString().slice(0, 10),
         timezone: 'Asia/Kolkata',

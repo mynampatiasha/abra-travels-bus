@@ -44,6 +44,7 @@ class ChecklistItem {
     required this.bad,
     this.autoOk,
     this.autoMessage,
+    this.hint,
   });
 
   factory ChecklistItem.fromJson(Map<String, dynamic> json) {
@@ -59,6 +60,7 @@ class ChecklistItem {
       bad: json['bad'] == null ? null : '${json['bad']}',
       autoOk: auto is Map ? auto['ok'] == true : null,
       autoMessage: auto is Map ? '${auto['msg'] ?? ''}' : null,
+      hint: json['hint'] == null ? null : '${json['hint']}',
     );
   }
 
@@ -72,6 +74,9 @@ class ChecklistItem {
   final String? bad;
   final bool? autoOk;
   final String? autoMessage;
+
+  /// Set for an automatic item the server cannot know (location sharing): shown under the question.
+  final String? hint;
 
   bool get isAuto => type == 'auto';
   bool get blocks => level == 'BLOCK';
@@ -177,6 +182,10 @@ mixin _ChecklistAnswers<T extends ConsumerStatefulWidget> on ConsumerState<T> {
                 _LevelBadge(blocks: item.blocks),
               ],
             ),
+            if (item.hint != null && item.hint!.isNotEmpty) ...[
+              const SizedBox(height: 4),
+              Text(item.hint!, key: Key('hint-${item.id}'), style: const TextStyle(color: Color(0xFF64748B), fontSize: 12)),
+            ],
             const SizedBox(height: 8),
             itemInput(item),
             if (item.photo || bad) ...[

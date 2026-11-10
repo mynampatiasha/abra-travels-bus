@@ -104,6 +104,38 @@ void main() {
       expect(adapter.requests.where((r) => r.method == 'POST'), isEmpty);
     });
 
+    testWidgets('round 3: missing licence data shows the plain message and blocks; location is a question the driver answers', (tester) async {
+      _tall(tester);
+      final (adapter, app) = _app((r) async {
+        final p = _path(r);
+        if (p == 'driver/trips/t1/checklist' && r.method == 'GET') {
+          return FakeResponse.ok(<String, Object?>{
+            'tripCode': 'T1',
+            'route': 'Hyderabad to Bengaluru',
+            'busRegistration': 'TS 09 AB 1234',
+            'items': <Object?>[
+              <String, Object?>{'id': 'licence_valid', 'label': 'Your driving licence is valid', 'type': 'auto', 'level': 'BLOCK', 'locked': true, 'autoResult': {'ok': false, 'msg': 'No licence expiry date on file. Ask your operator to add it.'}},
+              <String, Object?>{'id': 'bus_docs_valid', 'label': 'Bus papers are valid', 'type': 'auto', 'level': 'BLOCK', 'locked': true, 'autoResult': {'ok': false, 'msg': 'No bus papers on file for this bus. Ask your operator to add them.'}},
+              <String, Object?>{'id': 'location_on', 'label': 'Location sharing is on', 'type': 'yesno', 'bad': 'No', 'level': 'BLOCK', 'locked': true, 'hint': 'Is location sharing on? Switch it on in your phone settings, then answer Yes.'},
+            ],
+          });
+        }
+        return FakeResponse.error(404, 'NOT_FOUND');
+      }, const DriverPreTripChecklistScreen(tripId: 't1'));
+      await tester.pumpWidget(app);
+      await tester.pumpAndSettle();
+
+      expect(find.text('No licence expiry date on file. Ask your operator to add it.'), findsOneWidget);
+      expect(find.text('No bus papers on file for this bus. Ask your operator to add them.'), findsOneWidget);
+      expect(find.byKey(const Key('hint-location_on')), findsOneWidget);
+      expect(find.text('Is location sharing on? Switch it on in your phone settings, then answer Yes.'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('answer-location_on-Yes')));
+      await tester.pump();
+      // a failed locked automatic check still blocks the start
+      expect(tester.widget<FilledButton>(find.byKey(const Key('start-trip'))).onPressed, isNull);
+      expect(adapter.requests.where((r) => r.method == 'POST'), isEmpty);
+    });
+
     testWidgets('sends the answers, starts the trip and goes home', (tester) async {
       _tall(tester);
       final (adapter, app) = _app((r) async {

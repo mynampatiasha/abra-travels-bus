@@ -30,6 +30,7 @@ describe('Phase 9 driver rules, checklists and reports e2e (abra_phase9_test)', 
   let otherDriver: Caller;
   let customer: Caller;
   const tripId = new Types.ObjectId();
+  const busId = new Types.ObjectId();
   const arrivedTripId = new Types.ObjectId();
   const departureAt = new Date(Date.now() - 3_600_000);
   const period = departureAt.toISOString().slice(0, 10);
@@ -47,7 +48,7 @@ describe('Phase 9 driver rules, checklists and reports e2e (abra_phase9_test)', 
     operatorId: operatorA,
     driverId,
     routeId: new Types.ObjectId(),
-    busId: new Types.ObjectId(),
+    busId,
     status,
     travelDate: period,
     timezone: 'Asia/Kolkata',
@@ -89,6 +90,13 @@ describe('Phase 9 driver rules, checklists and reports e2e (abra_phase9_test)', 
     driver = await seedAndSignIn(context, { roleKeys: ['DRIVER'], userType: 'DRIVER', operatorId: operatorA });
     otherDriver = await seedAndSignIn(context, { roleKeys: ['DRIVER'], userType: 'DRIVER', operatorId: operatorA });
     customer = await seedAndSignIn(context, { roleKeys: ['CUSTOMER'] });
+
+    // Round 3: a valid licence for the driver and valid papers for the bus, so the automatic checks pass
+    const crewId = new Types.ObjectId();
+    const nextYear = new Date(Date.now() + 365 * 86_400_000);
+    await context.connection.collection('operator_crew').insertOne({ _id: crewId, userId: new Types.ObjectId(driver.id), operatorId: operatorA });
+    await context.connection.collection('crew_documents').insertOne({ crewId, docType: 'DRIVING_LICENCE', validTill: nextYear });
+    await context.connection.collection('bus_documents').insertOne({ busId, docType: 'RC', docName: 'RC', validTill: nextYear });
 
     await context.connection.collection('trips').insertMany([
       tripDoc(tripId, 'BOARDING', new Types.ObjectId(driver.id)),
@@ -217,7 +225,11 @@ describe('Phase 9 driver rules, checklists and reports e2e (abra_phase9_test)', 
       await del(ownerA, '/client/driver-rules/items/licence_valid?kind=pre').expect(400);
       await patch(ownerA, '/client/driver-rules/items/licence_valid/active?kind=pre').expect(400);
       await patch(ownerA, '/client/driver-rules/items/licence_valid?kind=pre', { level: 'WARN' }).expect(400);
-      const after = dataOf<any>(await patch(ownerA, '/client/driver-rules/items/licence_valid?kind=pre', { scope: 'LONG', locked: false }).expect(200));
+      const unlock = await patch(ownerA, '/client/driver-rules/items/licence_valid?kind=pre', { locked: false }).expect(400);
+      expect(messageOf(unlock)).toContain('cannot be unlocked');
+      const unlockMore = await patch(ownerA, '/client/driver-rules/items/licence_valid?kind=pre', { scope: 'LONG', locked: false }).expect(400);
+      expect(messageOf(unlockMore)).toContain('cannot be unlocked');
+      const after = dataOf<any>(await patch(ownerA, '/client/driver-rules/items/licence_valid?kind=pre', { scope: 'LONG' }).expect(200));
       const item = after.pre.find((i: any) => i.id === 'licence_valid');
       expect(item.scope).toBe('ALL');
       expect(item.locked).toBe(true);
@@ -537,6 +549,129 @@ describe('Phase 9 driver rules, checklists and reports e2e (abra_phase9_test)', 
       const rows = await checksOf(id, 'END');
       expect(rows).toHaveLength(1);
       expect(rows[0]!.odometer).toBe(5000);
+    });
+  });
+
+  describe('round 3: End of trip sent twice at once, and automatic checks with missing data', () => {
+    const checksOf = (id: Types.ObjectId, kind: string) => context.connection.collection('tripChecks').find({ tripId: id, kind }).toArray();
+    const tripWithOwnBus = async (status = 'BOARDING') => {
+      const id = new Types.ObjectId();
+      await context.connection.collection('trips').insertOne({ ...tripDoc(id, status, new Types.ObjectId(driver.id)), busId: new Types.ObjectId() });
+      return id;
+    };
+    const preBody = async (id: Types.ObjectId, mutate?: (a: any[]) => any[]) => {
+      const list = dataOf<any>(await get(driver, `/driver/trips/${id.toHexString()}/checklist`).expect(200));
+      const base = goodAnswers(list.items);
+      return { odometer: 100, items: mutate ? mutate(base) : base, list };
+    };
+
+    it('A: two End-of-trip sheets at the same moment give one 200, one 400 and one END record', async () => {
+      const id = new Types.ObjectId();
+      await context.connection.collection('trips').insertOne(tripDoc(id, 'IN_TRANSIT', new Types.ObjectId(driver.id)));
+      const list = dataOf<any>(await get(driver, `/driver/trips/${id.toHexString()}/end-checklist`).expect(200));
+      const body = { odometer: 7000, items: goodAnswers(list.items) };
+      const results = await Promise.all([
+        post(driver, `/driver/trips/${id.toHexString()}/end-checklist`, body),
+        post(driver, `/driver/trips/${id.toHexString()}/end-checklist`, body),
+      ]);
+      expect(results.map((r) => r.status).sort()).toEqual([200, 400]);
+      expect(messageOf(results.find((r) => r.status === 400)!)).toContain('already sent');
+      expect(await checksOf(id, 'END')).toHaveLength(1);
+      expect((await context.connection.collection('trips').findOne({ _id: id }))?.status).toBe('ARRIVED');
+    });
+
+    it('A: the database itself refuses a second END record or a second PRE record for one trip', async () => {
+      const id = new Types.ObjectId();
+      const base = { tripId: id, operatorId: operatorA, driverId: new Types.ObjectId(driver.id), driver: 'D', route: 'R', result: 'PASSED', items: [], warnings: [], history: [] };
+      const col = context.connection.collection('tripChecks');
+      await col.insertOne({ ...base, kind: 'END' });
+      await col.insertOne({ ...base, kind: 'PRE' });
+      await expect(col.insertOne({ ...base, kind: 'END' })).rejects.toMatchObject({ code: 11000 });
+      await expect(col.insertOne({ ...base, kind: 'PRE' })).rejects.toMatchObject({ code: 11000 });
+    });
+
+    it('A: three first "Before you start" sheets at once still give one record (the others are kept as history)', async () => {
+      const id = await tripWithOwnBus();
+      await context.connection.collection('bus_documents').insertOne({ busId: (await context.connection.collection('trips').findOne({ _id: id }))!.busId, docType: 'RC', validTill: new Date(Date.now() + 86_400_000 * 100) });
+      const { list, ...body } = await preBody(id);
+      const results = await Promise.all([1, 2, 3].map(() => post(driver, `/driver/trips/${id.toHexString()}/checklist`, body)));
+      expect(results.map((r) => r.status)).toEqual([200, 200, 200]);
+      expect(await checksOf(id, 'PRE')).toHaveLength(1);
+    });
+
+    it('licence_valid with no licence expiry date on file FAILS and blocks the start, with the plain message', async () => {
+      const lonelyDriver = await seedAndSignIn(context, { roleKeys: ['DRIVER'], userType: 'DRIVER', operatorId: operatorA });
+      const id = new Types.ObjectId();
+      await context.connection.collection('trips').insertOne({ ...tripDoc(id, 'BOARDING', new Types.ObjectId(lonelyDriver.id)), busId });
+      const list = dataOf<any>(await get(lonelyDriver, `/driver/trips/${id.toHexString()}/checklist`).expect(200));
+      const licence = list.items.find((i: any) => i.id === 'licence_valid');
+      expect(licence.autoResult).toEqual({ ok: false, msg: 'No licence expiry date on file. Ask your operator to add it.' });
+      const res = await post(lonelyDriver, `/driver/trips/${id.toHexString()}/checklist`, { items: goodAnswers(list.items) }).expect(400);
+      expect(messageOf(res)).toContain('cannot be overridden');
+      const override = await post(lonelyDriver, `/driver/trips/${id.toHexString()}/checklist`, { items: goodAnswers(list.items), override: { reason: 'I know' } }).expect(400);
+      expect(messageOf(override)).toContain('cannot be overridden');
+      const start = await post(lonelyDriver, `/driver/trips/${id.toHexString()}/start`).expect(400);
+      expect(messageOf(start)).toContain('Your driving licence is valid');
+      // A licence record without any date counts as no date on file
+      const crewId = new Types.ObjectId();
+      await context.connection.collection('operator_crew').insertOne({ _id: crewId, userId: new Types.ObjectId(lonelyDriver.id), operatorId: operatorA });
+      await context.connection.collection('crew_documents').insertOne({ crewId, docType: 'DRIVING_LICENCE' });
+      const again = dataOf<any>(await get(lonelyDriver, `/driver/trips/${id.toHexString()}/checklist`).expect(200));
+      expect(again.items.find((i: any) => i.id === 'licence_valid').autoResult.msg).toBe('No licence expiry date on file. Ask your operator to add it.');
+    });
+
+    it('bus_docs_valid with no bus papers with a date on file FAILS and blocks the start, with the plain message', async () => {
+      const id = await tripWithOwnBus();
+      const busOnly = (await context.connection.collection('trips').findOne({ _id: id }))!.busId;
+      const list = dataOf<any>(await get(driver, `/driver/trips/${id.toHexString()}/checklist`).expect(200));
+      expect(list.items.find((i: any) => i.id === 'bus_docs_valid').autoResult).toEqual({ ok: false, msg: 'No bus papers on file for this bus. Ask your operator to add them.' });
+      const res = await post(driver, `/driver/trips/${id.toHexString()}/checklist`, { items: goodAnswers(list.items), override: { reason: 'later' } }).expect(400);
+      expect(messageOf(res)).toContain('cannot be overridden');
+      expect(messageOf(await post(driver, `/driver/trips/${id.toHexString()}/start`).expect(400))).toContain('Bus papers are valid');
+      // a paper without a date is the same as no paper
+      await context.connection.collection('bus_documents').insertOne({ busId: busOnly, docType: 'RC' });
+      const undated = dataOf<any>(await get(driver, `/driver/trips/${id.toHexString()}/checklist`).expect(200));
+      expect(undated.items.find((i: any) => i.id === 'bus_docs_valid').autoResult.ok).toBe(false);
+      // once the operator enters a valid paper the check passes
+      await context.connection.collection('bus_documents').insertOne({ busId: busOnly, docType: 'INSURANCE', validTill: new Date(Date.now() + 86_400_000 * 50) });
+      const fixed = dataOf<any>(await get(driver, `/driver/trips/${id.toHexString()}/checklist`).expect(200));
+      expect(fixed.items.find((i: any) => i.id === 'bus_docs_valid').autoResult).toMatchObject({ ok: true, msg: 'Papers on file and valid' });
+    });
+
+    it('valid data behaves as before: valid licence and papers pass, an expired licence and expired papers fail with the old messages', async () => {
+      const id = new Types.ObjectId();
+      await context.connection.collection('trips').insertOne(tripDoc(id, 'SCHEDULED', new Types.ObjectId(driver.id)));
+      const list = dataOf<any>(await get(driver, `/driver/trips/${id.toHexString()}/checklist`).expect(200));
+      expect(list.items.find((i: any) => i.id === 'licence_valid').autoResult).toMatchObject({ ok: true });
+      expect(list.items.find((i: any) => i.id === 'licence_valid').autoResult.msg).toContain('Valid till');
+      expect(list.items.find((i: any) => i.id === 'bus_docs_valid').autoResult).toEqual({ ok: true, msg: 'Papers on file and valid' });
+      const expiredBus = new Types.ObjectId();
+      await context.connection.collection('bus_documents').insertOne({ busId: expiredBus, docType: 'PERMIT', docName: 'Permit', validTill: new Date(Date.now() - 86_400_000) });
+      const id2 = new Types.ObjectId();
+      await context.connection.collection('trips').insertOne({ ...tripDoc(id2, 'SCHEDULED', new Types.ObjectId(driver.id)), busId: expiredBus });
+      const l2 = dataOf<any>(await get(driver, `/driver/trips/${id2.toHexString()}/checklist`).expect(200));
+      expect(l2.items.find((i: any) => i.id === 'bus_docs_valid').autoResult).toEqual({ ok: false, msg: 'Expired: Permit. Upload the new copy.' });
+    });
+
+    it('location_on is a question the driver answers: Yes passes, No or no answer blocks, and it cannot be overridden', async () => {
+      const id = await tripWithOwnBus();
+      const busOnly = (await context.connection.collection('trips').findOne({ _id: id }))!.busId;
+      await context.connection.collection('bus_documents').insertOne({ busId: busOnly, docType: 'RC', validTill: new Date(Date.now() + 86_400_000 * 50) });
+      const { list } = await preBody(id);
+      const loc = list.items.find((i: any) => i.id === 'location_on');
+      expect(loc).toMatchObject({ type: 'yesno', bad: 'No', locked: true, level: 'BLOCK', label: 'Location sharing is on' });
+      expect(loc.autoResult).toBeUndefined();
+      expect(loc.hint).toBe('Is location sharing on? Switch it on in your phone settings, then answer Yes.');
+      const full = goodAnswers(list.items);
+      expect(full.some((a) => a.id === 'location_on' && a.value === 'Yes')).toBe(true);
+      const unanswered = await post(driver, `/driver/trips/${id.toHexString()}/checklist`, { items: full.filter((a) => a.id !== 'location_on') }).expect(400);
+      expect(messageOf(unanswered)).toContain('Location sharing is on');
+      const no = await post(driver, `/driver/trips/${id.toHexString()}/checklist`, { items: full.map((a) => (a.id === 'location_on' ? { ...a, value: 'No' } : a)), override: { reason: 'later' } }).expect(400);
+      expect(messageOf(no)).toContain('cannot be overridden');
+      expect(messageOf(await post(driver, `/driver/trips/${id.toHexString()}/start`).expect(400))).toContain('Location sharing is on');
+      const ok = dataOf<any>(await post(driver, `/driver/trips/${id.toHexString()}/checklist`, { items: full }).expect(200));
+      expect(ok.items.find((i: any) => i.id === 'location_on')).toMatchObject({ state: 'PASS', value: 'Yes' });
+      expect((dataOf<any>(await post(driver, `/driver/trips/${id.toHexString()}/start`).expect(200))).status).toBe('IN_TRANSIT');
     });
   });
 
