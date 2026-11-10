@@ -204,7 +204,7 @@ export class DriverRulesDriverService {
       return { ok: true, msg: 'Everyone is checked in' };
     }
 
-    return { ok: true, msg: 'Check completed' };
+    return { ok: false, msg: 'This automatic check is not set up. Ask your operator or Abra support.' };
   }
 
   private assertAssigned(trip: Trip, driverId: string): void {
@@ -620,44 +620,70 @@ export class DriverRulesDriverService {
   /**
    * Saves a PRE check. If one is already saved its earlier answers, override reason and failed items are
    * pushed to `history` instead of being lost.
+   *
+   * Race-free: one atomic update-with-pipeline on a single document. The database itself pushes the record
+   * that is current at that instant into `history` and sets the new answers, so any number of simultaneous
+   * sends are applied one after another (each one's previous becomes the next one's history entry). When
+   * there is no record yet it is created by the same statement (upsert); if two first sends both try to create
+   * it at the very same moment the unique index lets only one succeed and the other simply runs again, now as a
+   * re-send. Nothing is read first, so nothing can be overwritten from a stale read.
    */
   private async saveCheckKeepingHistory(
     tripId: Types.ObjectId,
     kind: 'PRE',
     fields: Record<string, unknown>,
   ): Promise<TripCheckDocument> {
-    const existing = await this.tripChecks.findOne({ tripId, kind }).lean<TripCheck>().exec();
-    if (!existing) {
+    const now = new Date();
+    const setStage: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(fields)) {
+      if (k === 'tripId' || k === 'kind') continue; // filter equality already sets them on insert
+      setStage[k] = { $literal: v === undefined ? null : v };
+    }
+    const hadPrevious = { $ne: [{ $type: '$result' }, 'missing'] };
+    const pipeline = [
+      {
+        $set: {
+          history: {
+            $concatArrays: [
+              { $ifNull: ['$history', []] },
+              {
+                $cond: [
+                  hadPrevious,
+                  [
+                    {
+                      at: '$at',
+                      driverId: '$driverId',
+                      driver: '$driver',
+                      odometer: '$odometer',
+                      result: '$result',
+                      items: { $ifNull: ['$items', []] },
+                      warnings: { $ifNull: ['$warnings', []] },
+                      override: { $ifNull: ['$override', null] },
+                    },
+                  ],
+                  [],
+                ],
+              },
+            ],
+          },
+          createdAt: { $ifNull: ['$createdAt', now] },
+          updatedAt: now,
+        },
+      },
+      { $set: setStage },
+    ];
+    // Only a lost race between two creating upserts can fail here (E11000); it is retried a few times
+    for (let attempt = 0; ; attempt++) {
       try {
-        return await this.tripChecks
-          .findOneAndUpdate({ tripId, kind }, { $set: fields, $setOnInsert: { history: [] } }, { upsert: true, returnDocument: 'after' })
+        const saved = await this.tripChecks
+          .findOneAndUpdate({ tripId, kind }, pipeline as any, { upsert: true, returnDocument: 'after', updatePipeline: true })
           .exec();
+        if (saved) return saved;
+        throw new Error('The check could not be saved');
       } catch (e) {
-        // Two first sends at once: the other one created the record, so this one is added to its history
-        if (isDuplicateKey(e)) return this.saveCheckKeepingHistory(tripId, kind, fields);
+        if (isDuplicateKey(e) && attempt < 10) continue;
         throw e;
       }
     }
-    const snapshot = {
-      at: existing.at,
-      driverId: existing.driverId,
-      driver: existing.driver,
-      odometer: existing.odometer,
-      result: existing.result,
-      items: existing.items,
-      warnings: existing.warnings,
-      override: existing.override ?? null,
-    };
-    const saved = await this.tripChecks
-      .findOneAndUpdate(
-        { tripId, kind, at: existing.at },
-        { $set: fields, $push: { history: snapshot } },
-        { returnDocument: 'after' },
-      )
-      .exec();
-    if (!saved) {
-      throw new ApiException('VALIDATION_FAILED', 'The check was just changed by another request. Please try again.');
-    }
-    return saved;
   }
 }

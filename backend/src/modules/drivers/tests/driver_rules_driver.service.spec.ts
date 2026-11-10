@@ -2,6 +2,10 @@ import { Types } from 'mongoose';
 import { ApiException } from '../../../common/errors/api-exception';
 import { DriverRulesDriverService } from '../driver_rules_driver.service';
 
+// The service saves a PRE check with one update-with-pipeline; its last stage sets every field as a $literal
+const pipelineFields = (update: any) =>
+  Object.fromEntries(Object.entries(update[update.length - 1].$set).map(([k, v]: [string, any]) => [k, v.$literal]));
+
 describe('DriverRulesDriverService', () => {
   let service: DriverRulesDriverService;
 
@@ -76,15 +80,23 @@ describe('DriverRulesDriverService', () => {
       );
     const wrap = (value: any) => ({ exec: async () => value, lean: () => ({ exec: async () => value }) });
     mockTripChecksModel = {
+      // Emulates the service's single atomic update with an aggregation pipeline (stage 1: push the current
+      // record into history if there is one; stage 2: set the new fields from $literal values)
       findOneAndUpdate: jest.fn().mockImplementation((filter: any, update: any, opts: any) => {
         let doc = storedChecks.find((d) => matches(d, filter));
         if (!doc) {
           if (!opts?.upsert) return wrap(null);
-          doc = { _id: new Types.ObjectId(), ...filter, history: [], toObject() { return this; } };
+          doc = { _id: new Types.ObjectId(), ...filter, toObject() { return this; } };
           storedChecks.push(doc);
         }
-        Object.assign(doc, update.$set ?? update);
-        if (update.$push?.history) doc.history = [...doc.history, update.$push.history];
+        const fields = pipelineFields(update);
+        if (doc.result !== undefined) {
+          const { at, driverId: d, driver, odometer, result, items, warnings, override } = doc;
+          doc.history = [...(doc.history ?? []), { at, driverId: d, driver, odometer, result, items: items ?? [], warnings: warnings ?? [], override: override ?? null }];
+        } else {
+          doc.history = doc.history ?? [];
+        }
+        Object.assign(doc, fields);
         return wrap(doc);
       }),
       findOne: jest.fn().mockImplementation((filter: any) => wrap(storedChecks.find((d) => matches(d, filter)) ?? null)),
@@ -200,7 +212,7 @@ describe('DriverRulesDriverService', () => {
       ).rejects.toThrow(/Tyres condition/);
       // the failed check is saved so the start hook can refuse the start
       expect(mockTripChecksModel.findOneAndUpdate).toHaveBeenCalled();
-      const saved = mockTripChecksModel.findOneAndUpdate.mock.calls[0][1].$set;
+      const saved = pipelineFields(mockTripChecksModel.findOneAndUpdate.mock.calls[0][1]);
       expect(saved.items.find((i: any) => i.id === 'tyres')).toMatchObject({ state: 'FAIL', level: 'BLOCK' });
     });
 
@@ -455,6 +467,47 @@ describe('DriverRulesDriverService', () => {
       await expect(
         service.submitEndTripChecklist(tripId.toHexString(), driverId.toHexString(), actor, { odometer: 1, items: [] } as any),
       ).rejects.toThrow('End of trip was already sent for this trip and cannot be changed.');
+    });
+  });
+
+  describe('round 4: automatic check of an unknown kind, and the atomic save', () => {
+    it('an automatic item of a kind that is not set up FAILS with the plain message (never "Check completed")', async () => {
+      mockRuleDefaultsModel.findOne.mockReturnValue({
+        lean: () => ({ exec: async () => ({ pre: [{ id: 'odd', label: 'Odd check', scope: 'ALL', active: true, level: 'BLOCK', locked: false, type: 'auto', auto: 'not-a-real-kind' }], end: [] }) }),
+      });
+      const res = await service.getPreTripChecklist(tripId.toHexString(), driverId.toHexString());
+      expect(res.items.find((i) => i.id === 'odd')!.autoResult).toEqual({
+        ok: false,
+        msg: 'This automatic check is not set up. Ask your operator or Abra support.',
+      });
+    });
+
+    it('the save is one atomic pipeline update with upsert and no earlier read', async () => {
+      await service.submitPreTripChecklist(tripId.toHexString(), driverId.toHexString(), actor, {
+        odometer: 1,
+        items: [{ id: 'tyres', label: 'x', value: 'Yes' }],
+      } as any);
+      expect(mockTripChecksModel.findOne).not.toHaveBeenCalledWith(expect.objectContaining({ kind: 'PRE' }));
+      const [filter, update, opts] = mockTripChecksModel.findOneAndUpdate.mock.calls[0];
+      expect(Array.isArray(update)).toBe(true);
+      expect(opts).toMatchObject({ upsert: true, returnDocument: 'after' });
+      expect(String(filter.tripId)).toBe(String(tripId));
+    });
+
+    it('sends one after another keep every earlier one in history, in order; a lost create race is retried', async () => {
+      const send = (odometer: number) =>
+        service.submitPreTripChecklist(tripId.toHexString(), driverId.toHexString(), actor, { odometer, items: [{ id: 'tyres', label: 'x', value: 'Yes' }] } as any);
+      mockTripChecksModel.findOneAndUpdate.mockImplementationOnce(() => ({
+        exec: async () => {
+          throw Object.assign(new Error('E11000 duplicate key'), { code: 11000 });
+        },
+      }));
+      await send(1);
+      await send(2);
+      await send(3);
+      expect(storedChecks).toHaveLength(1);
+      expect(storedChecks[0].odometer).toBe(3);
+      expect(storedChecks[0].history.map((h: any) => h.odometer)).toEqual([1, 2]);
     });
   });
 });

@@ -590,13 +590,52 @@ describe('Phase 9 driver rules, checklists and reports e2e (abra_phase9_test)', 
       await expect(col.insertOne({ ...base, kind: 'PRE' })).rejects.toMatchObject({ code: 11000 });
     });
 
-    it('A: three first "Before you start" sheets at once still give one record (the others are kept as history)', async () => {
+    it('A (round 4): 3 and 5 simultaneous first "Before you start" sheets on 40 trips each: every send is 200, nothing is lost, one record', async () => {
+      for (const sends of [3, 5]) {
+        for (let n = 0; n < 40; n++) {
+          const id = await tripWithOwnBus();
+          const busId = (await context.connection.collection('trips').findOne({ _id: id }))!.busId;
+          await context.connection.collection('bus_documents').insertOne({ busId, docType: 'RC', validTill: new Date(Date.now() + 86_400_000 * 100) });
+          const { list, items } = await preBody(id);
+          // every send carries a different odometer, so each one can be recognised afterwards
+          const odometers = Array.from({ length: sends }, (_, k) => 1000 + k);
+          const results = await Promise.all(
+            odometers.map((odometer) => post(driver, `/driver/trips/${id.toHexString()}/checklist`, { odometer, items })),
+          );
+          expect({ trip: n, sends, statuses: results.map((r) => r.status) }).toEqual({ trip: n, sends, statuses: Array(sends).fill(200) });
+          const rows = await checksOf(id, 'PRE');
+          expect(rows).toHaveLength(1);
+          const row = rows[0]!;
+          expect(row.history).toHaveLength(sends - 1);
+          const seen = [...row.history.map((h: any) => h.odometer), row.odometer].sort();
+          expect(seen).toEqual(odometers);
+          expect(row.history.every((h: any) => Array.isArray(h.items) && h.items.length > 0 && h.result === 'PASSED')).toBe(true);
+          // history is in the order the database applied the sends: each entry is older than the next
+          const ats = [...row.history.map((h: any) => +new Date(h.at)), +new Date(row.at)];
+          expect([...ats].sort((x, y) => x - y)).toEqual(ats);
+        }
+      }
+    }, 180_000);
+
+    it('A (round 4): simultaneous re-sends with an override reason keep every earlier reason and failed item', async () => {
       const id = await tripWithOwnBus();
-      await context.connection.collection('bus_documents').insertOne({ busId: (await context.connection.collection('trips').findOne({ _id: id }))!.busId, docType: 'RC', validTill: new Date(Date.now() + 86_400_000 * 100) });
-      const { list, ...body } = await preBody(id);
-      const results = await Promise.all([1, 2, 3].map(() => post(driver, `/driver/trips/${id.toHexString()}/checklist`, body)));
-      expect(results.map((r) => r.status)).toEqual([200, 200, 200]);
-      expect(await checksOf(id, 'PRE')).toHaveLength(1);
+      const busId = (await context.connection.collection('trips').findOne({ _id: id }))!.busId;
+      await context.connection.collection('bus_documents').insertOne({ busId, docType: 'RC', validTill: new Date(Date.now() + 86_400_000 * 100) });
+      const { items } = await preBody(id);
+      const failed = items.map((x) => (x.label === 'Fire extinguisher in place' ? { ...x, value: 'No' } : x));
+      const first = await post(driver, `/driver/trips/${id.toHexString()}/checklist`, { odometer: 1, items: failed, override: { reason: 'Reason 0' } });
+      expect(first.status).toBe(200);
+      const results = await Promise.all(
+        [1, 2, 3, 4].map((k) => post(driver, `/driver/trips/${id.toHexString()}/checklist`, { odometer: 1 + k, items: failed, override: { reason: `Reason ${k}` } })),
+      );
+      expect(results.map((r) => r.status)).toEqual([200, 200, 200, 200]);
+      const rows = await checksOf(id, 'PRE');
+      expect(rows).toHaveLength(1);
+      const row = rows[0]!;
+      const reasons = [...row.history.map((h: any) => h.override?.reason), row.override?.reason].sort();
+      expect(reasons).toEqual(['Reason 0', 'Reason 1', 'Reason 2', 'Reason 3', 'Reason 4']);
+      expect(row.history[0].override.reason).toBe('Reason 0');
+      expect(row.history.every((h: any) => h.items.some((i: any) => i.state === 'FAIL'))).toBe(true);
     });
 
     it('licence_valid with no licence expiry date on file FAILS and blocks the start, with the plain message', async () => {
