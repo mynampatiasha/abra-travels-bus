@@ -49,6 +49,7 @@ abstract final class PermissionKeys {
   static const tripsUpdate = 'trips.update';
   static const tripsPublish = 'trips.publish';
   static const tripsCancel = 'trips.cancel';
+  static const tripsOperate = 'trips.operate';
   static const faresRead = 'fares.read';
   static const faresCreate = 'fares.create';
   static const faresUpdate = 'fares.update';
@@ -65,6 +66,7 @@ abstract final class PermissionKeys {
   static const partnersUpdate = 'partners.update';
   static const notificationsRead = 'notifications.read';
   static const notificationsManage = 'notifications.manage';
+  static const notificationsDelete = 'notifications.delete';
   static const settingsRead = 'settings.read';
   static const settingsUpdate = 'settings.update';
   static const auditRead = 'audit.read';
@@ -94,6 +96,11 @@ abstract final class PermissionKeys {
   static const customersAccountDelete = 'customers.account.delete';
   static const supportRead = 'support.read';
   static const supportManage = 'support.manage';
+  static const safetyRead = 'safety.read';
+  static const safetyManage = 'safety.manage';
+  static const safetyExport = 'safety.export';
+  static const safetyDelete = 'safety.delete';
+  static const trackingSend = 'tracking.send';
   static const refundsRead = 'refunds.read';
   static const refundsManage = 'refunds.manage';
   static const refundsExport = 'refunds.export';
@@ -147,6 +154,7 @@ abstract final class PermissionKeys {
     tripsUpdate,
     tripsPublish,
     tripsCancel,
+    tripsOperate,
     faresRead,
     faresCreate,
     faresUpdate,
@@ -163,6 +171,7 @@ abstract final class PermissionKeys {
     partnersUpdate,
     notificationsRead,
     notificationsManage,
+    notificationsDelete,
     settingsRead,
     settingsUpdate,
     auditRead,
@@ -192,6 +201,11 @@ abstract final class PermissionKeys {
     customersAccountDelete,
     supportRead,
     supportManage,
+    safetyRead,
+    safetyManage,
+    safetyExport,
+    safetyDelete,
+    trackingSend,
     refundsRead,
     refundsManage,
     refundsExport,

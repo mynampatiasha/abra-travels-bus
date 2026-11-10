@@ -29,6 +29,13 @@ class EmergencyContactsController
       created,
     ]);
   }
+
+  Future<void> remove(String id) async {
+    await ref.read(safetyRepositoryProvider).deleteContact(id);
+    state = AsyncData<List<EmergencyContact>>(
+      state.value?.where((c) => c.id != id).toList() ?? [],
+    );
+  }
 }
 
 /// The sharing of a trip: the link, who has it, and starting and stopping.
@@ -44,9 +51,14 @@ class ShareController extends AsyncNotifier<ShareState> {
   Future<ShareState> build() =>
       ref.read(sharingRepositoryProvider).state(bookingId);
 
-  Future<void> start() async {
-    state = AsyncData<ShareState>(
-      await ref.read(sharingRepositoryProvider).start(bookingId),
+  Future<void> start({String? recipientName, String? recipientPhone}) async {
+    state = const AsyncLoading();
+    state = await AsyncValue.guard(
+      () => ref.read(sharingRepositoryProvider).start(
+        bookingId,
+        recipientName: recipientName,
+        recipientPhone: recipientPhone,
+      ),
     );
   }
 

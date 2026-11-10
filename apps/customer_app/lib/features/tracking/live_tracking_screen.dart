@@ -47,7 +47,7 @@ class LiveTrackingScreen extends ConsumerWidget {
           child: Padding(
             padding: EdgeInsets.all(AbraSpacing.xxl),
             child: Text(
-              'Not connected yet - built in Phase 5',
+              'Unable to load live bus tracking at this moment.',
               style: TextStyle(color: AbraColors.textSecondary),
             ),
           ),

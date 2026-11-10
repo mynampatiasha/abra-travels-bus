@@ -104,7 +104,12 @@ describe('system roles', () => {
     expect(role('SUPPORT').permissionKeys).not.toContain('bookings.cancel');
     expect(role('OPERATOR_ADMIN').permissionKeys).not.toContain('users.data-scope.manage');
     expect(role('CUSTOMER').permissionKeys).not.toContain('users.read');
-    expect(role('DRIVER').permissionKeys).toEqual(['trips.read', 'bookings.read']);
+    expect(role('DRIVER').permissionKeys).toEqual([
+      'trips.read',
+      'trips.operate',
+      'tracking.send',
+      'bookings.read',
+    ]);
   });
 
   it('only customers get an implicit role; every other account starts with nothing', () => {

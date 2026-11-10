@@ -83,8 +83,9 @@ class _SeatSelectionScreenState extends ConsumerState<SeatSelectionScreen> {
           .read(liveTopicFollowerProvider)
           ?.follow('trip:$_tripId')
           .listen((type) {
-            if (type == 'seat.changed' && mounted)
+            if (type == 'seat.changed' && mounted) {
               ref.invalidate(seatMapProvider(_tripId));
+            }
           });
     } on Object {
       // No live channel (guest, tests): the timed read keeps the map fresh

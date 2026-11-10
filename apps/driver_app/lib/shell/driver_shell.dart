@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import '../app/providers.dart';
 import '../features/assistant/assistant_driver_screen.dart';
+import '../features/driver_core/driver_core_driver_screen.dart';
 import '../features/notifications/notifications_driver_screen.dart';
 import '../features/sos/sos_driver_screen.dart';
 import '../routing/driver_routes.dart';
@@ -29,8 +29,7 @@ class DriverShell extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final notifs = ref.watch(driverNotificationsProvider);
     final unreadNotifs = notifs.value?.where((n) => !n.read).length ?? 0;
-    final db = ref.watch(driverMockDbProvider);
-    final currentTrip = db.currentTrip;
+    final currentTrip = ref.watch(driverCurrentTripProvider);
     final hasActiveTrip = currentTrip != null &&
         ['BOARDING', 'IN_TRANSIT', 'DELAYED'].contains(currentTrip['status']);
 

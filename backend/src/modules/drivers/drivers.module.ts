@@ -1,9 +1,19 @@
-import { Module } from '@nestjs/common';
+ï»¿import { Module } from '@nestjs/common';
+import { MongooseModule } from '@nestjs/mongoose';
+import { CheckInModule } from '../check-in/check-in.module';
+import { TripOperationsModule } from '../trip-operations/trip-operations.module';
+import { TRIP_MODEL, tripSchema } from '../trips/schemas/trip.schema';
+import { DriverCoreDriverController } from './driver_core_driver';
+import { DriverCoreDriverService } from './driver_core_driver.service';
 
-/**
- * `drivers` — Supply domain (documentation/architecture.md §5).
- * Structure only: no controllers, services or collections yet. Implemented in Phase 3
- * (documentation/implementation-plan.md), following the module layout in project-structure.md §2.
- */
-@Module({})
+@Module({
+  imports: [
+    MongooseModule.forFeature([{ name: TRIP_MODEL, schema: tripSchema }]),
+    CheckInModule,
+    TripOperationsModule,
+  ],
+  controllers: [DriverCoreDriverController],
+  providers: [DriverCoreDriverService],
+  exports: [DriverCoreDriverService],
+})
 export class DriversModule {}

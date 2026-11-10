@@ -231,6 +231,11 @@ export const TRIP_PERMISSIONS = definePermissions('trips', {
     grantableTo: PLATFORM_AND_OPERATOR,
     sensitive: true,
   },
+  operate: {
+    name: 'Operate trips',
+    description: 'Board passengers, start trips, report delays, check in passengers and end trips.',
+    grantableTo: WITH_FIELD_STAFF,
+  },
 });
 
 export const FARE_PERMISSIONS = definePermissions('fares', {
@@ -356,6 +361,11 @@ export const NOTIFICATION_PERMISSIONS = definePermissions('notifications', {
   manage: {
     name: 'Manage notifications',
     description: 'Manage templates and resend notifications.',
+    grantableTo: PLATFORM_ONLY,
+  },
+  delete: {
+    name: 'Delete notifications',
+    description: 'Delete draft announcements and notifications.',
     grantableTo: PLATFORM_ONLY,
   },
 });
@@ -552,6 +562,38 @@ export const SUPPORT_PERMISSIONS = definePermissions('support', {
   },
 });
 
+export const SAFETY_PERMISSIONS = definePermissions('safety', {
+  read: {
+    name: 'View safety and SOS',
+    description: 'View SOS alerts, incidents, trip shares, and safety settings.',
+    grantableTo: PLATFORM_AND_OPERATOR,
+  },
+  manage: {
+    name: 'Manage safety and SOS',
+    description: 'Acknowledge, escalate, resolve SOS alerts, manage incidents and safety settings.',
+    grantableTo: PLATFORM_ONLY,
+  },
+  export: {
+    name: 'Export safety records',
+    description: 'Download SOS alerts and incidents lists as CSV or Excel.',
+    grantableTo: PLATFORM_ONLY,
+  },
+  delete: {
+    name: 'Delete incidents and revoke shares',
+    description: 'Delete incidents and revoke trip sharing links.',
+    grantableTo: PLATFORM_ONLY,
+    sensitive: true,
+  },
+});
+
+export const TRACKING_PERMISSIONS = definePermissions('tracking', {
+  send: {
+    name: 'Send tracking updates',
+    description: 'Send live bus GPS location coordinates.',
+    grantableTo: WITH_FIELD_STAFF,
+  },
+});
+
 /** Every permission of the platform. A new module's group is added to this object. */
 export const PERMISSION_CATALOG = {
   ...USER_PERMISSIONS,
@@ -584,6 +626,8 @@ export const PERMISSION_CATALOG = {
   ...CONTENT_PERMISSIONS,
   ...CUSTOMER_ACCOUNT_PERMISSIONS,
   ...SUPPORT_PERMISSIONS,
+  ...SAFETY_PERMISSIONS,
+  ...TRACKING_PERMISSIONS,
   ...REFUND_PERMISSIONS,
 } as const;
 
