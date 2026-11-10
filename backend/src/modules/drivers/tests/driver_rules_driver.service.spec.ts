@@ -16,6 +16,8 @@ describe('DriverRulesDriverService', () => {
   let mockPermissions: any;
   let mockTripOperations: any;
   let mockTransactions: any;
+  let storedChecks: any[];
+  let tripDoc: any;
 
   const tripId = new Types.ObjectId();
   const driverId = new Types.ObjectId();
@@ -28,7 +30,7 @@ describe('DriverRulesDriverService', () => {
   };
 
   beforeEach(() => {
-    const tripDoc: any = {
+    tripDoc = {
       _id: tripId,
       driverId,
       operatorId,
@@ -66,23 +68,34 @@ describe('DriverRulesDriverService', () => {
         }),
       }),
     };
+    // Small in-memory tripChecks collection so history and "already saved" are really exercised
+    storedChecks = [];
+    const matches = (doc: any, filter: any) =>
+      Object.entries(filter).every(([k, v]: [string, any]) =>
+        v instanceof Types.ObjectId || v instanceof Date ? String(doc[k]) === String(v) : doc[k] === v,
+      );
+    const wrap = (value: any) => ({ exec: async () => value, lean: () => ({ exec: async () => value }) });
     mockTripChecksModel = {
-      findOneAndUpdate: jest.fn().mockImplementation((filter: any, update: any) => ({
-        exec: jest.fn().mockResolvedValue({
-          _id: new Types.ObjectId(),
-          ...update,
-          toObject: function () {
-            return this;
-          },
-        }),
-      })),
-      findOne: jest.fn().mockReturnValue({
-        sort: jest.fn().mockReturnValue({
-          lean: jest.fn().mockReturnValue({
-            exec: jest.fn().mockResolvedValue(null),
-          }),
-        }),
+      findOneAndUpdate: jest.fn().mockImplementation((filter: any, update: any, opts: any) => {
+        let doc = storedChecks.find((d) => matches(d, filter));
+        if (!doc) {
+          if (!opts?.upsert) return wrap(null);
+          doc = { _id: new Types.ObjectId(), ...filter, history: [], toObject() { return this; } };
+          storedChecks.push(doc);
+        }
+        Object.assign(doc, update.$set ?? update);
+        if (update.$push?.history) doc.history = [...doc.history, update.$push.history];
+        return wrap(doc);
       }),
+      findOne: jest.fn().mockImplementation((filter: any) => wrap(storedChecks.find((d) => matches(d, filter)) ?? null)),
+      exists: jest.fn().mockImplementation((filter: any) => wrap(storedChecks.some((d) => matches(d, filter)) ? { _id: 1 } : null)),
+      create: jest.fn().mockImplementation(async (docs: any[]) =>
+        docs.map((d) => {
+          const doc = { _id: new Types.ObjectId(), history: [], ...d, toObject() { return this; } };
+          storedChecks.push(doc);
+          return doc;
+        }),
+      ),
     };
     mockBookingsModel = {};
     const emptyCollection = () => ({
@@ -187,7 +200,7 @@ describe('DriverRulesDriverService', () => {
       ).rejects.toThrow(/Tyres condition/);
       // the failed check is saved so the start hook can refuse the start
       expect(mockTripChecksModel.findOneAndUpdate).toHaveBeenCalled();
-      const saved = mockTripChecksModel.findOneAndUpdate.mock.calls[0][1];
+      const saved = mockTripChecksModel.findOneAndUpdate.mock.calls[0][1].$set;
       expect(saved.items.find((i: any) => i.id === 'tyres')).toMatchObject({ state: 'FAIL', level: 'BLOCK' });
     });
 
@@ -243,6 +256,7 @@ describe('DriverRulesDriverService', () => {
 
   describe('submitEndTripChecklist', () => {
     it('submits end-of-trip check and ends trip', async () => {
+      tripDoc.status = 'IN_TRANSIT'; // End of trip is only accepted after the bus has left
       const res = await service.submitEndTripChecklist(
         tripId.toHexString(),
         driverId.toHexString(),
@@ -258,6 +272,96 @@ describe('DriverRulesDriverService', () => {
       expect(res.check.result).toBe('PASSED');
       expect(mockTripOperations.endTrip).toHaveBeenCalledWith(tripId.toHexString(), driverId.toHexString());
       expect(mockAudit.record).toHaveBeenCalled();
+    });
+  });
+
+  describe('trip states and earlier evidence (round 2, item 3)', () => {
+    const ids = () => [tripId.toHexString(), driverId.toHexString(), actor] as const;
+    const goodPre = { odometer: 1, items: [{ id: 'tyres', label: 'Tyres condition', value: 'Yes' }, { id: 'clean', label: 'Bus cleanliness', value: 'Yes' }] };
+    const overridePre = {
+      odometer: 2,
+      items: [{ id: 'tyres', label: 'Tyres condition', value: 'No' }, { id: 'clean', label: 'Bus cleanliness', value: 'Yes' }],
+      override: { reason: 'Spare fitted, going anyway' },
+    };
+
+    it.each(['SCHEDULED', 'BOARDING'])('accepts Before you start while the trip is %s', async (status) => {
+      tripDoc.status = status;
+      const res = await service.submitPreTripChecklist(...ids(), goodPre);
+      expect(res.result).toBe('PASSED');
+    });
+
+    it.each(['DEPARTED', 'IN_TRANSIT', 'ARRIVED', 'DELAYED', 'CANCELLED', 'DRAFT'])('refuses Before you start when the trip is %s', async (status) => {
+      tripDoc.status = status;
+      await expect(service.submitPreTripChecklist(...ids(), goodPre)).rejects.toThrow(/can no longer be sent/);
+      expect(storedChecks).toHaveLength(0);
+    });
+
+    it('a re-send before departure keeps the earlier submission, override reason and failed items', async () => {
+      tripDoc.status = 'BOARDING';
+      const first = await service.submitPreTripChecklist(...ids(), overridePre);
+      expect(first.result).toBe('OVERRIDDEN');
+      const second = await service.submitPreTripChecklist(...ids(), goodPre);
+      expect(second.result).toBe('PASSED');
+      expect(storedChecks).toHaveLength(1);
+      const kept = storedChecks[0].history;
+      expect(kept).toHaveLength(1);
+      expect(kept[0].result).toBe('OVERRIDDEN');
+      expect(kept[0].override.reason).toBe('Spare fitted, going anyway');
+      expect(kept[0].items.find((i: any) => i.id === 'tyres').state).toBe('FAIL');
+      expect(kept[0].warnings.join(' ')).toContain('Tyres condition');
+    });
+
+    it('a refused (failed) re-send does not wipe an earlier saved check either', async () => {
+      tripDoc.status = 'SCHEDULED';
+      await service.submitPreTripChecklist(...ids(), overridePre);
+      await expect(
+        service.submitPreTripChecklist(...ids(), { odometer: 3, items: [{ id: 'tyres', label: 'Tyres condition', value: 'No' }] }),
+      ).rejects.toThrow(ApiException);
+      expect(storedChecks[0].history[0].override.reason).toBe('Spare fitted, going anyway');
+    });
+
+    it('a re-send after the bus left is refused and the saved record is untouched', async () => {
+      tripDoc.status = 'SCHEDULED';
+      await service.submitPreTripChecklist(...ids(), overridePre);
+      tripDoc.status = 'IN_TRANSIT';
+      await expect(service.submitPreTripChecklist(...ids(), goodPre)).rejects.toThrow(/can no longer be sent/);
+      expect(storedChecks[0].result).toBe('OVERRIDDEN');
+      expect(storedChecks[0].override.reason).toBe('Spare fitted, going anyway');
+      expect(storedChecks[0].history).toHaveLength(0);
+    });
+
+    const endBody = { odometer: 9, items: [{ id: 'fuel', label: 'Fuel level', value: 'Full' }] };
+
+    it.each(['DEPARTED', 'IN_TRANSIT', 'DELAYED', 'ARRIVED'])('accepts End of trip when the trip is %s', async (status) => {
+      tripDoc.status = status;
+      const res = await service.submitEndTripChecklist(...ids(), endBody);
+      expect(res.check.kind).toBe('END');
+    });
+
+    it.each(['SCHEDULED', 'BOARDING', 'CANCELLED', 'DRAFT'])('refuses End of trip when the trip is %s and saves nothing', async (status) => {
+      tripDoc.status = status;
+      await expect(service.submitEndTripChecklist(...ids(), endBody)).rejects.toThrow(/has not left yet/);
+      expect(mockTripOperations.endTrip).not.toHaveBeenCalled();
+      expect(storedChecks).toHaveLength(0);
+    });
+
+    it('a refused end (endTrip throws) leaves no END record and no audit row', async () => {
+      tripDoc.status = 'IN_TRANSIT';
+      mockTripOperations.endTrip.mockRejectedValueOnce(new ApiException('VALIDATION_FAILED', 'Trip is not in progress'));
+      await expect(service.submitEndTripChecklist(...ids(), endBody)).rejects.toThrow('Trip is not in progress');
+      expect(storedChecks).toHaveLength(0);
+      expect(mockAudit.record).not.toHaveBeenCalled();
+    });
+
+    it('End of trip cannot be sent twice; the first record stays', async () => {
+      tripDoc.status = 'IN_TRANSIT';
+      await service.submitEndTripChecklist(...ids(), endBody);
+      tripDoc.status = 'ARRIVED';
+      await expect(
+        service.submitEndTripChecklist(...ids(), { odometer: 10, items: [{ id: 'fuel', label: 'Fuel level', value: 'Low' }] }),
+      ).rejects.toThrow(/already sent/);
+      expect(storedChecks).toHaveLength(1);
+      expect(storedChecks[0].odometer).toBe(9);
     });
   });
 });

@@ -7,6 +7,7 @@ import {
   dataOf,
   type Tokens,
 } from '../../authentication/tests/auth-e2e.harness';
+import { AuditLogService } from '../../audit-logs/services/audit-log.service';
 import { seedAndSignIn } from '../../rbac/tests/rbac-e2e.harness';
 
 const API = '/api/v1';
@@ -143,6 +144,42 @@ describe('Phase 9 driver rules, checklists and reports e2e (abra_phase9_test)', 
       expect(messageOf(bad)).toContain('minimum');
       await patch(admin, '/admin/driver-rules/defaults/items/licence_valid?kind=pre', { level: 'WARN' }).expect(400);
       await patch(admin, '/admin/driver-rules/defaults/items/licence_valid/active?kind=pre').expect(400);
+    });
+
+    it('round 2: staff cannot switch off, unlock or delete the locked minimum on the Abra defaults', async () => {
+      const off = await patch(admin, '/admin/driver-rules/defaults/items/licence_valid?kind=pre', { active: false }).expect(400);
+      expect(messageOf(off)).toContain('cannot be turned off');
+      const unlock = await patch(admin, '/admin/driver-rules/defaults/items/bus_docs_valid?kind=pre', { locked: false }).expect(400);
+      expect(messageOf(unlock)).toContain('cannot be unlocked');
+      const removed = await del(admin, '/admin/driver-rules/defaults/items/bus_docs_valid?kind=pre').expect(400);
+      expect(messageOf(removed)).toContain('minimum');
+      const toggle = await patch(admin, '/admin/driver-rules/defaults/items/licence_valid/active?kind=pre').expect(400);
+      expect(messageOf(toggle)).not.toContain('Unlock it first');
+      // nothing changed, and a new operator copy still gets the full minimum
+      const rules = dataOf<any>(await get(admin, '/admin/driver-rules').expect(200));
+      for (const id of ['licence_valid', 'bus_docs_valid']) {
+        const item = rules.pre.find((i: any) => i.id === id);
+        expect(item).toMatchObject({ locked: true, active: true, level: 'BLOCK' });
+      }
+      const copyB = dataOf<any>(await get(ownerB, '/client/driver-rules').expect(200));
+      expect(copyB.pre.find((i: any) => i.id === 'licence_valid')).toMatchObject({ locked: true, active: true });
+      expect(copyB.pre.some((i: any) => i.id === 'bus_docs_valid')).toBe(true);
+      // an operator cannot do it on its own copy either (the copy is made on first read)
+      await get(ownerA, '/client/driver-rules').expect(200);
+      const opOff = await patch(ownerA, '/client/driver-rules/items/bus_docs_valid?kind=pre', { active: false }).expect(400);
+      expect(messageOf(opOff)).toContain('cannot be turned off');
+    });
+
+    it('round 2: new rule ids are random and never repeat', async () => {
+      const labels = Array.from({ length: 8 }, (_, i) => `Same-tick rule ${i}`);
+      for (const label of labels) {
+        await post(admin, '/admin/driver-rules/defaults/items', { kind: 'pre', label, type: 'yesno', level: 'WARN', scope: 'ALL' }).expect(200);
+      }
+      const rules = dataOf<any>(await get(admin, '/admin/driver-rules').expect(200));
+      const mine = rules.pre.filter((i: any) => labels.includes(i.label));
+      expect(mine.length).toBeGreaterThan(0);
+      expect(new Set(rules.pre.map((i: any) => i.id)).size).toBe(rules.pre.length);
+      for (const i of mine) await del(admin, `/admin/driver-rules/defaults/items/${i.id}?kind=pre`).expect(200);
     });
 
     it('rejects bad input in plain words', async () => {
@@ -382,6 +419,124 @@ describe('Phase 9 driver rules, checklists and reports e2e (abra_phase9_test)', 
       expect(csv.headers['content-type']).toContain('text/csv');
       await get(ownerA, '/driver/reports/due').expect(403);
       await get(customer, '/driver/reports/due').expect(403);
+    });
+  });
+
+  // ---------------------------------------------------------------- round 2
+  describe('round 2: review is atomic with its audit and event', () => {
+    const period2 = new Date(Date.now() - 2 * 86_400_000).toISOString().slice(0, 10);
+    const answers = { fuel_l: 30, incident: 'No' };
+    let id1 = '';
+
+    const sendReport = async (day: string) => {
+      const sent = dataOf<any>(await post(driver, '/driver/reports', { typeId: 'daily', period: day, submit: true, answers, files: {} }).expect(200));
+      return String(sent._id ?? sent.id);
+    };
+    const statusOf = async (id: string) => (await context.connection.collection('driverReports').findOne({ _id: new Types.ObjectId(id) }))?.status;
+    const countOf = (action: string, id: string) =>
+      context.connection.collection('audit_logs').countDocuments({ action, entityId: new Types.ObjectId(id) });
+
+    it('a failing audit write leaves the report SUBMITTED, with no audit row and no event; the retry works', async () => {
+      id1 = await sendReport(period2);
+      const spy = jest.spyOn(AuditLogService.prototype, 'record').mockRejectedValueOnce(new Error('audit store down'));
+      await post(ownerA, `/client/driver-reports/${id1}/approve`).expect(500);
+      spy.mockRestore();
+      expect(await statusOf(id1)).toBe('SUBMITTED');
+      expect(await countOf('driver-report.approved', id1)).toBe(0);
+      expect(await context.connection.collection('outbox_events').countDocuments({ type: 'report.reviewed', aggregateId: id1 })).toBe(0);
+      await post(ownerA, `/client/driver-reports/${id1}/approve`).expect(200);
+      expect(await statusOf(id1)).toBe('APPROVED');
+      expect(await countOf('driver-report.approved', id1)).toBe(1);
+    });
+
+    it('a failing audit write on send back leaves the report SUBMITTED and the driver text unchanged; the retry works', async () => {
+      const id2 = await sendReport(new Date(Date.now() - 3 * 86_400_000).toISOString().slice(0, 10));
+      const spy = jest.spyOn(AuditLogService.prototype, 'record').mockRejectedValueOnce(new Error('audit store down'));
+      await post(ownerA, `/client/driver-reports/${id2}/return`, { comment: 'Add the bill' }).expect(500);
+      spy.mockRestore();
+      const stored = await context.connection.collection('driverReports').findOne({ _id: new Types.ObjectId(id2) });
+      expect(stored?.status).toBe('SUBMITTED');
+      expect(stored?.reviewComment ?? '').toBe('');
+      await post(ownerA, `/client/driver-reports/${id2}/return`, { comment: 'Add the bill' }).expect(200);
+      expect(await statusOf(id2)).toBe('RETURNED');
+      expect(await countOf('driver-report.returned', id2)).toBe(1);
+    });
+
+    it('two people approving at once: exactly one wins and there is one audit row', async () => {
+      const id3 = await sendReport(new Date(Date.now() - 4 * 86_400_000).toISOString().slice(0, 10));
+      const results = await Promise.all([post(ownerA, `/client/driver-reports/${id3}/approve`), post(ownerA, `/client/driver-reports/${id3}/approve`)]);
+      const codes = results.map((r) => r.status).sort();
+      expect(codes).toEqual([200, 400]);
+      expect(await statusOf(id3)).toBe('APPROVED');
+      expect(await countOf('driver-report.approved', id3)).toBe(1);
+    });
+  });
+
+  describe('round 2: Before you start and End of trip only in the right trip states', () => {
+    const goodFor = async (id: Types.ObjectId, path: 'checklist' | 'end-checklist', mutate?: (a: any[]) => any[]) => {
+      const list = dataOf<any>(await get(driver, `/driver/trips/${id.toHexString()}/${path}`).expect(200));
+      const base = goodAnswers(list.items);
+      return { odometer: 5000, items: mutate ? mutate(base) : base };
+    };
+    const checksOf = (id: Types.ObjectId, kind: string) => context.connection.collection('tripChecks').find({ tripId: id, kind }).toArray();
+    const setStatus = (id: Types.ObjectId, status: string) => context.connection.collection('trips').updateOne({ _id: id }, { $set: { status } });
+
+    it('a re-send before departure replaces the answers but keeps the earlier submission with its override and failed items', async () => {
+      const id = new Types.ObjectId();
+      await context.connection.collection('trips').insertOne(tripDoc(id, 'SCHEDULED', new Types.ObjectId(driver.id)));
+      const failed = await goodFor(id, 'checklist', (a) => a.map((x) => (x.label === 'Fire extinguisher in place' ? { ...x, value: 'No' } : x)));
+      const first = dataOf<any>(await post(driver, `/driver/trips/${id.toHexString()}/checklist`, { ...failed, override: { reason: 'Extinguisher on its way' } }).expect(200));
+      expect(first.result).toBe('OVERRIDDEN');
+      await setStatus(id, 'BOARDING'); // still before departure
+      const good = await goodFor(id, 'checklist');
+      const second = dataOf<any>(await post(driver, `/driver/trips/${id.toHexString()}/checklist`, good).expect(200));
+      expect(['PASSED', 'WARNINGS']).toContain(second.result);
+      const rows = await checksOf(id, 'PRE');
+      expect(rows).toHaveLength(1);
+      expect(rows[0]!.history).toHaveLength(1);
+      expect(rows[0]!.history[0].result).toBe('OVERRIDDEN');
+      expect(rows[0]!.history[0].override.reason).toBe('Extinguisher on its way');
+      expect(rows[0]!.history[0].items.find((i: any) => i.label === 'Fire extinguisher in place').state).toBe('FAIL');
+    });
+
+    it('after the bus has left, Before you start is refused and the saved record stays as it was', async () => {
+      const id = new Types.ObjectId();
+      await context.connection.collection('trips').insertOne(tripDoc(id, 'SCHEDULED', new Types.ObjectId(driver.id)));
+      const failed = await goodFor(id, 'checklist', (a) => a.map((x) => (x.label === 'Fire extinguisher in place' ? { ...x, value: 'No' } : x)));
+      await post(driver, `/driver/trips/${id.toHexString()}/checklist`, { ...failed, override: { reason: 'Going anyway' } }).expect(200);
+      for (const status of ['DEPARTED', 'IN_TRANSIT', 'DELAYED', 'ARRIVED', 'CANCELLED']) {
+        await setStatus(id, status);
+        const res = await post(driver, `/driver/trips/${id.toHexString()}/checklist`, await goodFor(id, 'checklist')).expect(400);
+        expect(messageOf(res)).toContain('can no longer be sent');
+      }
+      const rows = await checksOf(id, 'PRE');
+      expect(rows).toHaveLength(1);
+      expect(rows[0]).toMatchObject({ result: 'OVERRIDDEN', override: { reason: 'Going anyway' } });
+      expect(rows[0]!.history).toHaveLength(0);
+    });
+
+    it('End of trip is refused before the bus leaves and saves nothing', async () => {
+      const id = new Types.ObjectId();
+      await context.connection.collection('trips').insertOne(tripDoc(id, 'BOARDING', new Types.ObjectId(driver.id)));
+      const body = await goodFor(id, 'end-checklist');
+      const res = await post(driver, `/driver/trips/${id.toHexString()}/end-checklist`, body).expect(400);
+      expect(messageOf(res)).toContain('has not left yet');
+      expect(await checksOf(id, 'END')).toHaveLength(0);
+      expect((await context.connection.collection('trips').findOne({ _id: id }))?.status).toBe('BOARDING');
+    });
+
+    it('End of trip is saved once the trip ended and cannot be sent twice', async () => {
+      const id = new Types.ObjectId();
+      await context.connection.collection('trips').insertOne(tripDoc(id, 'IN_TRANSIT', new Types.ObjectId(driver.id)));
+      const body = await goodFor(id, 'end-checklist');
+      const ok = dataOf<any>(await post(driver, `/driver/trips/${id.toHexString()}/end-checklist`, body).expect(200));
+      expect(ok.check.kind).toBe('END');
+      expect((await context.connection.collection('trips').findOne({ _id: id }))?.status).toBe('ARRIVED');
+      const again = await post(driver, `/driver/trips/${id.toHexString()}/end-checklist`, { ...body, odometer: 9999 }).expect(400);
+      expect(messageOf(again)).toContain('already sent');
+      const rows = await checksOf(id, 'END');
+      expect(rows).toHaveLength(1);
+      expect(rows[0]!.odometer).toBe(5000);
     });
   });
 

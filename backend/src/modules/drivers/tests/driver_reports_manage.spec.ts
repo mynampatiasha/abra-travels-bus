@@ -311,6 +311,100 @@ describe('DriverReports Driver & Client Services', () => {
       expect(mockOutbox.record).not.toHaveBeenCalled();
       expect(mockAudit.record).not.toHaveBeenCalled();
     });
+
+    describe('atomic approve / send back (round 2, item 2)', () => {
+      const clientActor: any = { userId: new Types.ObjectId().toHexString(), userType: 'OPERATOR_STAFF', operatorId: operatorId.toHexString(), name: 'Op' };
+      const makeReport = () => {
+        const reportId = new Types.ObjectId();
+        const doc: any = { _id: reportId, operatorId, driverId, driver: 'D', typeName: 'Daily', period: '2026-11-06', status: 'SUBMITTED', toObject() { return this; } };
+        mockDriverReportsModel.findOne.mockReturnValue({ exec: jest.fn().mockResolvedValue(doc) });
+        return doc;
+      };
+      // A transaction stand-in that, like Mongo, throws away the writes of a failed unit of work
+      let stored: { status: string };
+      let session: object;
+      beforeEach(() => {
+        stored = { status: 'SUBMITTED' };
+        session = { id: 'tx' };
+        mockDriverReportsModel.updateOne.mockImplementation((filter: any, update: any, opts: any) => ({
+          exec: async () => {
+            if (!opts?.session) {
+              // outside a transaction: the write would be permanent
+              if (stored.status === filter.status) stored = { status: update.$set.status };
+              return { modifiedCount: 1 };
+            }
+            return { modifiedCount: stored.status === filter.status ? 1 : 0 };
+          },
+        }));
+        // Mongo serialises two writers of the same document: the loser sees the winner's state
+        let queue: Promise<unknown> = Promise.resolve();
+        mockTransactions.run.mockImplementation((fn: any) => {
+          const turn = queue.then(() => runOne(fn), () => runOne(fn));
+          queue = turn.catch(() => undefined);
+          return turn;
+        });
+        const runOne = async (fn: any) => {
+          const before = { ...stored };
+          const pending = { ...stored };
+          mockDriverReportsModel.updateOne.mockImplementation((filter: any, update: any, opts: any) => ({
+            exec: async () => {
+              expect(opts?.session).toBe(session);
+              if (pending.status !== filter.status) return { modifiedCount: 0 };
+              pending.status = update.$set.status;
+              return { modifiedCount: 1 };
+            },
+          }));
+          try {
+            const out = await fn(session);
+            stored = pending;
+            return out;
+          } catch (e) {
+            stored = before;
+            throw e;
+          }
+        };
+      });
+
+      it('approve: a failing audit write leaves the report SUBMITTED and retryable', async () => {
+        const doc = makeReport();
+        mockAudit.record.mockRejectedValueOnce(new Error('audit down'));
+        await expect(clientService.approveReport(operatorId.toHexString(), doc._id.toHexString(), clientActor)).rejects.toThrow('audit down');
+        expect(stored.status).toBe('SUBMITTED');
+        const retry = await clientService.approveReport(operatorId.toHexString(), doc._id.toHexString(), clientActor);
+        expect(retry.status).toBe('APPROVED');
+        expect(stored.status).toBe('APPROVED');
+      });
+
+      it('approve: a failing outbox write leaves the report SUBMITTED', async () => {
+        const doc = makeReport();
+        mockOutbox.record.mockRejectedValueOnce(new Error('outbox down'));
+        await expect(clientService.approveReport(operatorId.toHexString(), doc._id.toHexString(), clientActor)).rejects.toThrow('outbox down');
+        expect(stored.status).toBe('SUBMITTED');
+      });
+
+      it('send back: a failing audit or outbox write leaves the report SUBMITTED and retryable', async () => {
+        const doc = makeReport();
+        mockAudit.record.mockRejectedValueOnce(new Error('audit down'));
+        await expect(clientService.returnReport(operatorId.toHexString(), doc._id.toHexString(), 'note', clientActor)).rejects.toThrow('audit down');
+        expect(stored.status).toBe('SUBMITTED');
+        mockOutbox.record.mockRejectedValueOnce(new Error('outbox down'));
+        await expect(clientService.returnReport(operatorId.toHexString(), doc._id.toHexString(), 'note', clientActor)).rejects.toThrow('outbox down');
+        expect(stored.status).toBe('SUBMITTED');
+        const retry = await clientService.returnReport(operatorId.toHexString(), doc._id.toHexString(), 'note', clientActor);
+        expect(retry.status).toBe('RETURNED');
+        expect(stored.status).toBe('RETURNED');
+      });
+
+      it('double approve: exactly one winner and one audit row', async () => {
+        const doc = makeReport();
+        const results = await Promise.allSettled([
+          clientService.approveReport(operatorId.toHexString(), doc._id.toHexString(), clientActor),
+          clientService.approveReport(operatorId.toHexString(), doc._id.toHexString(), clientActor),
+        ]);
+        expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+        expect(mockAudit.record).toHaveBeenCalledTimes(1);
+      });
+    });
   });
 });
 

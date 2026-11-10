@@ -87,6 +87,61 @@ describe('DriverRules Admin & Client Services', () => {
       ).rejects.toThrow(ApiException);
     });
 
+    describe('locked minimum on the Abra defaults (round 2, item 1)', () => {
+      let doc: any;
+      beforeEach(() => {
+        doc = {
+          _id: new Types.ObjectId(),
+          pre: [
+            { id: 'licence_valid', label: 'Licence valid', locked: true, active: true, level: 'BLOCK' },
+            { id: 'bus_docs_valid', label: 'Bus papers valid', locked: true, active: true, level: 'BLOCK' },
+            { id: 'extra', label: 'Extra', locked: false, active: true, level: 'WARN' },
+          ],
+          end: [],
+          save: jest.fn().mockResolvedValue(true),
+          markModified: jest.fn(),
+          toObject() { return this; },
+        };
+        mockDefaultsModel.findOne.mockReturnValue({ exec: jest.fn().mockResolvedValue(doc) });
+      });
+
+      it('refuses switching a locked item off through updateItem', async () => {
+        await expect(adminService.updateItem('pre', 'licence_valid', { active: false } as any, actor)).rejects.toThrow('cannot be turned off');
+        expect(doc.pre[0].active).toBe(true);
+        expect(doc.save).not.toHaveBeenCalled();
+      });
+
+      it('refuses unlocking a locked item', async () => {
+        await expect(adminService.updateItem('pre', 'bus_docs_valid', { locked: false } as any, actor)).rejects.toThrow('cannot be unlocked');
+        expect(doc.pre[1].locked).toBe(true);
+        expect(doc.save).not.toHaveBeenCalled();
+      });
+
+      it('refuses the toggle path and the delete path for a locked item, with no "unlock it first" hint', async () => {
+        await expect(adminService.toggleItemActive('pre', 'licence_valid', actor)).rejects.toThrow(/cannot be turned off\.$/);
+        await expect(adminService.deleteItem('pre', 'bus_docs_valid', actor)).rejects.toThrow('cannot be removed');
+        expect(doc.pre).toHaveLength(3);
+      });
+
+      it('still lets staff edit the wording, keep it on, and manage unlocked items', async () => {
+        await adminService.updateItem('pre', 'licence_valid', { label: 'Licence is valid', active: true, locked: true } as any, actor);
+        expect(doc.pre[0].label).toBe('Licence is valid');
+        await adminService.updateItem('pre', 'extra', { active: false } as any, actor);
+        expect(doc.pre[2].active).toBe(false);
+        await adminService.deleteItem('pre', 'extra', actor);
+        expect(doc.pre.map((i: any) => i.id)).toEqual(['licence_valid', 'bus_docs_valid']);
+      });
+
+      it('gives every rule item added in one tick its own id (admin and operator services)', async () => {
+        const ids = new Set<string>();
+        for (let i = 0; i < 200; i++) {
+          await adminService.addItem({ kind: 'pre', label: `Rule ${i}`, type: 'yesno', level: 'WARN', scope: 'ALL' } as any, actor);
+        }
+        for (const it of doc.pre) ids.add(it.id);
+        expect(ids.size).toBe(203);
+      });
+    });
+
     it('pushes locked minimum items to all operator rules', async () => {
       const defaultsDoc: any = {
         pre: [
