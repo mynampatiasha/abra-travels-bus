@@ -89,3 +89,43 @@ Fixes for items 1 to 4 of `handoff/phase9/FIXES.md` (round 1). Item 5 (automatic
 - Whole backend e2e not re-run (only the two files above), no app run against a live backend.
 - A re-send before departure now stores `history` on the check; no screen shows it yet (the data is there for the operator Trip checks view to use later).
 - Two staff adding items to the Abra defaults at the exact same moment can still hit a database version conflict (500) because the defaults are one document; this is old behaviour and not part of the id fix.
+
+---
+
+## Round 3 (fixer, 10 November 2026)
+
+Started from phase9-cloud 2c98f34, merged origin/main (operator-admin role fix) first: clean, shared lists untouched by me, permission count stays 108 (main's 102 + Phase 9's 6). Only items A to D below were done. No Phase 4, 5 or 6 code or field was changed.
+
+### A. Two End-of-trip sheets at the same moment
+- `schemas/trip-check.schema.ts`: new unique index `trip_check_one_per_kind` on `{kind, tripId}`, declared with `schema.index()` like the other indexes in the module, so the module creates it at start. The old non-unique `{tripId, kind}` index stays as it is (a new key order was chosen on purpose so an existing database with the old index does not hit an index-options conflict). There is one PRE and one END record per trip by design: a pre-trip re-send before departure keeps its earlier answers, override reason and failed items inside the record's `history` (round 2 item 3), it never makes a second record, so the unique index does not touch that history.
+- `driver_rules_driver.service.ts`: a duplicate-key error while saving the END record becomes the plain sentence "End of trip was already sent for this trip and cannot be changed." (400). The pre-trip first-send upsert, if two first sends race, now retries once as a re-send, so the loser is kept as history and no 500 appears.
+- Existing data: Phase 9 is not on main yet, so no live database holds Phase 9 check records. If a test database already holds two END records for one trip (from the round 2 probe), the unique index cannot be built on it; drop that database or delete the extra row.
+- Tests: e2e "two End-of-trip sheets at the same moment" = one 200, one 400 ("already sent"), exactly one END record, trip ARRIVED; e2e that the database itself refuses a second END or PRE row (code 11000); e2e three simultaneous first "Before you start" sheets = three 200 and still one record; unit: a duplicate-key error answers the "already sent" sentence.
+
+### B. Operator PATCH {locked:false}
+- `driver_rules_client_manage.service.ts` `updateItem`: for a locked item `locked:false` answers 400 "This is part of the Abra minimum and cannot be unlocked." (same sentence as the admin side). Nothing else in the route changed (a PATCH with only `scope` is still accepted and ignored for locked items, as before).
+- Test: the existing e2e case "cannot remove, switch off, weaken or re-scope the locked minimum; cannot unlock it either" now expects 400 for `{locked:false}` and for `{scope:'LONG', locked:false}`, and 200 with the item unchanged for `{scope:'LONG'}` alone.
+
+### C. Automatic checks when data is missing (the owner's decision)
+- `licence_valid`: no licence expiry date on file (no crew record, no licence document, or a licence document without a date) = FAIL "No licence expiry date on file. Ask your operator to add it." The item is locked, so it blocks and cannot be overridden.
+- `bus_docs_valid`: no bus document with a date = FAIL "No bus papers on file for this bus. Ask your operator to add them." Same, blocking and locked. (A bus that is not ACTIVE and an expired paper keep their old messages; a valid licence and valid papers still pass with the old messages.)
+- `location_on` ("Location sharing is on"): no longer an automatic pass. The server cannot know, so the item is now sent to the app as a yes/no question (bad answer "No") with the hint "Is location sharing on? Switch it on in your phone settings, then answer Yes." and no `autoResult`. It uses the same driver-answered path as the other yes/no items: no answer = "Not answered" = FAIL; "No" = FAIL; "Yes" = PASS (stored as value "Yes"). It is locked and blocking, so it cannot be overridden. Stored rules did not change (the item is still `type auto, auto location` in the database and on the admin screens); the change is in the service.
+- Flutter `driver_rules_driver_screen.dart`: the automatic checks already showed the server's message (so the two new messages show without a code change); the screen now also shows the `hint` text under a question when the server sends one, and the location item is answered with the normal Yes / No chips. `phase9_driver_test.dart` +1 widget test.
+- Existing tests that encoded "pass with no data" were fixed by giving the test driver a valid licence and the test bus valid papers: `driver-phase9.e2e-spec.ts` (shared bus, licence and papers seeded in `beforeAll`) and Phase 5 `trip-operations.e2e-spec.ts` step 7 (same seeding; the Phase 5 code is untouched, only its test data). No assertion was weakened.
+- New tests: e2e licence missing (also a licence document with no date, start refused, override refused), bus papers missing (also an undated paper, then fixed by a dated one), valid data unchanged (valid shows "Valid till", valid papers, expired paper message), location question (shown as yes/no with hint, no answer / "No" refused, "Yes" passes, start works); unit: licence missing / undated / valid / expired, bus papers missing / undated / valid / expired, location question shape, location answers, no override for the minimum.
+
+### D. What the owner will see at launch
+**At launch, a driver whose licence expiry date or whose bus papers (with a date) are not yet entered cannot start a trip until the operator enters them.** "Before you start" shows "No licence expiry date on file. Ask your operator to add it." or "No bus papers on file for this bus. Ask your operator to add them." and the Start trip button stays off; this is part of Abra's minimum, so neither the driver nor the operator can override it. The operator should enter every driver's licence expiry and every bus's papers (with dates) before the first trip. Drivers must also answer "Location sharing is on" with Yes themselves.
+
+### Numbers (Node 24.22.2, MongoDB 7.0 replica set from conda-forge, fresh mongod before each e2e run, Redis, Flutter 3.47.9)
+| check | result |
+|---|---|
+| `npx tsc --noEmit` (backend) | 0 errors |
+| `npm test` (backend unit) | **109 suites, 1098 tests, all passed** (was 109 / 1090; +8) |
+| Phase 9 e2e `driver-phase9.e2e-spec.ts` | **45 of 45 passed** (was 38; +7) |
+| Phase 5 `trip-operations.e2e-spec.ts` | **14 of 14 passed** (step 7 test data adapted; the first run before that adaption failed 2: step 7 and step 14, as expected from the new rule) |
+| driver_app `flutter analyze` / `flutter test` | no issues / **26 passed** (was 25; +1) |
+| other Dart | not touched (admin_app, client_portal, shared_permissions unchanged) |
+
+### Not done / for the tester
+- Whole backend e2e sweep not re-run (only the two files above). No app run against a live backend. The simultaneous-send test depends on real timing, the database-level test (second row refused with 11000) is the deterministic proof.
