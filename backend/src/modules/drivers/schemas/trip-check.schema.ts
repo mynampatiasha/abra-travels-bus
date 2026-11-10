@@ -84,5 +84,7 @@ export class TripCheck {
 
 export const tripCheckSchema = SchemaFactory.createForClass(TripCheck);
 tripCheckSchema.index({ tripId: 1, kind: 1 });
+// One PRE and one END record per trip (a PRE re-send keeps its earlier answers in `history`, not as a second record)
+tripCheckSchema.index({ kind: 1, tripId: 1 }, { unique: true, name: 'trip_check_one_per_kind' });
 tripCheckSchema.index({ operatorId: 1, at: -1 });
 tripCheckSchema.index({ driverId: 1, at: -1 });

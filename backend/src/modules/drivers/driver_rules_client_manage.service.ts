@@ -246,6 +246,9 @@ export class DriverRulesClientManageService {
       if (dto.level && dto.level !== 'BLOCK') {
         throw new ApiException('VALIDATION_FAILED', 'Cannot change severity of locked Abra minimum item.');
       }
+      if (dto.locked === false) {
+        throw new ApiException('VALIDATION_FAILED', 'This is part of the Abra minimum and cannot be unlocked.');
+      }
     } else {
       if (dto.label !== undefined) item.label = dto.label.trim();
       if (dto.level !== undefined) item.level = dto.level;

@@ -22,6 +22,7 @@ import {
 import {
   TRIP_CHECK_MODEL,
   type TripCheck,
+  type TripCheckDocument,
   type TripCheckItemValue,
 } from './schemas/trip-check.schema';
 
@@ -30,11 +31,26 @@ const PRE_TRIP_STATUSES: readonly string[] = ['SCHEDULED', 'BOARDING'];
 /** "End of trip": the bus has left (a trip that is already ARRIVED is only accepted while no end check is saved). */
 const END_TRIP_STATUSES: readonly string[] = ['DEPARTED', 'IN_TRANSIT', 'DELAYED', 'ARRIVED'];
 
+export const LICENCE_MISSING_MSG = 'No licence expiry date on file. Ask your operator to add it.';
+export const BUS_PAPERS_MISSING_MSG = 'No bus papers on file for this bus. Ask your operator to add them.';
+export const LOCATION_QUESTION_MSG = 'Is location sharing on? Switch it on in your phone settings, then answer Yes.';
+export const END_ALREADY_SENT_MSG = 'End of trip was already sent for this trip and cannot be changed.';
+
+export interface AutoCheckResult {
+  ok: boolean;
+  msg: string;
+  /** The server cannot know the answer: the driver must answer yes in the submission. */
+  needsAnswer?: boolean;
+}
+
+function isDuplicateKey(e: unknown): boolean {
+  return Boolean(e) && typeof e === 'object' && (e as { code?: number }).code === 11000;
+}
+
 export interface EvaluatedRuleItem extends RuleItem {
-  autoResult?: {
-    ok: boolean;
-    msg: string;
-  };
+  autoResult?: AutoCheckResult;
+  /** Set when the driver has to answer an automatic item (e.g. location sharing). */
+  hint?: string;
 }
 
 @Injectable()
@@ -75,7 +91,7 @@ export class DriverRulesDriverService {
     kind: string,
     trip: Trip & { _id: Types.ObjectId },
     driverId: string,
-  ): Promise<{ ok: boolean; msg: string }> {
+  ): Promise<AutoCheckResult> {
     const now = new Date();
 
     if (kind === 'licence') {
@@ -104,7 +120,7 @@ export class DriverRulesDriverService {
           }
         }
       }
-      return { ok: true, msg: 'No expiry date on file for your licence' };
+      return { ok: false, msg: LICENCE_MISSING_MSG };
     }
 
     if (kind === 'busdocs') {
@@ -125,15 +141,16 @@ export class DriverRulesDriverService {
           const names = expired.map((d) => String(d.docName ?? d.docType)).join(', ');
           return { ok: false, msg: `Expired: ${names}. Upload the new copy.` };
         }
-        if (docs.length) {
+        const dated = docs.filter((d) => d.validTill);
+        if (dated.length) {
           return { ok: true, msg: 'Papers on file and valid' };
         }
       }
-      return { ok: true, msg: 'No bus papers with a date on file' };
+      return { ok: false, msg: BUS_PAPERS_MISSING_MSG };
     }
 
     if (kind === 'location') {
-      return { ok: true, msg: 'Sharing is on' };
+      return { ok: false, needsAnswer: true, msg: LOCATION_QUESTION_MSG };
     }
 
     if (kind === 'rest') {
@@ -216,10 +233,12 @@ export class DriverRulesDriverService {
     for (const item of applicable) {
       if (item.type === 'auto' && item.auto) {
         const autoRes = await this.evaluateAutoCheck(item.auto, trip, driverId);
-        evaluatedItems.push({
-          ...item,
-          autoResult: autoRes,
-        });
+        if (autoRes.needsAnswer) {
+          // The server cannot know: show it as a question the driver answers
+          evaluatedItems.push({ ...item, type: 'yesno', bad: 'No', hint: autoRes.msg });
+        } else {
+          evaluatedItems.push({ ...item, autoResult: autoRes });
+        }
       } else {
         evaluatedItems.push({ ...item });
       }
@@ -279,8 +298,20 @@ export class DriverRulesDriverService {
 
       if (rule.type === 'auto' && rule.auto) {
         const autoRes = await this.evaluateAutoCheck(rule.auto, trip, driverId);
-        value = autoRes.msg;
-        if (!autoRes.ok) state = 'FAIL';
+        if (autoRes.needsAnswer) {
+          if (!ans) {
+            value = 'Not answered';
+            state = 'FAIL';
+          } else if (String(ans.value).trim().toLowerCase() === 'yes') {
+            value = 'Yes';
+          } else {
+            value = String(ans.value);
+            state = 'FAIL';
+          }
+        } else {
+          value = autoRes.msg;
+          if (!autoRes.ok) state = 'FAIL';
+        }
       } else if (!ans) {
         // Not answered: a blocking item that is left empty counts as failed
         if (rule.level !== 'BLOCK') continue;
@@ -500,7 +531,7 @@ export class DriverRulesDriverService {
     }
     const alreadyEnded = await this.tripChecks.exists({ tripId: trip._id, kind: 'END' }).exec();
     if (alreadyEnded) {
-      throw new ApiException('VALIDATION_FAILED', 'End of trip was already sent for this trip and cannot be changed.');
+      throw new ApiException('VALIDATION_FAILED', END_ALREADY_SENT_MSG);
     }
 
     const { end } = await this.getRulesForOperator(trip.operatorId);
@@ -537,7 +568,9 @@ export class DriverRulesDriverService {
     const endedTrip = await this.tripOperations.endTrip(tripId, driverId);
 
     const roleKeys = (await this.permissions.forActor(actor)).roleKeys;
-    const savedCheck = await this.transactions.run(async (session) => {
+    let savedCheck: Awaited<ReturnType<typeof this.tripChecks.create>>[number];
+    try {
+      savedCheck = await this.transactions.run(async (session) => {
       const [created] = await this.tripChecks.create(
         [
           {
@@ -572,7 +605,11 @@ export class DriverRulesDriverService {
         session,
       );
       return created!;
-    });
+      });
+    } catch (e) {
+      if (isDuplicateKey(e)) throw new ApiException('VALIDATION_FAILED', END_ALREADY_SENT_MSG);
+      throw e;
+    }
 
     return {
       check: savedCheck.toObject(),
@@ -588,12 +625,18 @@ export class DriverRulesDriverService {
     tripId: Types.ObjectId,
     kind: 'PRE',
     fields: Record<string, unknown>,
-  ) {
+  ): Promise<TripCheckDocument> {
     const existing = await this.tripChecks.findOne({ tripId, kind }).lean<TripCheck>().exec();
     if (!existing) {
-      return this.tripChecks
-        .findOneAndUpdate({ tripId, kind }, { $set: fields, $setOnInsert: { history: [] } }, { upsert: true, returnDocument: 'after' })
-        .exec();
+      try {
+        return await this.tripChecks
+          .findOneAndUpdate({ tripId, kind }, { $set: fields, $setOnInsert: { history: [] } }, { upsert: true, returnDocument: 'after' })
+          .exec();
+      } catch (e) {
+        // Two first sends at once: the other one created the record, so this one is added to its history
+        if (isDuplicateKey(e)) return this.saveCheckKeepingHistory(tripId, kind, fields);
+        throw e;
+      }
     }
     const snapshot = {
       at: existing.at,
