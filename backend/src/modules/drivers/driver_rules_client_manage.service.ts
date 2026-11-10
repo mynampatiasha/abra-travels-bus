@@ -24,6 +24,7 @@ import {
   type RuleItem,
 } from './schemas/rule-item.types';
 import { csvQuote } from './driver_csv';
+import { newDriverRuleId } from './driver_ids';
 
 @Injectable()
 export class DriverRulesClientManageService {
@@ -195,7 +196,7 @@ export class DriverRulesClientManageService {
     }
 
     const newItem: RuleItem = {
-      id: 'c' + Date.now().toString(36),
+      id: newDriverRuleId('c'),
       label: dto.label.trim(),
       type: dto.type,
       opts,
@@ -408,7 +409,7 @@ export class DriverRulesClientManageService {
     }
 
     const newReport: ReportType = {
-      id: 'r' + Date.now().toString(36),
+      id: newDriverRuleId('r'),
       name: dto.name.trim(),
       freq: dto.freq,
       dueTime: dto.freq === 'EVENT' ? '' : (dto.dueTime || '22:00'),
@@ -578,7 +579,7 @@ export class DriverRulesClientManageService {
     }
 
     const q = {
-      id: 'q' + Date.now().toString(36),
+      id: newDriverRuleId('q'),
       label: dto.label.trim(),
       type: dto.type,
       opts,
