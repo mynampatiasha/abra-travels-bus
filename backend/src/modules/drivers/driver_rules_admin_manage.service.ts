@@ -25,6 +25,7 @@ import {
   type RuleItem,
 } from './schemas/rule-item.types';
 import { csvQuote } from './driver_csv';
+import { newDriverRuleId } from './driver_ids';
 
 @Injectable()
 export class DriverRulesAdminManageService {
@@ -209,7 +210,7 @@ export class DriverRulesAdminManageService {
     }
 
     const newItem: RuleItem = {
-      id: 'c' + Date.now().toString(36),
+      id: newDriverRuleId('c'),
       label: dto.label.trim(),
       type: dto.type,
       opts,
@@ -259,6 +260,12 @@ export class DriverRulesAdminManageService {
     if (item.locked && dto.level !== undefined && dto.level !== 'BLOCK') {
       throw new ApiException('VALIDATION_FAILED', 'Cannot change severity of locked Abra minimum item.');
     }
+    if (item.locked && dto.active === false) {
+      throw new ApiException('VALIDATION_FAILED', 'This is part of the Abra minimum and cannot be turned off.');
+    }
+    if (item.locked && dto.locked === false) {
+      throw new ApiException('VALIDATION_FAILED', 'This is part of the Abra minimum and cannot be unlocked.');
+    }
     if (dto.label !== undefined) item.label = dto.label.trim();
     if (dto.type !== undefined) item.type = dto.type;
     if (dto.opts !== undefined) item.opts = dto.opts;
@@ -301,7 +308,7 @@ export class DriverRulesAdminManageService {
     }
 
     if (item.locked && item.active) {
-      throw new ApiException('VALIDATION_FAILED', 'This is part of the Abra minimum and cannot be turned off. Unlock it first.');
+      throw new ApiException('VALIDATION_FAILED', 'This is part of the Abra minimum and cannot be turned off.');
     }
     item.active = !item.active;
     doc.updated = new Date();
@@ -396,7 +403,7 @@ export class DriverRulesAdminManageService {
     }
 
     const newReport: ReportType = {
-      id: 'r' + Date.now().toString(36),
+      id: newDriverRuleId('r'),
       name: dto.name.trim(),
       freq: dto.freq,
       dueTime: dto.freq === 'EVENT' ? '' : (dto.dueTime || '22:00'),
@@ -557,7 +564,7 @@ export class DriverRulesAdminManageService {
     }
 
     const q = {
-      id: 'q' + Date.now().toString(36),
+      id: newDriverRuleId('q'),
       label: dto.label.trim(),
       type: dto.type,
       opts,
