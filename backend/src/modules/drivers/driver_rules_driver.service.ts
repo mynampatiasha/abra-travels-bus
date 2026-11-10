@@ -25,6 +25,11 @@ import {
   type TripCheckItemValue,
 } from './schemas/trip-check.schema';
 
+/** Phase 5 trip statuses, read only. "Before you start": the trip has not left yet. */
+const PRE_TRIP_STATUSES: readonly string[] = ['SCHEDULED', 'BOARDING'];
+/** "End of trip": the bus has left (a trip that is already ARRIVED is only accepted while no end check is saved). */
+const END_TRIP_STATUSES: readonly string[] = ['DEPARTED', 'IN_TRANSIT', 'DELAYED', 'ARRIVED'];
+
 export interface EvaluatedRuleItem extends RuleItem {
   autoResult?: {
     ok: boolean;
@@ -251,6 +256,14 @@ export class DriverRulesDriverService {
 
     this.assertAssigned(trip, driverId);
 
+    // "Before you start" only makes sense before the bus leaves (Phase 5 statuses, read only)
+    if (!PRE_TRIP_STATUSES.includes(trip.status as string)) {
+      throw new ApiException(
+        'VALIDATION_FAILED',
+        'This trip has already left or is closed, so "Before you start" can no longer be sent.',
+      );
+    }
+
     const { pre } = await this.getRulesForOperator(trip.operatorId);
     const applicable = applicableItems(pre, trip);
     const answers = new Map(dto.items.map((a) => [a.id, a]));
@@ -302,27 +315,21 @@ export class DriverRulesDriverService {
     const lockedFail = blockingFails.find((i) => i.locked);
 
     if (hasBlockingFail && (!hasOverride || lockedFail)) {
-      await this.tripChecks
-        .findOneAndUpdate(
-          { tripId: trip._id, kind: 'PRE' },
-          {
-            tripId: trip._id,
-            tripCode: trip.tripCode ?? '',
-            operatorId: trip.operatorId,
-            driverId: new Types.ObjectId(driverId),
-            driver: driverName,
-            route: trip.route ?? '',
-            kind: 'PRE',
-            at: new Date(),
-            odometer: dto.odometer,
-            result: 'WARNINGS',
-            items: checkItems,
-            warnings,
-            override: null,
-          },
-          { upsert: true },
-        )
-        .exec();
+      await this.saveCheckKeepingHistory(trip._id, 'PRE', {
+        tripId: trip._id,
+        tripCode: trip.tripCode ?? '',
+        operatorId: trip.operatorId,
+        driverId: new Types.ObjectId(driverId),
+        driver: driverName,
+        route: trip.route ?? '',
+        kind: 'PRE',
+        at: new Date(),
+        odometer: dto.odometer,
+        result: 'WARNINGS',
+        items: checkItems,
+        warnings,
+        override: null,
+      });
 
       throw new ApiException(
         'VALIDATION_FAILED',
@@ -334,25 +341,21 @@ export class DriverRulesDriverService {
 
     const result = hasBlockingFail && hasOverride ? 'OVERRIDDEN' : warnings.length ? 'WARNINGS' : 'PASSED';
 
-    const savedCheck = await this.tripChecks.findOneAndUpdate(
-      { tripId: trip._id, kind: 'PRE' },
-      {
-        tripId: trip._id,
-        tripCode: trip.tripCode ?? '',
-        operatorId: trip.operatorId,
-        driverId: new Types.ObjectId(driverId),
-        driver: driverName,
-        route: trip.route ?? '',
-        kind: 'PRE',
-        at: new Date(),
-        odometer: dto.odometer,
-        result,
-        items: checkItems,
-        warnings,
-        override: hasBlockingFail && hasOverride ? dto.override : null,
-      },
-      { upsert: true, returnDocument: 'after' },
-    ).exec();
+    const savedCheck = await this.saveCheckKeepingHistory(trip._id, 'PRE', {
+      tripId: trip._id,
+      tripCode: trip.tripCode ?? '',
+      operatorId: trip.operatorId,
+      driverId: new Types.ObjectId(driverId),
+      driver: driverName,
+      route: trip.route ?? '',
+      kind: 'PRE',
+      at: new Date(),
+      odometer: dto.odometer,
+      result,
+      items: checkItems,
+      warnings,
+      override: hasBlockingFail && hasOverride ? dto.override : null,
+    });
 
     const roleKeys = (await this.permissions.forActor(actor)).roleKeys;
 
@@ -487,6 +490,19 @@ export class DriverRulesDriverService {
 
     this.assertAssigned(trip, driverId);
 
+    // "End of trip" only after the bus has left; once it is saved the record is final
+    const status = trip.status as string;
+    if (!END_TRIP_STATUSES.includes(status)) {
+      throw new ApiException(
+        'VALIDATION_FAILED',
+        'This trip has not left yet, so "End of trip" cannot be sent.',
+      );
+    }
+    const alreadyEnded = await this.tripChecks.exists({ tripId: trip._id, kind: 'END' }).exec();
+    if (alreadyEnded) {
+      throw new ApiException('VALIDATION_FAILED', 'End of trip was already sent for this trip and cannot be changed.');
+    }
+
     const { end } = await this.getRulesForOperator(trip.operatorId);
     const ruleMap = new Map(end.map((i) => [i.id, i]));
 
@@ -517,49 +533,88 @@ export class DriverRulesDriverService {
 
     const result = warnings.length ? 'WARNINGS' : 'PASSED';
 
-    const savedCheck = await this.tripChecks.findOneAndUpdate(
-      { tripId: trip._id, kind: 'END' },
-      {
-        tripId: trip._id,
-        tripCode: trip.tripCode ?? '',
-        operatorId: trip.operatorId,
-        driverId: new Types.ObjectId(driverId),
-        driver: driverName,
-        route: trip.route ?? '',
-        kind: 'END',
-        at: new Date(),
-        odometer: dto.odometer,
-        result,
-        items: checkItems,
-        warnings,
-        override: null,
-      },
-      { upsert: true, returnDocument: 'after' },
-    ).exec();
+    // End the trip first (Phase 5): if it refuses, nothing of the end check is saved
+    const endedTrip = await this.tripOperations.endTrip(tripId, driverId);
 
     const roleKeys = (await this.permissions.forActor(actor)).roleKeys;
-    await this.transactions.run(async (session) => {
+    const savedCheck = await this.transactions.run(async (session) => {
+      const [created] = await this.tripChecks.create(
+        [
+          {
+            tripId: trip._id,
+            tripCode: trip.tripCode ?? '',
+            operatorId: trip.operatorId,
+            driverId: new Types.ObjectId(driverId),
+            driver: driverName,
+            route: trip.route ?? '',
+            kind: 'END',
+            at: new Date(),
+            odometer: dto.odometer,
+            result,
+            items: checkItems,
+            warnings,
+            override: null,
+          },
+        ],
+        { session },
+      );
       await this.audit.record(
         {
           actor,
           actorRoleKeys: roleKeys,
           action: 'trip-check.completed',
           entityType: 'trip_check',
-          entityId: savedCheck._id,
+          entityId: created!._id,
           before: {},
           after: { kind: 'END', result },
           reason: `End-of-trip check completed with result: ${result}`,
         },
         session,
       );
+      return created!;
     });
-
-    // Also end trip via tripOperations
-    const endedTrip = await this.tripOperations.endTrip(tripId, driverId);
 
     return {
       check: savedCheck.toObject(),
       trip: endedTrip,
     };
+  }
+
+  /**
+   * Saves a PRE check. If one is already saved its earlier answers, override reason and failed items are
+   * pushed to `history` instead of being lost.
+   */
+  private async saveCheckKeepingHistory(
+    tripId: Types.ObjectId,
+    kind: 'PRE',
+    fields: Record<string, unknown>,
+  ) {
+    const existing = await this.tripChecks.findOne({ tripId, kind }).lean<TripCheck>().exec();
+    if (!existing) {
+      return this.tripChecks
+        .findOneAndUpdate({ tripId, kind }, { $set: fields, $setOnInsert: { history: [] } }, { upsert: true, returnDocument: 'after' })
+        .exec();
+    }
+    const snapshot = {
+      at: existing.at,
+      driverId: existing.driverId,
+      driver: existing.driver,
+      odometer: existing.odometer,
+      result: existing.result,
+      items: existing.items,
+      warnings: existing.warnings,
+      override: existing.override ?? null,
+    };
+    const saved = await this.tripChecks
+      .findOneAndUpdate(
+        { tripId, kind, at: existing.at },
+        { $set: fields, $push: { history: snapshot } },
+        { returnDocument: 'after' },
+      )
+      .exec();
+    if (!saved) {
+      throw new ApiException('VALIDATION_FAILED', 'The check was just changed by another request. Please try again.');
+    }
+    return saved;
   }
 }

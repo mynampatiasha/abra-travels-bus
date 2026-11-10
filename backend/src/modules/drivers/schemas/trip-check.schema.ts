@@ -19,6 +19,18 @@ export interface TripCheckOverride {
   files?: string[];
 }
 
+/** An earlier submission of the same check, kept when the driver sends it again before departure. */
+export interface TripCheckVersion {
+  at: Date;
+  driverId: Types.ObjectId;
+  driver: string;
+  odometer?: number;
+  result: TripCheckResult;
+  items: TripCheckItemValue[];
+  warnings: string[];
+  override?: TripCheckOverride | null;
+}
+
 export type TripCheckDocument = HydratedDocument<TripCheck>;
 export const TRIP_CHECK_MODEL = 'TripCheck';
 
@@ -64,6 +76,10 @@ export class TripCheck {
 
   @Prop({ type: Object, default: null })
   override?: TripCheckOverride | null;
+
+  /** Earlier submissions (oldest first), with their override reasons and failed items. Never rewritten. */
+  @Prop({ type: Array, default: () => [] })
+  history: TripCheckVersion[];
 }
 
 export const tripCheckSchema = SchemaFactory.createForClass(TripCheck);
