@@ -70,7 +70,7 @@ The twelve roles of the platform specification, defined in `modules/rbac/roles/s
 | SUPER_ADMIN | STAFF | ALL | `*` — every permission |
 | ADMIN | STAFF | ALL | Everything except `users.delete` and `settings.update` |
 | SUPPORT | STAFF | ALL | Read customers, bookings, trips, buses, operators, notifications |
-| OPERATOR_ADMIN | OPERATOR_STAFF | OWN_OPERATOR | Users (read/create/update, roles, overrides), fleet, trips, fares, bookings, reports, settlements, audit |
+| OPERATOR_ADMIN | OPERATOR_STAFF | OWN_OPERATOR | Users (read/create/update, roles, overrides), fleet, trips (including operating them: `trips.operate`, `tracking.send`), fares, bookings, reports, settlements, audit |
 | OPERATOR_MANAGER | OPERATOR_STAFF | OWN_OPERATOR | Buses, trips, fares, bookings (no cancel), customers, reports |
 | BOOKING_STAFF | OPERATOR_STAFF | OWN_OPERATOR | Bookings (read/create/update/cancel), read customers, trips, buses, fares |
 | ACCOUNT_STAFF | OPERATOR_STAFF | OWN_OPERATOR | Read bookings, fares, settlements, reports |
