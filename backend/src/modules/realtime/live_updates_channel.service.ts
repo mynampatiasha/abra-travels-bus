@@ -48,7 +48,21 @@ export class LivePublisher {
   private readonly emitter: Emitter;
 
   constructor(@Inject(REDIS_CLIENT) redis: Redis) {
-    this.emitter = new Emitter(redis);
+    // The emitter does not wait for or catch the Redis publish, so a publish on a closed or
+    // broken connection would be an unhandled rejection that crashes or fails whatever runs next.
+    // A live update is only a nudge: log it at debug and move on.
+    const logger = new Logger(LivePublisher.name);
+    const safeRedis = new Proxy(redis, {
+      get(target, property, receiver) {
+        if (property !== 'publish') return Reflect.get(target, property, receiver) as unknown;
+        return (...args: Parameters<Redis['publish']>) =>
+          Promise.resolve(target.publish(...args)).catch((error: unknown) => {
+            logger.debug({ message: error instanceof Error ? error.message : 'unknown' }, 'Live update not published');
+            return 0;
+          });
+      },
+    });
+    this.emitter = new Emitter(safeRedis);
   }
 
   /** One person, on every device they have open. */
