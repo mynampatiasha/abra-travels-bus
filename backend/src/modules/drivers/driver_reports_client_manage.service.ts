@@ -206,21 +206,20 @@ export class DriverReportsClientManageService {
 
     const previousStatus = report.status;
     const reviewerName = (actor as any).name || 'Operator';
-    // Only a sent report can be approved; the conditional update means two people can never both win
-    const won = await this.driverReports
-      .updateOne(
-        { _id: report._id, status: 'SUBMITTED' },
-        { $set: { status: 'APPROVED', reviewedBy: reviewerName, reviewedAt: new Date() } },
-      )
-      .exec();
-    if (won.modifiedCount !== 1) {
-      throw new ApiException('VALIDATION_FAILED', 'This report is not waiting for review.');
-    }
-    report.status = 'APPROVED';
-
     const roleKeys = (await this.permissions.forActor(actor)).roleKeys;
 
+    // Status change, event and audit row are one transaction: all three happen or none
     await this.transactions.run(async (session) => {
+      const won = await this.driverReports
+        .updateOne(
+          { _id: report._id, status: 'SUBMITTED' },
+          { $set: { status: 'APPROVED', reviewedBy: reviewerName, reviewedAt: new Date() } },
+          { session },
+        )
+        .exec();
+      if (won.modifiedCount !== 1) {
+        throw new ApiException('VALIDATION_FAILED', 'This report is not waiting for review.');
+      }
       await this.outbox.record(
         {
           type: 'report.reviewed',
@@ -254,6 +253,8 @@ export class DriverReportsClientManageService {
       );
     });
 
+    report.status = 'APPROVED';
+
     return report.toObject();
   }
 
@@ -277,21 +278,20 @@ export class DriverReportsClientManageService {
 
     const previousStatus = report.status;
     const reviewerName = (actor as any).name || 'Operator';
-    const won = await this.driverReports
-      .updateOne(
-        { _id: report._id, status: 'SUBMITTED' },
-        { $set: { status: 'RETURNED', reviewedBy: reviewerName, reviewedAt: new Date(), reviewComment: comment.trim() } },
-      )
-      .exec();
-    if (won.modifiedCount !== 1) {
-      throw new ApiException('VALIDATION_FAILED', 'This report is not waiting for review.');
-    }
-    report.status = 'RETURNED';
-    report.reviewComment = comment.trim();
-
     const roleKeys = (await this.permissions.forActor(actor)).roleKeys;
 
+    // Status change, event and audit row are one transaction: all three happen or none
     await this.transactions.run(async (session) => {
+      const won = await this.driverReports
+        .updateOne(
+          { _id: report._id, status: 'SUBMITTED' },
+          { $set: { status: 'RETURNED', reviewedBy: reviewerName, reviewedAt: new Date(), reviewComment: comment.trim() } },
+          { session },
+        )
+        .exec();
+      if (won.modifiedCount !== 1) {
+        throw new ApiException('VALIDATION_FAILED', 'This report is not waiting for review.');
+      }
       await this.outbox.record(
         {
           type: 'report.reviewed',
@@ -325,6 +325,9 @@ export class DriverReportsClientManageService {
         session,
       );
     });
+
+    report.status = 'RETURNED';
+    report.reviewComment = comment.trim();
 
     return report.toObject();
   }
