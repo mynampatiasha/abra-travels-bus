@@ -1,6 +1,6 @@
 # Phase 6 fixes, round 1 (Claude tester, 10 November 2026)
 
-Tested commit: the merge of origin/main into claude/phase6-payouts-2bb5a6 (builder commit a29b29c + main 8cd2a66 or later). Result: **FIXES READY round 1 is NOT needed for code; the code part PASSED, but the end-to-end and the Flutter checks were NOT RUN here** (see below), so the whole phase is not fully proven.
+Tested commit: the merge of origin/main into claude/phase6-payouts-2bb5a6 (builder commit a29b29c + main 8cd2a66 or later). Result: **FIXES READY round 1**. No code bug was found and no code fix is needed: tsc and the whole unit suite pass. The status is not PASSED only because the settlements e2e and the Flutter checks could not be run in the cloud (see NOT RUN). Run them elsewhere, then the status can become PASSED.
 
 ## Merge of origin/main (rule C8, keep both sides)
 Three real conflicts, all append-only lists, resolved by keeping both sides:
