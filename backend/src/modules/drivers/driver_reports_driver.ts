@@ -28,6 +28,14 @@ export class DriverReportsDriverController {
     }
   }
 
+  @Get('types')
+  @RequirePermission('trips.read')
+  @ApiOperation({ summary: 'Report types the driver can send (daily, weekly and event reports)' })
+  async getReportTypes(@CurrentActor() actor: AuthenticatedUserActor) {
+    this.assertDriver(actor);
+    return this.service.getReportTypesFor(actor.userId);
+  }
+
   @Get('due')
   @RequirePermission('trips.read')
   @ApiOperation({ summary: 'Get list of reports due or returned for this driver' })

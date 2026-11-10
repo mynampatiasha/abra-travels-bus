@@ -69,6 +69,13 @@ export class DriverReportsDriverService {
     return def?.reports ?? DEFAULT_REPORTS;
   }
 
+  /** The report types this driver's company asks for (daily, weekly and the "when it happens" ones). */
+  async getReportTypesFor(driverId: string) {
+    const { operatorId } = await this.getDriverContext(driverId);
+    const types = await this.getReportTypes(operatorId);
+    return types.filter((r) => r.active);
+  }
+
   async getDueReports(driverId: string) {
     const { driver, operatorId } = await this.getDriverContext(driverId);
     const driverName = driver.name || driver.email || 'Driver';
@@ -226,13 +233,27 @@ export class DriverReportsDriverService {
     const driverName = driver.name || driver.email || 'Driver';
 
     const reportTypes = await this.getReportTypes(operatorId);
-    const rt = reportTypes.find((r) => r.id === dto.typeId) ?? {
-      id: dto.typeId,
-      name: dto.typeId,
-      freq: 'EVENT',
-      active: true,
-      fields: [],
-    };
+    const rt = reportTypes.find((r) => r.id === dto.typeId && r.active);
+    if (!rt) {
+      throw new ApiException('VALIDATION_FAILED', "This report is not on your company's list.");
+    }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dto.period) || Number.isNaN(Date.parse(dto.period))) {
+      throw new ApiException('VALIDATION_FAILED', 'The report date is not valid.');
+    }
+    if (new Date(`${dto.period}T00:00:00.000Z`).getTime() > Date.now() + 86_400_000) {
+      throw new ApiException('VALIDATION_FAILED', 'You cannot send a report for a day that has not come yet.');
+    }
+    if (dto.submit) {
+      const missing = (rt.fields ?? []).find((f) => {
+        if (!f.required || f.type === 'auto') return false;
+        if (f.type === 'photo' || f.type === 'file') return !(dto.files[f.id]?.length);
+        const v = dto.answers[f.id];
+        return v === undefined || v === null || String(v).trim() === '';
+      });
+      if (missing) {
+        throw new ApiException('VALIDATION_FAILED', `Please answer: ${missing.label}`);
+      }
+    }
 
     const isWeekly = rt.freq === 'WEEKLY';
     const isEvent = rt.freq === 'EVENT';
@@ -262,6 +283,14 @@ export class DriverReportsDriverService {
       period: dto.period,
     }).exec();
 
+    if (existing && (existing.status === 'SUBMITTED' || existing.status === 'APPROVED')) {
+      throw new ApiException(
+        'VALIDATION_FAILED',
+        existing.status === 'APPROVED'
+          ? 'This report was approved by your company and cannot be changed.'
+          : 'This report was already sent. Wait for your company to approve it or send it back.',
+      );
+    }
     const wasReturned = existing?.status === 'RETURNED';
     const status = dto.submit ? 'SUBMITTED' : 'DRAFT';
 
@@ -286,7 +315,7 @@ export class DriverReportsDriverService {
         dueAt,
         ...(dto.submit ? { submittedAt: now, late: isLate } : {}),
       },
-      { upsert: true, new: true },
+      { upsert: true, returnDocument: 'after' },
     ).exec();
 
     if (dto.submit) {
@@ -348,6 +377,9 @@ export class DriverReportsDriverService {
       throw new ApiException('RESOURCE_NOT_FOUND', 'Report not found.');
     }
 
+    if (report.status === 'SUBMITTED' || report.status === 'APPROVED') {
+      throw new ApiException('VALIDATION_FAILED', 'This report was already sent.');
+    }
     const wasReturned = report.status === 'RETURNED';
     const now = new Date();
     const isLate = report.dueAt ? now.getTime() > new Date(report.dueAt).getTime() : false;

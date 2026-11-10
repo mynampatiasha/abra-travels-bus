@@ -134,8 +134,9 @@ describe('DriverReports Driver & Client Services', () => {
               {
                 id: 'daily',
                 name: 'Daily trip report',
-                frequency: 'DAILY',
-                fields: [],
+                freq: 'DAILY',
+                active: true,
+                fields: [{ id: 'incident', label: 'Any incident today?', type: 'yesno', required: true }],
               },
             ],
           }),
@@ -167,7 +168,7 @@ describe('DriverReports Driver & Client Services', () => {
           typeId: 'daily',
           period: '2026-11-06',
           submit: true,
-          answers: { fuelLiters: 45, expenses: 200 },
+          answers: { fuelLiters: 45, expenses: 200, incident: 'No' },
           files: {},
         },
       );
@@ -176,6 +177,48 @@ describe('DriverReports Driver & Client Services', () => {
       expect(res.status).toBe('SUBMITTED');
       expect(mockOutbox.record).toHaveBeenCalled();
       expect(mockAudit.record).toHaveBeenCalled();
+    });
+  });
+
+  describe('DriverReportsDriverService rules', () => {
+    const rulesWith = (reports: any[]) => {
+      mockDriverRulesModel.findOne.mockReturnValue({ lean: () => ({ exec: () => Promise.resolve(null) }) });
+      mockRuleDefaultsModel.findOne.mockReturnValue({ lean: () => ({ exec: () => Promise.resolve({ reports }) }) });
+    };
+    const daily = { id: 'daily', name: 'Daily', freq: 'DAILY', active: true, fields: [{ id: 'incident', label: 'Any incident today?', type: 'yesno', required: true }] };
+
+    it('refuses a report type that is not on the company list', async () => {
+      rulesWith([daily]);
+      await expect(
+        driverService.createOrUpdateReport(driverId.toHexString(), actor, { typeId: 'made-up', period: '2026-11-06', submit: true, answers: {}, files: {} }),
+      ).rejects.toThrow("This report is not on your company's list.");
+    });
+
+    it('asks for a required answer when sending', async () => {
+      rulesWith([daily]);
+      await expect(
+        driverService.createOrUpdateReport(driverId.toHexString(), actor, { typeId: 'daily', period: '2026-11-06', submit: true, answers: {}, files: {} }),
+      ).rejects.toThrow('Please answer: Any incident today?');
+    });
+
+    it('refuses a bad or future date', async () => {
+      rulesWith([daily]);
+      await expect(
+        driverService.createOrUpdateReport(driverId.toHexString(), actor, { typeId: 'daily', period: 'tomorrow', submit: false, answers: {}, files: {} }),
+      ).rejects.toThrow('The report date is not valid.');
+      await expect(
+        driverService.createOrUpdateReport(driverId.toHexString(), actor, { typeId: 'daily', period: '2999-01-01', submit: false, answers: {}, files: {} }),
+      ).rejects.toThrow('has not come yet');
+    });
+
+    it('does not let the driver change a report that is sent or approved', async () => {
+      rulesWith([daily]);
+      for (const status of ['SUBMITTED', 'APPROVED']) {
+        mockDriverReportsModel.findOne.mockReturnValue({ exec: () => Promise.resolve({ status }) });
+        await expect(
+          driverService.createOrUpdateReport(driverId.toHexString(), actor, { typeId: 'daily', period: '2026-11-06', submit: false, answers: {}, files: {} }),
+        ).rejects.toThrow(/already sent|cannot be changed/);
+      }
     });
   });
 
