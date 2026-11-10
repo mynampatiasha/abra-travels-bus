@@ -1,0 +1,39 @@
+# Phase 6 fixes, round 1 (Claude tester, 10 November 2026)
+
+Tested commit: the merge of origin/main into claude/phase6-payouts-2bb5a6 (builder commit a29b29c + main 8cd2a66 or later). Result: **FIXES READY round 1 is NOT needed for code; the code part PASSED, but the end-to-end and the Flutter checks were NOT RUN here** (see below), so the whole phase is not fully proven.
+
+## Merge of origin/main (rule C8, keep both sides)
+Three real conflicts, all append-only lists, resolved by keeping both sides:
+- `audit-logs/schemas/audit-log.schema.ts` and `audit_log_admin_manage.service.ts`: main's `announcement.*` actions and Phase 6's `settlement.*`, `payout.*`, `gst-statement.downloaded`, `payout-file.downloaded` are all there.
+- `packages/shared_permissions/test/shared_permissions_test.dart`: the count line. Builder said 95, main said 97. Set to **102** (97 + 5 settlements keys).
+Auto-merged cleanly: workers.module.ts, permission-catalog.ts, permission_keys.dart, system-roles.ts. No handoff file conflicted. No line of main was removed or changed.
+Permission count checked by loading the real catalogue in jest: **102**.
+
+## What I ran (real numbers)
+Needed Node 24 (package.json engines >=24.9 <25; the machine had 22, which makes jest fail on ESM), so I installed Node 24.22.2 for the run.
+- `npx tsc --noEmit` in backend: 0 errors.
+- `npm test` in backend (before my test file): 100 suites, 1007 tests, all passed. The known timing test in queue-registry.service.spec.ts passed this time too.
+- After adding my own spec (12 tests): 101 suites, **1019 tests, all passed**.
+- Tester edge-case spec `backend/src/modules/settlements/tests/settlement-maths-tester.spec.ts`: 12 passed. Covers roundDiv half up and refusal of bad input, float-prone percents, odd-paisa coupon split, gross floor at 0, reversal capped at commission, fully discounted booking (no divide by zero), 2000 random refund splits (parts always add up to the reversal of the total, never negative, never above commission), refund fee larger than amount, negative net, empty settlement with carry only, India-day boundary at 18:30 UTC, cycle ranges and bad custom cycles.
+
+## NOT RUN (plainly)
+- **Settlements e2e (settlements.e2e-spec.ts, 33 tests): NOT RUN.** This cloud box has no MongoDB (no mongod; fastdl.mongodb.org and repo.mongodb.org answer 403 from the proxy; no Docker daemon). Redis exists but is useless without Mongo. The builder's claim of 33/33 on their PC is theirs, not verified by me.
+- **Flutter analyze, widget tests, parity test: NOT RUN.** No Flutter SDK; the Dart SDK download host (storage.googleapis.com) answers 403. The parity count was instead verified through the backend catalogue (102) and the test constant was set to 102 by hand; the Dart parity test itself has not executed.
+- Not run by anyone: real trips (Phase 5 not wired into this branch's test), the worker process on its own, notifications.
+
+## Items checked in the code (read against the contracts)
+1. C24 maths (settlement_maths.ts): net = gross - commission - refunds + adjustments + carried forward, integers only, one rounding function (half up), commission reversal done as difference of cumulative values so parts add up. GST and the convenience fee are not in gross or in refunds (refund counts amount minus tax-and-fee). OK. Refund only bearer OPERATOR and COMPLETED: stated in the maths and the builder's e2e; I did not run the e2e.
+2. Payout worker: PayoutWorker calls `sendDue`, which returns at once unless `PAYOUT_TRANSFERS_ENABLED === true && !isProduction`; env default false; only DevelopmentPayoutGateway (DEV-PAYOUT-... reference). No Razorpay, fetch, axios or http URL anywhere in settlements or the worker (grep). OK.
+3. `/admin/settlements` has `PlatformStaffOnlyGuard` (userType must be STAFF) plus a `settlements.*` permission on every route. `/client/settlements` calls `operatorOf(actor)` (OPERATOR_STAFF with operatorId only) on every call and scopes by it; other operator's id is meant to answer 404 (proved only by the builder's e2e, not rerun here).
+4. GST statement: CSV first and last row carry `DRAFT - NOT ACCOUNTANT-APPROVED`, JSON `status`, header `X-Statement-Status`, file name `gst-statement-DRAFT-...`; download audited. OK.
+5. Audit actions for every human move exist in the schema and label map; sensitive ones are marked.
+
+## Bugs found and fixed
+None in Phase 6 code. No request written to REQUESTS.md.
+
+## Items still to do / owner decisions
+- **Run the e2e (33 tests) and the Flutter checks on a machine with Mongo replica set, Redis and Flutter**, then set STATUS to a final PASSED. Until then this is a code-and-unit PASS only.
+- (a) **Rule C24's commission give-back on refunded fare needs the owner's accountant to confirm.**
+- (b) REPORT.md says the owner "confirmed keep it in chat on 6 November". The coordinator did not send that. **Treat it as UNCONFIRMED.**
+- (c) **The real money transfer, Razorpay Route and the GST statement approval are not done and stay with the owner.** Keep PAYOUT_TRANSFERS_ENABLED=false.
+- Minor: permission-catalog.ts is over the lint max-lines (548); it was already over on main.
