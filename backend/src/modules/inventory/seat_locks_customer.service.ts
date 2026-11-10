@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { Injectable, Logger, Optional } from '@nestjs/common';
+import { Injectable, Logger, type OnModuleDestroy, Optional } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import { type ClientSession, type Connection, type Model, Schema, Types } from 'mongoose';
 import { ApiException } from '../../common/errors/api-exception';
@@ -159,7 +159,7 @@ export function placeSeats(seats: readonly SeatRow[], berthType: string | undefi
 }
 
 @Injectable()
-export class SeatLocksService {
+export class SeatLocksService implements OnModuleDestroy {
   private readonly logger = new Logger(SeatLocksService.name);
 
   constructor(
@@ -171,6 +171,17 @@ export class SeatLocksService {
   ) {}
 
   private readonly announcing = new Map<string, NodeJS.Timeout>();
+  private closing = false;
+
+  /**
+   * The app is shutting down (before Redis is closed): drop the pending announcements. They only
+   * say "fetch the map again", so nothing is lost; the seat state itself lives in MongoDB.
+   */
+  onModuleDestroy(): void {
+    this.closing = true;
+    for (const timer of this.announcing.values()) clearTimeout(timer);
+    this.announcing.clear();
+  }
 
   /**
    * Tells everyone looking at the seat map of this trip that a seat changed (held, released,
@@ -179,7 +190,7 @@ export class SeatLocksService {
    */
   announce(tripId: Types.ObjectId): void {
     const key = tripId.toHexString();
-    if (!this.live || this.announcing.has(key)) return;
+    if (!this.live || this.closing || this.announcing.has(key)) return;
     const timer = setTimeout(() => {
       this.announcing.delete(key);
       try {
