@@ -168,6 +168,7 @@ describe('DriverReports Driver & Client Services', () => {
           period: '2026-11-06',
           submit: true,
           answers: { fuelLiters: 45, expenses: 200 },
+          files: {},
         },
       );
 
