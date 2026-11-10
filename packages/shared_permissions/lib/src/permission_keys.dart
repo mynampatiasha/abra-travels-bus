@@ -110,6 +110,11 @@ abstract final class PermissionKeys {
   static const driverReportsRead = 'driver-reports.read';
   static const driverReportsManage = 'driver-reports.manage';
   static const driverReportsExport = 'driver-reports.export';
+  static const settlementsManage = 'settlements.manage';
+  static const settlementsPay = 'settlements.pay';
+  static const settlementsExport = 'settlements.export';
+  static const settlementsQuery = 'settlements.query';
+  static const settlementsGst = 'settlements.gst';
 
   /// Every key above.
   static const Set<String> all = <String>{
@@ -216,5 +221,10 @@ abstract final class PermissionKeys {
     driverReportsRead,
     driverReportsManage,
     driverReportsExport,
+    settlementsManage,
+    settlementsPay,
+    settlementsExport,
+    settlementsQuery,
+    settlementsGst,
   };
 }

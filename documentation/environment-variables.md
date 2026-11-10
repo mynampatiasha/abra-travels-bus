@@ -35,6 +35,7 @@ Files `.env.development`, `.env.test`, `.env.staging`, `.env.production` are **n
 | FIELD_ENCRYPTION_KEY | 32-byte base64 (bank details, licences) | yes |
 | PAYMENT_GATEWAY | razorpay \| development | yes |
 | RAZORPAY_KEY_ID / RAZORPAY_KEY_SECRET / RAZORPAY_WEBHOOK_SECRET | — | if razorpay |
+| PAYOUT_TRANSFERS_ENABLED / PAYOUT_GATEWAY | false / development (Phase 6 money out. OFF by default: the payout worker sends nothing. `true` is refused in production in this build; only the development gateway exists, no Razorpay Route call is written) | no (defaults) |
 | WHATSAPP_PROVIDER | meta \| development | yes |
 | WHATSAPP_ACCESS_TOKEN / WHATSAPP_PHONE_NUMBER_ID / WHATSAPP_APP_SECRET / WHATSAPP_VERIFY_TOKEN | — | if meta |
 | WHATSAPP_GRAPH_API_VERSION / WHATSAPP_OTP_TEMPLATE_NAME / WHATSAPP_OTP_TEMPLATE_LANGUAGE | v23.0 / abra_login_code / en (approved authentication template) | if meta |

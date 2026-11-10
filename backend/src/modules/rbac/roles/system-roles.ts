@@ -88,7 +88,7 @@ export const SYSTEM_ROLES: readonly RoleDefinition[] = [
     description: 'Looks at commission and the audit trail for the money side of the platform.',
     userType: 'STAFF',
     dataScopeType: 'ALL',
-    permissionKeys: ['commissions.read', 'commissions.export', 'audit.read', 'refunds.read', 'refunds.manage', 'refunds.export'],
+    permissionKeys: ['commissions.read', 'commissions.export', 'audit.read', 'refunds.read', 'refunds.manage', 'refunds.export', 'settlements.read', 'settlements.manage', 'settlements.export'],
   },
   {
     key: 'OPERATOR_ADMIN',
@@ -131,6 +131,8 @@ export const SYSTEM_ROLES: readonly RoleDefinition[] = [
       'customers.read',
       'reports.read',
       'settlements.read',
+      'settlements.export',
+      'settlements.query',
       'operators.read',
       'operators.update',
       'notifications.read',
@@ -204,7 +206,7 @@ export const SYSTEM_ROLES: readonly RoleDefinition[] = [
     description: 'Reviews bookings, settlements and reports for one operator.',
     userType: 'OPERATOR_STAFF',
     dataScopeType: 'OWN_OPERATOR',
-    permissionKeys: ['bookings.read', 'fares.read', 'settlements.read', 'reports.read'],
+    permissionKeys: ['bookings.read', 'fares.read', 'settlements.read', 'settlements.export', 'settlements.query', 'reports.read'],
   },
   {
     key: 'OPERATIONS_STAFF',
