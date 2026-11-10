@@ -125,8 +125,8 @@ class _State extends ConsumerState<ClientDriverReportsScreen> {
 
   late Future<List<Map<String, dynamic>>> _reports;
   late Future<Map<String, dynamic>> _stats;
-  late Future<List<Map<String, dynamic>>> _missing;
-  late Future<List<Map<String, dynamic>>> _checks;
+  Future<List<Map<String, dynamic>>>? _missing;
+  Future<List<Map<String, dynamic>>>? _checks;
   List<Map<String, dynamic>> _everyone = const [];
 
   DriverReportsApi get _api => ref.read(driverReportsApiProvider);
@@ -151,8 +151,9 @@ class _State extends ConsumerState<ClientDriverReportsScreen> {
       return rows;
     });
     _stats = _api.stats();
-    _missing = _api.missing();
-    _checks = _api.checks(result: _checkResult);
+    // The lists behind the other two cards are only asked for when that card is open
+    _missing = _view == _View.missing ? _api.missing() : null;
+    _checks = _view == _View.checks ? _api.checks(result: _checkResult) : null;
   }
 
   void _setFilters(ReportFilters f, {_View view = _View.reports}) => setState(() {
@@ -328,7 +329,10 @@ class _State extends ConsumerState<ClientDriverReportsScreen> {
         _async<Map<String, dynamic>>(
           _stats,
           (s) => Row(children: [
-            _card('late', 'Due or late', s['dueOrLate'], const Color(0xFFDC2626), () => setState(() => _view = _View.missing), _view == _View.missing),
+            _card('late', 'Due or late', s['dueOrLate'], const Color(0xFFDC2626), () => setState(() {
+                  _view = _View.missing;
+                  _missing = _api.missing();
+                }), _view == _View.missing),
             const SizedBox(width: 12),
             _card('waiting', 'Waiting for review', s['waitingReview'], const Color(0xFFD97706), () => _setFilters(_filters.copyWith(status: 'SUBMITTED')), _view == _View.reports && _filters.status == 'SUBMITTED'),
             const SizedBox(width: 12),
@@ -388,7 +392,7 @@ class _State extends ConsumerState<ClientDriverReportsScreen> {
           }),
         ],
         if (_view == _View.missing)
-          _async<List<Map<String, dynamic>>>(_missing, (rows) {
+          _async<List<Map<String, dynamic>>>(_missing ?? _api.missing(), (rows) {
             if (rows.isEmpty) return const Padding(padding: EdgeInsets.all(24), child: Text('Every report is in.'));
             return Column(children: [
               for (final m in rows)
@@ -409,7 +413,7 @@ class _State extends ConsumerState<ClientDriverReportsScreen> {
             ]);
           }),
         if (_view == _View.checks)
-          _async<List<Map<String, dynamic>>>(_checks, (rows) {
+          _async<List<Map<String, dynamic>>>(_checks ?? _api.checks(result: _checkResult), (rows) {
             if (rows.isEmpty) return const Padding(padding: EdgeInsets.all(24), child: Text('No trips started past a failed check.'));
             return Column(children: [
               for (final c in rows)
