@@ -10,8 +10,7 @@ describe('DriverRulesDriverService', () => {
   let mockRuleDefaultsModel: any;
   let mockTripChecksModel: any;
   let mockBookingsModel: any;
-  let mockBusesModel: any;
-  let mockUsersModel: any;
+  let mockConnection: any;
   let mockOutbox: any;
   let mockAudit: any;
   let mockPermissions: any;
@@ -57,11 +56,11 @@ describe('DriverRulesDriverService', () => {
         lean: jest.fn().mockReturnValue({
           exec: jest.fn().mockResolvedValue({
             pre: [
-              { id: 'tyres', label: 'Tyres condition', level: 'BLOCK', active: true, isAuto: false, type: 'yesno', bad: 'No' },
-              { id: 'clean', label: 'Bus cleanliness', level: 'WARN', active: true, isAuto: false, type: 'yesno', bad: 'No' },
+              { id: 'tyres', label: 'Tyres condition', level: 'BLOCK', active: true, scope: 'ALL', type: 'yesno', bad: 'No' },
+              { id: 'clean', label: 'Bus cleanliness', level: 'WARN', active: true, scope: 'ALL', type: 'yesno', bad: 'No' },
             ],
             end: [
-              { id: 'fuel', label: 'Fuel level', level: 'BLOCK', active: true, isAuto: false, type: 'text' },
+              { id: 'fuel', label: 'Fuel level', level: 'WARN', active: true, scope: 'ALL', type: 'choice', opts: ['Full','Low'], bad: 'Low' },
             ],
           }),
         }),
@@ -86,20 +85,11 @@ describe('DriverRulesDriverService', () => {
       }),
     };
     mockBookingsModel = {};
-    mockBusesModel = {
-      findOne: jest.fn().mockReturnValue({
-        lean: jest.fn().mockReturnValue({
-          exec: jest.fn().mockResolvedValue({ _id: new Types.ObjectId() }),
-        }),
-      }),
-    };
-    mockUsersModel = {
-      findById: jest.fn().mockReturnValue({
-        lean: jest.fn().mockReturnValue({
-          exec: jest.fn().mockResolvedValue({ _id: driverId, name: 'Driver Alex' }),
-        }),
-      }),
-    };
+    const emptyCollection = () => ({
+      findOne: jest.fn().mockResolvedValue(null),
+      find: jest.fn().mockReturnValue({ toArray: jest.fn().mockResolvedValue([]) }),
+    });
+    mockConnection = { collection: jest.fn().mockImplementation(() => emptyCollection()) };
     mockOutbox = {
       record: jest.fn().mockResolvedValue(undefined),
     };
@@ -123,8 +113,7 @@ describe('DriverRulesDriverService', () => {
       mockRuleDefaultsModel,
       mockTripChecksModel,
       mockBookingsModel,
-      mockBusesModel,
-      mockUsersModel,
+      mockConnection,
       mockOutbox,
       mockAudit,
       mockPermissions,
@@ -188,6 +177,49 @@ describe('DriverRulesDriverService', () => {
       expect(res.result).toBe('WARNINGS');
       expect(mockOutbox.record).toHaveBeenCalled();
       expect(mockAudit.record).toHaveBeenCalled();
+    });
+
+    it('counts an unanswered blocking item as failed', async () => {
+      await expect(
+        service.submitPreTripChecklist(tripId.toHexString(), driverId.toHexString(), actor, {
+          items: [{ id: 'clean', label: 'Bus cleanliness', value: 'Yes' }],
+        }),
+      ).rejects.toThrow(/Tyres condition/);
+      // the failed check is saved so the start hook can refuse the start
+      expect(mockTripChecksModel.findOneAndUpdate).toHaveBeenCalled();
+      const saved = mockTripChecksModel.findOneAndUpdate.mock.calls[0][1];
+      expect(saved.items.find((i: any) => i.id === 'tyres')).toMatchObject({ state: 'FAIL', level: 'BLOCK' });
+    });
+
+    it('ignores item ids the operator does not have, so a driver cannot invent items', async () => {
+      const res = await service.submitPreTripChecklist(tripId.toHexString(), driverId.toHexString(), actor, {
+        items: [
+          { id: 'tyres', label: 'x', value: 'Yes' },
+          { id: 'clean', label: 'x', value: 'Yes' },
+          { id: 'made-up', label: 'Made up', value: 'No' },
+        ],
+      });
+      expect(res.result).toBe('PASSED');
+      expect(res.items.map((i: any) => i.id)).toEqual(['tyres', 'clean']);
+    });
+
+    it('refuses a driver who is not assigned to the trip', async () => {
+      await expect(
+        service.submitPreTripChecklist(tripId.toHexString(), new Types.ObjectId().toHexString(), actor, { items: [] }),
+      ).rejects.toThrow('You are not assigned to this trip.');
+    });
+
+    it('does not accept an override for an item of the locked Abra minimum', async () => {
+      mockRuleDefaultsModel.findOne().lean().exec.mockResolvedValue({
+        pre: [{ id: 'fit', label: 'Fit to drive', level: 'BLOCK', locked: true, active: true, scope: 'ALL', type: 'yesno', bad: 'No' }],
+        end: [],
+      });
+      await expect(
+        service.submitPreTripChecklist(tripId.toHexString(), driverId.toHexString(), actor, {
+          items: [{ id: 'fit', label: 'Fit', value: 'No' }],
+          override: { reason: 'I feel fine' },
+        }),
+      ).rejects.toThrow(/cannot be overridden/);
     });
 
     it('succeeds with PASSED when all checks pass', async () => {

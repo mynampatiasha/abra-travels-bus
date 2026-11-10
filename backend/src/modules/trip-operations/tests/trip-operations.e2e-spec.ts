@@ -307,7 +307,32 @@ describe('Phase 5 Safety & Operations e2e (abra_phase5_test)', () => {
       .expect(400);
   });
 
-  it('7. Driver starts trip (C14 hook allows start)', async () => {
+  it('7. Driver starts trip: refused until "Before you start" is done (C14/C30 hook), then allowed', async () => {
+    const refused = await client(context)
+      .post(`${API}/driver/trips/${tripId.toHexString()}/start`)
+      .set(...auth(driver))
+      .expect(400);
+    expect(JSON.stringify(refused.body)).toContain('Before you start');
+
+    const list = dataOf<any>(
+      await client(context)
+        .get(`${API}/driver/trips/${tripId.toHexString()}/checklist`)
+        .set(...auth(driver))
+        .expect(200),
+    );
+    const items = list.items
+      .filter((i: any) => i.type !== 'auto')
+      .map((i: any) => ({
+        id: i.id,
+        label: i.label,
+        value: i.type === 'choice' ? i.opts.find((o: string) => o !== i.bad) : i.type === 'number' ? '1000' : 'Yes',
+      }));
+    await client(context)
+      .post(`${API}/driver/trips/${tripId.toHexString()}/checklist`)
+      .set(...auth(driver))
+      .send({ odometer: 1000, items })
+      .expect(200);
+
     const startRes = await client(context)
       .post(`${API}/driver/trips/${tripId.toHexString()}/start`)
       .set(...auth(driver))

@@ -1,17 +1,16 @@
 import { Injectable } from '@nestjs/common';
-import { InjectModel } from '@nestjs/mongoose';
-import { type Model, Types } from 'mongoose';
+import { InjectConnection, InjectModel } from '@nestjs/mongoose';
+import { type Connection, type Model, Types } from 'mongoose';
 import { ApiException } from '../../common/errors/api-exception';
 import { type AuthenticatedUserActor } from '../../common/request-context/request-actor';
 import { TransactionRunner } from '../../database/transaction-runner.service';
 import { OutboxService } from '../../events/outbox.service';
 import { AuditLogService } from '../audit-logs/services/audit-log.service';
 import { BOOKING_MODEL, type BookingRow } from '../bookings/bookings_customer.service';
-import { BUS_MODEL, type Bus } from '../buses/schemas/bus.schema';
 import { EffectivePermissionsService } from '../rbac/services/effective-permissions.service';
 import { TripOperationsCoreService } from '../trip-operations/trip_operations_core.service';
 import { TRIP_MODEL, type Trip } from '../trips/schemas/trip.schema';
-import { USER_MODEL, type User } from '../users/schemas/user.schema';
+import { applicableItems } from './driver_rules_effective';
 import { type SubmitChecklistDto } from './dto/driver_rules.dto';
 import { DRIVER_RULE_MODEL, type DriverRule } from './schemas/driver-rule.schema';
 import { RULE_DEFAULT_MODEL, type RuleDefault } from './schemas/rule-default.schema';
@@ -41,8 +40,7 @@ export class DriverRulesDriverService {
     @InjectModel(RULE_DEFAULT_MODEL) private readonly ruleDefaults: Model<RuleDefault>,
     @InjectModel(TRIP_CHECK_MODEL) private readonly tripChecks: Model<TripCheck>,
     @InjectModel(BOOKING_MODEL) private readonly bookings: Model<BookingRow>,
-    @InjectModel(BUS_MODEL) private readonly buses: Model<Bus>,
-    @InjectModel(USER_MODEL) private readonly users: Model<User>,
+    @InjectConnection() private readonly connection: Connection,
     private readonly outbox: OutboxService,
     private readonly audit: AuditLogService,
     private readonly permissions: EffectivePermissionsService,
@@ -65,18 +63,7 @@ export class DriverRulesDriverService {
   }
 
   private filterScopedItems(items: RuleItem[], trip: Trip): RuleItem[] {
-    const isLong = (trip.durationMinutes ?? 0) >= 480;
-    const busTypeStr = `${trip.bus?.busTypeName ?? ''} ${trip.bus?.busTypeKey ?? ''}`.toLowerCase();
-    const isSleeper = busTypeStr.includes('sleeper');
-
-    return items.filter((i) => {
-      if (!i.active) return false;
-      if (i.scope === 'ALL') return true;
-      if (i.scope === 'LONG') return isLong;
-      if (i.scope === 'SLEEPER') return isSleeper;
-      if (i.scope === 'SEATER') return !isSleeper;
-      return true;
-    });
+    return applicableItems(items, trip);
   }
 
   private async evaluateAutoCheck(
@@ -88,45 +75,56 @@ export class DriverRulesDriverService {
 
     if (kind === 'licence') {
       if (Types.ObjectId.isValid(driverId)) {
-        const u = await this.users.findById(new Types.ObjectId(driverId)).lean<User>().exec();
-        const exp = (u as any)?.drivingLicenceExpiry ? new Date((u as any).drivingLicenceExpiry) : null;
-        if (exp) {
-          if (exp.getTime() < now.getTime()) {
+        const crew = await this.connection
+          .collection('operator_crew')
+          .findOne({ userId: new Types.ObjectId(driverId) });
+        if (crew) {
+          const docs = await this.connection
+            .collection('crew_documents')
+            .find({ crewId: crew._id, docType: 'DRIVING_LICENCE', isDeleted: { $ne: true } })
+            .toArray();
+          const dated = docs.filter((d) => d.validTill).map((d) => new Date(d.validTill as Date));
+          if (dated.length) {
+            const latest = new Date(Math.max(...dated.map((d) => d.getTime())));
+            if (latest.getTime() < now.getTime()) {
+              return {
+                ok: false,
+                msg: `Licence expired on ${latest.toLocaleDateString('en-IN')}. Give the new copy to your company.`,
+              };
+            }
             return {
-              ok: false,
-              msg: `Licence expired on ${exp.toLocaleDateString('en-IN')}. Give the new copy to your company.`,
+              ok: true,
+              msg: `Valid till ${latest.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}`,
             };
           }
-          return {
-            ok: true,
-            msg: `Valid till ${exp.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}`,
-          };
         }
       }
-      return { ok: true, msg: 'Licence on file' };
+      return { ok: true, msg: 'No expiry date on file for your licence' };
     }
 
     if (kind === 'busdocs') {
-      const reg = trip.bus?.registrationNumber;
-      if (reg) {
-        const bus = await this.buses.findOne({ registrationNumber: reg }).lean<Bus>().exec();
-        if (bus) {
-          if (bus.status && bus.status !== 'ACTIVE') {
-            return {
-              ok: false,
-              msg: `This bus is ${String(bus.status).toLowerCase().replace('_', ' ')}.`,
-            };
-          }
-          const insExp = (bus as any)?.insuranceExpiry ? new Date((bus as any).insuranceExpiry) : null;
-          if (insExp && insExp.getTime() < now.getTime()) {
-            return {
-              ok: false,
-              msg: `Insurance expired on ${insExp.toLocaleDateString('en-IN')}. Upload the new copy.`,
-            };
-          }
+      if (trip.busId) {
+        const bus = await this.connection.collection('buses').findOne({ _id: trip.busId });
+        if (bus && bus.status && bus.status !== 'ACTIVE') {
+          return {
+            ok: false,
+            msg: `This bus is ${String(bus.status).toLowerCase().replace(/_/g, ' ')}.`,
+          };
+        }
+        const docs = await this.connection
+          .collection('bus_documents')
+          .find({ busId: trip.busId, isDeleted: { $ne: true } })
+          .toArray();
+        const expired = docs.filter((d) => d.validTill && new Date(d.validTill as Date).getTime() < now.getTime());
+        if (expired.length) {
+          const names = expired.map((d) => String(d.docName ?? d.docType)).join(', ');
+          return { ok: false, msg: `Expired: ${names}. Upload the new copy.` };
+        }
+        if (docs.length) {
+          return { ok: true, msg: 'Papers on file and valid' };
         }
       }
-      return { ok: true, msg: 'Papers on file (RC, insurance valid)' };
+      return { ok: true, msg: 'No bus papers with a date on file' };
     }
 
     if (kind === 'location') {
@@ -187,6 +185,14 @@ export class DriverRulesDriverService {
     return { ok: true, msg: 'Check completed' };
   }
 
+  private assertAssigned(trip: Trip, driverId: string): void {
+    const d = Types.ObjectId.isValid(driverId) ? new Types.ObjectId(driverId) : null;
+    const mine = d && ((trip.driverId && trip.driverId.equals(d)) || (trip.conductorId && trip.conductorId.equals(d)));
+    if (!mine) {
+      throw new ApiException('PERMISSION_DENIED', 'You are not assigned to this trip.');
+    }
+  }
+
   async getPreTripChecklist(tripId: string, driverId: string) {
     if (!Types.ObjectId.isValid(tripId)) {
       throw new ApiException('RESOURCE_NOT_FOUND', 'Trip not found.');
@@ -195,6 +201,8 @@ export class DriverRulesDriverService {
     if (!trip) {
       throw new ApiException('RESOURCE_NOT_FOUND', 'Trip not found.');
     }
+
+    this.assertAssigned(trip, driverId);
 
     const { pre } = await this.getRulesForOperator(trip.operatorId);
     const applicable = this.filterScopedItems(pre, trip);
@@ -241,82 +249,90 @@ export class DriverRulesDriverService {
       throw new ApiException('RESOURCE_NOT_FOUND', 'Trip not found.');
     }
 
+    this.assertAssigned(trip, driverId);
+
     const { pre } = await this.getRulesForOperator(trip.operatorId);
-    const ruleMap = new Map(pre.map((i) => [i.id, i]));
+    const applicable = applicableItems(pre, trip);
+    const answers = new Map(dto.items.map((a) => [a.id, a]));
 
     const checkItems: TripCheckItemValue[] = [];
     const warnings: string[] = [];
-    let hasBlockingFail = false;
-    let blockingItemLabel = '';
+    const blockingFails: RuleItem[] = [];
 
-    for (const ans of dto.items) {
-      const rule = ruleMap.get(ans.id);
-      const label = rule?.label ?? ans.label;
-      const level = rule?.level ?? 'BLOCK';
+    for (const rule of applicable) {
+      const ans = answers.get(rule.id);
       let state: 'PASS' | 'FAIL' = 'PASS';
+      let value: unknown = ans?.value;
 
-      if (rule) {
-        if (rule.type === 'auto' && rule.auto) {
-          const autoRes = await this.evaluateAutoCheck(rule.auto, trip, driverId);
-          if (!autoRes.ok) {
-            state = 'FAIL';
-          }
-        } else if (rule.type === 'yesno' || rule.type === 'choice') {
-          if (rule.bad && String(ans.value).trim().toLowerCase() === rule.bad.trim().toLowerCase()) {
-            state = 'FAIL';
-          }
-        }
+      if (rule.type === 'auto' && rule.auto) {
+        const autoRes = await this.evaluateAutoCheck(rule.auto, trip, driverId);
+        value = autoRes.msg;
+        if (!autoRes.ok) state = 'FAIL';
+      } else if (!ans) {
+        // Not answered: a blocking item that is left empty counts as failed
+        if (rule.level !== 'BLOCK') continue;
+        state = 'FAIL';
+        value = 'Not answered';
+      } else if (
+        (rule.type === 'yesno' || rule.type === 'choice') &&
+        rule.bad &&
+        String(ans.value).trim().toLowerCase() === rule.bad.trim().toLowerCase()
+      ) {
+        state = 'FAIL';
       }
 
       if (state === 'FAIL') {
-        warnings.push(`${label}: ${ans.value}`);
-        if (level === 'BLOCK') {
-          hasBlockingFail = true;
-          blockingItemLabel = label;
-        }
+        warnings.push(`${rule.label}: ${String(value)}`);
+        if (rule.level === 'BLOCK') blockingFails.push(rule);
       }
 
       checkItems.push({
-        id: ans.id,
-        label,
-        value: ans.value,
+        id: rule.id,
+        label: rule.label,
+        value,
         state,
-        level,
-        files: ans.files ?? [],
+        level: rule.level,
+        files: ans?.files ?? [],
       });
     }
 
+    const hasBlockingFail = blockingFails.length > 0;
     const hasOverride = Boolean(dto.override && dto.override.reason && dto.override.reason.trim().length > 0);
     const driverName = (actor as any).name || actor.userId;
+    const lockedFail = blockingFails.find((i) => i.locked);
 
-    if (hasBlockingFail && !hasOverride) {
-      await this.tripChecks.findOneAndUpdate(
-        { tripId: trip._id, kind: 'PRE' },
-        {
-          tripId: trip._id,
-          tripCode: trip.tripCode ?? '',
-          operatorId: trip.operatorId,
-          driverId: new Types.ObjectId(driverId),
-          driver: driverName,
-          route: trip.route ?? '',
-          kind: 'PRE',
-          at: new Date(),
-          odometer: dto.odometer,
-          result: 'WARNINGS',
-          items: checkItems,
-          warnings,
-          override: null,
-        },
-        { upsert: true, new: true },
-      ).exec();
+    if (hasBlockingFail && (!hasOverride || lockedFail)) {
+      await this.tripChecks
+        .findOneAndUpdate(
+          { tripId: trip._id, kind: 'PRE' },
+          {
+            tripId: trip._id,
+            tripCode: trip.tripCode ?? '',
+            operatorId: trip.operatorId,
+            driverId: new Types.ObjectId(driverId),
+            driver: driverName,
+            route: trip.route ?? '',
+            kind: 'PRE',
+            at: new Date(),
+            odometer: dto.odometer,
+            result: 'WARNINGS',
+            items: checkItems,
+            warnings,
+            override: null,
+          },
+          { upsert: true },
+        )
+        .exec();
 
       throw new ApiException(
         'VALIDATION_FAILED',
-        `Blocking check failed: ${blockingItemLabel}. Written reason and proof are required to proceed.`,
+        lockedFail
+          ? `${lockedFail.label}: this check is part of Abra's minimum and cannot be overridden. Fix it before you start.`
+          : `${blockingFails[0]?.label ?? 'A check'}: this must be fixed before you start. If you must go, write the reason and add a photo.`,
       );
     }
 
-    const result = hasOverride ? 'OVERRIDDEN' : warnings.length ? 'WARNINGS' : 'PASSED';
+    const result = hasBlockingFail && hasOverride ? 'OVERRIDDEN' : warnings.length ? 'WARNINGS' : 'PASSED';
 
     const savedCheck = await this.tripChecks.findOneAndUpdate(
       { tripId: trip._id, kind: 'PRE' },
@@ -333,9 +349,9 @@ export class DriverRulesDriverService {
         result,
         items: checkItems,
         warnings,
-        override: hasOverride ? dto.override : null,
+        override: hasBlockingFail && hasOverride ? dto.override : null,
       },
-      { upsert: true, new: true },
+      { upsert: true, returnDocument: 'after' },
     ).exec();
 
     const roleKeys = (await this.permissions.forActor(actor)).roleKeys;
@@ -426,7 +442,7 @@ export class DriverRulesDriverService {
     return savedCheck.toObject();
   }
 
-  async getEndTripChecklist(tripId: string) {
+  async getEndTripChecklist(tripId: string, driverId: string) {
     if (!Types.ObjectId.isValid(tripId)) {
       throw new ApiException('RESOURCE_NOT_FOUND', 'Trip not found.');
     }
@@ -434,6 +450,8 @@ export class DriverRulesDriverService {
     if (!trip) {
       throw new ApiException('RESOURCE_NOT_FOUND', 'Trip not found.');
     }
+
+    this.assertAssigned(trip, driverId);
 
     const { end } = await this.getRulesForOperator(trip.operatorId);
     const applicable = this.filterScopedItems(end, trip);
@@ -466,6 +484,8 @@ export class DriverRulesDriverService {
     if (!trip) {
       throw new ApiException('RESOURCE_NOT_FOUND', 'Trip not found.');
     }
+
+    this.assertAssigned(trip, driverId);
 
     const { end } = await this.getRulesForOperator(trip.operatorId);
     const ruleMap = new Map(end.map((i) => [i.id, i]));
@@ -514,7 +534,7 @@ export class DriverRulesDriverService {
         warnings,
         override: null,
       },
-      { upsert: true, new: true },
+      { upsert: true, returnDocument: 'after' },
     ).exec();
 
     const roleKeys = (await this.permissions.forActor(actor)).roleKeys;

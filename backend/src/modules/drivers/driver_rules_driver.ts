@@ -52,7 +52,7 @@ export class DriverRulesDriverController {
     @Param('id') id: string,
   ) {
     this.assertDriver(actor);
-    return this.service.getEndTripChecklist(id);
+    return this.service.getEndTripChecklist(id, actor.userId);
   }
 
   @Post('trips/:id/end-checklist')

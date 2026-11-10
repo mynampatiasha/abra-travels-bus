@@ -9,6 +9,8 @@ import { NotificationsModule } from '../notifications/notifications.module';
 import { RbacModule } from '../rbac/rbac.module';
 import { RealtimeModule } from '../realtime/live_updates_channel';
 import { TRIP_MODEL, tripSchema } from '../trips/schemas/trip.schema';
+import { DRIVER_RULE_MODEL, driverRuleSchema } from '../drivers/schemas/driver-rule.schema';
+import { RULE_DEFAULT_MODEL, ruleDefaultSchema } from '../drivers/schemas/rule-default.schema';
 import { TRIP_CHECK_MODEL, tripCheckSchema } from '../drivers/schemas/trip-check.schema';
 import { TripOperationsCoreService } from './trip_operations_core.service';
 import { TripStartHookService } from './trip_start_hook.service';
@@ -19,6 +21,8 @@ import { TripStartHookService } from './trip_start_hook.service';
       { name: TRIP_MODEL, schema: tripSchema },
       { name: BOOKING_MODEL, schema: bookingSchema },
       { name: TRIP_CHECK_MODEL, schema: tripCheckSchema },
+      { name: DRIVER_RULE_MODEL, schema: driverRuleSchema },
+      { name: RULE_DEFAULT_MODEL, schema: ruleDefaultSchema },
     ]),
     DatabaseModule,
     EventsModule,

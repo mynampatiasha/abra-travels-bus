@@ -75,6 +75,7 @@ export const DEFAULT_PRE_ITEMS: RuleItem[] = [
   },
   {
     id: 'fit',
+    locked: true,
     label: 'I am fit to drive and well rested',
     type: 'yesno',
     bad: 'No',
@@ -95,6 +96,7 @@ export const DEFAULT_PRE_ITEMS: RuleItem[] = [
   },
   {
     id: 'alcohol',
+    locked: true,
     label: 'Alcohol test result',
     type: 'choice',
     opts: ['Negative', 'Positive'],
