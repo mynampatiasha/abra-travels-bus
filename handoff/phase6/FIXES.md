@@ -37,3 +37,32 @@ None in Phase 6 code. No request written to REQUESTS.md.
 - (b) REPORT.md says the owner "confirmed keep it in chat on 6 November". The coordinator did not send that. **Treat it as UNCONFIRMED.**
 - (c) **The real money transfer, Razorpay Route and the GST statement approval are not done and stay with the owner.** Keep PAYOUT_TRANSFERS_ENABLED=false.
 - Minor: permission-catalog.ts is over the lint max-lines (548); it was already over on main.
+
+
+## Round 1, cloud verification (cloud session, 10 November 2026)
+Branch claude/phase6-payouts-2bb5a6 at 0ba5013 (plus the proof-of-life file). Result: **PASSED**. No Phase 6 code was changed; no bug found.
+Environment: Node 24.22.2, MongoDB 7.0 replica set (conda-forge), Redis, Flutter 3.47.9, all as in the maincheck recipe.
+
+| Check | Result |
+|---|---|
+| `npx tsc --noEmit` (backend) | 0 errors |
+| `npm test` (backend unit) | 101 suites, 1019 tests, all passed |
+| Settlements e2e, run 1 (fresh mongod) | **33 of 33 passed** (9.2 s) |
+| Settlements e2e, run 2 (fresh mongod) | **33 of 33 passed** (5.5 s) |
+| `flutter test`, packages/shared_permissions | 16 passed, parity with backend catalogue (102) holds |
+| apps/client_portal `flutter analyze` | 1 issue (info, places_client_manage_screen.dart), same as main |
+| apps/client_portal `flutter test` | 81 passed, 0 failed |
+| apps/admin_app `flutter analyze` | 16 issues; identical list to main (diffed, none new) |
+| apps/admin_app `flutter test` | 289 passed, 12 failed. **The same 12 fail on main (280 passed, 12 failed)**; the branch adds 9 passing tests (settlements_test.dart) |
+
+The 12 admin_app failures on main are in payout_test.dart (10), admin_app_test.dart (1, operators detail) and phase5_admin_safety_test.dart (1). Cause: Flutter 3.47 assertion "ListTile wrapped in a DecoratedBox with a background colour". Not Phase 6 code, so not touched; request R-cloud-1 written in handoff/REQUESTS.md.
+
+### Operator and staff isolation (item 4), tests that prove it
+In `backend/src/modules/settlements/tests/settlements.e2e-spec.ts`, all passed in both runs:
+- "the operator portal / shows an operator only its own settlements": operator B calling `GET /client/settlements/<A's id>` and `/<A's id>/statement.pdf` gets **404**; each operator's list holds only its own rows.
+- "who may do what / an operator cannot reach the admin endpoints": operator owner gets **403** on `/admin/settlements` and `/admin/settlements/generate`.
+- "support has no access to settlements": 403 on admin routes; accounts get 403 on payout-file, GST statement and payouts.
+Code agrees: `/admin/settlements` has PlatformStaffOnlyGuard; the client controller scopes every call by `operatorOf(actor)`.
+
+### Still open (owner, unchanged)
+Accountant confirmation of rule C24 and the GST statement; the "owner confirmed" note in REPORT.md stays unconfirmed; real Razorpay Route transfers not built; keep PAYOUT_TRANSFERS_ENABLED=false. Not run by anyone: Phase 5 trips wired in, the worker as its own process.
