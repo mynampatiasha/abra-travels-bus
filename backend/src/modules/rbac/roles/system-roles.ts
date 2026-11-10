@@ -118,6 +118,8 @@ export const SYSTEM_ROLES: readonly RoleDefinition[] = [
       'trips.update',
       'trips.publish',
       'trips.cancel',
+      'trips.operate',
+      'tracking.send',
       'fares.read',
       'fares.create',
       'fares.update',
