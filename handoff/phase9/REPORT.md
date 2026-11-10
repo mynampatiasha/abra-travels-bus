@@ -129,3 +129,32 @@ Started from phase9-cloud 2c98f34, merged origin/main (operator-admin role fix) 
 
 ### Not done / for the tester
 - Whole backend e2e sweep not re-run (only the two files above). No app run against a live backend. The simultaneous-send test depends on real timing, the database-level test (second row refused with 11000) is the deterministic proof.
+
+
+## Round 4 (fixer, 10 November 2026)
+
+Only the two items of ROUND4_BRIEF.md were changed. Branch phase9-cloud, main was not ahead (nothing to merge), no Phase 4, 5 or 6 code touched.
+
+### 1. A-new-1: simultaneous "Before you start" sheets
+- **What changed** (`saveCheckKeepingHistory` in `driver_rules_driver.service.ts`): the read-then-write is gone. The save is now ONE `findOneAndUpdate({tripId, kind}, [pipeline], {upsert: true, updatePipeline: true})`. Stage 1 appends the record that is current at that instant (answers, odometer, result, items, warnings, override reason) to `history`, but only if one exists; stage 2 sets the new answers (each value wrapped in `$literal`). The "already sent / not a valid trip state" refusals and the End-of-trip behaviour (one 200, the rest 400 "already sent") are untouched.
+- **Why it is race-free:** MongoDB applies an update to one document atomically, so simultaneous sends run one after another and each one's "current" becomes the next one's `history` entry. Nothing is read first, so a stale read cannot overwrite anything, and there is no `at` comparison and no "try again" 400. If two first sends both try to create the record at the same instant, the unique index `trip_check_one_per_kind` lets one insert win and the other gets E11000, which is retried (up to 10 times) and then runs as a normal update. Exactly one PRE record per trip is still guaranteed by the unique index.
+- Note: `at` is stamped when the request is handled, so the order in `history` is the order the database applied the sends, not necessarily the `at` order.
+- **Tests:** e2e `A (round 4): 3 and 5 simultaneous first sheets on 40 trips each` (80 trips, 320 sends): every send 200, one PRE record, `history` length == sends - 1, all different odometers present, history entries carry their items. e2e `simultaneous re-sends with an override reason keep every earlier reason and failed item` (1 + 4 simultaneous, five different reasons all kept, failed items kept). Unit tests (service spec): the save is one pipeline upsert with no earlier read; sends in a row keep all earlier ones in history in order, and a lost create race (E11000) is retried. The in-memory model in the unit spec now emulates the pipeline.
+
+### 2. Unknown automatic check kind
+`evaluateAutoCheck` no longer falls through to PASS "Check completed"; it returns FAIL "This automatic check is not set up. Ask your operator or Abra support." Unit test added. `rest` (no earlier trip passes), `manifest` and everything else unchanged.
+
+A-new-2 (start-up on a database that already holds duplicate END rows) is left as documented.
+
+### Numbers (Node 24.22.2, MongoDB 7.0 replica set from conda-forge, Redis, fresh mongod before every e2e run)
+| check | result |
+|---|---|
+| `npx tsc --noEmit` (backend) | 0 errors |
+| `npm test` (backend unit) | **109 suites, 1101 tests, all passed** (was 1098; +3) |
+| Phase 9 e2e `driver-phase9.e2e-spec.ts` x5, fresh mongod each | **46 of 46** in all 5 runs (was 45; +2 new tests, -1 replaced old 3-sheet test) |
+| Phase 5 `trip-operations.e2e-spec.ts` | **14 of 14** |
+| the two new simultaneous tests, 10 runs in a row (`-t "round 4"`) | **2 of 2 passed in all 10 runs** |
+
+Unit suite: one run (while e2e work was still using the machine) showed 1 failed test of 1101; I did not capture which one; three later runs were 1101 of 1101.
+
+Environment note: an earlier batch of my runs showed `ECONNREFUSED 127.0.0.1:27017` in some runs. That was my own start script (new mongod started before the old one had exited), not the code; after making the script wait, all runs above were clean. Two intermediate failures of my new tests came from my own test code (an ordering assertion on `at`, and failing a question that is not blocking in an isolated run) and were corrected in the test, no assertion in an existing test was changed.

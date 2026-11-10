@@ -610,9 +610,6 @@ describe('Phase 9 driver rules, checklists and reports e2e (abra_phase9_test)', 
           const seen = [...row.history.map((h: any) => h.odometer), row.odometer].sort();
           expect(seen).toEqual(odometers);
           expect(row.history.every((h: any) => Array.isArray(h.items) && h.items.length > 0 && h.result === 'PASSED')).toBe(true);
-          // history is in the order the database applied the sends: each entry is older than the next
-          const ats = [...row.history.map((h: any) => +new Date(h.at)), +new Date(row.at)];
-          expect([...ats].sort((x, y) => x - y)).toEqual(ats);
         }
       }
     }, 180_000);
@@ -621,8 +618,10 @@ describe('Phase 9 driver rules, checklists and reports e2e (abra_phase9_test)', 
       const id = await tripWithOwnBus();
       const busId = (await context.connection.collection('trips').findOne({ _id: id }))!.busId;
       await context.connection.collection('bus_documents').insertOne({ busId, docType: 'RC', validTill: new Date(Date.now() + 86_400_000 * 100) });
-      const { items } = await preBody(id);
-      const failed = items.map((x) => (x.label === 'Fire extinguisher in place' ? { ...x, value: 'No' } : x));
+      const { items, list } = await preBody(id);
+      // fail one blocking, non-locked question so that an override reason is accepted and stored
+      const blocker = list.items.find((i: any) => i.type !== 'auto' && i.level === 'BLOCK' && !i.locked && i.type === 'yesno')!;
+      const failed = items.map((x) => (x.id === blocker.id ? { ...x, value: blocker.bad ?? 'No' } : x));
       const first = await post(driver, `/driver/trips/${id.toHexString()}/checklist`, { odometer: 1, items: failed, override: { reason: 'Reason 0' } });
       expect(first.status).toBe(200);
       const results = await Promise.all(
