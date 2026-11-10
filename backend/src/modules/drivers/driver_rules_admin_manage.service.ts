@@ -24,6 +24,7 @@ import {
   type ReportType,
   type RuleItem,
 } from './schemas/rule-item.types';
+import { csvQuote } from './driver_csv';
 
 @Injectable()
 export class DriverRulesAdminManageService {
@@ -153,7 +154,7 @@ export class DriverRulesAdminManageService {
       rows.push(
         [
           'Before the trip',
-          `"${(item.label || '').replace(/"/g, '""')}"`,
+          csvQuote(item.label),
           item.level === 'BLOCK' ? 'Blocks the trip' : 'Warns only',
           item.photo ? 'Required' : 'No',
           item.scope,
@@ -167,7 +168,7 @@ export class DriverRulesAdminManageService {
       rows.push(
         [
           'After the trip',
-          `"${(item.label || '').replace(/"/g, '""')}"`,
+          csvQuote(item.label),
           item.level === 'BLOCK' ? 'Blocks the trip' : 'Warns only',
           item.photo ? 'Required' : 'No',
           item.scope,

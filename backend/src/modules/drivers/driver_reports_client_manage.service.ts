@@ -11,6 +11,7 @@ import { USER_MODEL, type User } from '../users/schemas/user.schema';
 import { type RemindDriverReportDto } from './dto/driver_rules.dto';
 import { DRIVER_REPORT_MODEL, type DriverReport } from './schemas/driver-report.schema';
 import { TRIP_CHECK_MODEL, type TripCheck } from './schemas/trip-check.schema';
+import { csvQuote } from './driver_csv';
 
 export interface ClientDriverReportQuery {
   q?: string;
@@ -339,8 +340,8 @@ export class DriverReportsClientManageService {
       const fileCount = Object.values(r.files ?? {}).reduce((acc: number, f: any) => acc + (f?.length ?? 0), 0);
       rows.push(
         [
-          `"${(r.typeName || '').replace(/"/g, '""')}"`,
-          `"${(r.driver || '').replace(/"/g, '""')}"`,
+          csvQuote(r.typeName),
+          csvQuote(r.driver),
           r.submittedAt ? new Date(r.submittedAt).toISOString() : '-',
           r.status,
           fileCount.toString(),

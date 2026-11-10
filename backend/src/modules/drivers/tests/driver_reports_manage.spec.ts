@@ -313,3 +313,15 @@ describe('DriverReports Driver & Client Services', () => {
     });
   });
 });
+
+describe('csvQuote', () => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { csvQuote } = require('../driver_csv');
+  it('keeps a plain name and doubles quotes', () => {
+    expect(csvQuote('Ravi "RK" Kumar')).toBe('"Ravi ""RK"" Kumar"');
+  });
+  it('makes a formula safe', () => {
+    expect(csvQuote('=HYPERLINK("http://x")')).toBe(`"'=HYPERLINK(""http://x"")"`);
+    expect(csvQuote(undefined)).toBe('""');
+  });
+});

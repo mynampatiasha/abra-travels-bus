@@ -13,6 +13,7 @@ import { type RemindOperatorReportDto } from './dto/driver_rules.dto';
 import { DRIVER_REPORT_MODEL, type DriverReport } from './schemas/driver-report.schema';
 import { DRIVER_RULE_MODEL, type DriverRule } from './schemas/driver-rule.schema';
 import { TRIP_CHECK_MODEL, type TripCheck } from './schemas/trip-check.schema';
+import { csvQuote } from './driver_csv';
 
 export interface DriverReportListQuery {
   q?: string;
@@ -206,9 +207,9 @@ export class DriverReportsAdminManageService {
       const fileCount = Object.values(r.files ?? {}).reduce((acc: number, f: any) => acc + (f?.length ?? 0), 0);
       rows.push(
         [
-          `"${(r.typeName || '').replace(/"/g, '""')}"`,
-          `"${(r.driver || '').replace(/"/g, '""')}"`,
-          `"${(r.operatorName || '').replace(/"/g, '""')}"`,
+          csvQuote(r.typeName),
+          csvQuote(r.driver),
+          csvQuote(r.operatorName),
           r.submittedAt ? new Date(r.submittedAt).toISOString() : '-',
           r.status,
           fileCount.toString(),
