@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  UseGuards,
   Get,
   HttpCode,
   Param,
@@ -13,12 +14,14 @@ import { type Response } from 'express';
 import { CurrentActor } from '../../common/decorators/current-actor.decorator';
 import { ZodApiBody } from '../../common/openapi/zod-api-body';
 import { type AuthenticatedUserActor } from '../../common/request-context/request-actor';
+import { PlatformStaffGuard } from './platform_staff.guard';
 import { RequirePermission } from '../rbac/decorators/require-permission.decorator';
 import { DriverReportsAdminManageService } from './driver_reports_admin_manage.service';
 import { RemindOperatorReportDto } from './dto/driver_rules.dto';
 
 @ApiTags('Admin Driver Reports')
 @Controller('admin')
+@UseGuards(PlatformStaffGuard)
 export class DriverReportsAdminManageController {
   constructor(private readonly service: DriverReportsAdminManageService) {}
 

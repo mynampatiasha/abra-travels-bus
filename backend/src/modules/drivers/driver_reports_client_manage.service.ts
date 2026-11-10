@@ -205,10 +205,17 @@ export class DriverReportsClientManageService {
 
     const previousStatus = report.status;
     const reviewerName = (actor as any).name || 'Operator';
+    // Only a sent report can be approved; the conditional update means two people can never both win
+    const won = await this.driverReports
+      .updateOne(
+        { _id: report._id, status: 'SUBMITTED' },
+        { $set: { status: 'APPROVED', reviewedBy: reviewerName, reviewedAt: new Date() } },
+      )
+      .exec();
+    if (won.modifiedCount !== 1) {
+      throw new ApiException('VALIDATION_FAILED', 'This report is not waiting for review.');
+    }
     report.status = 'APPROVED';
-    report.reviewedBy = reviewerName;
-    report.reviewedAt = new Date();
-    await report.save();
 
     const roleKeys = (await this.permissions.forActor(actor)).roleKeys;
 
@@ -269,11 +276,17 @@ export class DriverReportsClientManageService {
 
     const previousStatus = report.status;
     const reviewerName = (actor as any).name || 'Operator';
+    const won = await this.driverReports
+      .updateOne(
+        { _id: report._id, status: 'SUBMITTED' },
+        { $set: { status: 'RETURNED', reviewedBy: reviewerName, reviewedAt: new Date(), reviewComment: comment.trim() } },
+      )
+      .exec();
+    if (won.modifiedCount !== 1) {
+      throw new ApiException('VALIDATION_FAILED', 'This report is not waiting for review.');
+    }
     report.status = 'RETURNED';
-    report.reviewedBy = reviewerName;
-    report.reviewedAt = new Date();
     report.reviewComment = comment.trim();
-    await report.save();
 
     const roleKeys = (await this.permissions.forActor(actor)).roleKeys;
 

@@ -36,6 +36,7 @@ describe('DriverReports Driver & Client Services', () => {
       create: jest.fn(),
       countDocuments: jest.fn(),
       findOneAndUpdate: jest.fn(),
+      updateOne: jest.fn().mockReturnValue({ exec: jest.fn().mockResolvedValue({ modifiedCount: 1 }) }),
     };
     mockDriverRulesModel = {
       findOne: jest.fn(),
@@ -298,6 +299,17 @@ describe('DriverReports Driver & Client Services', () => {
       expect(res.status).toBe('RETURNED');
       expect(mockOutbox.record).toHaveBeenCalled();
       expect(mockAudit.record).toHaveBeenCalled();
+    });
+    it('refuses to approve or send back a report that is not waiting for review', async () => {
+      const reportId = new Types.ObjectId();
+      const reportDoc: any = { _id: reportId, operatorId, driverId, driver: 'D', typeName: 'Daily', period: '2026-11-06', status: 'APPROVED', save: jest.fn() };
+      mockDriverReportsModel.findOne.mockReturnValue({ exec: jest.fn().mockResolvedValue(reportDoc) });
+      mockDriverReportsModel.updateOne.mockReturnValue({ exec: jest.fn().mockResolvedValue({ modifiedCount: 0 }) });
+      const clientActor: any = { userId: new Types.ObjectId().toHexString(), userType: 'OPERATOR_STAFF', operatorId: operatorId.toHexString(), name: 'Op' };
+      await expect(clientService.approveReport(operatorId.toHexString(), reportId.toHexString(), clientActor)).rejects.toThrow('not waiting for review');
+      await expect(clientService.returnReport(operatorId.toHexString(), reportId.toHexString(), 'x', clientActor)).rejects.toThrow('not waiting for review');
+      expect(mockOutbox.record).not.toHaveBeenCalled();
+      expect(mockAudit.record).not.toHaveBeenCalled();
     });
   });
 });

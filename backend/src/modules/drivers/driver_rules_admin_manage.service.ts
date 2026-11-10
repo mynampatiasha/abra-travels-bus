@@ -254,6 +254,10 @@ export class DriverRulesAdminManageService {
       throw new ApiException('RESOURCE_NOT_FOUND', `Item "${id}" not found.`);
     }
 
+    // The locked minimum stays a must-pass check even for Abra staff; it is what "push the minimum" restores
+    if (item.locked && dto.level !== undefined && dto.level !== 'BLOCK') {
+      throw new ApiException('VALIDATION_FAILED', 'Cannot change severity of locked Abra minimum item.');
+    }
     if (dto.label !== undefined) item.label = dto.label.trim();
     if (dto.type !== undefined) item.type = dto.type;
     if (dto.opts !== undefined) item.opts = dto.opts;
@@ -295,6 +299,9 @@ export class DriverRulesAdminManageService {
       throw new ApiException('RESOURCE_NOT_FOUND', `Item "${id}" not found.`);
     }
 
+    if (item.locked && item.active) {
+      throw new ApiException('VALIDATION_FAILED', 'This is part of the Abra minimum and cannot be turned off. Unlock it first.');
+    }
     item.active = !item.active;
     doc.updated = new Date();
     doc.markModified(kind);
