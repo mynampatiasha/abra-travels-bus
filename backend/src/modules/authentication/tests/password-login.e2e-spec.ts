@@ -143,7 +143,10 @@ describe('Authentication e2e: password sign-in and password management', () => {
         .post('/api/v1/me/password')
         .set(...bearer(deviceA))
         .send({ currentPassword: 'not my password', newPassword: 'a brand new passphrase' });
-      expect(errorCodeOf(wrong)).toBe('INVALID_CREDENTIALS');
+      // A 400, not a 401: a mistyped current password must not look like an ended session to the apps
+      expect(wrong.status).toBe(400);
+      expect(errorCodeOf(wrong)).toBe('VALIDATION_FAILED');
+      expect((wrong.body as { error: { message: string } }).error.message).toBe('The current password is incorrect.');
 
       const changed = await client(context)
         .post('/api/v1/me/password')
