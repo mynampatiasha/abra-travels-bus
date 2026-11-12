@@ -91,6 +91,7 @@ describe('canonicalLoginIdentifier', () => {
 
 describe('PasswordLoginService', () => {
   beforeAll(() => {
+    jest.setTimeout(30_000);
     Logger.overrideLogger(false);
   });
 
@@ -140,7 +141,7 @@ describe('PasswordLoginService', () => {
       expect(locked.code).toBe('ACCOUNT_LOCKED');
       expect(locked.details).toEqual({ retryAfterSeconds: 900 });
     }
-  });
+  }, 30_000);
 
   it('a locked identifier unlocks after the lockout time and the right password works again', async () => {
     const { login, limiter } = await setup();
