@@ -66,20 +66,25 @@ export function buildPageMetadata({
   };
 }
 
-export function buildOrganizationJsonLd() {
+/** Organization data for search engines. The phone is the one admin saved (none: no contact point). */
+export function buildOrganizationJsonLd(phone = '') {
   return {
     '@context': 'https://schema.org',
     '@type': 'Organization',
     name: 'Abra Travels',
     url: BASE_URL,
     logo: `${BASE_URL}/logo.png`,
-    contactPoint: {
-      '@type': 'ContactPoint',
-      telephone: '+91-40-4000-1234',
-      contactType: 'customer service',
-      areaServed: 'IN',
-      availableLanguage: ['English', 'Telugu', 'Kannada', 'Hindi', 'Tamil'],
-    },
+    ...(phone
+      ? {
+          contactPoint: {
+            '@type': 'ContactPoint',
+            telephone: phone,
+            contactType: 'customer service',
+            areaServed: 'IN',
+            availableLanguage: ['English', 'Telugu', 'Hindi', 'Tamil', 'Kannada', 'Malayalam', 'Marathi', 'Bengali'],
+          },
+        }
+      : {}),
   };
 }
 

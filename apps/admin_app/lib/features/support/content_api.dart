@@ -108,6 +108,8 @@ class ContentContact {
     this.email = '',
     this.address = '',
     this.hours = '',
+    this.whatsapp = '',
+    this.emergency = '',
   });
 
   factory ContentContact.fromJson(JsonMap json) {
@@ -118,6 +120,8 @@ class ContentContact {
       email: reader.stringOrNull('email') ?? '',
       address: reader.stringOrNull('address') ?? '',
       hours: reader.stringOrNull('hours') ?? '',
+      whatsapp: reader.stringOrNull('whatsapp') ?? '',
+      emergency: reader.stringOrNull('emergency') ?? '',
     );
   }
 
@@ -126,6 +130,68 @@ class ContentContact {
   final String email;
   final String address;
   final String hours;
+  final String whatsapp;
+  final String emergency;
+}
+
+/// One contact or partner enquiry from the website (`GET /admin/content/enquiries`).
+class WebsiteEnquiry {
+  const WebsiteEnquiry({
+    required this.id,
+    required this.enquiryNo,
+    required this.type,
+    required this.name,
+    required this.mobile,
+    required this.email,
+    required this.pnr,
+    required this.message,
+    required this.companyName,
+    required this.city,
+    required this.fleetSize,
+    required this.status,
+    required this.note,
+    required this.createdAt,
+  });
+
+  factory WebsiteEnquiry.fromJson(JsonMap json) {
+    final reader = JsonReader(json);
+    final fleet = json['fleetSize'];
+    return WebsiteEnquiry(
+      id: reader.string('id'),
+      enquiryNo: reader.string('enquiryNo'),
+      type: reader.string('type'),
+      name: reader.stringOrNull('name') ?? '',
+      mobile: reader.stringOrNull('mobile') ?? '',
+      email: reader.stringOrNull('email') ?? '',
+      pnr: reader.stringOrNull('pnr') ?? '',
+      message: reader.stringOrNull('message') ?? '',
+      companyName: reader.stringOrNull('companyName') ?? '',
+      city: reader.stringOrNull('city') ?? '',
+      fleetSize: fleet is num ? fleet.toInt() : null,
+      status: reader.string('status'),
+      note: reader.stringOrNull('note') ?? '',
+      createdAt: DateTime.tryParse(reader.stringOrNull('createdAt') ?? ''),
+    );
+  }
+
+  final String id;
+  final String enquiryNo;
+
+  /// `contact` or `partner`.
+  final String type;
+  final String name;
+  final String mobile;
+  final String email;
+  final String pnr;
+  final String message;
+  final String companyName;
+  final String city;
+  final int? fleetSize;
+
+  /// `NEW`, `CONTACTED` or `CLOSED`.
+  final String status;
+  final String note;
+  final DateTime? createdAt;
 }
 
 /// The admin content endpoints. Every method throws [ContentApiError].
@@ -221,8 +287,35 @@ class ContentApi {
         'email': value.email,
         'address': value.address,
         'hours': value.hours,
+        'whatsapp': value.whatsapp,
+        'emergency': value.emergency,
       },
     );
     return ContentContact.fromJson(asJsonMap(response.data! as Map));
+  });
+
+  Future<List<WebsiteEnquiry>> enquiries({String? type, String? status}) =>
+      _run(() async {
+        final response = await _client.get(
+          '$_base/enquiries',
+          query: <String, Object?>{
+            'type': ?type,
+            'status': ?status,
+            'pageSize': 100,
+          },
+        );
+        return _list(response.data, WebsiteEnquiry.fromJson);
+      });
+
+  Future<WebsiteEnquiry> updateEnquiry(
+    String id, {
+    required String status,
+    String? note,
+  }) => _run(() async {
+    final response = await _client.patch(
+      '$_base/enquiries/$id',
+      body: <String, Object?>{'status': status, 'note': ?note},
+    );
+    return WebsiteEnquiry.fromJson(asJsonMap(response.data! as Map));
   });
 }

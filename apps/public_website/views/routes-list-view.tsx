@@ -38,7 +38,7 @@ export async function RoutesListView({ locale = 'en' }: RoutesListViewProps) {
           <div className="g3">
             {routes.map((r) => (
               <Link
-                key={r.id}
+                key={r.slug}
                 href={getLocalizedHref(`/bus-tickets/${r.slug}`)}
                 className="rt"
               >
@@ -46,7 +46,7 @@ export async function RoutesListView({ locale = 'en' }: RoutesListViewProps) {
                 <span className="grow">
                   <b>{r.name.replace(' to ', ' → ')}</b>
                   <div className="sm m">
-                    {r.distanceKm} km · {r.durationHours} h · from ₹{(r.minFarePaise / 100).toFixed(0)}
+                    {[r.distanceKm !== null ? `${r.distanceKm} km` : '', r.durationHours !== null ? `${r.durationHours} h` : '', r.minFarePaise !== null ? `from ₹${(r.minFarePaise / 100).toFixed(0)}` : `${r.busesThisWeek} buses this week`].filter(Boolean).join(' · ')}
                   </div>
                 </span>
                 <Icon name="chevR" size={16} />

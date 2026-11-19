@@ -33,7 +33,9 @@ describe('Content e2e', () => {
     path: string,
     body?: object,
   ) => {
-    const request = client(context)[method](`${ADMIN_API}${path}`).set(...bearer(who.tokens));
+    const request = client(context)
+      [method](`${ADMIN_API}${path}`)
+      .set(...bearer(who.tokens));
     return body ? request.send(body) : request;
   };
   const publicGet = (path: string) => client(context).get(`${PUBLIC_API}${path}`);
@@ -88,9 +90,16 @@ describe('Content e2e', () => {
   });
 
   describe('information pages', () => {
-    it('lists all three pages as empty drafts until someone writes them', async () => {
+    it('lists all five pages as empty drafts until someone writes them', async () => {
       const pages = dataOf<PageView[]>(await send(superAdmin, 'get', '/pages').expect(200));
-      expect(pages.map((page) => page.key)).toEqual(['terms', 'privacy', 'about']);
+      // Phase 10: refund and grievance added for the website's policy pages
+      expect(pages.map((page) => page.key)).toEqual([
+        'terms',
+        'privacy',
+        'about',
+        'refund',
+        'grievance',
+      ]);
       expect(pages.every((page) => page.status === 'DRAFT' && page.body === '')).toBe(true);
     });
 
@@ -159,7 +168,11 @@ describe('Content e2e', () => {
           superAdmin,
           'post',
           '/faqs',
-          faq({ question: 'Which payments work?', answer: 'UPI, cards and net banking.', category: 'Payments' }),
+          faq({
+            question: 'Which payments work?',
+            answer: 'UPI, cards and net banking.',
+            category: 'Payments',
+          }),
         ).expect(201),
       );
       expect(second.order).toBeGreaterThan(first.order);

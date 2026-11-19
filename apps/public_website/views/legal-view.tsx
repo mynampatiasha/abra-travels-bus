@@ -32,6 +32,7 @@ export async function LegalView({ pageKey, locale = 'en' }: LegalViewProps) {
     if (!iso) return 'October 2026';
     try {
       return new Date(iso).toLocaleDateString('en-IN', {
+        timeZone: 'Asia/Kolkata',
         day: 'numeric',
         month: 'long',
         year: 'numeric',

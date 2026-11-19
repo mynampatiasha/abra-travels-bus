@@ -47,6 +47,11 @@ export function ContactView({ contactInfo }: ContactViewProps) {
         message: cleanMessage,
       });
 
+      if (!res.success) {
+        // Keep what was typed so the visitor can correct it
+        setFeedback({ type: 'error', text: res.message });
+        return;
+      }
       setFeedback({ type: 'success', text: res.message });
       setName('');
       setMobile('');

@@ -183,6 +183,7 @@ export const AUDIT_ACTION_LABELS: Readonly<Record<AuditAction, string>> = {
   'announcement.saved': 'Saved an announcement',
   'announcement.sent': 'Sent an announcement',
   'announcement.deleted': 'Deleted an announcement',
+  'website.enquiry.updated': 'Updated a website enquiry',
 };
 
 /**

@@ -1,4 +1,5 @@
-import { describe, it, expect } from 'vitest';
+import { afterEach, describe, it, expect, vi } from 'vitest';
+import { installFakeApi } from './fake-api';
 import sitemap from '../app/sitemap';
 import robots from '../app/robots';
 import {
@@ -10,25 +11,25 @@ import {
 } from '../lib/seo-metadata-builder';
 
 describe('SEO, Structured Data and Sitemap', () => {
-  it('sitemap generates full route list with localized paths', async () => {
-    const items = await sitemap();
-    expect(items.length).toBeGreaterThan(50);
+  afterEach(() => vi.unstubAllGlobals());
 
-    const urls = items.map((i) => i.url);
-    // Home URL
+  it('sitemap lists the real routes, cities, operators and guides, with localized paths', async () => {
+    installFakeApi();
+    const urls = (await sitemap()).map((i) => i.url);
     expect(urls).toContain('https://abratravels.in');
-    // Popular route URL
-    expect(urls).toContain('https://abratravels.in/bus-tickets/bengaluru-to-hyderabad');
-    // Localized route URL
-    expect(urls).toContain('https://abratravels.in/te/bus-tickets/bengaluru-to-hyderabad');
-    // City landing URL
-    expect(urls).toContain('https://abratravels.in/bus-tickets/from-bengaluru');
-    // Operator URL
-    expect(urls).toContain('https://abratravels.in/operators/kaveri-express');
-    // Guides index and detail URLs
-    expect(urls).toContain('https://abratravels.in/guides');
-    expect(urls).toContain('https://abratravels.in/guides/bengaluru-to-tirupati-darshan-guide');
-    expect(urls).toContain('https://abratravels.in/te/guides/bengaluru-to-tirupati-darshan-guide');
+    expect(urls).toContain('https://abratravels.in/bus-tickets/vijayawada-to-guntur');
+    expect(urls).toContain('https://abratravels.in/te/bus-tickets/vijayawada-to-guntur');
+    expect(urls).toContain('https://abratravels.in/bus-tickets/from-vijayawada');
+    expect(urls).toContain('https://abratravels.in/operators/test-travels');
+    expect(urls).toContain('https://abratravels.in/guides/first-trip-guide');
+    expect(urls.some((u) => u.includes('kaveri'))).toBe(false);
+  });
+
+  it('sitemap with nothing published has only the fixed pages', async () => {
+    installFakeApi({ empty: true });
+    const urls = (await sitemap()).map((i) => i.url);
+    expect(urls.some((u) => u.includes('/bus-tickets/') || u.includes('/operators/'))).toBe(false);
+    expect(urls).toContain('https://abratravels.in/terms');
   });
 
   it('robots.txt blocks /api/ and previews', () => {

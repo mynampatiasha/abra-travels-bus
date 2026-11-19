@@ -49,7 +49,7 @@ export async function OperatorView({ slug, locale = 'en' }: OperatorViewProps) {
                 <span className="st g">Verified Partner</span>
               </div>
               <p className="lead" style={{ marginTop: '4px', marginBottom: 0 }}>
-                ★ {op.rating} ({op.reviewCount} customer reviews) · {op.fleetSize} buses · {op.routesServed} active routes
+                {op.fleetSize} buses · {op.routesServed} active routes
               </p>
             </div>
 
@@ -61,11 +61,6 @@ export async function OperatorView({ slug, locale = 'en' }: OperatorViewProps) {
             >
               <Icon name="bus" size={18} /> Book with {op.name}
             </a>
-          </div>
-
-          <div className="c" style={{ marginTop: '20px' }}>
-            <h3 style={{ marginBottom: '8px' }}>About {op.name}</h3>
-            <p style={{ lineHeight: 1.6 }}>{op.description}</p>
           </div>
 
           <h3 style={{ margin: '28px 0 12px' }}>Fleet amenities & safety features</h3>

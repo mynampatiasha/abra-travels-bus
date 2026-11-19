@@ -6,10 +6,11 @@ const BASE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://abratravels.in';
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const api = getPublicApiClient();
-  const [routes, cities, guides] = await Promise.all([
+  const [routes, cities, guides, operatorList] = await Promise.all([
     api.popularRoutes(),
     api.cities(),
     api.guides(),
+    api.operators(),
   ]);
 
   const staticPaths = [
@@ -28,7 +29,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     '/track',
   ];
 
-  const operators = ['kaveri-express', 'godavari-lines', 'deccan-voyager', 'nilgiri-travels', 'sahyadri-coaches'];
+  const operators = operatorList.map((o) => o.slug);
 
   const allPaths: string[] = [
     ...staticPaths,

@@ -24,6 +24,7 @@ export function OffersView({ offers }: OffersViewProps) {
   const formatDate = (iso: string) => {
     try {
       return new Date(iso).toLocaleDateString('en-IN', {
+        timeZone: 'Asia/Kolkata',
         weekday: 'short',
         day: 'numeric',
         month: 'short',

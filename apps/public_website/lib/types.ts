@@ -49,16 +49,17 @@ export interface TripSummaryView {
 }
 
 export interface PopularRouteView {
-  id: string;
-  name: string;
   slug: string;
+  name: string;
   origin: string;
   destination: string;
-  distanceKm: number;
-  durationHours: number;
+  /** Null when no route of this pair has a distance on file. */
+  distanceKm: number | null;
+  durationHours: number | null;
+  /** Bookable trips in the next 7 days. */
   busesThisWeek: number;
-  minFarePaise: number;
-  active: boolean;
+  /** Lowest seat price a customer pays (commission included); null when no trip this week. */
+  minFarePaise: number | null;
 }
 
 export interface RouteStopView {
@@ -77,10 +78,10 @@ export interface RoutePageView {
   slug: string;
   origin: string;
   destination: string;
-  distanceKm: number;
-  durationHours: number;
+  distanceKm: number | null;
+  durationHours: number | null;
   operatorCount: number;
-  lowestFarePaise: number;
+  lowestFarePaise: number | null;
   busesThisWeek: number;
   operators: string[];
   upcomingTrips: TripSummaryView[];
@@ -99,11 +100,10 @@ export interface OperatorPageView {
   id: string;
   name: string;
   slug: string;
-  rating: number;
-  reviewCount: number;
+  /** Active buses of the operator. */
   fleetSize: number;
+  /** Active routes of the operator. */
   routesServed: number;
-  description: string;
   amenities: string[];
 }
 
@@ -156,37 +156,35 @@ export interface ContactView {
   updatedAt: string | null;
 }
 
+/** POST /public/track (PNR and phone). */
 export interface TrackingBookingView {
-  pnr: string;
-  status: string;
-  route: string;
-  operator: string;
-  bus: string;
-  departureAt: string;
-  liveLocation?: {
-    x: number;
-    y: number;
-    state: string;
-    progress: number;
-    ping: string;
-  } | null;
+  found: boolean;
+  message?: string;
+  pnr?: string;
+  route?: { from: string; to: string };
+  operator?: string;
+  busType?: string;
+  departureAt?: string;
+  status?: string;
+  latitude?: number;
+  longitude?: number;
+  lastSeenSecondsAgo?: number;
+  isLive?: boolean;
+  etaMinutes?: number;
 }
 
+/** GET /public/share/:token (the family view of a shared trip, Phase 5). */
 export interface SharedJourneyView {
-  token: string;
-  customerFirstName: string;
-  status: 'ACTIVE' | 'EXPIRED';
-  route: string;
-  operator: string;
-  bus: string;
-  departureAt: string;
-  liveLocation?: {
-    x: number;
-    y: number;
-    state: string;
-    progress: number;
-    ping: string;
-  } | null;
+  active: boolean;
+  message?: string;
+  route?: { from: string; to: string };
+  status?: string;
+  busRegistration?: string;
+  latitude?: number;
+  longitude?: number;
+  speed?: number;
+  heading?: number;
+  isLive?: boolean;
 }
 
 export interface ContactMessageInput {

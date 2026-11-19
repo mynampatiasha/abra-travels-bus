@@ -18,8 +18,8 @@ interface HomeSearchFormProps {
 
 export function HomeSearchForm({
   cities,
-  initialFrom = 'Bengaluru',
-  initialTo = 'Hyderabad',
+  initialFrom,
+  initialTo,
   initialDate,
   locale = 'en',
   handoverDirectly = true,
@@ -28,8 +28,9 @@ export function HomeSearchForm({
   const dict = getDictionary(locale);
 
   const todayStr = new Date().toISOString().slice(0, 10);
-  const [fromCity, setFromCity] = useState(initialFrom);
-  const [toCity, setToCity] = useState(initialTo);
+  // Starts on real cities from the API (the first two), never on names typed into the code
+  const [fromCity, setFromCity] = useState(initialFrom ?? cities[0]?.name ?? '');
+  const [toCity, setToCity] = useState(initialTo ?? cities[1]?.name ?? '');
   const [travelDate, setTravelDate] = useState(initialDate || todayStr);
   const [errorToast, setErrorToast] = useState<string | null>(null);
 

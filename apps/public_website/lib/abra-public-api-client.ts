@@ -24,13 +24,14 @@ export interface AbraPublicApi {
   searchTrips(from: string, to: string, date: string): Promise<TripSummaryView[]>;
   routePage(fromSlug: string, toSlug: string): Promise<RoutePageView | null>;
   cityPage(citySlug: string): Promise<CityPageView | null>;
+  operators(): Promise<Array<{ name: string; slug: string }>>;
   operatorPage(slug: string): Promise<OperatorPageView | null>;
   offers(): Promise<PublicOfferView[]>;
   banners(): Promise<PublicBannerView[]>;
   faqs(): Promise<FaqView[]>;
   contentPage(key: string): Promise<PublicPageView | null>;
   contact(): Promise<ContactView>;
-  trackBooking(pnr: string): Promise<TrackingBookingView | null>;
+  trackBooking(pnr: string, phone: string): Promise<TrackingBookingView>;
   sharedJourney(token: string): Promise<SharedJourneyView | null>;
   guides(): Promise<GuideView[]>;
   guide(slug: string): Promise<GuideView | null>;

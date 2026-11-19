@@ -16,7 +16,10 @@ import { SearchView } from '../views/search-view';
 import { RoutesListView } from '../views/routes-list-view';
 import { GuidesListView } from '../views/guides-list-view';
 import { GuideDetailView } from '../views/guide-detail-view';
-import { getPublicApiClient } from '../lib/abra-public-api-client';
+import { fireEvent, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach } from 'vitest';
+import { ApiClient } from '../lib/data/api/api-client';
+import { installFakeApi } from './fake-api';
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn() }),
@@ -25,104 +28,135 @@ vi.mock('next/navigation', () => ({
   },
 }));
 
-describe('Every page renders in mock mode', () => {
+describe('Every page renders real API data', () => {
+  beforeEach(() => {
+    installFakeApi();
+  });
+  afterEach(() => vi.unstubAllGlobals());
+  const api = new ApiClient();
+
   it('renders HomeView', async () => {
-    const Component = await HomeView({ locale: 'en' });
-    render(Component);
+    render(await HomeView({ locale: 'en' }));
     expect(screen.getByText('Book bus tickets the easy way')).toBeInTheDocument();
-    expect(screen.getByText('Why travel with Abra')).toBeInTheDocument();
+    expect(screen.getByText('Vijayawada → Guntur')).toBeInTheDocument();
   });
 
-  it('renders RouteView', async () => {
-    const Component = await RouteView({ fromSlug: 'bengaluru', toSlug: 'hyderabad', locale: 'en' });
-    render(Component);
-    expect(screen.getByText('Bengaluru to Hyderabad bus tickets')).toBeInTheDocument();
+  it('renders RouteView from /popular-routes/:slug and real trips', async () => {
+    render(await RouteView({ fromSlug: 'vijayawada', toSlug: 'guntur', locale: 'en' }));
+    expect(screen.getByText('Vijayawada to Guntur bus tickets')).toBeInTheDocument();
+    expect(screen.getAllByText(/Benz Circle/).length).toBeGreaterThan(0);
+  });
+
+  it('RouteView is a 404 for a pair with no active route', async () => {
+    await expect(RouteView({ fromSlug: 'nowhere', toSlug: 'else', locale: 'en' })).rejects.toThrow('NOT_FOUND');
   });
 
   it('renders CityView', async () => {
-    const Component = await CityView({ citySlug: 'bengaluru', locale: 'en' });
-    render(Component);
-    expect(screen.getByText('Bus tickets from Bengaluru')).toBeInTheDocument();
+    render(await CityView({ citySlug: 'vijayawada', locale: 'en' }));
+    expect(screen.getByText('Bus tickets from Vijayawada')).toBeInTheDocument();
   });
 
-  it('renders OperatorView', async () => {
-    const Component = await OperatorView({ slug: 'kaveri-express', locale: 'en' });
-    render(Component);
-    expect(screen.getByText('Kaveri Express')).toBeInTheDocument();
-    expect(screen.getByText('Verified Partner')).toBeInTheDocument();
+  it('renders OperatorView with counted numbers and no invented rating', async () => {
+    render(await OperatorView({ slug: 'test-travels', locale: 'en' }));
+    expect(screen.getAllByText(/Test Travels/).length).toBeGreaterThan(0);
+    expect(screen.getByText(/3 buses · 2 active routes/)).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/★|reviews/);
   });
 
   it('renders OffersView', async () => {
-    const api = getPublicApiClient();
-    const offers = await api.offers();
-    render(<OffersView offers={offers} />);
-    expect(screen.getByText('FIRST100')).toBeInTheDocument();
+    render(<OffersView offers={await api.offers()} />);
+    expect(screen.getByText('WELCOME50')).toBeInTheDocument();
   });
 
   it('renders HelpView', async () => {
-    const Component = await HelpView({ locale: 'en' });
-    render(Component);
+    render(await HelpView({ locale: 'en' }));
     expect(screen.getByText('Help centre')).toBeInTheDocument();
-    expect(screen.getByText('Bookings')).toBeInTheDocument();
+    expect(screen.getByText('How do I cancel?')).toBeInTheDocument();
   });
 
-  it('renders ContactView', async () => {
-    const api = getPublicApiClient();
+  it('renders ContactView with the saved phone', async () => {
     const contact = await api.contact();
     render(<ContactView contactInfo={contact} />);
     expect(screen.getByText('Contact us')).toBeInTheDocument();
-    expect(screen.getByText(contact.phone)).toBeInTheDocument();
+    expect(screen.getAllByText(/040 1111 2222/).length).toBeGreaterThan(0);
   });
 
   it('renders PartnerView', async () => {
-    const api = getPublicApiClient();
-    const cities = await api.cities();
-    render(<PartnerView cities={cities} />);
+    render(<PartnerView cities={await api.cities()} />);
     expect(screen.getByText('Partner with Abra Travels')).toBeInTheDocument();
   });
 
   it('renders LegalView for each policy key', async () => {
     for (const key of ['terms', 'privacy', 'refund', 'grievance', 'about'] as const) {
-      const Component = await LegalView({ pageKey: key, locale: 'en' });
-      const { unmount } = render(Component);
+      const { unmount } = render(await LegalView({ pageKey: key, locale: 'en' }));
+      expect(screen.getAllByText(`Page ${key}`).length).toBeGreaterThan(0);
       unmount();
     }
   });
 
-  it('renders TrackView and shows tracking result on PNR search', async () => {
-    render(<TrackView initialPnr="ABRK5001A" />);
-    expect(screen.getByText('Track your bus')).toBeInTheDocument();
+  it('TrackView asks for the PNR and the phone, and shows the real trip', async () => {
+    render(<TrackView />);
+    fireEvent.change(screen.getByLabelText('PNR'), { target: { value: 'pnr12345' } });
+    fireEvent.change(screen.getByLabelText('Phone number'), { target: { value: '9876543210' } });
+    fireEvent.click(screen.getByRole('button', { name: /Track/ }));
+    await waitFor(() => expect(screen.getByText('Vijayawada to Guntur')).toBeInTheDocument());
+    expect(screen.getByText(/Open the bus position on a map/)).toBeInTheDocument();
   });
 
-  it('renders SharedJourneyView', async () => {
-    const Component = await SharedJourneyView({ token: 'journey123' });
-    render(Component);
-    expect(screen.getByText(/is sharing a bus journey with you/i)).toBeInTheDocument();
+  it('TrackView says plainly when the PNR and phone do not match', async () => {
+    render(<TrackView />);
+    fireEvent.change(screen.getByLabelText('PNR'), { target: { value: 'PNR12345' } });
+    fireEvent.change(screen.getByLabelText('Phone number'), { target: { value: '9000000000' } });
+    fireEvent.click(screen.getByRole('button', { name: /Track/ }));
+    await waitFor(() => expect(screen.getByText('We could not find a trip for this PNR and phone number.')).toBeInTheDocument());
   });
 
-  it('renders SearchView', async () => {
-    const Component = await SearchView({ from: 'Bengaluru', to: 'Hyderabad' });
-    render(Component);
-    expect(screen.getByText('Bengaluru to Hyderabad buses')).toBeInTheDocument();
+  it('SharedJourneyView shows the live shared trip, and the plain message when it ended', async () => {
+    const { unmount } = render(await SharedJourneyView({ token: 'live-token' }));
+    expect(screen.getByText('A bus journey shared with you')).toBeInTheDocument();
+    expect(screen.getByText(/AP 16 AB 1234/)).toBeInTheDocument();
+    unmount();
+    render(await SharedJourneyView({ token: 'old-token' }));
+    expect(screen.getByText('This trip sharing link has expired or was revoked.')).toBeInTheDocument();
+  });
+
+  it('renders SearchView with real trips', async () => {
+    render(await SearchView({ from: 'Vijayawada', to: 'Guntur', date: '2026-11-20' }));
+    expect(screen.getByText('Vijayawada to Guntur buses')).toBeInTheDocument();
+    expect(screen.getByText(/1 buses found/)).toBeInTheDocument();
   });
 
   it('renders RoutesListView', async () => {
-    const Component = await RoutesListView({ locale: 'en' });
-    render(Component);
+    render(await RoutesListView({ locale: 'en' }));
     expect(screen.getByText('Bus routes')).toBeInTheDocument();
   });
 
-  it('renders GuidesListView', async () => {
-    const Component = await GuidesListView({ locale: 'en' });
-    render(Component);
+  it('renders GuidesListView and GuideDetailView', async () => {
+    const { unmount } = render(await GuidesListView({ locale: 'en' }));
     expect(screen.getByText('Travel guides & tips')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: /Bengaluru to Tirupati/ })).toBeInTheDocument();
+    unmount();
+    render(await GuideDetailView({ slug: 'first-trip-guide', locale: 'en' }));
+    expect(screen.getAllByText('Your first bus trip with Abra').length).toBeGreaterThan(0);
+  });
+});
+
+describe('Pages with nothing published yet', () => {
+  beforeEach(() => {
+    installFakeApi({ empty: true });
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('home, routes, help and search show no invented routes, trips, phone numbers or GSTIN', async () => {
+    for (const view of [await HomeView({ locale: 'en' }), await RoutesListView({ locale: 'en' }), await HelpView({ locale: 'en' }), await SearchView({ from: 'Vijayawada', to: 'Guntur' })]) {
+      const { unmount } = render(view);
+      const text = document.body.textContent ?? '';
+      expect(text).not.toMatch(/Bengaluru|Hyderabad|Kaveri|\+91|GSTIN|FIRST100/);
+      unmount();
+    }
   });
 
-  it('renders GuideDetailView', async () => {
-    const Component = await GuideDetailView({ slug: 'bengaluru-to-tirupati-darshan-guide', locale: 'en' });
-    render(Component);
-    expect(screen.getByText('Bengaluru to Tirupati: Complete Temple Darshan & Bus Travel Guide')).toBeInTheDocument();
-    expect(screen.getByText('Related Bus Routes')).toBeInTheDocument();
+  it('an unpublished policy page and an unknown operator are a 404', async () => {
+    await expect(LegalView({ pageKey: 'terms', locale: 'en' })).rejects.toThrow('NOT_FOUND');
+    await expect(OperatorView({ slug: 'test-travels', locale: 'en' })).rejects.toThrow('NOT_FOUND');
   });
 });

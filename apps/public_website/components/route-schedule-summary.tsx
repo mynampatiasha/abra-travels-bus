@@ -18,6 +18,7 @@ export function RouteScheduleSummary({ trips }: RouteScheduleSummaryProps) {
   const formatTime = (iso: string) => {
     try {
       return new Date(iso).toLocaleTimeString('en-IN', {
+        timeZone: 'Asia/Kolkata',
         hour: '2-digit',
         minute: '2-digit',
         hour12: true,
@@ -41,7 +42,7 @@ export function RouteScheduleSummary({ trips }: RouteScheduleSummaryProps) {
             <div>
               <b>{t.operator?.name ?? 'Verified Operator'}</b>
               <div className="sm m">
-                {t.bus?.typeName ?? 'AC Sleeper'} · ★ {t.operator?.rating || 4.5}
+                {t.bus?.typeName ?? ''}
               </div>
             </div>
 
@@ -63,7 +64,7 @@ export function RouteScheduleSummary({ trips }: RouteScheduleSummaryProps) {
               target="_blank"
               rel="noopener noreferrer"
             >
-              Book now
+              Book in app
             </a>
           </div>
         );

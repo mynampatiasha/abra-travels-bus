@@ -9,12 +9,12 @@ test.describe('Abra Travels Public Website - Key Flows', () => {
     await expect(page.locator('h1')).toContainText('Book bus tickets the easy way');
 
     // Select from and to cities
-    await page.selectOption('#from-city-select', 'Bengaluru');
-    await page.selectOption('#to-city-select', 'Hyderabad');
+    await page.selectOption('#from-city-select', 'Vijayawada');
+    await page.selectOption('#to-city-select', 'Guntur');
 
     // Prevent real external redirect in test by intercepting navigation
     const [request] = await Promise.all([
-      page.waitForRequest((req) => req.url().includes('/search?from=bengaluru&to=hyderabad')),
+      page.waitForRequest((req) => req.url().includes('/search?from=vijayawada&to=guntur')),
       page.click('button[type="submit"]:has-text("Search buses")'),
     ]).catch(async () => {
       // If client-side navigation or popup
@@ -22,8 +22,8 @@ test.describe('Abra Travels Public Website - Key Flows', () => {
     });
 
     if (request) {
-      expect(request.url()).toContain('from=bengaluru');
-      expect(request.url()).toContain('to=hyderabad');
+      expect(request.url()).toContain('from=vijayawada');
+      expect(request.url()).toContain('to=guntur');
     }
   });
 
@@ -88,6 +88,6 @@ test.describe('Abra Travels Public Website - Key Flows', () => {
     await page.click('button[type="submit"]:has-text("Send")');
 
     // Expect success message
-    await expect(page.locator('.hb.g')).toContainText('Thank you! Our team will contact you within 2 working days.');
+    await expect(page.locator('.hb.g')).toContainText('Thank you. Our team will contact you within 2 working days.');
   });
 });

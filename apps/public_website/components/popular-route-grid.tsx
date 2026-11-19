@@ -20,7 +20,7 @@ export function PopularRouteGrid({ routes, locale = 'en' }: PopularRouteGridProp
     <div className="g3">
       {routes.map((r) => (
         <Link
-          key={r.id}
+          key={r.slug}
           href={getLocalizedHref(r.slug)}
           className="rt"
         >
@@ -28,7 +28,7 @@ export function PopularRouteGrid({ routes, locale = 'en' }: PopularRouteGridProp
           <span className="grow">
             <b>{r.name.replace(' to ', ' → ')}</b>
             <div className="sm m">
-              {r.busesThisWeek} buses this week · from ₹{(r.minFarePaise / 100).toFixed(0)}
+              {r.busesThisWeek} buses this week{r.minFarePaise !== null ? ` · from ₹${(r.minFarePaise / 100).toFixed(0)}` : ''}
             </div>
           </span>
           <Icon name="chevR" size={16} />

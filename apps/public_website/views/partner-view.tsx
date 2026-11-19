@@ -14,7 +14,7 @@ export function PartnerView({ cities }: PartnerViewProps) {
   const [ownerName, setOwnerName] = useState('');
   const [email, setEmail] = useState('');
   const [mobile, setMobile] = useState('');
-  const [city, setCity] = useState(cities[0]?.name || 'Hyderabad');
+  const [city, setCity] = useState(cities[0]?.name ?? '');
   const [fleetSize, setFleetSize] = useState('5');
   const [feedback, setFeedback] = useState<{ type: 'error' | 'success'; text: string } | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -58,6 +58,11 @@ export function PartnerView({ cities }: PartnerViewProps) {
         fleetSize: numBuses,
       });
 
+      if (!res.success) {
+        // Keep what was typed so the visitor can correct it
+        setFeedback({ type: 'error', text: res.message });
+        return;
+      }
       setFeedback({ type: 'success', text: res.message });
       setCompanyName('');
       setOwnerName('');

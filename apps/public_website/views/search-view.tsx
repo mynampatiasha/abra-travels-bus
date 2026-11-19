@@ -12,8 +12,8 @@ interface SearchViewProps {
 }
 
 export async function SearchView({
-  from = 'Bengaluru',
-  to = 'Hyderabad',
+  from = '',
+  to = '',
   date,
   locale = 'en',
 }: SearchViewProps) {
@@ -22,7 +22,7 @@ export async function SearchView({
   const todayStr = new Date().toISOString().slice(0, 10);
   const travelDate = date || todayStr;
 
-  const trips = await api.searchTrips(from, to, travelDate);
+  const trips = from && to ? await api.searchTrips(from, to, travelDate) : [];
   const handoverUrl = buildSearchHandoverUrl(from, to, travelDate);
 
   const getLocalizedHref = (path: string) => {

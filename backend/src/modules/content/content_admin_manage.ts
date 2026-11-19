@@ -35,12 +35,8 @@ import {
   type ContactView,
   type FaqView,
   type GuideView,
-  type OperatorPageView,
   type PageView,
-  type PopularRouteView,
   type PublicPageView,
-  type SharedJourneyView,
-  type TrackingBookingView,
 } from './content_admin_manage.service';
 
 const pageKey = z.enum(PAGE_KEYS);
@@ -48,9 +44,9 @@ const pageKey = z.enum(PAGE_KEYS);
 export class PageKeyParamDto extends createZodDto(z.object({ key: pageKey })) {}
 export class FaqIdParamDto extends createZodDto(z.object({ id: objectIdString })) {}
 export class GuideIdParamDto extends createZodDto(z.object({ id: objectIdString })) {}
-export class SlugParamDto extends createZodDto(z.object({ slug: z.string().trim().min(1).max(160) })) {}
-export class PnrParamDto extends createZodDto(z.object({ pnr: z.string().trim().min(1).max(40) })) {}
-export class TokenParamDto extends createZodDto(z.object({ token: z.string().trim().min(1).max(120) })) {}
+export class SlugParamDto extends createZodDto(
+  z.object({ slug: z.string().trim().min(1).max(160) }),
+) {}
 
 export class SavePageDto extends createZodDto(
   z.object({
@@ -90,6 +86,8 @@ export class SaveContactDto extends createZodDto(
     email: z.union([z.literal(''), z.string().trim().email().max(160)]),
     address: z.string().trim().max(400),
     hours: z.string().trim().max(200),
+    whatsapp: z.string().trim().max(40).optional(),
+    emergency: z.string().trim().max(40).optional(),
   }),
 ) {}
 
@@ -109,28 +107,6 @@ export class GuideInputDto extends createZodDto(
   }),
 ) {}
 
-export class PublicContactMessageDto extends createZodDto(
-  z.object({
-    name: z.string().trim().min(2).max(120),
-    mobile: z.string().trim().min(10).max(20),
-    pnr: z.string().trim().max(30).optional(),
-    message: z.string().trim().min(5).max(2000),
-    website: z.string().optional(),
-  }),
-) {}
-
-export class PublicPartnerEnquiryDto extends createZodDto(
-  z.object({
-    companyName: z.string().trim().min(2).max(160),
-    ownerName: z.string().trim().min(2).max(120),
-    email: z.string().trim().email().max(160),
-    mobile: z.string().trim().min(10).max(20),
-    city: z.string().trim().min(2).max(80),
-    fleetSize: z.coerce.number().int().min(1).max(10_000).default(1),
-    website: z.string().optional(),
-  }),
-) {}
-
 // ===== PUBLIC: customer app and website, no sign-in =====
 
 @ApiTags('content')
@@ -145,8 +121,8 @@ export class ContentPublicController {
     summary: 'An information page',
     description: 'No sign-in. Terms, privacy, about, refund, grievance.',
   })
-  page(@Param('key') key: string): Promise<PublicPageView> {
-    return this.content.publicPage(key);
+  page(@Param() params: PageKeyParamDto): Promise<PublicPageView> {
+    return this.content.publicPage(params.key);
   }
 
   @Get('faqs')
@@ -169,46 +145,6 @@ export class ContentPublicController {
     return this.content.publicContact();
   }
 
-  @Get('popular-routes')
-  @Header('Cache-Control', 'public, max-age=60')
-  @ApiOperation({
-    summary: 'Popular routes',
-    description: 'No sign-in. Active routes with distance, duration and min fare.',
-  })
-  popularRoutes(): Promise<PopularRouteView[]> {
-    return this.content.publicPopularRoutes();
-  }
-
-  @Get('track/:pnr')
-  @Header('Cache-Control', 'public, max-age=10')
-  @ApiOperation({
-    summary: 'Safe booking status by PNR',
-    description: 'No sign-in. Safe tracking status only; never exposes personal details or fares.',
-  })
-  track(@Param() params: PnrParamDto): Promise<TrackingBookingView | null> {
-    return this.content.publicTrackBooking(params.pnr);
-  }
-
-  @Get('shared-journey/:token')
-  @Header('Cache-Control', 'public, max-age=10')
-  @ApiOperation({
-    summary: 'Shared journey details by token',
-    description: 'No sign-in. Safe tracking for travellers sharing their journey.',
-  })
-  sharedJourney(@Param() params: TokenParamDto): Promise<SharedJourneyView | null> {
-    return this.content.publicSharedJourney(params.token);
-  }
-
-  @Get('operators/:slug')
-  @Header('Cache-Control', 'public, max-age=60')
-  @ApiOperation({
-    summary: 'Public operator profile',
-    description: 'No sign-in. Verified operator details, fleet size, ratings and amenities.',
-  })
-  operator(@Param() params: SlugParamDto): Promise<OperatorPageView> {
-    return this.content.publicOperator(params.slug);
-  }
-
   @Get('guides')
   @Header('Cache-Control', 'public, max-age=60')
   @ApiOperation({
@@ -227,34 +163,6 @@ export class ContentPublicController {
   })
   guide(@Param() params: SlugParamDto): Promise<GuideView> {
     return this.content.publicGuide(params.slug);
-  }
-
-  @Get('cancellation-policy')
-  @Header('Cache-Control', 'public, max-age=300')
-  @ApiOperation({
-    summary: 'Cancellation refund slabs',
-    description: 'No sign-in. Refund percentages based on hours before departure.',
-  })
-  cancellationPolicy(): Promise<{ slabs: Array<{ hoursBefore: number; refundPct: number }> }> {
-    return this.content.publicCancellationPolicy();
-  }
-
-  @Post('contact')
-  @ApiOperation({
-    summary: 'Send contact message from website',
-    description: 'Public form submission. Honeypot protected, creates a support ticket.',
-  })
-  sendContactMessage(@Body() body: PublicContactMessageDto): Promise<{ success: boolean; message: string }> {
-    return this.content.submitContact(body);
-  }
-
-  @Post('partner-enquiry')
-  @ApiOperation({
-    summary: 'Send bus operator partner enquiry',
-    description: 'Public partner enquiry. Refuses already registered email.',
-  })
-  sendPartnerEnquiry(@Body() body: PublicPartnerEnquiryDto): Promise<{ success: boolean; message: string }> {
-    return this.content.submitPartnerEnquiry(body);
   }
 }
 
@@ -364,8 +272,7 @@ export class ContentAdminController {
   @RequirePermission('content.manage')
   @ApiOperation({
     summary: 'Save support contact details',
-    description:
-      'Requires content.manage. Overwrites the single contact document. Audited.',
+    description: 'Requires content.manage. Overwrites the single contact document. Audited.',
   })
   saveContact(
     @CurrentActor() actor: AuthenticatedUserActor,
@@ -391,7 +298,10 @@ export class ContentAdminController {
 
   @Post('guides')
   @RequirePermission('content.manage')
-  @ApiOperation({ summary: 'Create a travel guide', description: 'Requires content.manage. Audited.' })
+  @ApiOperation({
+    summary: 'Create a travel guide',
+    description: 'Requires content.manage. Audited.',
+  })
   createGuide(
     @CurrentActor() actor: AuthenticatedUserActor,
     @Body() body: GuideInputDto,
@@ -402,7 +312,10 @@ export class ContentAdminController {
 
   @Put('guides/:id')
   @RequirePermission('content.manage')
-  @ApiOperation({ summary: 'Update a travel guide', description: 'Requires content.manage. Audited.' })
+  @ApiOperation({
+    summary: 'Update a travel guide',
+    description: 'Requires content.manage. Audited.',
+  })
   updateGuide(
     @CurrentActor() actor: AuthenticatedUserActor,
     @Param() params: GuideIdParamDto,
@@ -414,7 +327,10 @@ export class ContentAdminController {
 
   @Delete('guides/:id')
   @RequirePermission('content.manage')
-  @ApiOperation({ summary: 'Delete a travel guide', description: 'Requires content.manage. Audited.' })
+  @ApiOperation({
+    summary: 'Delete a travel guide',
+    description: 'Requires content.manage. Audited.',
+  })
   deleteGuide(
     @CurrentActor() actor: AuthenticatedUserActor,
     @Param() params: GuideIdParamDto,

@@ -12,7 +12,8 @@ export class PopularRoutesController {
   @Get()
   @ApiOperation({
     summary: 'Active popular bus routes',
-    description: 'Public. Returns curated popular routes with distance, journey time, and starting fares.',
+    description:
+      'Public. Returns curated popular routes with distance, journey time, and starting fares.',
   })
   @ApiResponse({ status: 200, description: 'Popular routes list' })
   list(): Promise<PopularRouteView[]> {

@@ -32,7 +32,7 @@ export async function RouteView({ fromSlug, toSlug, locale = 'en' }: RouteViewPr
 
   const todayStr = new Date().toISOString().slice(0, 10);
   const liveSearchUrl = buildSearchHandoverUrl(route.origin, route.destination, todayStr);
-  const lowestFareRs = (route.lowestFarePaise / 100).toFixed(0);
+  const lowestFareRs = route.lowestFarePaise !== null ? (route.lowestFarePaise / 100).toFixed(0) : null;
 
   const breadcrumbsJsonLd = buildBreadcrumbJsonLd([
     { name: 'Home', item: getLocalizedHref('/') },
@@ -42,14 +42,14 @@ export async function RouteView({ fromSlug, toSlug, locale = 'en' }: RouteViewPr
 
   const faqsJsonLd = buildFaqJsonLd(route.faqs);
 
-  const busTripJsonLd = route.upcomingTrips[0]
+  const busTripJsonLd = route.upcomingTrips[0] && route.lowestFarePaise !== null
     ? buildBusTripJsonLd({
         origin: route.origin,
         destination: route.destination,
         departureTime: route.upcomingTrips[0].departureAt,
         busName: route.upcomingTrips[0].bus.name,
         operatorName: route.upcomingTrips[0].operator.name,
-        pricePaise: route.lowestFarePaise,
+        pricePaise: route.lowestFarePaise as number,
       })
     : null;
 
@@ -73,7 +73,7 @@ export async function RouteView({ fromSlug, toSlug, locale = 'en' }: RouteViewPr
 
           <h2>{route.origin} to {route.destination} bus tickets</h2>
           <p className="lead">
-            {route.distanceKm} km · about {route.durationHours} hours · {route.operatorCount} operators · fares from ₹{lowestFareRs}
+            {[route.distanceKm !== null ? `${route.distanceKm} km` : '', route.durationHours !== null ? `about ${route.durationHours} hours` : '', `${route.busesThisWeek} buses this week`, lowestFareRs ? `fares from ₹${lowestFareRs}` : ''].filter(Boolean).join(' · ')}
           </p>
 
           <div className="g4">
@@ -87,11 +87,11 @@ export async function RouteView({ fromSlug, toSlug, locale = 'en' }: RouteViewPr
             </div>
             <div className="c">
               <span className="sm m">Lowest fare</span>
-              <h2>₹{lowestFareRs}</h2>
+              <h2>{lowestFareRs ? `₹${lowestFareRs}` : '-'}</h2>
             </div>
             <div className="c">
               <span className="sm m">Journey time</span>
-              <h2>{route.durationHours} h</h2>
+              <h2>{route.durationHours !== null ? `${route.durationHours} h` : '-'}</h2>
             </div>
           </div>
 

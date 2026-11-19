@@ -15,20 +15,22 @@ interface HomeViewProps {
 
 export async function HomeView({ locale = 'en' }: HomeViewProps) {
   const api = getPublicApiClient();
-  const [cities, popularRoutes, banners, offers] = await Promise.all([
+  const [cities, popularRoutes, banners, offers, contact] = await Promise.all([
     api.cities(),
     api.popularRoutes(),
     api.banners(),
     api.offers(),
+    api.contact(),
   ]);
 
   const dict = getDictionary(locale);
-  const orgJsonLd = buildOrganizationJsonLd();
+  const orgJsonLd = buildOrganizationJsonLd(contact.phone);
   const webSiteJsonLd = buildWebSiteJsonLd();
 
   const formatDate = (iso: string) => {
     try {
       return new Date(iso).toLocaleDateString('en-IN', {
+        timeZone: 'Asia/Kolkata',
         day: 'numeric',
         month: 'short',
         year: 'numeric',

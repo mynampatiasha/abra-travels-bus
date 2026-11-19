@@ -1,91 +1,50 @@
 import { notFound } from 'next/navigation';
 import { getPublicApiClient } from '../lib/abra-public-api-client';
 import { Icon } from '../components/icon';
+import { LivePosition } from '../components/live-position';
 
 interface SharedJourneyViewProps {
   token: string;
 }
 
+/**
+ * The family view of a shared trip (Phase 5 trip sharing, GET /public/share/:token). It shows no
+ * names or seats: only the route, the bus and its position, and it ends when the trip ends or the
+ * traveller stops sharing.
+ */
 export async function SharedJourneyView({ token }: SharedJourneyViewProps) {
-  const api = getPublicApiClient();
-  const journey = await api.sharedJourney(token);
-
-  if (!journey) {
-    notFound();
-  }
-
-  const formatDate = (iso: string) => {
-    try {
-      return new Date(iso).toLocaleDateString('en-IN', {
-        weekday: 'short',
-        day: 'numeric',
-        month: 'short',
-        hour: '2-digit',
-        minute: '2-digit',
-      });
-    } catch {
-      return iso;
-    }
-  };
+  const journey = await getPublicApiClient().sharedJourney(token);
+  if (!journey) notFound();
 
   return (
     <section>
       <div className="w" style={{ maxWidth: '720px' }}>
-        <h2>{journey.customerFirstName} is sharing a bus journey with you</h2>
+        <h2>A bus journey shared with you</h2>
 
-        {journey.status !== 'ACTIVE' ? (
+        {!journey.active ? (
           <div className="hb a" style={{ marginTop: '16px' }}>
             <Icon name="info" size={18} />
-            <div>This link has expired or sharing was stopped.</div>
+            <div>{journey.message || 'This link has expired or sharing was stopped.'}</div>
           </div>
         ) : (
           <div className="c" style={{ marginTop: '16px' }}>
             <div className="row bt">
-              <b>{journey.route}</b>
-              <span className="st g">LIVE JOURNEY</span>
+              <b>
+                {journey.route?.from} to {journey.route?.to}
+              </b>
+              <span className={`st ${journey.isLive ? 'g' : 'b'}`}>{journey.isLive ? 'LIVE' : 'NOT LIVE'}</span>
             </div>
-
-            <div className="sm m" style={{ marginTop: '4px' }}>
-              {journey.operator} · {formatDate(journey.departureAt)} · {journey.bus}
-            </div>
-
-            {journey.liveLocation ? (
-              <div style={{ marginTop: '16px' }}>
-                <div className="map">
-                  <svg width="100%" height="100%" style={{ position: 'absolute', inset: 0 }}>
-                    <path
-                      d="M 50 180 Q 200 60 550 120"
-                      stroke="#1677C8"
-                      strokeWidth="4"
-                      strokeDasharray="6 6"
-                      fill="none"
-                    />
-                  </svg>
-                  <div
-                    className="pin grn"
-                    style={{
-                      left: `${journey.liveLocation.x}%`,
-                      top: `${journey.liveLocation.y}%`,
-                    }}
-                  >
-                    {journey.bus}
-                  </div>
-                </div>
-
-                <div className="bar mt2" style={{ marginTop: '12px' }}>
-                  <i style={{ width: `${journey.liveLocation.progress}%` }}></i>
-                </div>
-
-                <div className="sm m" style={{ marginTop: '6px' }}>
-                  {journey.liveLocation.progress}% of the journey completed · Real-time safety link
-                </div>
-              </div>
-            ) : (
-              <div className="hb b" style={{ marginTop: '16px' }}>
-                <Icon name="clock" size={18} />
-                <div>The bus has not started yet. This page updates by itself.</div>
+            {journey.busRegistration && (
+              <div className="sm m" style={{ marginTop: '4px' }}>
+                Bus {journey.busRegistration}
               </div>
             )}
+            <LivePosition
+              latitude={journey.latitude}
+              longitude={journey.longitude}
+              isLive={journey.isLive}
+              waitingText="The bus has not sent its position yet. Open this page again in a few minutes."
+            />
           </div>
         )}
       </div>

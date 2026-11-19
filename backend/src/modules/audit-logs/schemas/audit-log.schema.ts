@@ -169,6 +169,7 @@ export const AUDIT_ACTIONS = [
   'announcement.saved',
   'announcement.sent',
   'announcement.deleted',
+  'website.enquiry.updated',
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 

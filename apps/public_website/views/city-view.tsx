@@ -56,20 +56,24 @@ export async function CityView({ citySlug, locale = 'en' }: CityViewProps) {
             </div>
           )}
 
-          <h3 style={{ margin: '36px 0 14px' }}>Major boarding points in {data.city.name}</h3>
-          <div className="g3">
-            {data.boardingPoints.map((bp) => (
-              <div key={bp.id} className="c">
-                <div className="row">
-                  <Icon name="pin" size={18} className="m" />
-                  <b>{bp.name}</b>
+          {data.boardingPoints.length > 0 && (
+            <>
+            <h3 style={{ margin: '36px 0 14px' }}>Major boarding points in {data.city.name}</h3>
+            <div className="g3">
+              {data.boardingPoints.map((bp) => (
+                <div key={bp.id} className="c">
+                  <div className="row">
+                    <Icon name="pin" size={18} className="m" />
+                    <b>{bp.name}</b>
+                  </div>
+                  <p className="sm m" style={{ marginTop: '6px' }}>
+                    {bp.address}
+                  </p>
                 </div>
-                <p className="sm m" style={{ marginTop: '6px' }}>
-                  {bp.address}
-                </p>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+            </>
+          )}
         </div>
       </section>
     </>

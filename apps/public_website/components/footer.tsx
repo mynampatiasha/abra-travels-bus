@@ -17,9 +17,10 @@ export function Footer({ locale = 'en', contact }: FooterProps) {
     return `/${locale}${path}`;
   };
 
-  const phone = contact?.phone || '+91 40 4000 1234';
-  const email = contact?.email || 'hello@abratravels.in';
-  const address = contact?.address || 'Hitech City, Hyderabad, Telangana';
+  // Only what admin saved in Content, Contact details: nothing is shown until it is filled in
+  const phone = contact?.phone ?? '';
+  const email = contact?.email ?? '';
+  const address = contact?.address ?? '';
 
   return (
     <footer>
@@ -34,9 +35,11 @@ export function Footer({ locale = 'en', contact }: FooterProps) {
           <p className="sm" style={{ marginTop: '8px' }}>
             {dict.footer.tagline}
           </p>
-          <p className="sm" style={{ marginTop: '4px' }}>
-            {phone} · {email}
-          </p>
+          {(phone || email) && (
+            <p className="sm" style={{ marginTop: '4px' }}>
+              {[phone, email].filter(Boolean).join(' · ')}
+            </p>
+          )}
         </div>
 
         <div>
@@ -71,7 +74,7 @@ export function Footer({ locale = 'en', contact }: FooterProps) {
           paddingTop: '14px',
         }}
       >
-        © {new Date().getFullYear()} Abra Travels Pvt Ltd · {address} · GSTIN 36AAAAA0000A1Z5
+        © {new Date().getFullYear()} Abra Travels{address ? ` · ${address}` : ''}
       </div>
     </footer>
   );
