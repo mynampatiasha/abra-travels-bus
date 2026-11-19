@@ -1,9 +1,17 @@
 import { Module } from '@nestjs/common';
+import {
+  DashboardAdminManageController,
+  ReportsAdminManageController,
+} from './dashboard_admin_manage';
+import { DashboardAdminManageService } from './dashboard_admin_manage.service';
 
 /**
- * `reports` — Platform domain (documentation/architecture.md §5).
- * Structure only: no controllers, services or collections yet. Implemented in Phase 6
- * (documentation/implementation-plan.md), following the module layout in project-structure.md §2.
+ * `reports`: the admin dashboard and reports (Phase 7, master plan D.1 and D.32). Read-only over
+ * bookings, payments, refunds, trips, operators and the work queues; owns no collection.
  */
-@Module({})
+@Module({
+  controllers: [DashboardAdminManageController, ReportsAdminManageController],
+  providers: [DashboardAdminManageService],
+  exports: [DashboardAdminManageService],
+})
 export class ReportsModule {}

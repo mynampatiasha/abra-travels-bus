@@ -147,6 +147,20 @@ FakeBackend withStaff(Persona persona) {
     return FakeResponse.ok(<String, Object?>{'success': true});
   };
 
+  backend.overrides['GET access-matrix'] = (_) => FakeResponse.ok(<String, Object?>{
+    'audience': 'ADMIN',
+    'levels': <Object?>[],
+    'pages': <Object?>[<String, Object?>{'id': 'dashboard', 'title': 'Dashboard'}, <String, Object?>{'id': 'reports', 'title': 'Reports'}],
+    'roles': <Object?>[
+      <String, Object?>{'key': 'SUPER_ADMIN', 'name': 'Super administrator', 'locked': true, 'levels': <String, Object?>{'dashboard': 'FULL', 'reports': 'FULL'}},
+      <String, Object?>{'key': 'SUPPORT', 'name': 'Support agent', 'locked': false, 'levels': <String, Object?>{'dashboard': 'VIEW', 'reports': 'NONE'}},
+    ],
+  });
+  backend.overrides['PUT access-matrix/roles/SUPPORT/pages/reports'] = (_) => FakeResponse.ok(<String, Object?>{'key': 'SUPPORT'});
+  backend.overrides['GET admin/staff/sessions'] = (_) => FakeResponse.ok(<Object?>[
+    <String, Object?>{'id': 's1', 'person': 'Devan Support', 'email': 'devan@abratravels.com', 'device': 'Chrome on Windows', 'ip': '203.0.113.9', 'signedInAt': '2026-11-19T04:00:00.000Z'},
+  ]);
+  backend.overrides['DELETE admin/staff/sessions/s1'] = (_) => FakeResponse.ok(<String, Object?>{'id': 's1', 'revoked': true});
   return backend;
 }
 
@@ -279,6 +293,33 @@ void main() {
 
       expect(find.text('Account Activated'), findsOneWidget);
       expect(find.text('Sign in now'), findsOneWidget);
+    });
+  });
+
+  group('Permission matrix and sessions (Phase 7B)', () {
+    testWidgets('the matrix shows every role on every page; Super Admin changes one cell', (tester) async {
+      final app = await openStaff(tester, withStaff(Persona.superAdmin));
+      await tester.tap(find.text('Permission matrix'));
+      await settle(tester);
+      expect(find.text('Support agent'), findsWidgets);
+      expect(find.text('Edit + Delete'), findsWidgets);
+      await tester.tap(find.byKey(const Key('cell-SUPPORT-reports')));
+      await settle(tester);
+      await tester.tap(find.text('View').last);
+      await settle(tester);
+      expect(app.requestsTo('access-matrix/roles/SUPPORT/pages/reports', 'PUT').single.body, <String, Object?>{'level': 'VIEW'});
+    });
+
+    testWidgets('sessions list every signed-in staff device; Sign out ends one', (tester) async {
+      final app = await openStaff(tester, withStaff(Persona.superAdmin));
+      await tester.tap(find.text('Sessions'));
+      await settle(tester);
+      expect(find.text('Chrome on Windows'), findsOneWidget);
+      expect(find.text('203.0.113.9'), findsOneWidget);
+      await tester.ensureVisible(find.byKey(const Key('signout-s1')));
+      await tester.tap(find.byKey(const Key('signout-s1')), warnIfMissed: false);
+      await settle(tester);
+      expect(app.requestsTo('admin/staff/sessions/s1', 'DELETE'), hasLength(1));
     });
   });
 }

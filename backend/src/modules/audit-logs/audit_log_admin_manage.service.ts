@@ -184,6 +184,12 @@ export const AUDIT_ACTION_LABELS: Readonly<Record<AuditAction, string>> = {
   'announcement.sent': 'Sent an announcement',
   'announcement.deleted': 'Deleted an announcement',
   'website.enquiry.updated': 'Updated a website enquiry',
+  'popular-route.added': 'Added a popular route',
+  'popular-route.reordered': 'Changed the order of popular routes',
+  'popular-route.shown': 'Showed a popular route',
+  'popular-route.hidden': 'Hid a popular route',
+  'popular-route.deleted': 'Deleted a popular route',
+  'popular-route.restored': 'Restored a popular route',
 };
 
 /**

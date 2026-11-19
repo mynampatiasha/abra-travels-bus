@@ -95,7 +95,7 @@ abstract final class AdminRoutes {
 
   /// The permission needed to open each management section.
   static const Map<String, String> requiredPermission = <String, String>{
-    dashboard: PermissionKeys.catalogueRead,
+    dashboard: PermissionKeys.bookingsRead,
     invitations: PermissionKeys.operatorsCreate,
     reviews: PermissionKeys.documentsReview,
     operators: PermissionKeys.operatorsRead,
@@ -125,7 +125,7 @@ abstract final class AdminRoutes {
     banners: PermissionKeys.bannersRead,
     offers: PermissionKeys.offersRead,
     announcements: PermissionKeys.notificationsManage,
-    popularRoutes: PermissionKeys.routesRead,
+    popularRoutes: PermissionKeys.contentRead,
     sos: PermissionKeys.tripsRead,
     incidents: PermissionKeys.tripsRead,
     safetySettings: PermissionKeys.settingsRead,

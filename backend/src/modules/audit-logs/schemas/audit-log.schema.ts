@@ -170,6 +170,12 @@ export const AUDIT_ACTIONS = [
   'announcement.sent',
   'announcement.deleted',
   'website.enquiry.updated',
+  'popular-route.added',
+  'popular-route.reordered',
+  'popular-route.shown',
+  'popular-route.hidden',
+  'popular-route.deleted',
+  'popular-route.restored',
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 

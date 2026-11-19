@@ -14,6 +14,8 @@ export interface PopularRoute {
   destination: string;
   active: boolean;
   priority: number;
+  /** Soft delete: hidden everywhere; "Undo" restores it. */
+  deletedAt?: Date | null;
   createdAt?: Date;
   updatedAt?: Date;
 }
@@ -27,6 +29,7 @@ export const popularRouteSchema = new Schema<PopularRoute>(
     destination: { type: String, required: true, trim: true },
     active: { type: Boolean, default: true, index: true },
     priority: { type: Number, default: 0, index: true },
+    deletedAt: { type: Date, default: null },
   },
   { collection: 'popular_routes', timestamps: true, versionKey: false },
 );

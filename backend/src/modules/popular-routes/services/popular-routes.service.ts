@@ -66,7 +66,7 @@ export class PopularRoutesService {
   ) {}
 
   /** Every active city pair with its live numbers, keyed by slug. */
-  private async pairs(): Promise<Map<string, PopularRouteView>> {
+  async pairs(): Promise<Map<string, PopularRouteView>> {
     const routes = await this.connection
       .collection<RouteRow>('routes')
       .find({ status: 'ACTIVE', isDeleted: { $ne: true }, ...notDeleted })
@@ -146,7 +146,7 @@ export class PopularRoutesService {
   async list(): Promise<PopularRouteView[]> {
     const pairs = await this.pairs();
     const picked = await this.curated
-      .find({ active: true })
+      .find({ active: true, deletedAt: null })
       .sort({ priority: 1, _id: 1 })
       .lean<StoredPopularRoute[]>()
       .exec();

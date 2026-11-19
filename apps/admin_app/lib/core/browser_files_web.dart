@@ -46,3 +46,6 @@ void openFileInBrowser(Uint8List bytes, String mimeType) {
   );
   web.window.open(web.URL.createObjectURL(blob), '_blank');
 }
+
+/// Opens the browser's print dialog for the current page (Reports: Print).
+void printPage() => web.window.print();
