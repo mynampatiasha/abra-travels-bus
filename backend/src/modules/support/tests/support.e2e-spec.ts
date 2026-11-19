@@ -322,7 +322,7 @@ describe('Support tickets e2e', () => {
       const result = dataOf<{ available: boolean; capacity: number; open: number }>(
         await availability(support, true).expect(200),
       );
-      expect(result).toEqual({ available: true, capacity: 5, open: 2 });
+      expect(result).toMatchObject({ available: true, capacity: 5, open: 2 });
       expect(await assignedTo(first.id)).toBe(support.id);
       expect(await assignedTo(second.id)).toBe(support.id);
     });

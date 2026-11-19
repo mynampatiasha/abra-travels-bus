@@ -1,6 +1,6 @@
 # Abra Travels: Master Build Plan
 
-_One document for the whole project. Written 13 October 2026._
+_One document for the whole project. Written 13 October 2026. Status (Part 0.1 and Part 9) updated 4 November 2026._
 
 
 ## Part 0. Start here (for anyone new, including another session)
@@ -17,11 +17,11 @@ Abra Travels is a bus booking platform: travellers book seats, bus owners (opera
 | Backend | NestJS + TypeScript in `backend/`. 26 controllers and 113 routes exist today (Appendix I). |
 | Database | MongoDB Atlas, database `abra_travels`. The connection string is in `backend/.env.development` (git-ignored). **Never put it in a document, a chat or git.** Connection tested: working. |
 | Redis | Needed for seat holds, queues and live updates. Runs in Docker from `infrastructure/docker-compose.development.yml` (container `abra-redis`); start Docker Desktop first. |
-| Flutter apps today | `apps/customer_app` (built on mock data, some screens missing), `apps/admin_app` and `apps/client_portal` (partly built: sign-in, KYC, banners, catalogue, settings). Shared code is in `packages/shared_*`. |
-| Apps not started | Driver app, public website (Next.js), partner app |
+| Flutter apps today | `apps/customer_app`, `apps/admin_app` and `apps/client_portal` call the real backend for Phases 0 to 4. `apps/driver_app` exists, but its trip, check-in, GPS, SOS, rules and report screens still run on sample data ("Not connected yet"). Shared code is in `packages/shared_*`. (4 November 2026) |
+| Apps not started | Partner app. The public website (Next.js, `apps/public_website`) is built on the branch `public-website` and not merged into `main` yet. |
 | UI rule (mandatory) | **The real screens must look and behave exactly like the demo**: same layout, same labels and wording, same order of buttons, same colours and gradient, same dialogs and fields, same empty, error and loading states, same table and list views, same horizontal and vertical layouts. The demo is the design, not a sketch. |
 | Design rule | Navy and blue palette with the brand gradient, from `documentation/design-system.md`. UI and functionality ship together. Every new screen gets a visual check. |
-| Current phase | **Phase 0 committed on `main`; Phase 1 steps 0 to 4 merged into `main`; Phase 1 continues on its branch from step 5** (updated 13 October 2026). Phase 0: access matrix, messages log, integration settings, assistant, live updates, feature flags with maintenance and the demo seed are built and tested; the 27-step checklist passes on a local database and still has to be run on Atlas. Phase 1: delete and Undo, export and import, banners as in the demo, invitation edit, amenities (see Part 4, Phase 1). Phase 0 gaps still to build: audit log page, proof files, event router. Full detail and what is not proven: Part 9. |
+| Current phase | **Phases 0, 1 and 2 done and in `main`. Phase 3 (booking) built with open items. Phase 4 partly built (support, profile, notification settings and content done; cancellation and refunds not done). Phases 5 to 11 not started, except staff and roles (Phase 7) and the website on its own branch (Phase 10).** (updated 4 November 2026). Full detail and what is not proven: Part 9. |
 
 ### 0.2 How the demos map to the real build
 
@@ -45,7 +45,7 @@ Abra Travels is a bus booking platform: travellers book seats, bus owners (opera
 
 ### 0.4 What happens next
 
-The current list is in Part 9.5. In short: you run the Phase 0 checklist (Part 4), you say "Phase 0 is good", the two branches are merged and Phase 1 continues. No sample data is loaded into the real database: the first data is created by testing through the apps.
+The status of every phase is in Part 9.3 and the current list is in Part 9.6. In short: close Phase 3, finish Phase 4 (cancellation and refunds), review the website branch, then start Phase 5. No sample data is loaded into the real database: the first data is created by testing through the apps.
 
 ## Part 1. The product and the flow
 
@@ -109,7 +109,7 @@ The current list is in Part 9.5. In short: you run the Phase 0 checklist (Part 4
 | Cache, locks, queues | Redis with BullMQ |
 | Live data | Socket.IO (GPS, SOS, notifications, seat changes) |
 | Payments | Razorpay: orders, webhooks, Route (automatic split) |
-| Messages | WhatsApp provider, email provider, SMS (DLT), Firebase push (project ids are in the project memory notes) |
+| Messages | WhatsApp provider (Meta WhatsApp Business API with approved templates), email provider, Firebase push (project ids are in the project memory notes). SMS (DLT) is NOT needed now; it comes later. |
 | Assistant | Groq, called only from the backend; admin picks the model and key |
 | Maps | Placeholder until the provider and key are chosen (Part 7) |
 
@@ -449,8 +449,8 @@ Boundaries for the Phase 1 session: do not run prettier or eslint --fix across `
 |---|---|---|---|---|---|
 | **Driver app: trips and check-in** (`driver_core`) | Driver: home, trip, profile | New (drivers, trip-operations, check-in) | opStaff, trips | 10 new / 1 existing | Driver sign-in, assigned trips, passenger list, QR check-in, board, start, end, delay. |
 | **Live tracking** (`tracking`) | Admin: tracking<br>Client: live<br>Customer: track<br>Driver: gps<br>Website: track | New (live-tracking) | live | 4 new / 0 existing | GPS from the driver app every few seconds, stale-position handling, replay. |
-| **SOS and women safety** (`sos`) | Admin: sos, safety<br>Customer: safety<br>Driver: sos | New (women-safety) | sos, safetyCfg | 13 new / 0 existing | SOS raised by customer or driver, acknowledge, escalate, resolve or false alarm with proof, contacts alerted by SMS and WhatsApp. |
-| **Trip sharing** (`sharing`) | Customer: share | New (women-safety) | sharing | 4 new / 0 existing | Share link by WhatsApp, SMS or copy; stops at trip end; admin can revoke. |
+| **SOS and women safety** (`sos`) | Admin: sos, safety<br>Customer: safety<br>Driver: sos | New (women-safety) | sos, safetyCfg | 13 new / 0 existing | SOS raised by customer or driver, acknowledge, escalate, resolve or false alarm with proof, contacts alerted on WhatsApp (approved templates) and in the app. SMS comes later, not now. |
+| **Trip sharing** (`sharing`) | Customer: share | New (women-safety) | sharing | 4 new / 0 existing | Share link by WhatsApp or copy (SMS comes later, not now); stops at trip end; admin can revoke. |
 | **Incidents** (`incidents`) | Admin: incidents | New (women-safety) | incidents | 6 new / 0 existing | Complaints logged by support; severity, status, proof. |
 
 #### Phase 5: your test checklist
@@ -635,7 +635,7 @@ Boundaries for the Phase 1 session: do not run prettier or eslint --fix across `
 | Razorpay account: test and live keys, webhook secret, Route enabled for splits | 3, 6 | You |
 | Google Maps (or Mappls) provider decision and key, from the Google Cloud project with billing and a budget alert | 5 | You |
 | Groq API key for the assistant | 0 or 7 | You |
-| WhatsApp provider credentials, SMS provider (DLT registration), email provider | 3 onward | You |
+| WhatsApp provider credentials (Meta WhatsApp Business API and approved templates), email provider. The SMS provider (DLT registration) is NOT needed now; it is needed later. | 3 onward | You |
 | Cancellation slabs and refund percentages (defaults are in the demo; operators may override) | 4 | You and operators |
 | Who funds coupon discounts: platform or operator | 3, 6 | You |
 | Hosting provider and a real storage bucket for documents | 11 (staging earlier) | You |
@@ -658,7 +658,7 @@ Boundaries for the Phase 1 session: do not run prettier or eslint --fix across `
 
 ## Part 9. Progress log
 
-Kept up to date as work is done. Last updated 13 October 2026. On main with Phase 1 steps 0 to 5 and the three Phase 0 gaps (14 October 2026): unit tests 776 (775 pass; one queue test fails now and then); end-to-end 575 of 575 in 46 files (every suite except the Redis-restart test and the Super Admin bootstrap test); admin app 161 tests and analyzer clean; Dart permission parity passes. Phase 0 checklist: 27 of 27 on a local database; not yet run on Atlas.
+Kept up to date as work is done. Last updated 4 November 2026. The status of every phase today is in 9.3; 9.1 and 9.2 are the detailed record of Phases 0 and 1 as written in October. Test numbers below are from 14 October 2026 and were not re-run for this update. On main on 14 October, with Phase 1 steps 0 to 5 and the three Phase 0 gaps (14 October 2026): unit tests 776 (775 pass; one queue test fails now and then); end-to-end 575 of 575 in 46 files (every suite except the Redis-restart test and the Super Admin bootstrap test); admin app 161 tests and analyzer clean; Dart permission parity passes. Phase 0 checklist: 27 of 27 on a local database; not yet run on Atlas.
 
 ### 9.1 Phase 0 (committed on main, eea85ec)
 
@@ -680,7 +680,7 @@ Kept up to date as work is done. Last updated 13 October 2026. On main with Phas
 | 0 | Event router: one place that turns a business event into notifications (in-app, push, email and WhatsApp fallbacks), live updates and logged WhatsApp or email messages; rules for 32 events of Appendix B (trips, bookings, payments, refunds, SOS, support, settlements, driver reports); one notification per person per event; failed channels retried by the worker, what worked is not repeated; features add their own rules with EventRouter.addRules | Built and tested | 15 unit tests; the API and the worker start with it. No feature sends these events yet (bookings, trips and refunds come in Phases 2 to 5), so nothing reaches a phone until then. Onboarding and place requests keep their own handlers | notifications/event_router_core.ts, notifications/event_router_core.service.ts |
 | 0 | Phase 0 checklist (27 steps) run end to end over HTTP | All 27 pass | On a temporary local database with a throw-away admin, then deleted (step J, the sample data, is skipped on Atlas). Rerun on Atlas with your password | backend/scripts/phase0-checklist.mjs |
 
-### 9.2 Phase 1 (other session, branch `phase1-catalogue-kyc`, worktree `D:/New_project/abra-wt-p1`; steps 0 to 4 merged into main)
+### 9.2 Phase 1 (branch `phase1-catalogue-kyc`; all steps merged into main by 22 October 2026)
 
 | Phase | What | Status | How it was checked | Where |
 |---|---|---|---|---|
@@ -690,16 +690,43 @@ Kept up to date as work is done. Last updated 13 October 2026. On main with Phas
 | 1 | Step 4: amenities (add, switch on and off, bus forms use the active ones) | Built and tested (branch) | amenities 8 end-to-end tests pass; admin app 150 tests pass | modules/amenities/amenities_admin_manage*.ts |
 | 1 | Step 5: place requests (operator asks, admin approves or rejects with a reason; approve creates a shared place; audited; notifications); places gain "Used for" and "Trips using it"; admin "Cities and places" page with three tabs; client Places page | Built and tested; merged into main | locations, catalogue-shared, amenities, trips, routes end-to-end pass; admin app 154 and client portal 20 tests pass; checked in a browser on a local database except the client "Request a place" window | modules/locations/places_admin_manage*.ts, places_client_manage*.ts |
 
-Still to do in Phase 1:
+Steps 6 to 10, built after the table above (all in main):
 
-- Step 6: operator detail page with tabs; suspend with reason and proof; reactivate; message the owner
-- Step 7: payout mode and bank details with verification
-- Step 8: company profile and bank page in the client portal
-- Step 9: bus KYC from the client portal, KYC history
-- Step 10: compare the KYC questionnaire with the demo; export of the questionnaire
-- Import with a dry run for bus types, document types and banners (they still use the old on-device CSV import)
+| Step | What | Commit |
+|---|---|---|
+| 6 | Operator detail page with tabs; suspend and reactivate; message the owner | 66d10a2 |
+| 7 | Payout mode and bank verification on the operator page | a44d439 |
+| 8 | Company profile and bank details in the client portal | 99edd89 |
+| 9 | Bus KYC from the client portal and KYC history | 8de9623 |
+| 10 | KYC questionnaire with the demo's three tabs, export config, delete with Undo | a1def28 |
 
-### 9.3 What is not done or not proven
+Not checked for this update: whether bus types, document types and banners now have the import with a dry run, or still use the old on-device CSV import.
+
+### 9.3 Every phase today (4 November 2026)
+
+Read from the git history of `main` and the open branches. `main` is 5 commits ahead of GitHub (not pushed).
+
+| Phase | Status | What is in `main` | What is still open |
+|---|---|---|---|
+| 0 Foundation | Done | Everything in 9.1 | The 27-step checklist was never run on Atlas. Recent work and tests used the local Docker database. |
+| 1 Catalogue, operators and KYC | Done | Steps 0 to 10 (9.2) | Nothing known |
+| 2 Supply and commercial terms | Done (merged 22 to 31 October) | Buses and seat layouts, crew with documents and expiry reminders, routes, fares, schedules, trips, trip codes, bus documents, payout and fee settings with refund slabs | Nothing known |
+| 3 Customer booking journey | Built, open items (merged 31 October) | Search, seat locks, booking, Razorpay checkout, payment webhook, ticket PDF, offers and offer requests, message templates | Search sort and filter still use the operator fare, not the price with commission. Phone checkout (Android, iOS) never run on a real phone. The booking journey never tested end to end in a browser with Razorpay test keys. The full backend test run not completed; two failures (trips, catalogue-access) not confirmed. Razorpay account name not shown or saved. WhatsApp code names and variables do not match the 14 templates in Meta. Sign-in codes by WhatsApp blocked: Meta refuses the Authentication template (permission error). |
+| 4 After booking | Partly built (merged 2 November) | Support tickets with automatic assignment, customer profile, notification settings, content pages (Terms, Privacy, FAQs, contact), starter Terms and Privacy text (`npm run seed:content`) | Cancellation quote from the admin slabs, partial cancellation, refund worker (bulk approve, retry, reject with proof), the seat going back on sale. My Trips not checked. |
+| 5 Safety, driver GPS and live tracking | Not started | The driver app has its screens, but on sample data. The live-tracking and women-safety backend modules are empty. Only an SOS WhatsApp message to the emergency contact exists. | All of Phase 5 |
+| 6 Money out | Built, in test (branch phase6-payouts) | Settlement maths, generation, holds, adjustments, payout batches and worker (transfer switch OFF), admin Settlements page, operator Earnings page, draft GST statement | Needs the owner: accountant sign-off of the GST statement and the rule in contract C24, Razorpay Route switched on (then the real transfer is built), Phase 5 merged for the end-to-end with real trips |
+| 7 Rest of the admin portal | Partly | Staff and roles with the permission matrix (branch `phase7-staff`, merged), the Accounts role, real menu badge counts | Dashboard, reports, announcements, popular routes page, global search, assistant tools |
+| 8 Rest of the client portal | Not audited | Offer requests (Phase 3), staff and roles wiring (Phase 7) | Dashboard, earnings, live view. A check of all 20 client pages. |
+| 9 Driver app in full | Not started | Screens on sample data only | All of Phase 9 |
+| 10 Public website, then partner app | Website built, not merged | Nothing. Branch `public-website` (commit 4444ceb, 3 November) says it holds Stage 1 and Stage 2 (real data). Not checked for this update. | Review and merge the website. Partner app and partner API not started. |
+| 11 Languages, hardening and launch | Not started | - | Native-speaker review of the 8 languages, load and security tests, backup restore test, staging run, store release |
+
+Decisions taken after 13 October that change this plan:
+
+- SMS is not used for now; customers are told by WhatsApp templates and app notifications (commit 5117742). If WhatsApp sign-in codes stay blocked by Meta, SMS is the fallback for phone codes.
+- The driver app's sign-in with a verification code is switched off (commit be4bc7f).
+
+### 9.4 What is not done or not proven (October list)
 
 | Item | Detail |
 |---|---|
@@ -712,7 +739,7 @@ Still to do in Phase 1:
 | Flutter apps | No app calls any of the Phase 0 endpoints yet. The admin app is being wired to Phase 1 on its own branch. |
 | Assistant details | Answers arrive whole, not word by word. Feature tools (bookings, trips) are added with those features. Behaviour with the real Groq model, including attempts to break its rules, is untested. |
 
-### 9.4 Known problems
+### 9.5 Known problems
 
 | Problem | Detail |
 |---|---|
@@ -723,13 +750,13 @@ Still to do in Phase 1:
 | customer_app analyze | Shows 3 informational lines on the untouched main branch. |
 | Atlas password | The database password was shown in a screenshot and in chat. It still needs resetting; then update backend/.env.development. |
 
-### 9.5 What happens next
+### 9.6 What happens next (4 November 2026)
 
-1. You run the Phase 0 checklist (Part 4) against Atlas, or tell Claude to run it with your password.
-2. No sample data is loaded into Atlas (your decision): the first real data is created through the apps while you test.
-3. You say "Phase 0 is good" and give the Phase 1 session the go for step 5.
-4. The Phase 0 gaps are built: audit log page, proof files and the event router. You test the audit log page in the admin app.
-5. You reset the Atlas password and supply the keys listed in Part 7 when each phase needs them.
+1. Close Phase 3: fix the price with commission in sort and filter, match the WhatsApp code to the Meta templates, test the booking journey end to end, run a real phone checkout.
+2. Finish Phase 4: cancellation quote, partial cancellation, refund worker, seat back on sale.
+3. Review the website branch and decide whether to merge it.
+4. Then Phase 5 (safety, driver GPS, live tracking).
+5. Yours: ask Meta why Authentication templates are refused; supply the Razorpay keys and webhook and the email settings; get the accountant's GST sign-off; rotate the old Razorpay keys; have a lawyer review Terms and Privacy; reset the Atlas password; push `main` to GitHub when you are ready.
 
 ## Appendix A. Collections (the database)
 
@@ -4075,8 +4102,8 @@ Status was last updated 13 October 2026 (Part 9 has the detail). One row per fea
 | Phase 5 | SOS and women safety | apps/driver_app/lib/features/sos/sos_driver_screen.dart | backend/src/modules/women-safety/sos_driver.ts | backend/src/modules/women-safety/sos_driver.service.ts | Not started |
 | Phase 5 | Trip sharing | apps/customer_app/lib/features/sharing/sharing_customer_screen.dart | backend/src/modules/women-safety/sharing_customer.ts | backend/src/modules/women-safety/sharing_customer.service.ts | Not started |
 | Phase 5 | Incidents | apps/admin_app/lib/features/incidents/incidents_admin_manage_screen.dart | backend/src/modules/women-safety/incidents_admin_manage.ts | backend/src/modules/women-safety/incidents_admin_manage.service.ts | Not started |
-| Phase 6 | Settlements and earnings | apps/admin_app/lib/features/settlements/settlements_admin_manage_screen.dart | backend/src/modules/settlements/settlements_admin_manage.ts | backend/src/modules/settlements/settlements_admin_manage.service.ts | Not started |
-| Phase 6 | Settlements and earnings | apps/client_portal/lib/features/settlements/settlements_client_manage_screen.dart | backend/src/modules/settlements/settlements_client_manage.ts | backend/src/modules/settlements/settlements_client_manage.service.ts | Not started |
+| Phase 6 | Settlements and earnings | apps/admin_app/lib/features/settlements/settlements_admin_manage_screen.dart | backend/src/modules/settlements/settlements_admin_manage.ts | backend/src/modules/settlements/settlements_admin_manage.service.ts | Built, in test (page: apps/admin_app/lib/features/sales/admin_settlements_page.dart) |
+| Phase 6 | Settlements and earnings | apps/client_portal/lib/features/settlements/settlements_client_manage_screen.dart | backend/src/modules/settlements/settlements_client_manage.ts | backend/src/modules/settlements/settlements_client_manage.ts (service shared with the admin side) | Built, in test (screen: apps/client_portal/lib/features/earnings/client_earnings_screen.dart) |
 | Phase 7 | Dashboards and reports | apps/admin_app/lib/features/dashboard/dashboard_admin_manage_screen.dart | backend/src/modules/reports/dashboard_admin_manage.ts | backend/src/modules/reports/dashboard_admin_manage.service.ts | Not started |
 | Phase 7 | Dashboards and reports | apps/client_portal/lib/features/dashboard/dashboard_client_manage_screen.dart | backend/src/modules/reports/dashboard_client_manage.ts | backend/src/modules/reports/dashboard_client_manage.service.ts | Not started |
 | Phase 7 | Announcements and popular routes | apps/admin_app/lib/features/announce/announce_admin_manage_screen.dart | backend/src/modules/content/announce_admin_manage.ts | backend/src/modules/content/announce_admin_manage.service.ts | Not started |

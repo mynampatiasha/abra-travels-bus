@@ -117,8 +117,11 @@ class ResourcePage extends ConsumerStatefulWidget {
     this.footer,
     this.emptyTitle,
     this.emptyMessage,
+    this.initialSearch,
     super.key,
   });
+
+  final String? initialSearch;
 
   /// Specific empty title and message matching the demo
   final String? emptyTitle;
@@ -174,12 +177,25 @@ class _ResourcePageState extends ConsumerState<ResourcePage> {
   int _page = 1;
   final Map<String, String> _filters = <String, String>{};
   Timer? _searchPause;
+  late final TextEditingController _searchFieldController;
   int _filterEpoch = 0;
   bool _isListView = false;
 
   @override
+  void initState() {
+    super.initState();
+    final search = widget.initialSearch?.trim() ?? '';
+    _searchFieldController = TextEditingController(text: search);
+    if (search.isNotEmpty) {
+      _filters['query'] = search;
+      _filters['search'] = search;
+    }
+  }
+
+  @override
   void dispose() {
     _searchPause?.cancel();
+    _searchFieldController.dispose();
     super.dispose();
   }
 
@@ -264,6 +280,7 @@ class _ResourcePageState extends ConsumerState<ResourcePage> {
       SearchFilter() => SizedBox(
         width: isCompact ? double.infinity : 260,
         child: TextField(
+          controller: _searchFieldController,
           decoration: InputDecoration(
             labelText: label,
             prefixIcon: const Icon(Icons.search),

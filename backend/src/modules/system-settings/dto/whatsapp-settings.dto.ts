@@ -69,6 +69,13 @@ export class UpdateWhatsAppSettingsDto extends createZodDto(
       .max(CUSTOMER_TEMPLATE_KEYS.length)
       .transform((keys) => [...new Set(keys)])
       .optional(),
+    /** Meta's language code of each template (sending it replaces the map). */
+    templateLanguages: z
+      .partialRecord(
+        z.enum(CUSTOMER_TEMPLATE_KEYS),
+        z.string().regex(/^[a-z]{2,3}(_[A-Z]{2})?$/, 'must look like en or en_US'),
+      )
+      .optional(),
     reason: z.string().trim().min(3).max(300),
   }),
 ) {}

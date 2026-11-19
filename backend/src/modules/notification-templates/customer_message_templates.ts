@@ -21,15 +21,20 @@ export interface CustomerMessageTemplate {
   key: string;
   kind: MessageKind;
   /** The Meta category the WhatsApp template is submitted under. */
-  category: 'AUTHENTICATION' | 'UTILITY';
+  category: 'AUTHENTICATION' | 'UTILITY' | 'MARKETING';
   /** Email subject, and the title of the log copy. */
   subject: string;
   /** The full message: WhatsApp body, email body and log copy. Absent for SMS-only templates. */
   text?: string;
   /** The short SMS version (DLT). Absent when the template is never sent by SMS. */
   sms?: string;
-  /** The payload field that fills the first WhatsApp URL button (`https://.../{{1}}`). */
+  /**
+   * The payload field that fills a WhatsApp button parameter. Only the login code (Copy code) has
+   * one: the approved templates' "Visit Website" buttons are static and take no parameter.
+   */
   buttonField?: string;
+  /** The approved template has a PDF document header: the booking's ticket goes there. */
+  document?: boolean;
 }
 
 // ===== 2. THE TEMPLATES =====
@@ -38,12 +43,13 @@ const SIGN_OFF = '– Team Abra Travels';
 
 export const CUSTOMER_MESSAGE_TEMPLATES = [
   // ----- login (sent by otp-delivery, listed here so every template is in one place) -----
+  // Not created in Meta yet (permission error, 2 Nov 2026): the login code keeps its own settings.
   {
     key: 'login_otp',
     kind: 'GENERAL',
     category: 'AUTHENTICATION',
     subject: 'Your Abra Travels code',
-    text: '{code} is your Abra Travels verification code. Do not share it with anyone.',
+    text: '{code} is your verification code. For your security, do not share this code.',
     sms: '{code} is your Abra Travels login code. Valid for 5 minutes. Do not share it. -ABRA',
     buttonField: 'code',
   },
@@ -53,22 +59,24 @@ export const CUSTOMER_MESSAGE_TEMPLATES = [
     key: 'booking_confirmed',
     kind: 'BOOKING_CONFIRMED',
     category: 'UTILITY',
+    document: true,
     subject: 'Booking confirmed: {pnr}',
     text: [
-      'Hi {contactName} 👋, great news! Your bus ticket is confirmed ✅',
+      'Hi {contactName} 👋',
       '',
-      '🎫 PNR: {pnr}',
-      '🚌 Route: {route}',
-      '🕒 Departure: {departureText}',
-      '💺 Seats: {seatsText}',
-      '📍 Boarding: {boardingPoint}',
-      '💳 Amount paid: {amountText}',
+      'Your bus ticket is confirmed! ✅',
       '',
-      'Please reach your boarding point 15 minutes early. Wishing you a safe and comfortable journey!',
+      '🎫 *PNR:* {pnr}',
+      '🚌 *Route:* {route}',
+      '📅 *Departure:* {departureText}',
+      '💺 *Seats:* {seatsText}',
+      '📌 *Boarding:* {boardingPoint}',
+      '💳 *Amount paid:* {amountText}',
+      '',
+      'Your e-ticket is attached above. Please arrive at least 15 minutes before boarding and carry a valid photo ID. Have a safe and comfortable journey!',
       SIGN_OFF,
     ].join('\n'),
     sms: 'Abra Travels: Booking confirmed. PNR {pnr}, {route}, {departureText}, Seats {seatsText}. Ticket: {ticketUrl} -ABRA',
-    buttonField: 'bookingId',
   },
   {
     key: 'payment_failed',
@@ -76,15 +84,17 @@ export const CUSTOMER_MESSAGE_TEMPLATES = [
     category: 'UTILITY',
     subject: 'Payment failed: please try again',
     text: [
-      "Hi {contactName}, we couldn't complete your payment of {amountText} for {route}.",
-      'Reason: {reason}',
+      "Hi {contactName}, we couldn't complete your payment for your booking.",
       '',
-      "Don't worry, your seats are held for the next {holdMinutes} minutes. Tap below to try again.",
-      'If any amount was deducted, it will be refunded automatically within 5-7 working days.',
+      '💳 *Amount:* {amountText}',
+      '🚌 *Route:* {route}',
+      'ℹ️ *Reason:* {reason}',
+      '⏳ *Seat hold remaining:* {holdMinutes} minutes',
+      '',
+      'Please open your booking in the Abra Travels app to retry. If money was deducted, refund timing depends on payment verification and your bank.',
       SIGN_OFF,
     ].join('\n'),
     sms: 'Abra Travels: Payment of {amountText} failed. Seats held for {holdMinutes} min. Retry: {retryUrl} -ABRA',
-    buttonField: 'bookingId',
   },
   {
     key: 'booking_cancelled',
@@ -92,16 +102,17 @@ export const CUSTOMER_MESSAGE_TEMPLATES = [
     category: 'UTILITY',
     subject: 'Booking cancelled: {pnr}',
     text: [
-      'Hi {contactName}, your booking {pnr} for {route} ({departureText}) has been cancelled as requested.',
+      'Hi {contactName}, your booking has been cancelled as requested.',
       '',
-      '💰 Refund amount: {refundAmountText}',
-      'Your refund is on its way and will reach your original payment method in 5-7 working days.',
+      '🎫 *PNR:* {pnr}',
+      '📍 *Route:* {route}',
+      '📅 *Departure:* {departureText}',
+      '💰 *Eligible refund:* {refundAmountText}',
       '',
-      'We hope to see you on board again soon!',
+      "We'll notify you when your refund is processed. You can check your booking details in the Abra Travels app.",
       SIGN_OFF,
     ].join('\n'),
     sms: 'Abra Travels: PNR {pnr} cancelled. Refund {refundAmountText} in 5-7 working days. -ABRA',
-    buttonField: 'bookingId',
   },
   {
     key: 'refund_processed',
@@ -109,10 +120,13 @@ export const CUSTOMER_MESSAGE_TEMPLATES = [
     category: 'UTILITY',
     subject: 'Refund processed: {pnr}',
     text: [
-      'Hi {contactName}, good news! 🎉 Your refund of {amountText} for PNR {pnr} has been processed.',
-      'Reference no: {reference}',
+      'Hi {contactName}, your refund has been processed ✅',
       '',
-      'It may take 1-3 working days to reflect in your account, depending on your bank.',
+      '💰 *Refund amount:* {amountText}',
+      '🎫 *PNR:* {pnr}',
+      '*Reference number:* {reference}',
+      '',
+      'It may take 1–3 working days to reflect in your account, depending on your bank.',
       SIGN_OFF,
     ].join('\n'),
     sms: 'Abra Travels: Refund {amountText} for PNR {pnr} processed. Ref {reference} -ABRA',
@@ -125,19 +139,20 @@ export const CUSTOMER_MESSAGE_TEMPLATES = [
     category: 'UTILITY',
     subject: 'Your trip is tomorrow: {pnr}',
     text: [
-      'Hi {contactName} 👋, just a friendly reminder: your trip is tomorrow!',
+      'Hello {contactName} 👋',
       '',
-      '🚌 {route}',
-      '🕒 Departure: {departureTime}',
-      '🎫 PNR: {pnr}',
-      '💺 Seats: {seatsText}',
-      '📍 Boarding point: {boardingPoint}',
+      'Your Abra Travels journey is tomorrow. 🚌',
       '',
-      'Please carry a valid photo ID. See you on board!',
+      '📍 *Route:* {route}',
+      '🕒 *Departure:* {departureTime}',
+      '🎫 *PNR:* {pnr}',
+      '💺 *Seats:* {seatsText}',
+      '📌 *Boarding:* {boardingPoint}',
+      '',
+      'Please keep your ticket and valid photo ID ready, and arrive at your boarding point 15 minutes early. See you on board!',
       SIGN_OFF,
     ].join('\n'),
     sms: 'Abra Travels: Your bus {route} leaves tomorrow {departureTime}. PNR {pnr}. Boarding: {boardingPoint} -ABRA',
-    buttonField: 'bookingId',
   },
   {
     key: 'travel_reminder_2h',
@@ -145,17 +160,17 @@ export const CUSTOMER_MESSAGE_TEMPLATES = [
     category: 'UTILITY',
     subject: 'Your bus leaves in 2 hours: {pnr}',
     text: [
-      'Hi {contactName}, your bus leaves in 2 hours, at {departureTime} 🕒',
+      'Hi {contactName}, your bus departs in 2 hours, at *{departureTime}*. 🚌',
       '',
-      '🚌 Bus no: {busRegistration}',
-      '👤 Driver: {driverName} ({driverPhone})',
-      '📍 Boarding point: {boardingPoint}',
+      '🚍 *Bus:* {busRegistration}',
+      '👤 *Driver:* {driverName}',
+      '📞 *Driver contact:* {driverPhone}',
+      '📌 *Boarding:* {boardingPoint}',
       '',
-      'Please plan to reach 15 minutes early. Have a pleasant journey!',
+      'Please arrive 15 minutes before departure. You can view your booking and journey updates in the Abra Travels app. Safe travels!',
       SIGN_OFF,
     ].join('\n'),
     sms: 'Abra Travels: Bus {busRegistration} leaves at {departureTime}. Driver {driverName} {driverPhone}. Boarding {boardingPoint} -ABRA',
-    buttonField: 'tripId',
   },
 
   // ----- trip day -----
@@ -165,15 +180,17 @@ export const CUSTOMER_MESSAGE_TEMPLATES = [
     category: 'UTILITY',
     subject: 'Boarding now: {pnr}',
     text: [
-      'Hi {contactName}, boarding has started! 🚌',
-      'PNR {pnr}: bus {busRegistration} is now at {boardingPoint}.',
-      '💺 Seats: {seatsText}',
+      'Hi {contactName}, boarding has started for your journey! 🚌',
       '',
-      'Please make your way to the bus now. Enjoy your trip!',
+      '🎫 *PNR:* {pnr}',
+      '🚍 *Bus:* {busRegistration}',
+      '📌 *Boarding point:* {boardingPoint}',
+      '💺 *Seats:* {seatsText}',
+      '',
+      'Please proceed to your bus and keep your ticket ready. Have a safe and comfortable journey!',
       SIGN_OFF,
     ].join('\n'),
     sms: 'Abra Travels: Boarding started. Bus {busRegistration} at {boardingPoint}. PNR {pnr} -ABRA',
-    buttonField: 'tripId',
   },
   {
     key: 'bus_delayed',
@@ -181,15 +198,18 @@ export const CUSTOMER_MESSAGE_TEMPLATES = [
     category: 'UTILITY',
     subject: 'Bus delayed: {pnr}',
     text: [
-      "Hi {contactName}, we're sorry, your bus on {route} (PNR {pnr}) is running about {minutes} minutes late.",
-      'Reason: {reason}',
-      '🕒 New expected time: {newDepartureTime}',
+      "Hi {contactName}, we're sorry for the delay to your journey.",
       '',
-      'You can track your bus live below. Thank you for your patience.',
+      '📍 *Route:* {route}',
+      '🎫 *PNR:* {pnr}',
+      '⏳ *Delay:* {minutes} minutes',
+      'ℹ️ *Reason:* {reason}',
+      '🕒 *Updated departure:* {newDepartureTime}',
+      '',
+      'Please check the Abra Travels app for journey updates. Thank you for your patience.',
       SIGN_OFF,
     ].join('\n'),
     sms: 'Abra Travels: Bus for PNR {pnr} is {minutes} min late. New time {newDepartureTime} -ABRA',
-    buttonField: 'tripId',
   },
   {
     key: 'trip_cancelled',
@@ -197,32 +217,37 @@ export const CUSTOMER_MESSAGE_TEMPLATES = [
     category: 'UTILITY',
     subject: 'Trip cancelled: {pnr}',
     text: [
-      "Hi {contactName}, we're very sorry. Your trip {route} on {departureText} (PNR {pnr}) has been cancelled by the operator.",
+      "Hi {contactName}, we're sorry to inform you that your scheduled bus service has been cancelled by the operator.",
       '',
-      '💰 A full refund of {amountText} has been started and will reach you in 5-7 working days.',
+      '📍 *Route:* {route}',
+      '📅 *Departure:* {departureText}',
+      '🎫 *PNR:* {pnr}',
+      '💰 *Refund initiated:* {refundAmountText}',
       '',
-      "We'd be glad to help you find another bus. Tap below to book again or contact our support team.",
+      'We apologise for the inconvenience. Please open the Abra Travels app to check your refund or contact support about this booking.',
       SIGN_OFF,
     ].join('\n'),
-    sms: 'Abra Travels: Trip PNR {pnr} on {departureText} cancelled by operator. Full refund {amountText} started -ABRA',
+    sms: 'Abra Travels: Trip PNR {pnr} on {departureText} cancelled by operator. Refund {refundAmountText} started -ABRA',
   },
   {
     key: 'bus_changed',
     kind: 'BUS_CHANGED',
     category: 'UTILITY',
+    document: true,
     subject: 'Bus changed for your trip: {pnr}',
     text: [
-      'Hi {contactName}, a quick update on your trip (PNR {pnr}): your bus has changed.',
+      'Hi {contactName}, here is an update for your upcoming trip.',
       '',
-      '🚌 New bus: {busRegistration} ({busTypeLabel})',
-      '💺 Your seats: {seatsText}',
-      '🕒 Departure (unchanged): {departureText}',
+      '🎫 *PNR:* {pnr}',
+      '🚌 *New bus:* {busRegistration}',
+      '*Bus type:* {busTypeLabel}',
+      '💺 *Seats:* {seatsText}',
+      '🕒 *Departure:* {departureText}',
       '',
-      'Everything else stays the same. Have a safe journey!',
+      'Your updated ticket is attached above. Please check the latest bus details before boarding. Thank you for your understanding.',
       SIGN_OFF,
     ].join('\n'),
     sms: 'Abra Travels: Bus changed for PNR {pnr}. New bus {busRegistration}, seats {seatsText} -ABRA',
-    buttonField: 'bookingId',
   },
   {
     key: 'trip_completed_feedback',
@@ -230,10 +255,11 @@ export const CUSTOMER_MESSAGE_TEMPLATES = [
     category: 'UTILITY',
     subject: 'How was your trip?',
     text: [
-      'Welcome to your destination, {contactName}! 🙏',
-      "Thank you for travelling with Abra Travels on {route}. We'd love to hear how your trip went. It takes just one tap.",
+      'Hi {contactName}, your Abra Travels journey on *{route}* is complete. 🙏',
+      '',
+      'Thank you for travelling with us. Please rate this trip in the Abra Travels app and let us know how it went. Your feedback helps us improve our service.',
+      SIGN_OFF,
     ].join('\n'),
-    buttonField: 'bookingId',
   },
 
   // ----- support and safety -----
@@ -243,27 +269,31 @@ export const CUSTOMER_MESSAGE_TEMPLATES = [
     category: 'UTILITY',
     subject: 'Reply to your ticket {ticketRef}',
     text: [
-      'Hi {contactName}, our support team has replied to your ticket {ticketRef}:',
-      '"{subject}"',
+      'Hi {contactName}, our support team has responded to your request. 💬',
       '',
-      "Tap below to read the full reply. We're here to help!",
+      '🎟️ *Ticket:* {ticketRef}',
+      '📝 *Subject:* {subject}',
+      '',
+      "Please open your support ticket in the Abra Travels app to read the reply and continue the conversation. We're here to help.",
       SIGN_OFF,
     ].join('\n'),
-    buttonField: 'ticketId',
   },
   {
+    // Phase 5 owns the SOS events; defined here, sent by them
     key: 'sos_acknowledged',
     kind: 'SOS_ALERT',
     category: 'UTILITY',
     subject: 'We have your SOS alert',
     text: [
       'We have received your SOS alert. Our safety team is calling you right now. Please stay calm and keep your phone close.',
+      '',
       'If you are in immediate danger, call 112.',
       '– Abra Travels Safety Team',
     ].join('\n'),
     sms: 'Abra Travels: We received your SOS. Our safety team is calling you now. In danger? Call 112. -ABRA',
   },
   {
+    // Not a Meta template: goes through the general notification template
     key: 'sos_emergency_contact',
     kind: 'SOS_ALERT',
     category: 'UTILITY',
@@ -281,19 +311,76 @@ export const CUSTOMER_MESSAGE_TEMPLATES = [
     sms: 'ALERT: {customerName} raised an SOS on bus {busRegistration} ({route}). Live location: {trackingUrl}. Abra safety team is on it. -ABRA',
   },
   {
+    // Phase 5 owns the trip.shared event; {trackingUrl} must be the real tracking link
     key: 'trip_share',
     kind: 'TRIP_SHARED',
-    category: 'UTILITY',
+    category: 'MARKETING',
     subject: '{customerName} shared a bus trip with you',
     text: [
-      'Hi! {customerName} is sharing their live bus trip with you 🚌',
-      'Route: {route}',
-      'Bus: {busRegistration}',
-      'Follow the journey live here: {trackingUrl}',
+      'Hello! *{customerName}* has shared their live Abra Travels journey with you.',
+      '',
+      '📍 *Route:* {route}',
+      '🚍 *Bus:* {busRegistration}',
+      '',
+      '🔗 *Live tracking:* {trackingUrl}',
+      '',
+      "Open the link to follow the trip's progress.",
+      SIGN_OFF,
     ].join('\n'),
     sms: 'Abra Travels: {customerName} is sharing their bus trip {route}, bus {busRegistration}. Track: {trackingUrl} -ABRA',
   },
 ] as const satisfies readonly CustomerMessageTemplate[];
+
+/**
+ * The 14 templates approved in Meta (WhatsApp Manager, 2 Nov 2026, Downloads/Abra_Travels_WhatsApp_
+ * Template_Reference.md) with their body variables in Meta's order. The test checks that each text
+ * above gives exactly this order, so the parameters sent always line up with Meta's {{1}}, {{2}}.
+ */
+export const META_TEMPLATE_PARAMETERS: Readonly<Record<string, readonly string[]>> = {
+  booking_confirmed: [
+    'contactName',
+    'pnr',
+    'route',
+    'departureText',
+    'seatsText',
+    'boardingPoint',
+    'amountText',
+  ],
+  booking_cancelled: ['contactName', 'pnr', 'route', 'departureText', 'refundAmountText'],
+  refund_processed: ['contactName', 'amountText', 'pnr', 'reference'],
+  payment_failed: ['contactName', 'amountText', 'route', 'reason', 'holdMinutes'],
+  bus_delayed: ['contactName', 'route', 'pnr', 'minutes', 'reason', 'newDepartureTime'],
+  boarding_started: ['contactName', 'pnr', 'busRegistration', 'boardingPoint', 'seatsText'],
+  travel_reminder_24h: [
+    'contactName',
+    'route',
+    'departureTime',
+    'pnr',
+    'seatsText',
+    'boardingPoint',
+  ],
+  travel_reminder_2h: [
+    'contactName',
+    'departureTime',
+    'busRegistration',
+    'driverName',
+    'driverPhone',
+    'boardingPoint',
+  ],
+  trip_completed_feedback: ['contactName', 'route'],
+  support_replied: ['contactName', 'ticketRef', 'subject'],
+  bus_changed: [
+    'contactName',
+    'pnr',
+    'busRegistration',
+    'busTypeLabel',
+    'seatsText',
+    'departureText',
+  ],
+  trip_cancelled: ['contactName', 'route', 'departureText', 'pnr', 'refundAmountText'],
+  trip_share: ['customerName', 'route', 'busRegistration', 'trackingUrl'],
+  sos_acknowledged: [],
+};
 
 export type CustomerTemplateKey = (typeof CUSTOMER_MESSAGE_TEMPLATES)[number]['key'];
 
@@ -352,6 +439,8 @@ export interface FilledCustomerMessage {
   /** The values of WhatsApp `{{1}}, {{2}}, ...` for the template's own approved version. */
   whatsAppParameters: string[];
   whatsAppButtonParameter?: string;
+  /** The approved template carries the ticket PDF as its document header. */
+  whatsAppDocument?: boolean;
   /** The SMS text; empty when the template has no SMS version. */
   sms: string;
 }
@@ -365,16 +454,19 @@ export function fillCustomerMessage(
 ): FilledCustomerMessage {
   const template = customerTemplate(key);
   const text = template.text ?? template.sms ?? '';
-  const button = template.buttonField ? valueOf(payload[template.buttonField]) : '';
+  // Static "Visit Website" buttons take no parameter; only the login code has one
+  const button =
+    template.category === 'AUTHENTICATION' && template.buttonField
+      ? valueOf(payload[template.buttonField])
+      : '';
   return {
     key: template.key,
     kind: template.kind,
     subject: fillTemplate(template.subject, payload).slice(0, 200),
     text: fillTemplate(text, payload),
-    whatsAppParameters: fieldsOf(text).map(
-      (field) => forParameter(valueOf(payload[field])) || '-',
-    ),
+    whatsAppParameters: fieldsOf(text).map((field) => forParameter(valueOf(payload[field])) || '-'),
     ...(button ? { whatsAppButtonParameter: button } : {}),
+    whatsAppDocument: 'document' in template && template.document === true,
     sms: template.sms ? fillTemplate(template.sms, payload) : '',
   };
 }

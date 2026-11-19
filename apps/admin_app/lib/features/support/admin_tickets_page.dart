@@ -15,7 +15,9 @@ import '../../core/browser_files.dart';
 /// Support tickets (`/admin/support`): the list with filters, one ticket with its replies, and
 /// take it, reply, resolve, reopen. Everything comes from and goes to the backend.
 class AdminTicketsPage extends ConsumerStatefulWidget {
-  const AdminTicketsPage({super.key});
+  const AdminTicketsPage({this.initialSearch, super.key});
+
+  final String? initialSearch;
 
   @override
   ConsumerState<AdminTicketsPage> createState() => _AdminTicketsPageState();
@@ -83,6 +85,10 @@ class _AdminTicketsPageState extends ConsumerState<AdminTicketsPage> {
   @override
   void initState() {
     super.initState();
+    final search = widget.initialSearch?.trim() ?? '';
+    if (search.isNotEmpty) {
+      _search.text = search;
+    }
     Future<void>.microtask(() {
       _load();
       _loadAvailability();

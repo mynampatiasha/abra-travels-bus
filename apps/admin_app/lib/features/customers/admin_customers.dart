@@ -15,6 +15,7 @@ import '../../core/browser_files.dart';
 import '../../core/failure_text.dart';
 import '../commission/commission_admin_manage_screen.dart' show formatRupees;
 import '../kyc/admin_kyc_configuration.dart' show kycExcelBytes;
+import '../sales/admin_refunds_page.dart' show pickRefundProof, refundsApiProvider;
 
 enum _View { list, table }
 
@@ -26,7 +27,10 @@ _View _lastView = _View.list;
 /// Customers (`/admin/customers`): the list with search and filters, one customer with bookings and
 /// devices, block and unblock, sign out of all devices, delete.
 class AdminCustomersPage extends ConsumerStatefulWidget {
-  const AdminCustomersPage({super.key});
+  const AdminCustomersPage({this.initialSearch, super.key});
+
+  final String? initialSearch;
+
   @override
   ConsumerState<AdminCustomersPage> createState() => _AdminCustomersPageState();
 }
@@ -58,6 +62,10 @@ class _AdminCustomersPageState extends ConsumerState<AdminCustomersPage> {
   @override
   void initState() {
     super.initState();
+    final search = widget.initialSearch?.trim() ?? '';
+    if (search.isNotEmpty) {
+      _search.text = search;
+    }
     Future<void>.microtask(() {
       _load();
       _loadKpis();
@@ -1087,13 +1095,17 @@ class _CustomerDetailState extends ConsumerState<_CustomerDetail> {
   }
 
   Future<void> _block() async {
-    final reason = await showDialog<String>(
+    final result = await showDialog<(String, List<String>)>(
       context: context,
       builder: (context) => const _BlockDialog(),
     );
-    if (reason == null || !mounted) return;
+    if (result == null || !mounted) return;
+    final (reason, proofs) = result;
     await _act(
-      () => _api.post('admin/customers/${widget.id}/block', body: {'reason': reason}),
+      () => _api.post(
+        'admin/customers/${widget.id}/block',
+        body: {'reason': reason, if (proofs.isNotEmpty) 'proofFileIds': proofs},
+      ),
       done: 'Account blocked. The customer is signed out everywhere.',
     );
   }
@@ -1233,7 +1245,8 @@ class _CustomerDetailState extends ConsumerState<_CustomerDetail> {
                 borderRadius: AbraRadius.medium,
               ),
               child: Text(
-                'Blocked on ${_date(blocked['at'])}: ${blocked['reason']}',
+                'Blocked on ${_date(blocked['at'])}: ${blocked['reason']}'
+                '${blocked['proofs'] is List && (blocked['proofs'] as List).isNotEmpty ? '\nBlock proof: ${(blocked['proofs'] as List).map((p) => p is Map ? p['name'] : '').join(', ')}' : ''}',
                 style: const TextStyle(color: AbraColors.danger),
               ),
             ),
@@ -1330,21 +1343,38 @@ class _CustomerDetailState extends ConsumerState<_CustomerDetail> {
   }
 }
 
-class _BlockDialog extends StatefulWidget {
+/// "Block account" (demo): the warning, a reason and an optional proof (complaint, screenshot).
+class _BlockDialog extends ConsumerStatefulWidget {
   const _BlockDialog();
 
   @override
-  State<_BlockDialog> createState() => _BlockDialogState();
+  ConsumerState<_BlockDialog> createState() => _BlockDialogState();
 }
 
-class _BlockDialogState extends State<_BlockDialog> {
+class _BlockDialogState extends ConsumerState<_BlockDialog> {
   final _reason = TextEditingController();
+  final List<(String, String)> _files = <(String, String)>[];
   String? _problem;
+  bool _uploading = false;
 
   @override
   void dispose() {
     _reason.dispose();
     super.dispose();
+  }
+
+  Future<void> _addFile() async {
+    final picked = await pickRefundProof();
+    if (picked == null) return;
+    setState(() => _uploading = true);
+    try {
+      final id = await ref.read(refundsApiProvider).uploadProof(picked.$1, picked.$2);
+      setState(() => _files.add((id, picked.$1)));
+    } on Object {
+      setState(() => _problem = 'The file could not be uploaded. Use a PDF, image or text file under 600 KB.');
+    } finally {
+      if (mounted) setState(() => _uploading = false);
+    }
   }
 
   @override
@@ -1353,15 +1383,50 @@ class _BlockDialogState extends State<_BlockDialog> {
       title: const Text('Block account'),
       content: SizedBox(
         width: 420,
-        child: TextField(
-          controller: _reason,
-          maxLines: 3,
-          decoration: InputDecoration(
-            labelText: 'Reason',
-            helperText: 'Staff see this reason. The customer does not.',
-            errorText: _problem,
-            border: const OutlineInputBorder(),
-          ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(AbraSpacing.md),
+              decoration: const BoxDecoration(color: AbraColors.dangerContainer, borderRadius: AbraRadius.medium),
+              child: const Text(
+                'The customer cannot sign in or book. Existing trips are not cancelled.',
+                style: TextStyle(color: AbraColors.danger),
+              ),
+            ),
+            const SizedBox(height: AbraSpacing.md),
+            TextField(
+              controller: _reason,
+              maxLines: 3,
+              decoration: InputDecoration(
+                labelText: 'Reason',
+                helperText: 'Staff see this reason. The customer does not.',
+                errorText: _problem,
+                border: const OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: AbraSpacing.md),
+            const Text('Proof (optional): complaint, screenshot', style: TextStyle(fontSize: 13)),
+            const SizedBox(height: 4),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final file in _files)
+                  InputChip(
+                    avatar: const Icon(Icons.attach_file, size: 16),
+                    label: Text(file.$2),
+                    onDeleted: () => setState(() => _files.remove(file)),
+                  ),
+                OutlinedButton.icon(
+                  onPressed: _uploading || _files.length >= 5 ? null : _addFile,
+                  icon: const Icon(Icons.upload_file, size: 16),
+                  label: const Text('Add file'),
+                ),
+              ],
+            ),
+          ],
         ),
       ),
       actions: [
@@ -1376,7 +1441,7 @@ class _BlockDialogState extends State<_BlockDialog> {
               setState(() => _problem = 'Write why this account is blocked');
               return;
             }
-            Navigator.pop(context, text);
+            Navigator.pop(context, (text, _files.map((f) => f.$1).toList()));
           },
           child: const Text('Block'),
         ),

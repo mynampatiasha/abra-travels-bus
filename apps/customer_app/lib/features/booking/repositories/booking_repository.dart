@@ -173,8 +173,7 @@ class NotConnectedBookingRepository implements BookingRepository {
     required List<String> seatIds,
     required String boardingPointId,
     required String droppingPointId,
-  }) async =>
-      throw const SeatsUnavailableException();
+  }) async => throw const SeatsUnavailableException();
 
   @override
   Future<void> releaseSeats(String lockId) async {}
@@ -188,8 +187,7 @@ class NotConnectedBookingRepository implements BookingRepository {
     required String tripId,
     required String code,
     required int basePaise,
-  }) async =>
-      CouponResult.invalid(code);
+  }) async => CouponResult.invalid(code);
 
   @override
   Future<List<String>> suggestedCoupons(String tripId) async =>

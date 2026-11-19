@@ -21,7 +21,9 @@ import '../widgets/resource_page.dart';
 /// Operators. Platform staff see all and decide their status; operator
 /// staff see their own operator and may edit its profile.
 class OperatorsPage extends ConsumerWidget {
-  const OperatorsPage({super.key});
+  const OperatorsPage({this.initialSearch, super.key});
+
+  final String? initialSearch;
 
   static const _fields = <FieldSpec>[
     TextSpec('companyName', AdminStrings.fieldCompanyName, isRequired: true),
@@ -39,6 +41,7 @@ class OperatorsPage extends ConsumerWidget {
 
     return ResourcePage(
       path: 'admin/operators',
+      initialSearch: initialSearch,
       createLabelKey: AdminStrings.opInvite,
       exportPath: access.can(PermissionKeys.operatorsExport)
           ? 'admin/operators'

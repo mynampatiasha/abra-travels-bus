@@ -1,6 +1,5 @@
 import 'package:client_portal/features/bookings/client_bookings_screen.dart';
 import 'package:client_portal/routing/portal_routes.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_network/shared_network.dart';
 

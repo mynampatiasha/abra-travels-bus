@@ -271,7 +271,7 @@ class _Idle extends ConsumerWidget {
                                 vertical: AbraSpacing.sm,
                               ),
                               child: Text(
-                                'Not connected yet - built in Phase 5',
+                                l10n.text(CustomerStrings.sosContactsEmpty),
                                 style: textTheme.bodyMedium?.copyWith(
                                   color: AbraColors.textSecondary,
                                 ),
@@ -286,21 +286,19 @@ class _Idle extends ConsumerWidget {
                                 <String, Object?>{'name': contact.name},
                               ),
                               onCall: () => _dial(ref, contact.phone),
+                              onDelete: () => ref.read(emergencyContactsProvider.notifier).remove(contact.id),
                             ),
-                          const Align(
+                          Align(
                             alignment: AlignmentDirectional.centerStart,
-                            child: Tooltip(
-                              message: 'Not connected yet',
-                              child: TextButton(
-                                onPressed: null,
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(Icons.add_rounded),
-                                    SizedBox(width: 4),
-                                    Text('Add emergency contact'),
-                                  ],
-                                ),
+                            child: TextButton(
+                              onPressed: () => _addContact(context, ref),
+                              child: const Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(Icons.add_rounded),
+                                  SizedBox(width: 4),
+                                  Text('Add emergency contact'),
+                                ],
                               ),
                             ),
                           ),
@@ -371,12 +369,14 @@ class _CallRow extends StatelessWidget {
     required this.subtitle,
     required this.tooltip,
     required this.onCall,
+    this.onDelete,
   });
 
   final String title;
   final String subtitle;
   final String tooltip;
   final VoidCallback onCall;
+  final VoidCallback? onDelete;
 
   @override
   Widget build(BuildContext context) {
@@ -394,6 +394,12 @@ class _CallRow extends StatelessWidget {
               ],
             ),
           ),
+          if (onDelete != null)
+            IconButton(
+              icon: const Icon(Icons.delete_outline, size: 20, color: AbraColors.textSecondary),
+              tooltip: 'Delete contact',
+              onPressed: onDelete,
+            ),
           IconButton.filled(
             tooltip: tooltip,
             style: IconButton.styleFrom(

@@ -231,6 +231,11 @@ export const TRIP_PERMISSIONS = definePermissions('trips', {
     grantableTo: PLATFORM_AND_OPERATOR,
     sensitive: true,
   },
+  operate: {
+    name: 'Operate trips',
+    description: 'Board passengers, start trips, report delays, check in passengers and end trips.',
+    grantableTo: WITH_FIELD_STAFF,
+  },
 });
 
 export const FARE_PERMISSIONS = definePermissions('fares', {
@@ -260,6 +265,36 @@ export const SETTLEMENT_PERMISSIONS = definePermissions('settlements', {
     name: 'View settlements',
     description: 'View settlement statements.',
     grantableTo: WITH_PARTNERS,
+  },
+  // Phase 6 (appended, C8): the money-out actions.
+  manage: {
+    name: 'Manage settlements',
+    description:
+      'Generate settlements, approve them, put them on hold and release them, add adjustments and answer operator queries.',
+    grantableTo: PLATFORM_ONLY,
+  },
+  pay: {
+    name: 'Pay settlements',
+    description:
+      'Download the payout file, mark a settlement paid with its bank reference, and send approved settlements to the payout batch.',
+    grantableTo: PLATFORM_ONLY,
+    sensitive: true,
+  },
+  export: {
+    name: 'Export settlements',
+    description: 'Download settlements as CSV or Excel, and the settlement statements.',
+    grantableTo: PLATFORM_AND_OPERATOR,
+  },
+  query: {
+    name: 'Raise settlement queries',
+    description: 'Raise a query on a settlement and add a note to it (the operator side).',
+    grantableTo: PLATFORM_AND_OPERATOR,
+  },
+  gst: {
+    name: 'GST statement',
+    description: 'Download the draft GST statement (not accountant-approved).',
+    grantableTo: PLATFORM_ONLY,
+    sensitive: true,
   },
 });
 
@@ -326,6 +361,11 @@ export const NOTIFICATION_PERMISSIONS = definePermissions('notifications', {
   manage: {
     name: 'Manage notifications',
     description: 'Manage templates and resend notifications.',
+    grantableTo: PLATFORM_ONLY,
+  },
+  delete: {
+    name: 'Delete notifications',
+    description: 'Delete draft announcements and notifications.',
     grantableTo: PLATFORM_ONLY,
   },
 });
@@ -439,6 +479,25 @@ export const PAYMENT_PERMISSIONS = definePermissions('payments', {
   },
 });
 
+export const REFUND_PERMISSIONS = definePermissions('refunds', {
+  read: {
+    name: 'View refunds',
+    description: 'View refunds, their proofs and the number cards.',
+    grantableTo: PLATFORM_ONLY,
+  },
+  manage: {
+    name: 'Manage refunds',
+    description: 'Approve, reject with proof, retry and mark refunds paid.',
+    grantableTo: PLATFORM_ONLY,
+    sensitive: true,
+  },
+  export: {
+    name: 'Export refunds',
+    description: 'Download the refunds list as CSV or Excel.',
+    grantableTo: PLATFORM_ONLY,
+  },
+});
+
 export const OFFER_PERMISSIONS = definePermissions('offers', {
   read: {
     name: 'View offers and coupons',
@@ -503,6 +562,38 @@ export const SUPPORT_PERMISSIONS = definePermissions('support', {
   },
 });
 
+export const SAFETY_PERMISSIONS = definePermissions('safety', {
+  read: {
+    name: 'View safety and SOS',
+    description: 'View SOS alerts, incidents, trip shares, and safety settings.',
+    grantableTo: PLATFORM_AND_OPERATOR,
+  },
+  manage: {
+    name: 'Manage safety and SOS',
+    description: 'Acknowledge, escalate, resolve SOS alerts, manage incidents and safety settings.',
+    grantableTo: PLATFORM_ONLY,
+  },
+  export: {
+    name: 'Export safety records',
+    description: 'Download SOS alerts and incidents lists as CSV or Excel.',
+    grantableTo: PLATFORM_ONLY,
+  },
+  delete: {
+    name: 'Delete incidents and revoke shares',
+    description: 'Delete incidents and revoke trip sharing links.',
+    grantableTo: PLATFORM_ONLY,
+    sensitive: true,
+  },
+});
+
+export const TRACKING_PERMISSIONS = definePermissions('tracking', {
+  send: {
+    name: 'Send tracking updates',
+    description: 'Send live bus GPS location coordinates.',
+    grantableTo: WITH_FIELD_STAFF,
+  },
+});
+
 /** Every permission of the platform. A new module's group is added to this object. */
 export const PERMISSION_CATALOG = {
   ...USER_PERMISSIONS,
@@ -535,6 +626,9 @@ export const PERMISSION_CATALOG = {
   ...CONTENT_PERMISSIONS,
   ...CUSTOMER_ACCOUNT_PERMISSIONS,
   ...SUPPORT_PERMISSIONS,
+  ...SAFETY_PERMISSIONS,
+  ...TRACKING_PERMISSIONS,
+  ...REFUND_PERMISSIONS,
 } as const;
 
 /** Union of every declared permission key; the only values `@RequirePermission` accepts. */

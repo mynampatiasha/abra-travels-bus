@@ -103,8 +103,18 @@ describe('system roles', () => {
     expect(role('ACCOUNT_STAFF').permissionKeys).not.toContain('bookings.cancel');
     expect(role('SUPPORT').permissionKeys).not.toContain('bookings.cancel');
     expect(role('OPERATOR_ADMIN').permissionKeys).not.toContain('users.data-scope.manage');
+    // An operator administrator must hold every permission of the field roles it assigns
+    // (anti-escalation rule), so it also holds trips.operate and tracking.send.
+    expect(role('OPERATOR_ADMIN').permissionKeys).toEqual(
+      expect.arrayContaining(['trips.operate', 'tracking.send']),
+    );
     expect(role('CUSTOMER').permissionKeys).not.toContain('users.read');
-    expect(role('DRIVER').permissionKeys).toEqual(['trips.read', 'bookings.read']);
+    expect(role('DRIVER').permissionKeys).toEqual([
+      'trips.read',
+      'trips.operate',
+      'tracking.send',
+      'bookings.read',
+    ]);
   });
 
   it('only customers get an implicit role; every other account starts with nothing', () => {

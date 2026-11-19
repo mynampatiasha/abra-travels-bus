@@ -42,7 +42,15 @@ export const CATEGORY_LABELS: Readonly<Record<TicketCategory, string>> = {
   OTHER: 'general',
 };
 
-export const TICKET_CATEGORIES = ['BOOKING', 'PAYMENT', 'REFUND', 'TRIP', 'SAFETY', 'ACCOUNT', 'OTHER'] as const;
+export const TICKET_CATEGORIES = [
+  'BOOKING',
+  'PAYMENT',
+  'REFUND',
+  'TRIP',
+  'SAFETY',
+  'ACCOUNT',
+  'OTHER',
+] as const;
 export type TicketCategory = (typeof TICKET_CATEGORIES)[number];
 export const TICKET_STATUSES = ['OPEN', 'IN_PROGRESS', 'RESOLVED'] as const;
 export type TicketStatus = (typeof TICKET_STATUSES)[number];
@@ -144,7 +152,12 @@ export interface AgentShift {
   end: string;
 }
 
-export const DEFAULT_SHIFT: AgentShift = { enabled: false, days: [1, 2, 3, 4, 5, 6], start: '09:00', end: '18:00' };
+export const DEFAULT_SHIFT: AgentShift = {
+  enabled: false,
+  days: [1, 2, 3, 4, 5, 6],
+  start: '09:00',
+  end: '18:00',
+};
 
 export interface SupportAgent {
   userId: Types.ObjectId;
@@ -199,7 +212,10 @@ export function isOnShift(shift: AgentShift | undefined, now: Date = new Date())
   const end = at(shift.end);
   if (start <= end) return shift.days.includes(day) && minutes >= start && minutes < end;
   // past midnight: the evening belongs to the day it started, the early hours to the day before
-  return (shift.days.includes(day) && minutes >= start) || (shift.days.includes((day + 6) % 7) && minutes < end);
+  return (
+    (shift.days.includes(day) && minutes >= start) ||
+    (shift.days.includes((day + 6) % 7) && minutes < end)
+  );
 }
 
 /** `support_replies`. */
@@ -211,7 +227,11 @@ export const supportReplySchema = new Schema<SupportReply>(
     authorName: { type: String, default: '', maxlength: 120 },
     body: { type: String, required: true, maxlength: MAX_MESSAGE_LENGTH },
   },
-  { collection: 'support_replies', timestamps: { createdAt: true, updatedAt: false }, versionKey: false },
+  {
+    collection: 'support_replies',
+    timestamps: { createdAt: true, updatedAt: false },
+    versionKey: false,
+  },
 );
 supportReplySchema.index({ ticketId: 1, createdAt: 1 });
 
@@ -265,7 +285,11 @@ export interface TicketDetailView extends TicketView {
 }
 
 export function isOverdue(ticket: SupportTicket, now: Date = new Date()): boolean {
-  return ticket.status !== 'RESOLVED' && ticket.respondBy !== null && ticket.respondBy.getTime() < now.getTime();
+  return (
+    ticket.status !== 'RESOLVED' &&
+    ticket.respondBy !== null &&
+    ticket.respondBy.getTime() < now.getTime()
+  );
 }
 
 export function respondByFrom(now: Date): Date {
@@ -298,7 +322,9 @@ export function ticketViewOf(
     status: ticket.status,
     priority: ticket.priority,
     assignedToName: ticket.assignedToName,
-    assignedToMe: Boolean(options.viewerId && ticket.assignedTo?.toHexString() === options.viewerId),
+    assignedToMe: Boolean(
+      options.viewerId && ticket.assignedTo?.toHexString() === options.viewerId,
+    ),
     autoAssigned: Boolean(ticket.autoAssigned),
     respondBy: ticket.respondBy ? ticket.respondBy.toISOString() : null,
     overdue: isOverdue(ticket),
@@ -369,7 +395,10 @@ export class SupportAdminService implements OnModuleInit, OnModuleDestroy {
   onModuleInit(): void {
     // Tests drive the sweep themselves; a timer would only keep them open
     if (process.env.NODE_ENV === 'test') return;
-    this.timer = setInterval(() => void this.sweep().catch((error) => this.logger.warn(String(error))), SWEEP_EVERY_MS);
+    this.timer = setInterval(
+      () => void this.sweep().catch((error) => this.logger.warn(String(error))),
+      SWEEP_EVERY_MS,
+    );
     this.timer.unref();
   }
 
@@ -384,7 +413,10 @@ export class SupportAdminService implements OnModuleInit, OnModuleDestroy {
 
   // ----- reading -----
 
-  async list(actor: AuthenticatedUserActor, query: TicketListQuery): Promise<PaginatedResult<TicketView>> {
+  async list(
+    actor: AuthenticatedUserActor,
+    query: TicketListQuery,
+  ): Promise<PaginatedResult<TicketView>> {
     const filter: Record<string, unknown> = {};
     if (query.status) filter.status = query.status;
     if (query.category) filter.category = query.category;
@@ -421,7 +453,12 @@ export class SupportAdminService implements OnModuleInit, OnModuleDestroy {
     ]);
     const counts = await this.replyCounts(items.map((ticket) => ticket._id));
     return new PaginatedResult(
-      items.map((ticket) => ticketViewOf(ticket, { repliesCount: counts.get(ticket._id.toHexString()) ?? 0, viewerId: actor.userId })),
+      items.map((ticket) =>
+        ticketViewOf(ticket, {
+          repliesCount: counts.get(ticket._id.toHexString()) ?? 0,
+          viewerId: actor.userId,
+        }),
+      ),
       query.page,
       query.pageSize,
       total,
@@ -435,15 +472,28 @@ export class SupportAdminService implements OnModuleInit, OnModuleDestroy {
 
   async detail(ticket: StoredTicket, viewerId: string): Promise<TicketDetailView> {
     const [replies, proofs] = await Promise.all([
-      this.replies.find({ ticketId: ticket._id }).sort({ createdAt: 1, _id: 1 }).lean<StoredReply[]>().exec(),
+      this.replies
+        .find({ ticketId: ticket._id })
+        .sort({ createdAt: 1, _id: 1 })
+        .lean<StoredReply[]>()
+        .exec(),
       this.proofFiles.listFor(PROOF_SUBJECT, ticket._id),
     ]);
-    return { ...ticketViewOf(ticket, { repliesCount: replies.length, viewerId }), replies: replies.map(replyViewOf), proofs };
+    return {
+      ...ticketViewOf(ticket, { repliesCount: replies.length, viewerId }),
+      replies: replies.map(replyViewOf),
+      proofs,
+    };
   }
 
   // ----- changing -----
 
-  async setPriority(actor: AuthenticatedUserActor, id: string, priority: TicketPriority, client: ClientRequestInfo): Promise<TicketDetailView> {
+  async setPriority(
+    actor: AuthenticatedUserActor,
+    id: string,
+    priority: TicketPriority,
+    client: ClientRequestInfo,
+  ): Promise<TicketDetailView> {
     const before = await this.find(id);
     await this.change(actor, client, 'support.ticket.updated', before, (session) =>
       this.save(before._id, { $set: { priority } }, session),
@@ -452,17 +502,31 @@ export class SupportAdminService implements OnModuleInit, OnModuleDestroy {
   }
 
   /** Staff take the ticket, or put it back (`assignToMe` false). */
-  async assign(actor: AuthenticatedUserActor, id: string, assignToMe: boolean, client: ClientRequestInfo): Promise<TicketDetailView> {
+  async assign(
+    actor: AuthenticatedUserActor,
+    id: string,
+    assignToMe: boolean,
+    client: ClientRequestInfo,
+  ): Promise<TicketDetailView> {
     const before = await this.find(id);
     if (before.status === 'RESOLVED') {
-      throw new ApiException('INVALID_STATE_TRANSITION', 'This ticket is resolved. Reopen it before assigning it.');
+      throw new ApiException(
+        'INVALID_STATE_TRANSITION',
+        'This ticket is resolved. Reopen it before assigning it.',
+      );
     }
     const who = await this.whoIs(actor);
     await this.change(actor, client, 'support.ticket.assigned', before, (session) =>
       this.save(
         before._id,
         assignToMe
-          ? { $set: { assignedTo: who.id, assignedToName: who.name, status: before.status === 'OPEN' ? 'IN_PROGRESS' : before.status } }
+          ? {
+              $set: {
+                assignedTo: who.id,
+                assignedToName: who.name,
+                status: before.status === 'OPEN' ? 'IN_PROGRESS' : before.status,
+              },
+            }
           : { $set: { assignedTo: null, assignedToName: '' } },
         session,
       ),
@@ -470,18 +534,55 @@ export class SupportAdminService implements OnModuleInit, OnModuleDestroy {
     return this.get(actor, id);
   }
 
-  async reply(actor: AuthenticatedUserActor, id: string, message: string, client: ClientRequestInfo): Promise<TicketDetailView> {
+  async reply(
+    actor: AuthenticatedUserActor,
+    id: string,
+    message: string,
+    client: ClientRequestInfo,
+  ): Promise<TicketDetailView> {
     const body = message.trim();
     if (!body) throw fieldError('message', 'Write your reply');
     const before = await this.find(id);
     if (before.status === 'RESOLVED') {
-      throw new ApiException('INVALID_STATE_TRANSITION', 'This ticket is resolved. Reopen it to reply.');
+      throw new ApiException(
+        'INVALID_STATE_TRANSITION',
+        'This ticket is resolved. Reopen it to reply.',
+      );
     }
     const who = await this.whoIs(actor);
     await this.change(actor, client, 'support.ticket.replied', before, async (session) => {
       await this.replies.create(
-        [{ ticketId: before._id, authorType: 'STAFF', authorId: who.id, authorName: who.name, body }],
+        [
+          {
+            ticketId: before._id,
+            authorType: 'STAFF',
+            authorId: who.id,
+            authorName: who.name,
+            body,
+          },
+        ],
         { session },
+      );
+      // The customer is told in the app and by WhatsApp (support_replied) and email
+      const customer = await this.tickets.db
+        .collection<{ name?: string; phone?: string; email?: string }>('users')
+        .findOne({ _id: before.customerId }, { session });
+      await this.outbox.record(
+        {
+          type: 'ticket.agent-replied',
+          aggregateType: 'support_ticket',
+          aggregateId: before._id.toHexString(),
+          payload: {
+            ticketId: before._id.toHexString(),
+            ticketRef: before.shortId,
+            customerId: before.customerId.toHexString(),
+            subject: before.subject || before.message.split(/\r?\n/)[0]?.slice(0, 80) || '',
+            contactName: customer?.name ?? 'Customer',
+            ...(customer?.phone ? { contactPhone: customer.phone } : {}),
+            ...(customer?.email ? { contactEmail: customer.email } : {}),
+          },
+        },
+        session,
       );
       return this.save(
         before._id,
@@ -500,19 +601,31 @@ export class SupportAdminService implements OnModuleInit, OnModuleDestroy {
     return this.get(actor, id);
   }
 
-  async resolve(actor: AuthenticatedUserActor, id: string, client: ClientRequestInfo): Promise<TicketDetailView> {
+  async resolve(
+    actor: AuthenticatedUserActor,
+    id: string,
+    client: ClientRequestInfo,
+  ): Promise<TicketDetailView> {
     const before = await this.find(id);
     if (before.status === 'RESOLVED') {
       throw new ApiException('INVALID_STATE_TRANSITION', 'This ticket is already resolved.');
     }
     await this.change(actor, client, 'support.ticket.resolved', before, (session) =>
-      this.save(before._id, { $set: { status: 'RESOLVED', resolvedAt: new Date(), respondBy: null } }, session),
+      this.save(
+        before._id,
+        { $set: { status: 'RESOLVED', resolvedAt: new Date(), respondBy: null } },
+        session,
+      ),
     );
     if (before.assignedTo) await this.fillAgent(before.assignedTo);
     return this.get(actor, id);
   }
 
-  async reopen(actor: AuthenticatedUserActor, id: string, client: ClientRequestInfo): Promise<TicketDetailView> {
+  async reopen(
+    actor: AuthenticatedUserActor,
+    id: string,
+    client: ClientRequestInfo,
+  ): Promise<TicketDetailView> {
     const before = await this.find(id);
     if (before.status !== 'RESOLVED') {
       throw new ApiException('INVALID_STATE_TRANSITION', 'Only a resolved ticket can be reopened.');
@@ -520,7 +633,10 @@ export class SupportAdminService implements OnModuleInit, OnModuleDestroy {
     await this.change(actor, client, 'support.ticket.reopened', before, (session) =>
       this.save(
         before._id,
-        { $set: { status: 'OPEN', resolvedAt: null, respondBy: respondByFrom(new Date()) }, $inc: { reopenedCount: 1 } },
+        {
+          $set: { status: 'OPEN', resolvedAt: null, respondBy: respondByFrom(new Date()) },
+          $inc: { reopenedCount: 1 },
+        },
         session,
       ),
     );
@@ -531,10 +647,18 @@ export class SupportAdminService implements OnModuleInit, OnModuleDestroy {
 
   async listCanned(): Promise<Array<{ id: string; title: string; body: string }>> {
     const found = await this.canned.find().sort({ title: 1 }).lean<StoredCanned[]>().exec();
-    return found.map((item) => ({ id: item._id.toHexString(), title: item.title, body: item.body }));
+    return found.map((item) => ({
+      id: item._id.toHexString(),
+      title: item.title,
+      body: item.body,
+    }));
   }
 
-  async addCanned(actor: AuthenticatedUserActor, input: { title: string; body: string }, client: ClientRequestInfo) {
+  async addCanned(
+    actor: AuthenticatedUserActor,
+    input: { title: string; body: string },
+    client: ClientRequestInfo,
+  ) {
     const title = input.title.trim();
     const body = input.body.trim();
     if (!title) throw fieldError('title', 'Give the reply a short title');
@@ -556,11 +680,16 @@ export class SupportAdminService implements OnModuleInit, OnModuleDestroy {
     return { id: created._id.toHexString(), title: created.title, body: created.body };
   }
 
-  async removeCanned(actor: AuthenticatedUserActor, id: string, client: ClientRequestInfo): Promise<void> {
+  async removeCanned(
+    actor: AuthenticatedUserActor,
+    id: string,
+    client: ClientRequestInfo,
+  ): Promise<void> {
     const found = Types.ObjectId.isValid(id)
       ? await this.canned.findById(id).lean<StoredCanned>().exec()
       : null;
-    if (!found) throw new ApiException('RESOURCE_NOT_FOUND', 'This ready-made reply no longer exists.');
+    if (!found)
+      throw new ApiException('RESOURCE_NOT_FOUND', 'This ready-made reply no longer exists.');
     await this.changes.run({
       actor,
       client,
@@ -592,7 +721,11 @@ export class SupportAdminService implements OnModuleInit, OnModuleDestroy {
     input: { capacity: number },
     client: ClientRequestInfo,
   ): Promise<{ capacity: number }> {
-    if (!Number.isInteger(input.capacity) || input.capacity < 1 || input.capacity > MAX_AGENT_CAPACITY) {
+    if (
+      !Number.isInteger(input.capacity) ||
+      input.capacity < 1 ||
+      input.capacity > MAX_AGENT_CAPACITY
+    ) {
       throw fieldError('capacity', `Enter a number from 1 to ${MAX_AGENT_CAPACITY}`);
     }
     const before = await this.capacity();
@@ -604,7 +737,11 @@ export class SupportAdminService implements OnModuleInit, OnModuleDestroy {
       before: { name: 'Tickets per agent', capacity: before },
       apply: async (session) => {
         const saved = await this.settings
-          .findOneAndUpdate({}, { $set: { capacity: input.capacity } }, { upsert: true, returnDocument: 'after', session })
+          .findOneAndUpdate(
+            {},
+            { $set: { capacity: input.capacity } },
+            { upsert: true, returnDocument: 'after', session },
+          )
           .lean<SupportSettings & { _id: Types.ObjectId }>()
           .exec();
         if (!saved) throw new Error('Settings were not saved');
@@ -635,7 +772,10 @@ export class SupportAdminService implements OnModuleInit, OnModuleDestroy {
    * An agent says whether they are free, which kinds of ticket suit them, and when they work.
    * Becoming free hands them the waiting tickets; going away hands their unanswered ones back.
    */
-  async setAvailability(actor: AuthenticatedUserActor, input: AgentProfileInput): Promise<AgentView> {
+  async setAvailability(
+    actor: AuthenticatedUserActor,
+    input: AgentProfileInput,
+  ): Promise<AgentView> {
     const me = new Types.ObjectId(actor.userId);
     const set: Record<string, unknown> = {};
     if (input.available !== undefined) set.available = input.available;
@@ -644,7 +784,8 @@ export class SupportAdminService implements OnModuleInit, OnModuleDestroy {
       if (input.shift.days.length === 0) throw fieldError('shift', 'Pick at least one working day');
       set.shift = input.shift;
     }
-    if (Object.keys(set).length > 0) await this.agents.updateOne({ userId: me }, { $set: set }, { upsert: true }).exec();
+    if (Object.keys(set).length > 0)
+      await this.agents.updateOne({ userId: me }, { $set: set }, { upsert: true }).exec();
     await this.sweep();
     await this.fillAgent(me);
     return this.availability(actor);
@@ -666,7 +807,10 @@ export class SupportAdminService implements OnModuleInit, OnModuleDestroy {
 
   /** Hands the agent the most urgent waiting tickets until they hold as many as they may. */
   async fillAgent(agentId: Types.ObjectId): Promise<void> {
-    const agent = await this.agents.findOne({ userId: agentId, available: true }).lean<StoredAgent>().exec();
+    const agent = await this.agents
+      .findOne({ userId: agentId, available: true })
+      .lean<StoredAgent>()
+      .exec();
     if (!agent || !isOnShift(agent.shift)) return;
     const capacity = await this.capacity();
     let open = await this.openCount(agentId);
@@ -678,7 +822,8 @@ export class SupportAdminService implements OnModuleInit, OnModuleDestroy {
         .lean<StoredTicket[]>()
         .exec();
       const rank = { HIGH: 0, NORMAL: 1, LOW: 2 } as const;
-      const suits = (t: StoredTicket) => (agent.categories.length === 0 || agent.categories.includes(t.category) ? 0 : 1);
+      const suits = (t: StoredTicket) =>
+        agent.categories.length === 0 || agent.categories.includes(t.category) ? 0 : 1;
       const next = [...waiting].sort(
         (a, b) =>
           Number(isOverdue(b)) - Number(isOverdue(a)) ||
@@ -706,13 +851,25 @@ export class SupportAdminService implements OnModuleInit, OnModuleDestroy {
    */
   async sweep(): Promise<void> {
     const handed = await this.tickets
-      .find({ assignedTo: { $ne: null }, status: { $ne: 'RESOLVED' }, autoAssigned: true, lastReplyBy: 'CUSTOMER' })
+      .find({
+        assignedTo: { $ne: null },
+        status: { $ne: 'RESOLVED' },
+        autoAssigned: true,
+        lastReplyBy: 'CUSTOMER',
+      })
       .lean<StoredTicket[]>()
       .exec();
     if (handed.length === 0) return;
-    const holderIds = [...new Set(handed.map((t) => t.assignedTo!.toHexString()))].map((id) => new Types.ObjectId(id));
+    const holderIds = [...new Set(handed.map((t) => t.assignedTo!.toHexString()))].map(
+      (id) => new Types.ObjectId(id),
+    );
     const holders = new Map(
-      (await this.agents.find({ userId: { $in: holderIds } }).lean<StoredAgent[]>().exec()).map((a) => [a.userId.toHexString(), a]),
+      (
+        await this.agents
+          .find({ userId: { $in: holderIds } })
+          .lean<StoredAgent[]>()
+          .exec()
+      ).map((a) => [a.userId.toHexString(), a]),
     );
     for (const ticket of handed) {
       const holder = holders.get(ticket.assignedTo!.toHexString());
@@ -720,10 +877,23 @@ export class SupportAdminService implements OnModuleInit, OnModuleDestroy {
       const late = isOverdue(ticket);
       if (!away && !late) continue;
       // A late ticket moves only when somebody else can take it; an away agent's always goes back
-      if (!away && (await this.freeAgents({ ...ticket, triedAgents: [...ticket.triedAgents, ticket.assignedTo!] })).length === 0) {
+      if (
+        !away &&
+        (
+          await this.freeAgents({
+            ...ticket,
+            triedAgents: [...ticket.triedAgents, ticket.assignedTo!],
+          })
+        ).length === 0
+      ) {
         continue;
       }
-      if (await this.release(ticket, away ? 'The agent went away' : 'The agent did not answer in time')) {
+      if (
+        await this.release(
+          ticket,
+          away ? 'The agent went away' : 'The agent did not answer in time',
+        )
+      ) {
         await this.autoAssign(ticket._id);
       }
     }
@@ -734,7 +904,9 @@ export class SupportAdminService implements OnModuleInit, OnModuleDestroy {
     if (agents.length === 0) return [];
     const rows = await this.tickets
       .aggregate<{ _id: Types.ObjectId; n: number }>([
-        { $match: { assignedTo: { $in: agents.map((a) => a.userId) }, status: { $ne: 'RESOLVED' } } },
+        {
+          $match: { assignedTo: { $in: agents.map((a) => a.userId) }, status: { $ne: 'RESOLVED' } },
+        },
         { $group: { _id: '$assignedTo', n: { $sum: 1 } } },
       ])
       .exec();
@@ -764,7 +936,14 @@ export class SupportAdminService implements OnModuleInit, OnModuleDestroy {
       const saved = await this.tickets
         .findOneAndUpdate(
           { _id: ticket._id, assignedTo: null, status: { $ne: 'RESOLVED' } },
-          { $set: { assignedTo: agentId, assignedToName: name, status: 'IN_PROGRESS', autoAssigned: true } },
+          {
+            $set: {
+              assignedTo: agentId,
+              assignedToName: name,
+              status: 'IN_PROGRESS',
+              autoAssigned: true,
+            },
+          },
           { returnDocument: 'after', session },
         )
         .lean<StoredTicket>()
@@ -793,7 +972,9 @@ export class SupportAdminService implements OnModuleInit, OnModuleDestroy {
       return saved;
     });
     if (!taken) return false;
-    await this.agents.updateOne({ userId: agentId }, { $set: { lastAssignedAt: new Date() } }).exec();
+    await this.agents
+      .updateOne({ userId: agentId }, { $set: { lastAssignedAt: new Date() } })
+      .exec();
     return true;
   }
 
@@ -804,9 +985,20 @@ export class SupportAdminService implements OnModuleInit, OnModuleDestroy {
     return this.transactions.run(async (session) => {
       const saved = await this.tickets
         .findOneAndUpdate(
-          { _id: ticket._id, assignedTo: holder, status: { $ne: 'RESOLVED' }, lastReplyBy: 'CUSTOMER' },
           {
-            $set: { assignedTo: null, assignedToName: '', status: 'OPEN', autoAssigned: false, respondBy: respondByFrom(new Date()) },
+            _id: ticket._id,
+            assignedTo: holder,
+            status: { $ne: 'RESOLVED' },
+            lastReplyBy: 'CUSTOMER',
+          },
+          {
+            $set: {
+              assignedTo: null,
+              assignedToName: '',
+              status: 'OPEN',
+              autoAssigned: false,
+              respondBy: respondByFrom(new Date()),
+            },
             $addToSet: { triedAgents: holder },
           },
           { returnDocument: 'after', session },
@@ -861,7 +1053,11 @@ export class SupportAdminService implements OnModuleInit, OnModuleDestroy {
     return ticket;
   }
 
-  private async save(id: Types.ObjectId, update: Record<string, unknown>, session: ClientSession): Promise<StoredTicket> {
+  private async save(
+    id: Types.ObjectId,
+    update: Record<string, unknown>,
+    session: ClientSession,
+  ): Promise<StoredTicket> {
     const saved = await this.tickets
       .findOneAndUpdate({ _id: id }, update, { returnDocument: 'after', session })
       .lean<StoredTicket>()
@@ -873,7 +1069,12 @@ export class SupportAdminService implements OnModuleInit, OnModuleDestroy {
   private change(
     actor: AuthenticatedUserActor,
     client: ClientRequestInfo,
-    action: 'support.ticket.updated' | 'support.ticket.assigned' | 'support.ticket.replied' | 'support.ticket.resolved' | 'support.ticket.reopened',
+    action:
+      | 'support.ticket.updated'
+      | 'support.ticket.assigned'
+      | 'support.ticket.replied'
+      | 'support.ticket.resolved'
+      | 'support.ticket.reopened',
     before: StoredTicket,
     apply: (session: ClientSession) => Promise<StoredTicket>,
   ): Promise<StoredTicket> {
@@ -911,7 +1112,9 @@ export class SupportAdminService implements OnModuleInit, OnModuleDestroy {
     return result;
   }
 
-  private async whoIs(actor: AuthenticatedUserActor): Promise<{ id: Types.ObjectId; name: string }> {
+  private async whoIs(
+    actor: AuthenticatedUserActor,
+  ): Promise<{ id: Types.ObjectId; name: string }> {
     const id = new Types.ObjectId(actor.userId);
     const [found] = await this.users.findNames([id]);
     return { id, name: found?.name?.trim() || 'Support' };

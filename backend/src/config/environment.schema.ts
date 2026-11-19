@@ -125,6 +125,11 @@ export const environmentShape = z.object({
   RAZORPAY_KEY_SECRET: optionalText,
   RAZORPAY_WEBHOOK_SECRET: optionalText,
 
+  // Phase 6 money out. OFF by default: no payout transfer is sent anywhere until this is 'true'
+  // AND the owner has switched Razorpay Route on. Only the development gateway exists in this build.
+  PAYOUT_TRANSFERS_ENABLED: booleanFlag.default(false),
+  PAYOUT_GATEWAY: z.enum(['development']).default('development'),
+
   WHATSAPP_PROVIDER: z.enum(['meta', 'development']),
   WHATSAPP_ACCESS_TOKEN: optionalText,
   WHATSAPP_PHONE_NUMBER_ID: optionalText,

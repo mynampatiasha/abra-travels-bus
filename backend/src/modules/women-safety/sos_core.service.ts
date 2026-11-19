@@ -1,0 +1,864 @@
+import { Injectable, Logger, Optional } from '@nestjs/common';
+import { InjectModel } from '@nestjs/mongoose';
+import { type Model, Types } from 'mongoose';
+import { ApiException } from '../../common/errors/api-exception';
+import { type ClientRequestInfo } from '../../common/http/client-request-info';
+import { type AuthenticatedUserActor } from '../../common/request-context/request-actor';
+import { BOOKING_MODEL, type BookingRow } from '../bookings/bookings_customer.service';
+import { ProofFilesService } from '../files/files_core.service';
+import { EventRouter } from '../notifications/event_router_core.service';
+import { AuditedChangeRunner } from '../rbac/services/audited-change.service';
+import { LivePublisher } from '../realtime/live_updates_channel.service';
+import { TRIP_MODEL, type Trip } from '../trips/schemas/trip.schema';
+import { EMERGENCY_CONTACT_MODEL, type EmergencyContact } from './schemas/emergency-contact.schema';
+import { SAFETY_SETTINGS_MODEL, type SafetySettings } from './schemas/safety-settings.schema';
+import {
+  SOS_MODEL,
+  type SosAlert,
+  type SosSeverity,
+  type SosStatus,
+} from './schemas/sos.schema';
+
+export interface RaiseCustomerSosInput {
+  bookingId?: string;
+  tripId?: string;
+  latitude?: number;
+  longitude?: number;
+  address?: string;
+  reason?: string;
+  severity?: SosSeverity;
+}
+
+export interface RaiseDriverSosInput {
+  tripId: string;
+  latitude?: number;
+  longitude?: number;
+  address?: string;
+  reason: string;
+  severity?: SosSeverity;
+}
+
+export interface ResolveSosInput {
+  reason: string;
+  proofFileIds?: string[];
+}
+
+export interface EmergencyContactInput {
+  name: string;
+  phone: string;
+  relationship: string;
+  isPrimary?: boolean;
+}
+
+@Injectable()
+export class SosCoreService {
+  private readonly logger = new Logger(SosCoreService.name);
+
+  constructor(
+    @InjectModel(SOS_MODEL) private readonly sosAlerts: Model<SosAlert>,
+    @InjectModel(EMERGENCY_CONTACT_MODEL) private readonly contacts: Model<EmergencyContact>,
+    @InjectModel(TRIP_MODEL) private readonly trips: Model<Trip>,
+    @InjectModel(BOOKING_MODEL) private readonly bookings: Model<BookingRow>,
+    private readonly auditedChanges: AuditedChangeRunner,
+    private readonly proofFiles: ProofFilesService,
+    private readonly livePublisher: LivePublisher,
+    @Optional() private readonly eventRouter?: EventRouter,
+    @Optional() @InjectModel(SAFETY_SETTINGS_MODEL) private readonly safetySettings?: Model<SafetySettings>,
+  ) {}
+
+  /**
+   * C15 contract for Phase 7 (dashboard): Count of open SOS cases.
+   */
+  async getOpenSosCount(): Promise<number> {
+    return this.sosAlerts.countDocuments({
+      status: { $in: ['TRIGGERED', 'ACKNOWLEDGED', 'ESCALATED'] },
+    });
+  }
+
+  private generateAlertNumber(): string {
+    const year = new Date().getFullYear();
+    const rand = Math.floor(1000 + Math.random() * 9000);
+    return `SOS-${year}-${rand}`;
+  }
+
+  // ===== CUSTOMER SOS =====
+
+  async raiseCustomerSos(
+    actor: AuthenticatedUserActor,
+    input: RaiseCustomerSosInput,
+  ): Promise<SosAlert> {
+    const customerId = new Types.ObjectId(actor.userId);
+    let tripObjectId: Types.ObjectId | undefined;
+    let bookingObjectId: Types.ObjectId | undefined;
+    let pnr: string | undefined;
+    let operatorId: Types.ObjectId | undefined;
+    let busReg: string | undefined;
+
+    if (input.bookingId && Types.ObjectId.isValid(input.bookingId)) {
+      bookingObjectId = new Types.ObjectId(input.bookingId);
+      const booking = await this.bookings.findById(bookingObjectId).lean<BookingRow>().exec();
+      if (!booking) {
+        throw new ApiException('RESOURCE_NOT_FOUND', 'Booking not found.');
+      }
+      if (actor.userType !== 'STAFF' && booking.customerId.toHexString() !== actor.userId) {
+        throw new ApiException('PERMISSION_DENIED', 'This booking does not belong to you.');
+      }
+      tripObjectId = booking.tripId;
+      pnr = booking.pnr;
+    }
+
+    if (!tripObjectId && input.tripId && Types.ObjectId.isValid(input.tripId)) {
+      tripObjectId = new Types.ObjectId(input.tripId);
+      if (actor.userType !== 'STAFF') {
+        const customerBooking = await this.bookings
+          .findOne({
+            customerId,
+            tripId: tripObjectId,
+            status: { $in: ['CONFIRMED', 'PARTIALLY_CANCELLED'] },
+          })
+          .lean<BookingRow & { _id: Types.ObjectId }>()
+          .exec();
+        if (customerBooking) {
+          bookingObjectId = customerBooking._id;
+          pnr = customerBooking.pnr;
+        } else {
+          throw new ApiException('PERMISSION_DENIED', 'You do not have an active booking on this trip.');
+        }
+      }
+    }
+
+    if (tripObjectId) {
+      const trip = await this.trips.findById(tripObjectId).lean<Trip>().exec();
+      if (trip) {
+        operatorId = trip.operatorId;
+        busReg = trip.bus?.registrationNumber;
+      }
+    }
+
+    const alertNumber = this.generateAlertNumber();
+    const alert = await this.sosAlerts.create({
+      alertNumber,
+      tripId: tripObjectId,
+      bookingId: bookingObjectId,
+      pnr,
+      operatorId,
+      busRegistration: busReg,
+      raisedBy: 'CUSTOMER',
+      raisedById: customerId,
+      raisedByName: 'Customer',
+      contactPhone: '9999999999',
+      latitude: input.latitude,
+      longitude: input.longitude,
+      address: input.address,
+      reason: input.reason ?? 'Emergency SOS raised by passenger',
+      severity: input.severity ?? 'CRITICAL',
+      status: 'TRIGGERED',
+    });
+
+    // Realtime live notify staff and operator
+    const payload = {
+      alertId: alert._id.toHexString(),
+      alertNumber,
+      tripId: tripObjectId?.toHexString(),
+      raisedBy: 'CUSTOMER',
+      severity: alert.severity,
+      status: 'TRIGGERED',
+      createdAt: alert.createdAt?.toISOString(),
+    };
+    this.livePublisher.toStaff('sos.triggered', payload);
+    if (operatorId) {
+      this.livePublisher.toOperator(operatorId.toHexString(), 'sos.triggered', payload);
+    }
+
+    // Trigger router event to notify all emergency contacts via WhatsApp
+    const findContacts = this.contacts.find({ customerId });
+    const allContacts: EmergencyContact[] = findContacts?.lean
+      ? await findContacts.lean<EmergencyContact[]>().exec()
+      : ((await findContacts) ?? []);
+    if (allContacts && allContacts.length > 0) {
+      for (const contact of allContacts) {
+        this.routeDomainEvent('sos.raised', {
+          sosId: alert._id.toHexString(),
+          raisedBy: 'CUSTOMER',
+          customerId: actor.userId,
+          contactName: contact.name,
+          contactPhone: contact.phone,
+          emergencyContactName: contact.name,
+          emergencyContactPhone: contact.phone,
+          tripId: tripObjectId?.toHexString(),
+          location: input.address,
+          latitude: input.latitude,
+          longitude: input.longitude,
+        });
+      }
+    } else {
+      this.routeDomainEvent('sos.raised', {
+        sosId: alert._id.toHexString(),
+        raisedBy: 'CUSTOMER',
+        customerId: actor.userId,
+        tripId: tripObjectId?.toHexString(),
+        location: input.address,
+        latitude: input.latitude,
+        longitude: input.longitude,
+      });
+    }
+
+    if (this.auditedChanges) {
+      void this.auditedChanges
+        .recordAudit({
+          actor,
+          action: 'safety.sos.raised',
+          entityType: 'sos_alert',
+          entityId: alert._id,
+          operatorId,
+          before: {},
+          after: {
+            alertId: alert._id.toHexString(),
+            alertNumber,
+            tripId: tripObjectId?.toHexString(),
+            raisedBy: 'CUSTOMER',
+            severity: alert.severity,
+            status: 'TRIGGERED',
+          },
+        })
+        .catch(() => {});
+    }
+
+    const docObj = (alert as any).toObject ? (alert as any).toObject() : alert;
+    return {
+      ...docObj,
+      id: alert._id.toHexString(),
+      alertId: alert._id.toHexString(),
+    } as any;
+  }
+
+  // ===== DRIVER SOS =====
+
+  async raiseDriverSos(
+    actor: AuthenticatedUserActor,
+    input: RaiseDriverSosInput,
+  ): Promise<SosAlert> {
+    if (!Types.ObjectId.isValid(input.tripId)) {
+      throw new ApiException('RESOURCE_NOT_FOUND', 'Trip not found.');
+    }
+    const tripObjectId = new Types.ObjectId(input.tripId);
+    const trip = await this.trips.findById(tripObjectId).lean<Trip>().exec();
+    if (!trip) {
+      throw new ApiException('RESOURCE_NOT_FOUND', 'Trip not found.');
+    }
+
+    const alertNumber = this.generateAlertNumber();
+    const alert = await this.sosAlerts.create({
+      alertNumber,
+      tripId: tripObjectId,
+      operatorId: trip.operatorId,
+      busRegistration: trip.bus?.registrationNumber ?? 'Bus',
+      raisedBy: 'DRIVER',
+      raisedById: new Types.ObjectId(actor.userId),
+      raisedByName: trip.driverName ?? 'Driver',
+      contactPhone: '',
+      latitude: input.latitude,
+      longitude: input.longitude,
+      address: input.address,
+      reason: input.reason,
+      severity: input.severity ?? 'CRITICAL',
+      status: 'TRIGGERED',
+    });
+
+    const payload = {
+      alertId: alert._id.toHexString(),
+      alertNumber,
+      tripId: input.tripId,
+      raisedBy: 'DRIVER',
+      severity: alert.severity,
+      status: 'TRIGGERED',
+      createdAt: alert.createdAt?.toISOString(),
+    };
+    this.livePublisher.toStaff('sos.triggered', payload);
+    if (trip.operatorId) {
+      this.livePublisher.toOperator(trip.operatorId.toHexString(), 'sos.triggered', payload);
+    }
+
+    this.routeDomainEvent('sos.raised', {
+      sosId: alert._id.toHexString(),
+      raisedBy: 'DRIVER',
+      driverId: actor.userId,
+      driverName: trip.driverName ?? 'Driver',
+      tripId: input.tripId,
+      operatorId: trip.operatorId?.toHexString(),
+      latitude: input.latitude,
+      longitude: input.longitude,
+      address: input.address,
+    });
+
+    if (this.auditedChanges) {
+      void this.auditedChanges
+        .recordAudit({
+          actor,
+          action: 'safety.sos.raised',
+          entityType: 'sos_alert',
+          entityId: alert._id,
+          operatorId: trip.operatorId,
+          before: {},
+          after: {
+            alertId: alert._id.toHexString(),
+            alertNumber,
+            tripId: input.tripId,
+            raisedBy: 'DRIVER',
+            severity: alert.severity,
+            status: 'TRIGGERED',
+          },
+        })
+        .catch(() => {});
+    }
+
+    const docObj = (alert as any).toObject ? (alert as any).toObject() : alert;
+    return {
+      ...docObj,
+      id: alert._id.toHexString(),
+      alertId: alert._id.toHexString(),
+    } as any;
+  }
+
+  // ===== "I AM SAFE" / CANCEL SOS =====
+
+  async cancelSos(sosId: string, actor: AuthenticatedUserActor): Promise<SosAlert> {
+    if (!Types.ObjectId.isValid(sosId)) {
+      throw new ApiException('RESOURCE_NOT_FOUND', 'SOS alert not found.');
+    }
+    const alert = await this.sosAlerts.findById(new Types.ObjectId(sosId)).exec();
+    if (!alert) {
+      throw new ApiException('RESOURCE_NOT_FOUND', 'SOS alert not found.');
+    }
+
+    if (actor.userType !== 'STAFF' && alert.raisedById.toHexString() !== actor.userId) {
+      throw new ApiException('PERMISSION_DENIED', 'Only the user who raised the SOS can cancel it.');
+    }
+
+    const prevStatus = alert.status;
+    alert.status = 'CANCELLED';
+    alert.resolvedAt = new Date();
+    alert.resolutionReason = 'Marked safe by user';
+    await alert.save();
+
+    this.livePublisher.toStaff('sos.updated', {
+      alertId: sosId,
+      status: 'CANCELLED',
+    });
+
+    if (this.auditedChanges) {
+      void this.auditedChanges
+        .recordAudit({
+          actor,
+          action: 'safety.sos.safe',
+          entityType: 'sos_alert',
+          entityId: alert._id,
+          operatorId: alert.operatorId,
+          before: { status: prevStatus },
+          after: { status: 'CANCELLED', resolutionReason: 'Marked safe by user' },
+        })
+        .catch(() => {});
+    }
+
+    const docObj = (alert as any).toObject ? (alert as any).toObject() : alert;
+    return {
+      ...docObj,
+      id: alert._id.toHexString(),
+      alertId: alert._id.toHexString(),
+    } as any;
+  }
+
+  // ===== ADMIN SOS ACTIONS (AUDITED) =====
+
+  async acknowledgeSos(
+    sosId: string,
+    actor: AuthenticatedUserActor,
+    client?: ClientRequestInfo,
+  ): Promise<SosAlert> {
+    if (!Types.ObjectId.isValid(sosId)) {
+      throw new ApiException('RESOURCE_NOT_FOUND', 'SOS alert not found.');
+    }
+    const id = new Types.ObjectId(sosId);
+    const existing = await this.getSosById(sosId);
+
+    const now = new Date();
+    const updated = await this.auditedChanges.run<SosAlert & { _id: Types.ObjectId }>({
+      actor,
+      client: client ?? { ip: '127.0.0.1', userAgent: '' },
+      action: 'safety.sos.acknowledged',
+      entityType: 'sos_alert',
+      operatorIdOf: (r) => existing.operatorId,
+      before: { status: existing.status },
+      describe: () => ({ status: 'ACKNOWLEDGED', acknowledgedAt: now.toISOString() }),
+      apply: async (session) => {
+        const doc = await this.sosAlerts.findOneAndUpdate(
+          { _id: id, status: 'TRIGGERED' },
+          {
+            $set: {
+              status: 'ACKNOWLEDGED',
+              acknowledgedAt: now,
+              acknowledgedBy: new Types.ObjectId(actor.userId),
+              acknowledgedByName: 'Staff Member',
+            },
+          },
+          { new: true, session },
+        ).exec();
+        if (!doc) {
+          throw new ApiException('INVALID_STATE_TRANSITION', 'This SOS alert was already closed or not found.');
+        }
+        return doc as any;
+      },
+    });
+
+    this.livePublisher.toStaff('sos.updated', {
+      alertId: sosId,
+      status: 'ACKNOWLEDGED',
+      acknowledgedAt: now.toISOString(),
+    });
+
+    return updated;
+  }
+
+  async escalateSos(
+    sosId: string,
+    actor: AuthenticatedUserActor,
+    clientOrTarget: any,
+    targetOrClient?: any,
+  ): Promise<SosAlert> {
+    if (!Types.ObjectId.isValid(sosId)) {
+      throw new ApiException('RESOURCE_NOT_FOUND', 'SOS alert not found.');
+    }
+    const id = new Types.ObjectId(sosId);
+    const existing = await this.getSosById(sosId);
+
+    const escalatedTo: string = typeof clientOrTarget === 'string' ? clientOrTarget : (targetOrClient ?? 'Safety Team');
+    const client: ClientRequestInfo = typeof clientOrTarget === 'object' ? clientOrTarget : (targetOrClient ?? { ip: '127.0.0.1', userAgent: '' });
+
+    const now = new Date();
+    return this.auditedChanges.run<SosAlert & { _id: Types.ObjectId }>({
+      actor,
+      client,
+      action: 'safety.sos.escalated',
+      entityType: 'sos_alert',
+      operatorIdOf: () => existing.operatorId,
+      before: { status: existing.status },
+      describe: () => ({ status: 'ESCALATED', escalatedTo, escalatedAt: now.toISOString() }),
+      apply: async (session) => {
+        const doc = await this.sosAlerts.findOneAndUpdate(
+          { _id: id, status: { $in: ['TRIGGERED', 'ACKNOWLEDGED'] } },
+          {
+            $set: {
+              status: 'ESCALATED',
+              escalatedAt: now,
+              escalatedTo: escalatedTo.trim(),
+            },
+          },
+          { new: true, session },
+        ).exec();
+        if (!doc) {
+          throw new ApiException('INVALID_STATE_TRANSITION', 'This SOS alert was already closed or not found.');
+        }
+        return doc as any;
+      },
+    });
+  }
+
+  async resolveSos(
+    sosId: string,
+    actor: AuthenticatedUserActor,
+    input: ResolveSosInput,
+    client: ClientRequestInfo,
+  ): Promise<SosAlert> {
+    if (!Types.ObjectId.isValid(sosId)) {
+      throw new ApiException('RESOURCE_NOT_FOUND', 'SOS alert not found.');
+    }
+    const id = new Types.ObjectId(sosId);
+    const existing = await this.getSosById(sosId);
+
+    const now = new Date();
+    const updated = await this.auditedChanges.run<SosAlert & { _id: Types.ObjectId }>({
+      actor,
+      client,
+      action: 'safety.sos.resolved',
+      entityType: 'sos_alert',
+      operatorIdOf: () => existing.operatorId,
+      before: { status: existing.status },
+      describe: () => ({ status: 'RESOLVED', resolutionReason: (input.reason ?? '').trim(), resolvedAt: now.toISOString() }),
+      apply: async (session) => {
+        if (input.proofFileIds && input.proofFileIds.length > 0) {
+          await this.proofFiles.attach(
+            input.proofFileIds,
+            {
+              type: 'sos-resolve',
+              id,
+              operatorId: existing.operatorId,
+            },
+            session,
+          );
+        }
+
+        const doc = await this.sosAlerts.findOneAndUpdate(
+          { _id: id, status: { $in: ['TRIGGERED', 'ACKNOWLEDGED', 'ESCALATED'] } },
+          {
+            $set: {
+              status: 'RESOLVED',
+              resolvedAt: now,
+              resolvedById: new Types.ObjectId(actor.userId),
+              resolutionReason: (input.reason ?? '').trim(),
+              proofFileIds: input.proofFileIds ?? [],
+            },
+          },
+          { new: true, session },
+        ).exec();
+        if (!doc) {
+          throw new ApiException('INVALID_STATE_TRANSITION', 'This SOS alert was already closed or not found.');
+        }
+        return doc as any;
+      },
+    });
+
+    this.livePublisher.toStaff('sos.updated', {
+      alertId: sosId,
+      status: 'RESOLVED',
+      resolvedAt: now.toISOString(),
+    });
+
+    return updated;
+  }
+
+  async markFalseAlarm(
+    sosId: string,
+    actor: AuthenticatedUserActor,
+    input: ResolveSosInput,
+    client: ClientRequestInfo,
+  ): Promise<SosAlert> {
+    if (!Types.ObjectId.isValid(sosId)) {
+      throw new ApiException('RESOURCE_NOT_FOUND', 'SOS alert not found.');
+    }
+    const id = new Types.ObjectId(sosId);
+    const existing = await this.getSosById(sosId);
+
+    const now = new Date();
+    const updated = await this.auditedChanges.run<SosAlert & { _id: Types.ObjectId }>({
+      actor,
+      client,
+      action: 'safety.sos.false-alarm',
+      entityType: 'sos_alert',
+      operatorIdOf: () => existing.operatorId,
+      before: { status: existing.status },
+      describe: () => ({ status: 'FALSE_ALARM', resolutionReason: (input.reason ?? '').trim(), resolvedAt: now.toISOString() }),
+      apply: async (session) => {
+        if (input.proofFileIds && input.proofFileIds.length > 0) {
+          await this.proofFiles.attach(
+            input.proofFileIds,
+            {
+              type: 'sos-false-alarm',
+              id,
+              operatorId: existing.operatorId,
+            },
+            session,
+          );
+        }
+
+        const doc = await this.sosAlerts.findOneAndUpdate(
+          { _id: id, status: { $in: ['TRIGGERED', 'ACKNOWLEDGED', 'ESCALATED'] } },
+          {
+            $set: {
+              status: 'FALSE_ALARM',
+              resolvedAt: now,
+              resolvedById: new Types.ObjectId(actor.userId),
+              resolutionReason: (input.reason ?? '').trim(),
+              proofFileIds: input.proofFileIds ?? [],
+            },
+          },
+          { new: true, session },
+        ).exec();
+        if (!doc) {
+          throw new ApiException('INVALID_STATE_TRANSITION', 'This SOS alert was already closed or not found.');
+        }
+        return doc as any;
+      },
+    });
+
+    this.livePublisher.toStaff('sos.updated', {
+      alertId: sosId,
+      status: 'FALSE_ALARM',
+    });
+
+    return updated;
+  }
+
+  async addNote(
+    sosId: string,
+    actor: AuthenticatedUserActor,
+    client: ClientRequestInfo,
+    noteText: string,
+  ): Promise<SosAlert> {
+    if (!Types.ObjectId.isValid(sosId)) {
+      throw new ApiException('RESOURCE_NOT_FOUND', 'SOS alert not found.');
+    }
+    const id = new Types.ObjectId(sosId);
+    const existing = await this.getSosById(sosId);
+
+    const newNote = {
+      id: new Types.ObjectId().toHexString(),
+      authorId: new Types.ObjectId(actor.userId),
+      authorName: 'Safety Officer',
+      note: noteText.trim(),
+      createdAt: new Date(),
+    };
+
+    return this.auditedChanges.run<SosAlert & { _id: Types.ObjectId }>({
+      actor,
+      client,
+      action: 'safety.sos.note',
+      entityType: 'sos_alert',
+      operatorIdOf: () => existing.operatorId,
+      before: { notesCount: existing.notes?.length ?? 0 },
+      describe: () => ({ notesCount: (existing.notes?.length ?? 0) + 1, note: noteText.trim() }),
+      apply: async () => {
+        const doc = await this.sosAlerts.findByIdAndUpdate(
+          id,
+          {
+            $push: { notes: newNote },
+          },
+          { new: true },
+        ).exec();
+        if (!doc) throw new ApiException('RESOURCE_NOT_FOUND', 'SOS alert not found.');
+        return doc as any;
+      },
+    });
+  }
+
+  async listSos(filters?: {
+    status?: SosStatus | string;
+    severity?: SosSeverity;
+    search?: string;
+  }): Promise<SosAlert[]> {
+    return this.listAdminSos(filters as any);
+  }
+
+  async addSosNote(
+    sosId: string,
+    actor: AuthenticatedUserActor,
+    noteText: string,
+    client: ClientRequestInfo,
+  ): Promise<SosAlert> {
+    return this.addNote(sosId, actor, client, noteText);
+  }
+
+  async falseAlarmSos(
+    sosId: string,
+    actor: AuthenticatedUserActor,
+    body: { reason: string; proofFileIds?: string[] },
+    client: ClientRequestInfo,
+  ): Promise<SosAlert> {
+    return this.markFalseAlarm(sosId, actor, body, client);
+  }
+
+  async listAdminSos(filters?: {
+    status?: SosStatus;
+    severity?: SosSeverity;
+    search?: string;
+  }): Promise<SosAlert[]> {
+    const query: Record<string, unknown> = {};
+    if (filters?.status) {
+      query.status = filters.status;
+    }
+    if (filters?.severity) {
+      query.severity = filters.severity;
+    }
+    if (filters?.search) {
+      query.$or = [
+        { alertNumber: { $regex: filters.search, $options: 'i' } },
+        { busRegistration: { $regex: filters.search, $options: 'i' } },
+        { pnr: { $regex: filters.search, $options: 'i' } },
+        { raisedByName: { $regex: filters.search, $options: 'i' } },
+      ];
+    }
+    return this.sosAlerts.find(query).sort({ createdAt: -1 }).limit(100).lean<SosAlert[]>().exec();
+  }
+
+  async getSosById(sosId: string): Promise<SosAlert> {
+    if (!Types.ObjectId.isValid(sosId)) {
+      throw new ApiException('RESOURCE_NOT_FOUND', 'SOS alert not found.');
+    }
+    const alert = await this.sosAlerts.findById(new Types.ObjectId(sosId)).exec();
+    if (!alert) {
+      throw new ApiException('RESOURCE_NOT_FOUND', 'SOS alert not found.');
+    }
+    if ((alert as any)._id) {
+      (alert as any).id = typeof (alert as any)._id.toHexString === 'function' ? (alert as any)._id.toHexString() : (alert as any)._id;
+      (alert as any).alertId = typeof (alert as any)._id.toHexString === 'function' ? (alert as any)._id.toHexString() : (alert as any)._id;
+    }
+    return alert as any;
+  }
+
+  // ===== BACKGROUND OVERDUE & ESCALATION WORKER CHECK (Item 19) =====
+
+  async escalateOverdueSos(now = new Date()): Promise<{ checked: number; overdue: number; escalated: number }> {
+    let acknowledgeMinutes = 2;
+    let escalateMinutes = 5;
+    let policeNum = '112';
+    let safetyTeamContacts: string[] = [];
+
+    if (this.safetySettings) {
+      const doc = await this.safetySettings.findOne({ key: 'global_safety_settings' }).lean<SafetySettings>().exec();
+      if (doc) {
+        acknowledgeMinutes = doc.acknowledgeWithinMinutes ?? 2;
+        escalateMinutes = doc.escalateAfterMinutes ?? 5;
+        policeNum = doc.policeNumber ?? '112';
+        safetyTeamContacts = (doc.safetyTeam ?? []).filter((m) => m.active).map((m) => m.phone);
+      }
+    }
+
+    const ackDeadline = new Date(now.getTime() - acknowledgeMinutes * 60 * 1000);
+    const escDeadline = new Date(now.getTime() - escalateMinutes * 60 * 1000);
+
+    const toEscalate = await this.sosAlerts.find({
+      status: { $in: ['TRIGGERED', 'ACKNOWLEDGED'] },
+      createdAt: { $lte: escDeadline },
+    }).exec();
+
+    let escalatedCount = 0;
+    for (const alert of toEscalate) {
+      if (alert.status !== 'ESCALATED') {
+        alert.status = 'ESCALATED';
+        alert.escalatedAt = now;
+        alert.escalatedTo = `Police (${policeNum}) & Safety Team`;
+        await alert.save();
+        escalatedCount++;
+
+        const payload = {
+          alertId: alert._id.toHexString(),
+          alertNumber: alert.alertNumber,
+          status: 'ESCALATED',
+          policeNumber: policeNum,
+          safetyTeamContacts,
+        };
+        this.livePublisher.toStaff('sos.updated', payload);
+        this.routeDomainEvent('sos.escalated', payload);
+      }
+    }
+
+    const toOverdue = await this.sosAlerts.find({
+      status: 'TRIGGERED',
+      createdAt: { $lte: ackDeadline },
+    }).exec();
+
+    let overdueCount = 0;
+    for (const alert of toOverdue) {
+      overdueCount++;
+      this.livePublisher.toStaff('sos.overdue', {
+        alertId: alert._id.toHexString(),
+        alertNumber: alert.alertNumber,
+      });
+    }
+
+    return {
+      checked: toEscalate.length + toOverdue.length,
+      overdue: overdueCount,
+      escalated: escalatedCount,
+    };
+  }
+
+  // ===== EMERGENCY CONTACTS =====
+
+  async getContacts(customerId: string): Promise<EmergencyContact[]> {
+    if (!Types.ObjectId.isValid(customerId)) return [];
+    return this.contacts.find({ customerId: new Types.ObjectId(customerId) }).lean<EmergencyContact[]>().exec();
+  }
+
+  async addContact(
+    customerId: string,
+    input: EmergencyContactInput,
+    actor?: AuthenticatedUserActor,
+  ): Promise<EmergencyContact> {
+    const cOid = new Types.ObjectId(customerId);
+    const count = await this.contacts.countDocuments({ customerId: cOid });
+    if (count >= 5) {
+      throw new ApiException('VALIDATION_FAILED', 'You can save at most 5 emergency contacts.');
+    }
+
+    const contact = await this.contacts.create({
+      customerId: cOid,
+      name: input.name.trim(),
+      phone: input.phone.trim(),
+      relationship: input.relationship.trim(),
+      isPrimary: input.isPrimary ?? (count === 0),
+    });
+
+    if (this.auditedChanges && actor) {
+      void this.auditedChanges
+        .recordAudit({
+          actor,
+          action: 'safety.contact.added',
+          entityType: 'emergency_contact',
+          entityId: contact._id,
+          before: {},
+          after: {
+            customerId,
+            contactName: contact.name,
+            contactPhone: contact.phone,
+          },
+        })
+        .catch(() => {});
+    }
+
+    return contact;
+  }
+
+  async deleteContact(
+    customerId: string,
+    contactId: string,
+    actor?: AuthenticatedUserActor,
+  ): Promise<{ success: boolean }> {
+    if (!Types.ObjectId.isValid(contactId)) {
+      throw new ApiException('RESOURCE_NOT_FOUND', 'Contact not found.');
+    }
+    const cId = new Types.ObjectId(contactId);
+    const existing = await this.contacts
+      .findOne({
+        _id: cId,
+        customerId: new Types.ObjectId(customerId),
+      })
+      .lean<EmergencyContact>()
+      .exec();
+    if (!existing) {
+      throw new ApiException('RESOURCE_NOT_FOUND', 'Contact not found.');
+    }
+
+    await this.contacts.deleteOne({ _id: cId });
+
+    if (this.auditedChanges && actor) {
+      void this.auditedChanges
+        .recordAudit({
+          actor,
+          action: 'safety.contact.deleted',
+          entityType: 'emergency_contact',
+          entityId: cId,
+          before: { name: existing.name, phone: existing.phone },
+          after: {},
+        })
+        .catch(() => {});
+    }
+
+    return { success: true };
+  }
+
+  private routeDomainEvent(eventType: string, payload: Record<string, unknown>) {
+    if (!this.eventRouter) return;
+    try {
+      void this.eventRouter.handle({
+        eventId: new Types.ObjectId().toHexString(),
+        type: eventType,
+        occurredAt: new Date(),
+        payload,
+        aggregateType: 'sos',
+        aggregateId: (payload.sosId as string) ?? '',
+      } as any);
+    } catch (err) {
+      this.logger.warn(`Failed to dispatch router event ${eventType}: ${String(err)}`);
+    }
+  }
+}

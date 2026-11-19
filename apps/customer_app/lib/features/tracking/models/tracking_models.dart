@@ -22,6 +22,7 @@ final class TrackingSnapshot {
     this.driverPhone,
     this.operatorPhone,
     this.lastKnownPlace,
+    this.tripId,
   });
 
   final String busNumber;
@@ -48,8 +49,45 @@ final class TrackingSnapshot {
   /// A name for the last known position ("Yelahanka"), when there is one.
   final String? lastKnownPlace;
 
+  /// The trip this tracking belongs to, for subscribing to live topic updates.
+  final String? tripId;
+
   /// No position for [staleAfter] or more at [now].
   bool isStale(DateTime now) => now.difference(lastPingAt) >= staleAfter;
+
+  TrackingSnapshot copyWith({
+    String? busNumber,
+    String? busTypeName,
+    String? operatorName,
+    String? driverName,
+    String? driverPhone,
+    String? operatorPhone,
+    String? stopName,
+    int? etaMinutes,
+    double? distanceKm,
+    DateTime? lastPingAt,
+    double? busProgress,
+    double? stopProgress,
+    bool? isDelayed,
+    String? lastKnownPlace,
+    String? tripId,
+  }) => TrackingSnapshot(
+    busNumber: busNumber ?? this.busNumber,
+    busTypeName: busTypeName ?? this.busTypeName,
+    operatorName: operatorName ?? this.operatorName,
+    driverName: driverName ?? this.driverName,
+    driverPhone: driverPhone ?? this.driverPhone,
+    operatorPhone: operatorPhone ?? this.operatorPhone,
+    stopName: stopName ?? this.stopName,
+    etaMinutes: etaMinutes ?? this.etaMinutes,
+    distanceKm: distanceKm ?? this.distanceKm,
+    lastPingAt: lastPingAt ?? this.lastPingAt,
+    busProgress: busProgress ?? this.busProgress,
+    stopProgress: stopProgress ?? this.stopProgress,
+    isDelayed: isDelayed ?? this.isDelayed,
+    lastKnownPlace: lastKnownPlace ?? this.lastKnownPlace,
+    tripId: tripId ?? this.tripId,
+  );
 }
 
 /// A person to alert in an emergency.

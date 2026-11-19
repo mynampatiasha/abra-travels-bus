@@ -21,17 +21,14 @@ void main() {
     expect(find.text('Hello, Driver'), findsNothing);
   });
 
-  testWidgets('sign-in asks for the mobile number and the password, with the code as the other way', (tester) async {
+  testWidgets('sign-in asks for the mobile number and the password, and shows no verification-code link', (tester) async {
     await tester.pumpWidget(const ProviderScope(child: DriverApp()));
     await tester.pumpAndSettle();
     expect(find.text('Mobile Number'), findsOneWidget);
     expect(find.text('Password'), findsOneWidget);
     expect(find.text('Sign in'), findsOneWidget);
-
-    await tester.tap(find.text('Sign in with a verification code instead'));
-    await tester.pumpAndSettle();
-    expect(find.text('Password'), findsNothing);
-    expect(find.text('Send Verification Code'), findsOneWidget);
-    expect(find.byType(TextField), findsOneWidget);
+    expect(find.text('Sign in with a verification code instead'), findsNothing);
+    expect(find.text('Send Verification Code'), findsNothing);
+    expect(find.byType(TextField), findsNWidgets(2));
   });
 }

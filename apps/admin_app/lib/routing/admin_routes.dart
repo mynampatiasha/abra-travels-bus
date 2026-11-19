@@ -116,7 +116,7 @@ abstract final class AdminRoutes {
     routes: PermissionKeys.routesRead,
     bookings: PermissionKeys.bookingsRead,
     payments: PermissionKeys.paymentsRead,
-    refunds: PermissionKeys.settlementsRead,
+    refunds: PermissionKeys.refundsRead,
     settlements: PermissionKeys.settlementsRead,
     customers: PermissionKeys.customersRead,
     tickets: PermissionKeys.supportRead,

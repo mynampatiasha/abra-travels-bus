@@ -252,15 +252,15 @@ describe('event router: messages', () => {
         contactName: 'Asha',
         contactPhone: '+919800000002',
         status,
-        statusLabel: status === 'PAID' ? 'paid' : 'approved',
+        statusLabel: status === 'COMPLETED' ? 'completed' : 'processing',
         amountText: 'Rs 500',
         pnr: 'ABR123',
         reference: 'RFND9',
       });
-    await router.handle(refund('APPROVED'));
+    await router.handle(refund('PROCESSING'));
     expect(messages.send).not.toHaveBeenCalled();
     expect(dispatcher.deliver).toHaveBeenCalledTimes(1);
-    await router.handle(refund('PAID'));
+    await router.handle(refund('COMPLETED'));
     expect(messages.send).toHaveBeenCalledWith(
       expect.objectContaining({ kind: 'REFUND_PAID', channel: 'WHATSAPP' }),
     );
@@ -277,13 +277,15 @@ describe('event router: messages', () => {
     const booking = confirmed();
     await router.handle(booking);
     const [whatsApp] = sent()[0]!;
-    expect(whatsApp.body).toContain('Hi Asha 👋, great news! Your bus ticket is confirmed ✅');
-    expect(whatsApp.body).toContain('📍 Boarding: Ameerpet');
+    // Meta's approved booking_confirmed wording
+    expect(whatsApp.body).toContain('Your bus ticket is confirmed! ✅');
+    expect(whatsApp.body).toContain('📌 *Boarding:* Ameerpet');
     expect(whatsApp.body).toContain('– Team Abra Travels');
     expect(whatsApp.template).toEqual({
       key: 'booking_confirmed',
       parameters: ['Asha', 'ABR123', 'A to B', '12 Jan, 10:30 pm', 'L1, L2', 'Ameerpet', 'Rs 1,250'],
-      buttonParameter: booking.payload.bookingId,
+      // The "Visit Website" button is static: no parameter
+      buttonParameter: undefined,
     });
   });
 
@@ -317,7 +319,7 @@ describe('event router: trip-day and reminder messages', () => {
       ['WHATSAPP', 'travel_reminder_24h'],
       ['WHATSAPP', 'travel_reminder_2h'],
     ]);
-    expect(sent()[1]![0].body).toContain('👤 Driver: Ravi (-)');
+    expect(sent()[1]![0].body).toContain('👤 *Driver:* Ravi');
   });
 
   it('tells each booking of a cancelled trip by WhatsApp and email, with an apology', async () => {
@@ -328,7 +330,7 @@ describe('event router: trip-day and reminder messages', () => {
       kind: 'TRIP_CANCELLED',
       subject: 'Trip cancelled: ABR123',
     });
-    expect(sent()[0]![0].body).toContain("we're very sorry");
+    expect(sent()[0]![0].body).toContain("we're sorry to inform you");
   });
 
   it('tells the customer in the app and by message when the bus changes', async () => {

@@ -83,6 +83,18 @@ class BookingDraftController extends Notifier<BookingDraft> {
         },
       );
 
+  /// Applies [change] to the saved passenger of [seatId].
+  void editPassenger(
+    String seatId,
+    PassengerEntry Function(PassengerEntry entry) change,
+  ) => setPassenger(seatId, change(state.passengerFor(seatId)));
+
+  void editContact(ContactEntry Function(ContactEntry contact) change) =>
+      setContact(change(state.contact));
+
+  void editGst(GstEntry Function(GstEntry gst) change) =>
+      setGst(change(state.gst));
+
   void setContact(ContactEntry contact) =>
       state = state.copyWith(contact: contact);
 

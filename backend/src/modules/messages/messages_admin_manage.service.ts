@@ -1,6 +1,7 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { ABRA_LOGO_PNG_BASE64 } from '../tickets/ticket_logo';
-import { EMAIL_LOGO_CID, renderEmail, whatsAppFor } from './message_templates';
+import { CUSTOMER_MESSAGE_TEMPLATES } from '../notification-templates/customer_message_templates';
+import { EMAIL_LOGO_CID, renderEmail } from './message_templates';
 import { InjectModel } from '@nestjs/mongoose';
 import { type QueryFilter, isValidObjectId, type Model, Schema, Types } from 'mongoose';
 import { ApiException } from '../../common/errors/api-exception';
@@ -25,7 +26,7 @@ import { AuditedChangeRunner } from '../rbac/services/audited-change.service';
 
 export const MESSAGE_MODEL = 'Message';
 
-export const MESSAGE_CHANNELS = ['WHATSAPP', 'SMS', 'EMAIL'] as const;
+export const MESSAGE_CHANNELS = ['WHATSAPP', 'SMS', 'EMAIL', 'PUSH'] as const;
 export type MessageChannel = (typeof MESSAGE_CHANNELS)[number];
 
 export const MESSAGE_KINDS = [
@@ -170,7 +171,8 @@ export interface SendMessageInput {
   subject: string;
   body: string;
   /** The template the text was made from, with the values of its own WhatsApp parameters. */
-  template?: { key: string; parameters: string[]; buttonParameter?: string | undefined } | undefined;
+  template?:
+    { key: string; parameters: string[]; buttonParameter?: string | undefined } | undefined;
   bookingId?: Types.ObjectId | undefined;
   /** The domain event that caused this message: sending it twice for one event does nothing. */
   eventId?: string | undefined;
@@ -182,6 +184,9 @@ export interface SendMessageInput {
   variables?: Readonly<Record<string, string | undefined>> | undefined;
   /** The ticket PDF, sent with the email and as the WhatsApp header. Not stored with the message. */
   attachment?: { filename: string; content: Buffer; contentType: string } | undefined;
+  /** Pre-determined delivery outcome (used e.g. for PUSH logged from notification dispatcher). */
+  status?: MessageStatus | undefined;
+  detail?: string | null | undefined;
 }
 
 /** What is only needed while the message is being delivered. */
@@ -224,6 +229,48 @@ export class MessageSenderService {
       : null;
     // The same event again: leave what was delivered alone, retry only what failed
     if (existing && existing.status !== 'FAILED') return toMessageView(existing);
+
+    if (input.channel === 'PUSH') {
+      const status = input.status ?? 'SENT';
+      const detail = input.detail ?? null;
+      const now = new Date();
+      if (existing) {
+        const updated = await this.model
+          .findByIdAndUpdate(
+            existing._id,
+            {
+              $set: {
+                status,
+                detail,
+                lastAttemptAt: now,
+                ...(status === 'SENT' ? { sentAt: now } : {}),
+              },
+              $inc: { attempts: 1 },
+            },
+            { new: true },
+          )
+          .lean<StoredMessage>()
+          .exec();
+        return toMessageView(updated ?? { ...existing, status, detail });
+      }
+      const doc = await this.model.create({
+        channel: 'PUSH',
+        kind: input.kind,
+        ...(input.userId ? { userId: input.userId } : {}),
+        recipientName: input.recipientName,
+        address: input.address,
+        subject: input.subject,
+        body: input.body,
+        ...(input.bookingId ? { bookingId: input.bookingId } : {}),
+        ...(input.eventId ? { eventId: input.eventId } : {}),
+        status,
+        detail,
+        attempts: 1,
+        lastAttemptAt: now,
+        ...(status === 'SENT' ? { sentAt: now } : {}),
+      });
+      return toMessageView(doc.toObject() as StoredMessage);
+    }
 
     const record =
       existing ??
@@ -282,6 +329,9 @@ export class MessageSenderService {
     extras: DeliveryExtras,
   ): Promise<{ status: Exclude<MessageStatus, 'QUEUED'>; detail?: string }> {
     try {
+      if (record.channel === 'PUSH') {
+        return { status: 'SENT' };
+      }
       if (record.channel === 'EMAIL') {
         const branded = extras.variables ? renderEmail(record.kind, extras.variables) : null;
         await this.email.send({
@@ -293,25 +343,17 @@ export class MessageSenderService {
             `<p><strong>${escapeHtml(record.subject)}</strong></p><p>${escapeHtml(record.body).replaceAll('\n', '<br>')}</p>`,
           attachments: [
             ...(branded
-              ? [{ filename: 'abra-logo.png', content: Buffer.from(ABRA_LOGO_PNG_BASE64, 'base64'), contentType: 'image/png', cid: EMAIL_LOGO_CID }]
+              ? [
+                  {
+                    filename: 'abra-logo.png',
+                    content: Buffer.from(ABRA_LOGO_PNG_BASE64, 'base64'),
+                    contentType: 'image/png',
+                    cid: EMAIL_LOGO_CID,
+                  },
+                ]
               : []),
             ...(extras.attachment ? [extras.attachment] : []),
           ],
-        });
-        return { status: 'SENT' };
-      }
-      const templated = extras.variables ? whatsAppFor(record.kind, extras.variables) : null;
-      if (templated) {
-        // The approved template of this kind: its name and blanks are fixed in message_templates.ts
-        const own = await this.whatsAppSettings.effective();
-        if (!own.enabled) return { status: 'SKIPPED', detail: 'WhatsApp is not set up.' };
-        await this.whatsApp.sendTemplate({
-          to: record.address,
-          templateName: templated.template.name,
-          languageCode: templated.template.language,
-          bodyParameters: templated.parameters,
-          purpose: 'NOTIFICATION',
-          ...(templated.template.withDocument && extras.attachment ? { documentHeader: extras.attachment } : {}),
         });
         return { status: 'SENT' };
       }
@@ -330,11 +372,31 @@ export class MessageSenderService {
       }
       // The template's own version once Meta approved it; the general template until then
       if (record.templateKey && settings.approvedTemplateKeys.includes(record.templateKey)) {
+        // The template's own language code from WhatsApp Manager; never guessed
+        const languageCode =
+          settings.templateLanguages[record.templateKey] ?? settings.notificationTemplateLanguage;
+        if (!languageCode) {
+          return {
+            status: 'SKIPPED',
+            detail: `No language code is set for the template ${record.templateKey}.`,
+          };
+        }
+        const withDocument = CUSTOMER_MESSAGE_TEMPLATES.some(
+          (template) =>
+            template.key === record.templateKey && 'document' in template && template.document,
+        );
+        if (withDocument && !extras.attachment) {
+          return {
+            status: 'FAILED',
+            detail: 'The ticket PDF for the document header could not be made.',
+          };
+        }
         await this.whatsApp.sendTemplate({
           to: record.address,
           templateName: record.templateKey,
-          languageCode: settings.notificationTemplateLanguage ?? 'en',
+          languageCode,
           bodyParameters: record.templateParameters ?? [],
+          ...(withDocument && extras.attachment ? { documentHeader: extras.attachment } : {}),
           ...(record.templateButtonParameter
             ? { urlButtonParameter: record.templateButtonParameter }
             : {}),
@@ -432,6 +494,9 @@ export class MessagesAdminManageService {
     client: ClientRequestInfo,
   ): Promise<MessageView> {
     const message = await this.find(id);
+    if (message.channel === 'PUSH') {
+      throw new ApiException('VALIDATION_FAILED', 'Push notifications cannot be resent.');
+    }
     // The channel is tried first, outside any database transaction; the audit entry follows
     const result = await this.sender.attempt(message);
     await this.changes.run<StoredMessage>({

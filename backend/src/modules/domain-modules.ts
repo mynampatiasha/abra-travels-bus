@@ -1,4 +1,4 @@
-import { AuthenticationModule } from './authentication/authentication.module';
+﻿import { AuthenticationModule } from './authentication/authentication.module';
 import { UsersModule } from './users/users.module';
 import { CustomersModule } from './customers/customers.module';
 import { SessionsModule } from './sessions/sessions.module';
@@ -16,6 +16,8 @@ import { PlaceRequestsModule } from './locations/places_admin_manage';
 import { CompanyClientModule } from './onboarding/kyc_client_manage';
 import { OperatorsAdminModule } from './operators/operators_admin_manage';
 import { PayoutCfgModule } from './settlements/payout_cfg_admin_manage';
+import { AnnouncementsModule } from './announcements/announcements.module';
+import { GlobalSearchModule } from './global-search/global-search.module';
 import { CitiesModule } from './cities/cities.module';
 import { LocationsModule } from './locations/locations.module';
 import { RoutesModule } from './routes/routes.module';
@@ -43,6 +45,7 @@ import { WhatsappModule } from './whatsapp/whatsapp.module';
 import { MessagesModule } from './messages/messages_admin_manage';
 import { RealtimeModule } from './realtime/live_updates_channel';
 import { ChatbotModule } from './chatbot/assistant_chat';
+import { DriversModule } from './drivers/drivers.module';
 import { TripOperationsModule } from './trip-operations/trip-operations.module';
 import { LiveTrackingModule } from './live-tracking/live-tracking.module';
 import { WomenSafetyModule } from './women-safety/women-safety.module';
@@ -110,6 +113,7 @@ export const DOMAIN_MODULES = [
   RealtimeModule,
   ChatbotModule,
   // Operations
+  DriversModule,
   TripOperationsModule,
   LiveTrackingModule,
   WomenSafetyModule,
@@ -136,4 +140,6 @@ export const DOMAIN_MODULES = [
   EventRouterModule,
   StaffAdminManageModule,
   PayoutCfgModule,
+  AnnouncementsModule,
+  GlobalSearchModule,
 ];

@@ -21,6 +21,7 @@ import 'package:shared_core/shared_core.dart';
 import 'package:shared_localization/shared_localization.dart';
 import 'package:shared_models/shared_models.dart';
 import 'package:shared_network/shared_network.dart';
+import 'package:shared_notifications/shared_notifications.dart';
 
 import 'fake_home_banners.dart';
 import 'fake_seat_repository.dart';
@@ -120,6 +121,7 @@ class TestApp {
     InMemoryPreferencesStore? devicePreferences,
     // Providers a test replaces, for example the file chooser.
     this.extraOverrides = const <Override>[],
+    NotificationCenter? notifications,
   }) : banners = banners ?? FakeHomeBannersRepository(),
        homeOffers = homeOffers ?? const _NoOffers(),
        seats = seats ?? const FakeSeatRepository(),
@@ -160,6 +162,7 @@ class TestApp {
         clientType: config.clientType,
         logger: logger,
       ),
+      notifications: notifications,
     );
   }
 

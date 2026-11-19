@@ -208,6 +208,8 @@ abstract final class CustomerStrings {
   static const supportHelpMessage = 'supportHelpMessage';
   static const supportContactAction = 'supportContactAction';
   static const infoTermsTitle = 'infoTermsTitle';
+  static const authAgreeBefore = 'authAgreeBefore';
+  static const authAgreeAnd = 'authAgreeAnd';
   static const infoPrivacyTitle = 'infoPrivacyTitle';
   static const infoAboutTitle = 'infoAboutTitle';
   static const infoContentComingSoon = 'infoContentComingSoon';
@@ -503,6 +505,8 @@ abstract final class CustomerStrings {
   static const refundUtrCopy = 'refundUtrCopy';
   static const refundUtrCopied = 'refundUtrCopied';
   static const refundHelp = 'refundHelp';
+  static const refundFailedRetrying = 'refundFailedRetrying';
+  static const refundRejected = 'refundRejected';
   static const refundBack = 'refundBack';
 
   static const timelineDone = 'timelineDone';
@@ -824,6 +828,8 @@ abstract final class CustomerStrings {
     supportHelpMessage,
     supportContactAction,
     infoTermsTitle,
+    authAgreeBefore,
+    authAgreeAnd,
     infoPrivacyTitle,
     infoAboutTitle,
     infoContentComingSoon,
@@ -1112,6 +1118,8 @@ abstract final class CustomerStrings {
     refundUtrCopy,
     refundUtrCopied,
     refundHelp,
+    refundFailedRetrying,
+    refundRejected,
     refundBack,
     timelineDone,
     timelineNow,

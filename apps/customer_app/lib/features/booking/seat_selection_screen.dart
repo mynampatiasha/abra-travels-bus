@@ -79,9 +79,14 @@ class _SeatSelectionScreenState extends ConsumerState<SeatSelectionScreen> {
   /// Reads the map again the moment another customer holds, releases or books a seat of this trip.
   void _followSeats() {
     try {
-      _live = ref.read(liveTopicFollowerProvider)?.follow('trip:$_tripId').listen((type) {
-        if (type == 'seat.changed' && mounted) ref.invalidate(seatMapProvider(_tripId));
-      });
+      _live = ref
+          .read(liveTopicFollowerProvider)
+          ?.follow('trip:$_tripId')
+          .listen((type) {
+            if (type == 'seat.changed' && mounted) {
+              ref.invalidate(seatMapProvider(_tripId));
+            }
+          });
     } on Object {
       // No live channel (guest, tests): the timed read keeps the map fresh
     }
@@ -318,12 +323,13 @@ class _SeatBody extends StatelessWidget {
                 data: (context, map) => map.seats.isEmpty
                     ? Center(
                         child: Padding(
-                          padding: const EdgeInsets.symmetric(vertical: AbraSpacing.xxl),
+                          padding: const EdgeInsets.symmetric(
+                            vertical: AbraSpacing.xxl,
+                          ),
                           child: Text(
                             'Not connected yet - built in Phase 3',
-                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                              color: AbraColors.textSecondary,
-                            ),
+                            style: Theme.of(context).textTheme.bodyMedium
+                                ?.copyWith(color: AbraColors.textSecondary),
                           ),
                         ),
                       )

@@ -40,6 +40,10 @@ export interface BookingPassenger {
   farePaise: number;
   /** Each seat is cancelled on its own, so a booking can be partly cancelled. */
   status: 'ACTIVE' | 'CANCELLED';
+  /** When this passenger was cancelled (contract C18). */
+  cancelledAt?: Date;
+  /** The refund made for this passenger's seat, when money came back. */
+  refundId?: Types.ObjectId;
 }
 
 /** One step of the cancellation policy: cancelling at least this many hours before departure refunds this percent. */
@@ -76,6 +80,9 @@ export interface BookingRow {
   departureAt?: Date;
   /** The refund slabs as they were when the customer booked: a later change never touches this booking. */
   cancellationPolicy?: PolicyStep[];
+  /** Set when every seat is cancelled (refunds module, contract C9). */
+  cancelledAt?: Date;
+  cancellationReason?: string;
   createdAt?: Date;
   updatedAt?: Date;
 }
@@ -88,6 +95,8 @@ const passengerSchema = new Schema<BookingPassenger>(
     gender: { type: String, enum: ['MALE', 'FEMALE', 'OTHER'], required: true },
     farePaise: { type: Number, required: true },
     status: { type: String, enum: ['ACTIVE', 'CANCELLED'], required: true, default: 'ACTIVE' },
+    cancelledAt: { type: Date },
+    refundId: { type: Schema.Types.ObjectId },
   },
   { _id: false },
 );
@@ -121,6 +130,8 @@ export const bookingSchema = new Schema<BookingRow>(
       type: [{ _id: false, hoursBefore: { type: Number, required: true }, refundPct: { type: Number, required: true } }],
       default: [],
     },
+    cancelledAt: { type: Date },
+    cancellationReason: { type: String, maxlength: 500 },
   },
   { collection: 'bookings', timestamps: true, versionKey: false },
 );

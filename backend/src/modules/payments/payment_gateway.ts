@@ -254,12 +254,16 @@ function parseRazorpayShape(rawBody: Buffer): GatewayWebhookEvent {
   return { type: 'other' };
 }
 
+/** What the checkout shows before an account name is saved. */
+export const DEFAULT_ACCOUNT_NAME = 'Abra Travels';
+
 /**
  * The gateway to use right now. PAYMENT_GATEWAY says which kind (razorpay, or the labelled
  * development gateway). For Razorpay the keys are the ones saved in Settings, Integrations in the
  * admin app, and only when none is saved there the ones in the environment. So changing a key in
  * the admin app takes effect within seconds, with no restart.
  */
+
 @Injectable()
 export class PaymentGatewayProvider {
   private razorpay: { fingerprint: string; gateway: RazorpayPaymentGateway } | undefined;
@@ -289,5 +293,12 @@ export class PaymentGatewayProvider {
       this.razorpay = { fingerprint, gateway: new RazorpayPaymentGateway(keyId, keySecret, webhookSecret) };
     }
     return this.razorpay.gateway;
+  }
+
+  /** The name shown in the checkout: the account name saved with the Razorpay keys, or "Abra Travels". */
+  async accountName(): Promise<string> {
+    if (this.config.get('PAYMENT_GATEWAY') !== 'razorpay') return DEFAULT_ACCOUNT_NAME;
+    const { values } = await this.settings.effective('razorpay');
+    return values.accountName?.trim() || DEFAULT_ACCOUNT_NAME;
   }
 }

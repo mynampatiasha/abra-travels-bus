@@ -88,7 +88,9 @@ JsonMap _withIntegerFare(JsonMap values) => <String, Object?>{
 // ==========================================
 
 class AdminTripsPage extends ConsumerStatefulWidget {
-  const AdminTripsPage({super.key});
+  const AdminTripsPage({this.initialSearch, super.key});
+
+  final String? initialSearch;
 
   @override
   ConsumerState<AdminTripsPage> createState() => _AdminTripsPageState();
@@ -101,6 +103,16 @@ class _AdminTripsPageState extends ConsumerState<AdminTripsPage> {
   String _selectedStatus = 'ALL';
   int _page = 1;
   static const int _pageSize = 20;
+
+  @override
+  void initState() {
+    super.initState();
+    final search = widget.initialSearch?.trim() ?? '';
+    if (search.isNotEmpty) {
+      _searchController.text = search;
+      _searchQuery = search;
+    }
+  }
 
   @override
   void dispose() {

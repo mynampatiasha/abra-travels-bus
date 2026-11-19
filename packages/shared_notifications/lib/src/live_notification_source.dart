@@ -25,10 +25,15 @@ abstract interface class LiveTopicFollower {
   Stream<String> follow(String topic);
 }
 
+/// A live source that exposes raw live events from the server (e.g. 'sos.triggered', 'tracking.location').
+abstract interface class LiveChannelSource {
+  Stream<Map<String, dynamic>> get liveEvents;
+}
+
 /// Socket.IO to the API. It carries only notifications for the signed-in
 /// person; the server accepts a connection only with a valid access token.
 class SocketLiveNotificationSource
-    implements LiveNotificationSource, ReconnectingLiveSource, LiveTopicFollower {
+    implements LiveNotificationSource, ReconnectingLiveSource, LiveTopicFollower, LiveChannelSource {
   SocketLiveNotificationSource(this._serverOrigin);
 
   final String _serverOrigin;
@@ -38,11 +43,16 @@ class SocketLiveNotificationSource
       StreamController<void>.broadcast();
   final StreamController<(String, String)> _topicMessages =
       StreamController<(String, String)>.broadcast();
+  final StreamController<Map<String, dynamic>> _liveEvents =
+      StreamController<Map<String, dynamic>>.broadcast();
   final Map<String, int> _followers = <String, int>{};
   var _ready = false;
   Timer? _retry;
   var _attempt = 0;
   var _stopped = true;
+
+  @override
+  Stream<Map<String, dynamic>> get liveEvents => _liveEvents.stream;
 
   @override
   Stream<NotificationItem> connect(Future<String?> Function() accessToken) {
@@ -83,8 +93,12 @@ class SocketLiveNotificationSource
         _connections.add(null);
       })
       ..on('live', (Object? payload) {
-        if (payload is Map && payload['topic'] is String && payload['type'] is String) {
-          _topicMessages.add(('${payload['topic']}', '${payload['type']}'));
+        if (payload is Map) {
+          final map = Map<String, dynamic>.from(payload);
+          _liveEvents.add(map);
+          if (payload['topic'] is String && payload['type'] is String) {
+            _topicMessages.add(('${payload['topic']}', '${payload['type']}'));
+          }
         }
       })
       ..on('notification', (Object? payload) {

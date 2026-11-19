@@ -17,10 +17,7 @@ import {
   uniquePhone,
 } from '../../authentication/tests/auth-e2e.harness';
 import { seedAndSignIn, type SeededUser } from '../../rbac/tests/rbac-e2e.harness';
-import {
-  type CustomerDetailView,
-  type CustomerRowView,
-} from '../customers_admin_manage.service';
+import { type CustomerDetailView, type CustomerRowView } from '../customers_admin_manage.service';
 import { type ProfileView } from '../customers_customer.service';
 
 type Caller = SeededUser & { tokens: Tokens };
@@ -42,11 +39,15 @@ describe('Customers e2e', () => {
   const bookingIds: Types.ObjectId[] = [];
 
   const asCustomer = (who: Pick<Person, 'tokens'>, method: Method, path: string, body?: object) => {
-    const request = client(context)[method](`/api/v1/customer${path}`).set(...bearer(who.tokens));
+    const request = client(context)
+      [method](`/api/v1/customer${path}`)
+      .set(...bearer(who.tokens));
     return body ? request.send(body) : request;
   };
   const asStaff = (who: Caller, method: Method, path: string, body?: object) => {
-    const request = client(context)[method](`/api/v1/admin/customers${path}`).set(...bearer(who.tokens));
+    const request = client(context)
+      [method](`/api/v1/admin/customers${path}`)
+      .set(...bearer(who.tokens));
     return body ? request.send(body) : request;
   };
   const newCustomer = async (): Promise<Person> => {
@@ -75,11 +76,8 @@ describe('Customers e2e', () => {
     return signInWithOtp(context, phone, uniqueIp());
   };
   const refreshStatus = async (tokens: Tokens) =>
-    (
-      await client(context)
-        .post('/api/v1/auth/refresh')
-        .send({ refreshToken: tokens.refreshToken })
-    ).status;
+    (await client(context).post('/api/v1/auth/refresh').send({ refreshToken: tokens.refreshToken }))
+      .status;
 
   beforeAll(async () => {
     storageRoot = await mkdtemp(join(tmpdir(), 'abra-customers-e2e-'));
@@ -126,7 +124,12 @@ describe('Customers e2e', () => {
           language: 'hi',
         }).expect(200),
       );
-      expect(saved).toMatchObject({ name: 'Asha Rao', email, language: 'hi', emailVerified: false });
+      expect(saved).toMatchObject({
+        name: 'Asha Rao',
+        email,
+        language: 'hi',
+        emailVerified: false,
+      });
 
       // the phone cannot be changed here, and the choice stays
       await asCustomer(me, 'patch', '/profile', { phone: '+910000000000' }).expect(400);
@@ -144,7 +147,9 @@ describe('Customers e2e', () => {
       await asCustomer(me, 'patch', '/profile', { email: 'not-an-email' }).expect(400);
       await asCustomer(me, 'patch', '/profile', { language: 'xx' }).expect(400);
       await asCustomer(me, 'patch', '/profile', {}).expect(400);
-      const clash = await asCustomer(me, 'patch', '/profile', { name: 'Me', email: taken }).expect(409);
+      const clash = await asCustomer(me, 'patch', '/profile', { name: 'Me', email: taken }).expect(
+        409,
+      );
       expect(errorCodeOf(clash)).toBe('ALREADY_REGISTERED');
     });
   });
@@ -161,7 +166,10 @@ describe('Customers e2e', () => {
 
     it('removes my personal data, signs me out, and keeps the financial records', async () => {
       const me = await newCustomer();
-      await asCustomer(me, 'patch', '/profile', { name: 'Leaving Soon', email: uniqueEmail() }).expect(200);
+      await asCustomer(me, 'patch', '/profile', {
+        name: 'Leaving Soon',
+        email: uniqueEmail(),
+      }).expect(200);
       const bookingId = await addBooking(me.id, 'COMPLETED', 120000);
 
       await asCustomer(me, 'delete', '/account').expect(200);
@@ -178,7 +186,9 @@ describe('Customers e2e', () => {
         .collection('customers')
         .findOne({ userId: new Types.ObjectId(me.id) });
       expect(profile?.['anonymisedAt']).toBeInstanceOf(Date);
-      expect(await context.connection.collection('bookings').countDocuments({ _id: bookingId })).toBe(1);
+      expect(
+        await context.connection.collection('bookings').countDocuments({ _id: bookingId }),
+      ).toBe(1);
 
       // the same phone number can open a new account
       const again = await signInAgain(me.phone);
@@ -231,10 +241,16 @@ describe('Customers e2e', () => {
     it('shows one customer with the latest bookings and the devices that are signed in', async () => {
       const me = await newCustomer();
       await addBooking(me.id, 'CONFIRMED', 70000);
-      const detail = dataOf<CustomerDetailView>(await asStaff(support, 'get', `/${me.id}`).expect(200));
+      const detail = dataOf<CustomerDetailView>(
+        await asStaff(support, 'get', `/${me.id}`).expect(200),
+      );
       expect(detail).toMatchObject({ id: me.id, blocked: null, bookings: 1, spentPaise: 70000 });
       expect(detail.recentBookings).toHaveLength(1);
-      expect(detail.recentBookings[0]).toMatchObject({ status: 'CONFIRMED', amountPaise: 70000, seats: 2 });
+      expect(detail.recentBookings[0]).toMatchObject({
+        status: 'CONFIRMED',
+        amountPaise: 70000,
+        seats: 2,
+      });
       expect(detail.devices).toHaveLength(1);
       await asStaff(support, 'get', `/${new Types.ObjectId().toHexString()}`).expect(404);
       await asStaff(support, 'get', '/not-an-id').expect(400);
@@ -268,7 +284,9 @@ describe('Customers e2e', () => {
       await asStaff(support, 'post', `/${me.id}/block`, { reason: 'Abuse' }).expect(403);
 
       const blocked = dataOf<CustomerDetailView>(
-        await asStaff(superAdmin, 'post', `/${me.id}/block`, { reason: 'Abusive to drivers' }).expect(201),
+        await asStaff(superAdmin, 'post', `/${me.id}/block`, {
+          reason: 'Abusive to drivers',
+        }).expect(201),
       );
       expect(blocked.status).toBe('SUSPENDED');
       expect(blocked.blocked).toMatchObject({ reason: 'Abusive to drivers' });
@@ -277,14 +295,20 @@ describe('Customers e2e', () => {
       await asCustomer(me, 'get', '/profile').expect(401);
 
       // blocked twice is refused, and sign-in is refused
-      const twice = await asStaff(superAdmin, 'post', `/${me.id}/block`, { reason: 'Again' }).expect(409);
+      const twice = await asStaff(superAdmin, 'post', `/${me.id}/block`, {
+        reason: 'Again',
+      }).expect(409);
       expect(errorCodeOf(twice)).toBe('INVALID_STATE_TRANSITION');
       const caller = client(context, uniqueIp());
       await caller.post('/api/v1/auth/otp/send').send({ phone: me.phone });
-      const attempt = await caller.post('/api/v1/auth/otp/verify').send({ phone: me.phone, code: '000000' });
+      const attempt = await caller
+        .post('/api/v1/auth/otp/verify')
+        .send({ phone: me.phone, code: '000000' });
       expect(attempt.status).toBeGreaterThanOrEqual(400);
 
-      const open = dataOf<CustomerDetailView>(await asStaff(superAdmin, 'post', `/${me.id}/unblock`).expect(201));
+      const open = dataOf<CustomerDetailView>(
+        await asStaff(superAdmin, 'post', `/${me.id}/unblock`).expect(201),
+      );
       expect(open).toMatchObject({ status: 'ACTIVE', blocked: null });
       await asStaff(superAdmin, 'post', `/${me.id}/unblock`).expect(409);
       const back = await signInAgain(me.phone);
@@ -318,7 +342,9 @@ describe('Customers e2e', () => {
       }).expect(400);
       expect(errorCodeOf(refused)).toBe('VALIDATION_FAILED');
       // nothing changed for the second customer
-      const detail = dataOf<CustomerDetailView>(await asStaff(superAdmin, 'get', `/${other.id}`).expect(200));
+      const detail = dataOf<CustomerDetailView>(
+        await asStaff(superAdmin, 'get', `/${other.id}`).expect(200),
+      );
       expect(detail.status).toBe('ACTIVE');
     });
   });
@@ -345,16 +371,22 @@ describe('Customers e2e', () => {
       const booking = await addBooking(me.id, 'CONFIRMED', 10000);
       const refused = await asStaff(superAdmin, 'delete', `/${me.id}`).expect(409);
       expect(JSON.stringify(refused.body)).toMatch(/booking to travel on|bookings to travel on/);
-      await context.connection.collection('bookings').updateOne({ _id: booking }, { $set: { status: 'COMPLETED' } });
+      await context.connection
+        .collection('bookings')
+        .updateOne({ _id: booking }, { $set: { status: 'COMPLETED' } });
 
       await asStaff(superAdmin, 'delete', `/${me.id}`).expect(200);
       await asStaff(superAdmin, 'get', `/${me.id}`).expect(404);
-      const listed = dataOf<CustomerRowView[]>(await asStaff(superAdmin, 'get', `?search=${me.phone.slice(-8)}`).expect(200));
+      const listed = dataOf<CustomerRowView[]>(
+        await asStaff(superAdmin, 'get', `?search=${me.phone.slice(-8)}`).expect(200),
+      );
       expect(listed.map((row) => row.id)).not.toContain(me.id);
       expect(await refreshStatus(me.tokens)).toBe(401);
 
       await asStaff(support, 'post', `/${me.id}/restore`).expect(403);
-      const back = dataOf<CustomerDetailView>(await asStaff(superAdmin, 'post', `/${me.id}/restore`).expect(201));
+      const back = dataOf<CustomerDetailView>(
+        await asStaff(superAdmin, 'post', `/${me.id}/restore`).expect(201),
+      );
       expect(back).toMatchObject({ id: me.id, status: 'ACTIVE' });
       await asStaff(superAdmin, 'post', `/${me.id}/restore`).expect(409);
       await signInAgain(me.phone);
@@ -387,7 +419,9 @@ describe('Customers e2e', () => {
         offers: { whatsapp: true, email: false, push: false },
       };
       await asCustomer(me, 'put', '/notification-settings', chosen).expect(200);
-      const again = dataOf<typeof chosen>(await asCustomer(me, 'get', '/notification-settings').expect(200));
+      const again = dataOf<typeof chosen>(
+        await asCustomer(me, 'get', '/notification-settings').expect(200),
+      );
       expect(again).toEqual(chosen);
       const stored = await context.connection
         .collection('customers')
@@ -397,7 +431,10 @@ describe('Customers e2e', () => {
 
     it('refuse a set with a kind or a channel missing, and a staff account', async () => {
       const me = await newCustomer();
-      await asCustomer(me, 'put', '/notification-settings', { bookings: all(true), trips: all(true) }).expect(400);
+      await asCustomer(me, 'put', '/notification-settings', {
+        bookings: all(true),
+        trips: all(true),
+      }).expect(400);
       await asCustomer(me, 'put', '/notification-settings', {
         bookings: { whatsapp: true, email: true },
         trips: all(true),

@@ -8,6 +8,7 @@ import '../models/booking_models.dart';
 import '../models/seat_models.dart';
 import '../repositories/booking_repository.dart';
 import 'fare_calculator.dart';
+import 'seat_hold_controller.dart';
 import 'seat_selection_controller.dart';
 import 'seat_selection_rules.dart';
 
@@ -41,7 +42,13 @@ final bookingContextProvider = FutureProvider.autoDispose
           points.where((p) => p.id == id).firstOrNull;
       return BookingContext(
         trip: trip,
-        seats: SeatSelectionRules.chosenSeats(map, selection.seatIds),
+        seats: SeatSelectionRules.chosenSeats(
+          map,
+          selection.seatIds,
+          heldByMe:
+              ref.watch(seatHoldProvider(tripId))?.isActive(DateTime.now()) ??
+              false,
+        ),
         boarding: point(trip.boardingPoints, selection.boardingPointId),
         dropping: point(trip.droppingPoints, selection.droppingPointId),
       );

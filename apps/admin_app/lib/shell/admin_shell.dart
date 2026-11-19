@@ -757,25 +757,143 @@ class _AdminShellState extends ConsumerState<AdminShell> {
 
 
 /// Global Search Dialog modal searching PNR, operator, bus, customer, trip and ticket.
-class _GlobalSearchDialog extends StatefulWidget {
+class _GlobalSearchDialog extends ConsumerStatefulWidget {
   const _GlobalSearchDialog({required this.onSelect});
 
   final ValueChanged<String> onSelect;
 
   @override
-  State<_GlobalSearchDialog> createState() => _GlobalSearchDialogState();
+  ConsumerState<_GlobalSearchDialog> createState() =>
+      _GlobalSearchDialogState();
 }
 
-class _GlobalSearchDialogState extends State<_GlobalSearchDialog> {
+class _GlobalSearchResultItem {
+  const _GlobalSearchResultItem({
+    required this.id,
+    required this.type,
+    required this.title,
+    this.subtitle,
+    required this.route,
+    required this.icon,
+  });
+
+  final String id;
+  final String type;
+  final String title;
+  final String? subtitle;
+  final String route;
+  final String icon;
+
+  factory _GlobalSearchResultItem.fromJson(Map<String, dynamic> json) {
+    return _GlobalSearchResultItem(
+      id: (json['id'] ?? '').toString(),
+      type: (json['type'] ?? '').toString(),
+      title: (json['title'] ?? '').toString(),
+      subtitle: json['subtitle']?.toString(),
+      route: (json['route'] ?? '').toString(),
+      icon: (json['icon'] ?? 'info').toString(),
+    );
+  }
+}
+
+class _GlobalSearchGroup {
+  const _GlobalSearchGroup({
+    required this.group,
+    required this.type,
+    required this.total,
+    required this.seeAllRoute,
+    required this.items,
+  });
+
+  final String group;
+  final String type;
+  final int total;
+  final String seeAllRoute;
+  final List<_GlobalSearchResultItem> items;
+
+  factory _GlobalSearchGroup.fromJson(Map<String, dynamic> json) {
+    final rawItems = json['items'] as List<dynamic>? ?? <dynamic>[];
+    return _GlobalSearchGroup(
+      group: (json['group'] ?? '').toString(),
+      type: (json['type'] ?? '').toString(),
+      total: int.tryParse(json['total']?.toString() ?? '0') ?? 0,
+      seeAllRoute: (json['seeAllRoute'] ?? '').toString(),
+      items: rawItems
+          .whereType<Map<String, dynamic>>()
+          .map(_GlobalSearchResultItem.fromJson)
+          .toList(),
+    );
+  }
+}
+
+class _GlobalSearchDialogState extends ConsumerState<_GlobalSearchDialog> {
   final _searchController = TextEditingController();
   String _query = '';
-
-  static const List<Map<String, String>> _mockEntities = <Map<String, String>>[];
+  Timer? _debounceTimer;
+  bool _isLoading = false;
+  String? _errorMessage;
+  List<_GlobalSearchGroup> _groups = <_GlobalSearchGroup>[];
 
   @override
   void dispose() {
+    _debounceTimer?.cancel();
     _searchController.dispose();
     super.dispose();
+  }
+
+  void _onQueryChanged(String val) {
+    _debounceTimer?.cancel();
+    final trimmed = val.trim();
+    setState(() {
+      _query = trimmed;
+    });
+
+    if (trimmed.length < 2) {
+      setState(() {
+        _groups = <_GlobalSearchGroup>[];
+        _isLoading = false;
+        _errorMessage = null;
+      });
+      return;
+    }
+
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
+
+    _debounceTimer = Timer(const Duration(milliseconds: 250), () async {
+      try {
+        final client = ref.read(appDependenciesProvider).apiClient;
+        final res = await client.get(
+          'admin/search',
+          query: <String, Object?>{'q': trimmed},
+        );
+        if (!mounted) return;
+        final data = res.data;
+        if (data is Map && data['groups'] is List) {
+          final list = (data['groups'] as List)
+              .whereType<Map<String, dynamic>>()
+              .map(_GlobalSearchGroup.fromJson)
+              .toList();
+          setState(() {
+            _groups = list;
+            _isLoading = false;
+          });
+        } else {
+          setState(() {
+            _groups = <_GlobalSearchGroup>[];
+            _isLoading = false;
+          });
+        }
+      } catch (e) {
+        if (!mounted) return;
+        setState(() {
+          _errorMessage = e.toString();
+          _isLoading = false;
+        });
+      }
+    });
   }
 
   @override
@@ -783,18 +901,14 @@ class _GlobalSearchDialogState extends State<_GlobalSearchDialog> {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
 
-    final results = _query.length < 2
-        ? const <Map<String, String>>[]
-        : _mockEntities;
-
     return Dialog(
       backgroundColor: isDark ? const Color(0xFF13222F) : AbraColors.white,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.all(Radius.circular(16)),
       ),
       child: Container(
-        width: 600,
-        constraints: const BoxConstraints(maxHeight: 520),
+        width: 640,
+        constraints: const BoxConstraints(maxHeight: 560),
         padding: const EdgeInsets.all(AbraSpacing.lg),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -821,16 +935,18 @@ class _GlobalSearchDialogState extends State<_GlobalSearchDialog> {
                 hintText: 'Search PNR, phone, operator, bus, customer...',
                 prefixIcon: const Icon(Icons.search),
                 filled: true,
-                fillColor: isDark ? const Color(0xFF0F1C27) : const Color(0xFFF3F5F7),
+                fillColor:
+                    isDark ? const Color(0xFF0F1C27) : const Color(0xFFF3F5F7),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
                   borderSide: BorderSide(
                     color: isDark ? const Color(0xFF2A3E50) : AbraColors.border,
                   ),
                 ),
-                contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                contentPadding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
               ),
-              onChanged: (val) => setState(() => _query = val.trim()),
+              onChanged: _onQueryChanged,
             ),
             const SizedBox(height: AbraSpacing.md),
             Expanded(
@@ -839,76 +955,184 @@ class _GlobalSearchDialogState extends State<_GlobalSearchDialog> {
                       child: Text(
                         'Type at least 2 characters to search across bookings, buses and operators.',
                         style: TextStyle(
-                          color: isDark ? const Color(0xFF9FB6C9) : AbraColors.textSecondary,
+                          color: isDark
+                              ? const Color(0xFF9FB6C9)
+                              : AbraColors.textSecondary,
                           fontSize: 13,
                         ),
                       ),
                     )
-                  : (results.isEmpty
-                      ? Center(
-                          child: Text(
-                            'Not connected yet',
-                            style: TextStyle(
-                              color: isDark ? const Color(0xFF9FB6C9) : AbraColors.textSecondary,
-                              fontSize: 13,
-                            ),
-                          ),
+                  : _isLoading
+                      ? const Center(
+                          child: CircularProgressIndicator(strokeWidth: 2),
                         )
-                      : ListView.separated(
-                          itemCount: results.length,
-                          separatorBuilder: (context, index) => const Divider(height: 1),
-                          itemBuilder: (context, index) {
-                            final item = results[index];
-                            final type = item['type'] ?? '';
-                            final title = item['title'] ?? '';
-                            final route = item['route'] ?? AdminRoutes.dashboard;
-
-                            return ListTile(
-                              dense: true,
-                              leading: Container(
-                                padding: const EdgeInsets.all(6),
-                                decoration: const BoxDecoration(
-                                  color: AbraColors.skyContainer,
-                                  borderRadius: BorderRadius.all(Radius.circular(8)),
-                                ),
-                                child: Icon(
-                                  _iconFor(item['icon']),
-                                  size: 16,
-                                  color: AbraColors.deepBlue,
+                      : _errorMessage != null
+                          ? Center(
+                              child: Text(
+                                'Error: $_errorMessage',
+                                style: const TextStyle(
+                                  color: AbraColors.danger,
+                                  fontSize: 13,
                                 ),
                               ),
-                              title: Row(
-                                children: <Widget>[
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                    decoration: BoxDecoration(
-                                      color: isDark ? const Color(0xFF1B2E3E) : const Color(0xFFE5EAEE),
-                                      borderRadius: const BorderRadius.all(Radius.circular(4)),
-                                    ),
-                                    child: Text(
-                                      type,
-                                      style: TextStyle(
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.w700,
-                                        color: isDark ? const Color(0xFF9FB6C9) : AbraColors.textPrimary,
+                            )
+                          : _groups.isEmpty
+                              ? Center(
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      const Text(
+                                        'No match',
+                                        style: TextStyle(
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 15,
+                                        ),
                                       ),
-                                    ),
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        'Check the spelling or search by phone or PNR.',
+                                        style: TextStyle(
+                                          color: isDark
+                                              ? const Color(0xFF9FB6C9)
+                                              : AbraColors.textSecondary,
+                                          fontSize: 13,
+                                        ),
+                                      ),
+                                    ],
                                   ),
-                                  const SizedBox(width: AbraSpacing.sm),
-                                  Expanded(
-                                    child: Text(
-                                      title,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(fontWeight: FontWeight.w600),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              trailing: const Icon(Icons.arrow_forward_ios, size: 12),
-                              onTap: () => widget.onSelect(route),
-                            );
-                          },
-                        )),
+                                )
+                              : ListView.builder(
+                                  itemCount: _groups.length,
+                                  itemBuilder: (context, groupIndex) {
+                                    final group = _groups[groupIndex];
+                                    return Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Padding(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 12,
+                                            vertical: 8,
+                                          ),
+                                          child: Row(
+                                            mainAxisAlignment:
+                                                MainAxisAlignment.spaceBetween,
+                                            children: [
+                                              Text(
+                                                '${group.group} (${group.total})',
+                                                style: TextStyle(
+                                                  fontSize: 12,
+                                                  fontWeight: FontWeight.w700,
+                                                  color: isDark
+                                                      ? const Color(0xFF8BA2B9)
+                                                      : const Color(0xFF64748B),
+                                                  letterSpacing: 0.5,
+                                                ),
+                                              ),
+                                              InkWell(
+                                                onTap: () => widget
+                                                    .onSelect(group.seeAllRoute),
+                                                child: const Text(
+                                                  'See all',
+                                                  style: TextStyle(
+                                                    fontSize: 12,
+                                                    fontWeight: FontWeight.w600,
+                                                    color: AbraColors.blue,
+                                                  ),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                        ...group.items.map((item) {
+                                          return ListTile(
+                                            dense: true,
+                                            leading: Container(
+                                              padding: const EdgeInsets.all(6),
+                                              decoration: const BoxDecoration(
+                                                color: AbraColors.skyContainer,
+                                                borderRadius: BorderRadius.all(
+                                                  Radius.circular(8),
+                                                ),
+                                              ),
+                                              child: Icon(
+                                                _iconFor(item.icon),
+                                                size: 16,
+                                                color: AbraColors.deepBlue,
+                                              ),
+                                            ),
+                                            title: Row(
+                                              children: <Widget>[
+                                                Container(
+                                                  padding: const EdgeInsets
+                                                      .symmetric(
+                                                    horizontal: 6,
+                                                    vertical: 2,
+                                                  ),
+                                                  decoration: BoxDecoration(
+                                                    color: isDark
+                                                        ? const Color(0xFF1B2E3E)
+                                                        : const Color(0xFFE5EAEE),
+                                                    borderRadius:
+                                                        const BorderRadius.all(
+                                                      Radius.circular(4),
+                                                    ),
+                                                  ),
+                                                  child: Text(
+                                                    item.type,
+                                                    style: TextStyle(
+                                                      fontSize: 11,
+                                                      fontWeight:
+                                                          FontWeight.w700,
+                                                      color: isDark
+                                                          ? const Color(0xFF9FB6C9)
+                                                          : AbraColors
+                                                              .textPrimary,
+                                                    ),
+                                                  ),
+                                                ),
+                                                const SizedBox(
+                                                  width: AbraSpacing.sm,
+                                                ),
+                                                Expanded(
+                                                  child: Text(
+                                                    item.title,
+                                                    overflow:
+                                                        TextOverflow.ellipsis,
+                                                    style: const TextStyle(
+                                                      fontWeight:
+                                                          FontWeight.w600,
+                                                    ),
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                            subtitle: item.subtitle != null
+                                                ? Text(
+                                                    item.subtitle!,
+                                                    overflow:
+                                                        TextOverflow.ellipsis,
+                                                    style: TextStyle(
+                                                      fontSize: 12,
+                                                      color: isDark
+                                                          ? const Color(0xFF8BA2B9)
+                                                          : const Color(0xFF64748B),
+                                                    ),
+                                                  )
+                                                : null,
+                                            trailing: const Icon(
+                                              Icons.arrow_forward_ios,
+                                              size: 12,
+                                            ),
+                                            onTap: () =>
+                                                widget.onSelect(item.route),
+                                          );
+                                        }),
+                                        const Divider(height: 12),
+                                      ],
+                                    );
+                                  },
+                                ),
             ),
           ],
         ),
@@ -918,10 +1142,11 @@ class _GlobalSearchDialogState extends State<_GlobalSearchDialog> {
 
   IconData _iconFor(String? type) => switch (type) {
     'ticket' => Icons.confirmation_number_outlined,
-    'business' => Icons.business_center_outlined,
+    'brief' || 'business' => Icons.business_center_outlined,
     'bus' => Icons.directions_bus_outlined,
-    'trip' => Icons.event_note_outlined,
-    'customer' => Icons.people_outline,
+    'cal' || 'trip' => Icons.event_note_outlined,
+    'user' || 'customer' => Icons.people_outline,
+    'help' => Icons.help_outline,
     'place' => Icons.place_outlined,
     _ => Icons.info_outline,
   };

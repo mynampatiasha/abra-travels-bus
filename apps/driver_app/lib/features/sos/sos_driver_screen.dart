@@ -38,38 +38,51 @@ class SosDriverSheet extends ConsumerStatefulWidget {
 class _SosDriverSheetState extends ConsumerState<SosDriverSheet> {
   SosCategory _selectedCategory = SosCategory.accident;
   bool _hasPhoto = false;
-  // ignore: unused_field
   bool _sending = false;
+  String? _errorMessage;
 
-  // ignore: unused_element
-  void _submitSos() {
-    setState(() => _sending = true);
-    final db = ref.read(driverMockDbProvider);
-    db.sendSos(
-      tripId: widget.tripId,
-      reason: _selectedCategory.label,
-      note: _hasPhoto ? 'Photo evidence attached' : '',
-    );
+  Future<void> _submitSos() async {
+    setState(() {
+      _sending = true;
+      _errorMessage = null;
+    });
+    try {
+      final client = ref.read(driverApiClientProvider);
+      await client.post('/driver/sos', body: {
+        'tripId': widget.tripId,
+        'reason': _selectedCategory.label,
+        'severity': 'CRITICAL',
+        'latitude': 17.3850,
+        'longitude': 78.4867,
+      });
 
-    Navigator.of(context).pop();
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Row(
-          children: const [
-            Icon(Icons.check_circle_outline, color: Colors.white),
-            SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                'SOS alert sent. Abra safety team is calling you immediately.',
-                style: TextStyle(fontWeight: FontWeight.bold),
+      if (!mounted) return;
+      Navigator.of(context).pop();
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Row(
+            children: [
+              Icon(Icons.check_circle_outline, color: Colors.white),
+              SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'SOS alert sent. Abra safety team is calling you immediately.',
+                  style: TextStyle(fontWeight: FontWeight.bold),
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
+          backgroundColor: Color(0xFFEF4444),
+          duration: Duration(seconds: 5),
         ),
-        backgroundColor: const Color(0xFFEF4444),
-        duration: const Duration(seconds: 5),
-      ),
-    );
+      );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _sending = false;
+        _errorMessage = 'Could not send SOS to server. Please retry or call directly.';
+      });
+    }
   }
 
   @override
@@ -112,6 +125,59 @@ class _SosDriverSheetState extends ConsumerState<SosDriverSheet> {
               ),
             ],
           ),
+          if (_errorMessage != null) ...[
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFEE2E2),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: const Color(0xFFEF4444)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(Icons.error_outline, color: Color(0xFFDC2626), size: 20),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          _errorMessage!,
+                          style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF991B1B), fontSize: 13),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      ElevatedButton.icon(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFFDC2626),
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                        ),
+                        icon: const Icon(Icons.refresh, size: 16),
+                        label: const Text('Retry'),
+                        onPressed: _sending ? null : _submitSos,
+                      ),
+                      const SizedBox(width: 12),
+                      OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: const Color(0xFFDC2626),
+                          side: const BorderSide(color: Color(0xFFDC2626)),
+                        ),
+                        icon: const Icon(Icons.phone, size: 16),
+                        label: const Text('Call 112'),
+                        onPressed: () {},
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
           const SizedBox(height: 16),
           const Text(
             'What happened?',
@@ -218,21 +284,24 @@ class _SosDriverSheetState extends ConsumerState<SosDriverSheet> {
               const SizedBox(width: 12),
               Expanded(
                 flex: 2,
-                child: Tooltip(
-                  message: 'Not connected yet',
-                  child: ElevatedButton.icon(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFFEF4444),
-                      foregroundColor: Colors.white,
-                      minimumSize: const Size.fromHeight(52),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
+                child: ElevatedButton.icon(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFFEF4444),
+                    foregroundColor: Colors.white,
+                    minimumSize: const Size.fromHeight(52),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
                     ),
-                    icon: const Icon(Icons.emergency_rounded),
-                    label: const Text('Send SOS', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
-                    onPressed: null,
                   ),
+                  icon: const Icon(Icons.emergency_rounded),
+                  label: _sending
+                      ? const SizedBox(
+                          height: 20,
+                          width: 20,
+                          child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                        )
+                      : const Text('Send SOS', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+                  onPressed: _sending ? null : _submitSos,
                 ),
               ),
             ],

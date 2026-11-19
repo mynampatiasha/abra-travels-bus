@@ -377,6 +377,7 @@ abstract final class AdminStrings {
   static const settingsNotificationHelp = 'settingsNotificationHelp';
   static const settingsApprovedTemplates = 'settingsApprovedTemplates';
   static const settingsApprovedTemplatesHelp = 'settingsApprovedTemplatesHelp';
+  static const settingsTemplateLanguage = 'settingsTemplateLanguage';
   static const listEmptyMessage = 'listEmptyMessage';
   static const listEmptyAction = 'listEmptyAction';
   static const listClearFilters = 'listClearFilters';
@@ -1321,6 +1322,7 @@ abstract final class AdminStrings {
     settingsNotificationHelp,
     settingsApprovedTemplates,
     settingsApprovedTemplatesHelp,
+    settingsTemplateLanguage,
     listEmptyMessage,
     listEmptyAction,
     listClearFilters,
