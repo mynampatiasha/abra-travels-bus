@@ -726,4 +726,155 @@ describe('Phase 9 driver rules, checklists and reports e2e (abra_phase9_test)', 
       expect(typeof pushed.message).toBe('string');
     });
   });
+
+  // ---------------------------------------------------------------- coverage (R13): every remaining endpoint
+  describe('coverage: report types, questions, order, trip-check records and draft updates', () => {
+    const reportByName = (rules: any, name: string) => rules.reports.find((r: any) => r.name === name);
+
+    it('admin: adds a report type, switches it off and on, adds, orders and removes questions, then removes it', async () => {
+      await post(support, '/admin/driver-rules/defaults/reports', { name: 'Fuel log' }).expect(403);
+      const noName = await post(admin, '/admin/driver-rules/defaults/reports', { name: '' }).expect(400);
+      expect(JSON.stringify(noName.body)).toContain('Report name is required');
+
+      const created = dataOf<any>(await post(admin, '/admin/driver-rules/defaults/reports', { name: 'Fuel log', freq: 'WEEKLY', dueDay: 'Mon', dueTime: '10:00' }).expect(200));
+      const rt = reportByName(created, 'Fuel log');
+      expect(rt).toMatchObject({ freq: 'WEEKLY', active: true });
+
+      const off = dataOf<any>(await patch(admin, `/admin/driver-rules/defaults/reports/${rt.id}/active`).expect(200));
+      expect(reportByName(off, 'Fuel log').active).toBe(false);
+      const on = dataOf<any>(await patch(admin, `/admin/driver-rules/defaults/reports/${rt.id}/active`).expect(200));
+      expect(reportByName(on, 'Fuel log').active).toBe(true);
+
+      await post(admin, `/admin/driver-rules/defaults/reports/${rt.id}/questions`, { label: '' }).expect(400);
+      await post(admin, `/admin/driver-rules/defaults/reports/${rt.id}/questions`, { label: 'Litres filled', type: 'number', required: true }).expect(200);
+      const two = dataOf<any>(await post(admin, `/admin/driver-rules/defaults/reports/${rt.id}/questions`, { label: 'Pump receipt', type: 'photo' }).expect(200));
+      const fields = reportByName(two, 'Fuel log').fields;
+      const litres = fields.find((f: any) => f.label === 'Litres filled');
+      const receipt = fields.find((f: any) => f.label === 'Pump receipt');
+      expect(litres.required).toBe(true);
+
+      const reordered = dataOf<any>(
+        await patch(admin, `/admin/driver-rules/defaults/reports/${rt.id}/questions/order`, { questionIds: [receipt.id, litres.id] }).expect(200),
+      );
+      const order = reportByName(reordered, 'Fuel log').fields.map((f: any) => f.id);
+      expect(order.indexOf(receipt.id)).toBeLessThan(order.indexOf(litres.id));
+
+      const withoutReceipt = dataOf<any>(await del(admin, `/admin/driver-rules/defaults/reports/${rt.id}/questions/${receipt.id}`).expect(200));
+      expect(reportByName(withoutReceipt, 'Fuel log').fields.some((f: any) => f.id === receipt.id)).toBe(false);
+
+      const gone = dataOf<any>(await del(admin, `/admin/driver-rules/defaults/reports/${rt.id}`).expect(200));
+      expect(reportByName(gone, 'Fuel log')).toBeUndefined();
+      await patch(admin, '/admin/driver-rules/defaults/reports/nope/active').expect((r) => expect([400, 404]).toContain(r.status));
+    });
+
+    it('admin: reorders the Before-the-trip defaults, and support is refused', async () => {
+      const rules = dataOf<any>(await get(admin, '/admin/driver-rules').expect(200));
+      const ids = rules.pre.map((i: any) => i.id);
+      const reversed = [...ids].reverse();
+      await patch(support, '/admin/driver-rules/defaults/order', { kind: 'pre', itemIds: reversed }).expect(403);
+      const after = dataOf<any>(await patch(admin, '/admin/driver-rules/defaults/order', { kind: 'pre', itemIds: reversed }).expect(200));
+      expect(after.pre.map((i: any) => i.id)).toEqual(reversed);
+      await patch(admin, '/admin/driver-rules/defaults/order', { kind: 'pre', itemIds: ids }).expect(200);
+    });
+
+    it('operator: adds, edits, switches off and removes its own report type and questions; another operator is unaffected', async () => {
+      await post(viewerA, '/client/driver-rules/reports', { name: 'Toll receipts' }).expect(403);
+      const created = dataOf<any>(await post(ownerA, '/client/driver-rules/reports', { name: 'Toll receipts', freq: 'EVENT' }).expect(200));
+      const rt = reportByName(created, 'Toll receipts');
+      const renamed = dataOf<any>(await patch(ownerA, `/client/driver-rules/reports/${rt.id}`, { name: 'Toll and parking receipts' }).expect(200));
+      expect(reportByName(renamed, 'Toll and parking receipts')).toBeDefined();
+      const off = dataOf<any>(await patch(ownerA, `/client/driver-rules/reports/${rt.id}/active`).expect(200));
+      expect(reportByName(off, 'Toll and parking receipts').active).toBe(false);
+      const q = dataOf<any>(await post(ownerA, `/client/driver-rules/reports/${rt.id}/questions`, { label: 'Amount paid', type: 'number' }).expect(200));
+      expect(reportByName(q, 'Toll and parking receipts').fields.some((f: any) => f.label === 'Amount paid')).toBe(true);
+
+      const b = dataOf<any>(await get(ownerB, '/client/driver-rules').expect(200));
+      expect(reportByName(b, 'Toll and parking receipts')).toBeUndefined();
+      await patch(ownerB, `/client/driver-rules/reports/${rt.id}`, { name: 'Hijack' }).expect((r) => expect([400, 404]).toContain(r.status));
+
+      const gone = dataOf<any>(await del(ownerA, `/client/driver-rules/reports/${rt.id}`).expect(200));
+      expect(reportByName(gone, 'Toll and parking receipts')).toBeUndefined();
+    });
+
+    it('operator: reorders its own checklist, and a view-only user is refused', async () => {
+      const rules = dataOf<any>(await get(ownerA, '/client/driver-rules').expect(200));
+      const reversed = rules.end.map((i: any) => i.id).reverse();
+      await patch(viewerA, '/client/driver-rules/order', { kind: 'end', itemIds: reversed }).expect(403);
+      const after = dataOf<any>(await patch(ownerA, '/client/driver-rules/order', { kind: 'end', itemIds: reversed }).expect(200));
+      expect(after.end.map((i: any) => i.id)).toEqual(reversed);
+    });
+
+    it('trip-check records open for the admin and for the owner; another operator and bad ids get 404', async () => {
+      const list = dataOf<any>(await get(admin, '/admin/trip-checks').expect(200));
+      const rows = Array.isArray(list) ? list : list.items ?? list.rows ?? list.data;
+      expect(rows.length).toBeGreaterThan(0);
+      const id = rows[0].id ?? rows[0]._id;
+      const one = dataOf<any>(await get(admin, `/admin/trip-checks/${id}`).expect(200));
+      expect(['PRE', 'END']).toContain(one.kind);
+      expect(String(one.operatorId)).toBe(operatorA.toHexString());
+      await get(customer, `/admin/trip-checks/${id}`).expect(403);
+      await get(ownerA, `/admin/trip-checks/${id}`).expect(403);
+
+      const own = dataOf<any>(await get(ownerA, `/client/trip-checks/${id}`).expect(200));
+      expect(own.id).toBe(String(id));
+      await get(ownerB, `/client/trip-checks/${id}`).expect(404);
+      await get(ownerA, '/client/trip-checks/not-an-id').expect(404);
+      await get(admin, '/admin/trip-checks/000000000000000000000001').expect(404);
+    });
+
+    it('events reach the outbox: started with a warning, started past an overridden check, and the report reminders', async () => {
+      const warnId = new Types.ObjectId();
+      const overId = new Types.ObjectId();
+      await context.connection.collection('trips').insertMany([
+        tripDoc(warnId, 'SCHEDULED', new Types.ObjectId(driver.id)),
+        tripDoc(overId, 'SCHEDULED', new Types.ObjectId(driver.id)),
+      ]);
+      const withItems = dataOf<any>(
+        await post(ownerA, '/client/driver-rules/items', { kind: 'pre', label: 'Wipers work', type: 'yesno', level: 'WARN', scope: 'ALL' }).expect(200),
+      );
+      const wipers = withItems.pre.find((i: any) => i.label === 'Wipers work').id;
+      const withBlock = dataOf<any>(
+        await post(ownerA, '/client/driver-rules/items', { kind: 'pre', label: 'Spare tyre on board', type: 'yesno', level: 'BLOCK', scope: 'ALL' }).expect(200),
+      );
+      const spare = withBlock.pre.find((i: any) => i.label === 'Spare tyre on board').id;
+
+      const listW = dataOf<any>(await get(driver, `/driver/trips/${warnId.toHexString()}/checklist`).expect(200));
+      const answersW = goodAnswers(listW.items).map((a) => (a.id === wipers ? { ...a, value: 'No' } : a));
+      const warned = dataOf<any>(await post(driver, `/driver/trips/${warnId.toHexString()}/checklist`, { items: answersW }).expect(200));
+      expect(warned.result).toBe('WARNINGS');
+
+      const listO = dataOf<any>(await get(driver, `/driver/trips/${overId.toHexString()}/checklist`).expect(200));
+      const answersO = goodAnswers(listO.items).map((a) => (a.id === spare ? { ...a, value: 'No' } : a));
+      const overridden = dataOf<any>(
+        await post(driver, `/driver/trips/${overId.toHexString()}/checklist`, { items: answersO, override: { reason: 'Spare is at the next depot, 20 km on' } }).expect(200),
+      );
+      expect(overridden.result).toBe('OVERRIDDEN');
+
+      const outbox = context.connection.collection('outbox_events');
+      const warnEvent = await outbox.findOne({ type: 'trip-check.warning', aggregateId: String(warned._id ?? warned.id) });
+      expect(warnEvent?.payload).toMatchObject({ tripId: warnId.toHexString(), operatorId: operatorA.toHexString() });
+      const overEvent = await outbox.findOne({ type: 'trip-check.override', aggregateId: String(overridden._id ?? overridden.id) });
+      expect(overEvent?.payload).toMatchObject({ tripId: overId.toHexString(), reason: 'Spare is at the next depot, 20 km on' });
+      expect(await context.connection.collection('audit_logs').countDocuments({ action: 'trip-check.started-with-override' })).toBeGreaterThan(0);
+      expect(await outbox.countDocuments({ type: 'report.reminder' })).toBeGreaterThanOrEqual(2); // admin "Tell the operator" and owner "Remind the driver"
+    });
+
+    it('PATCH /driver/reports/:id updates that draft only; another driver, an unknown id or a changed date are refused', async () => {
+      const weekPeriod = new Date(Date.now() - 3 * 86_400_000).toISOString().slice(0, 10);
+      const draft = dataOf<any>(
+        await post(driver, '/driver/reports', { typeId: 'incident', period: weekPeriod, submit: false, answers: {}, files: {} }).expect(200),
+      );
+      const draftId = draft._id ?? draft.id;
+      const body = { typeId: 'incident', period: weekPeriod, submit: false, answers: { what: 'Tyre puncture near Kurnool' }, files: {} };
+      const updated = dataOf<any>(await patch(driver, `/driver/reports/${draftId}`, body).expect(200));
+      expect(String(updated._id ?? updated.id)).toBe(String(draftId));
+      expect(updated.answers.what).toBe('Tyre puncture near Kurnool');
+
+      await patch(otherDriver, `/driver/reports/${draftId}`, body).expect(404);
+      await patch(driver, '/driver/reports/000000000000000000000001', body).expect(404);
+      const moved = await patch(driver, `/driver/reports/${draftId}`, { ...body, period: period }).expect(400);
+      expect(messageOf(moved)).toContain('cannot be changed');
+      await patch(ownerA, `/driver/reports/${draftId}`, body).expect(403);
+    });
+  });
 });

@@ -361,7 +361,7 @@ class _State extends ConsumerState<ClientDriverRulesScreen> with SingleTickerPro
       if (canManage)
         Align(
           alignment: Alignment.centerRight,
-          child: FilledButton.icon(key: Key('add-$kind'), icon: const Icon(Icons.add), label: const Text('Add'), onPressed: _busy ? null : () => _addItem(kind)),
+          child: FilledButton.icon(key: Key('add-$kind'), icon: const Icon(Icons.add), label: const Text('Add an item'), onPressed: _busy ? null : () => _addItem(kind)),
         ),
       for (final item in items) _itemRow(kind, item, canManage),
       if (items.isEmpty) const Padding(padding: EdgeInsets.all(24), child: Text('No questions yet.')),
@@ -374,7 +374,7 @@ class _State extends ConsumerState<ClientDriverRulesScreen> with SingleTickerPro
       if (canManage)
         Align(
           alignment: Alignment.centerRight,
-          child: FilledButton.icon(key: const Key('add-report'), icon: const Icon(Icons.add), label: const Text('Add'), onPressed: _busy ? null : _addReport),
+          child: FilledButton.icon(key: const Key('add-report'), icon: const Icon(Icons.add), label: const Text('Add a report'), onPressed: _busy ? null : _addReport),
         ),
       for (final r in reports)
         Card(

@@ -75,10 +75,11 @@ export class DriverReportsDriverController {
   @ZodApiBody(SubmitReportDto)
   async updateReport(
     @CurrentActor() actor: AuthenticatedUserActor,
+    @Param('id') id: string,
     @Body() body: SubmitReportDto,
   ) {
     this.assertDriver(actor);
-    return this.service.createOrUpdateReport(actor.userId, actor, body);
+    return this.service.createOrUpdateReport(actor.userId, actor, body, id);
   }
 
   @Post(':id/send')

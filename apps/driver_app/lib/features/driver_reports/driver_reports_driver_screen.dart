@@ -117,7 +117,7 @@ class DriverReportsScreen extends ConsumerWidget {
             },
           ),
           const SizedBox(height: 16),
-          const Text('Report something that happened', style: TextStyle(fontWeight: FontWeight.w800)),
+          const Text('Report something now', style: TextStyle(fontWeight: FontWeight.w800)),
           events.when(
             loading: () => const Padding(padding: EdgeInsets.all(16), child: LinearProgressIndicator()),
             error: (e, _) => _error(e, () => ref.invalidate(driverEventReportTypesProvider)),
@@ -135,7 +135,7 @@ class DriverReportsScreen extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: 16),
-          const Text('My reports', style: TextStyle(fontWeight: FontWeight.w800)),
+          const Text('Sent by you', style: TextStyle(fontWeight: FontWeight.w800)),
           mine.when(
             loading: () => const Padding(padding: EdgeInsets.all(16), child: LinearProgressIndicator()),
             error: (e, _) => _error(e, () => ref.invalidate(driverReportsListProvider)),

@@ -228,9 +228,27 @@ export class DriverReportsDriverService {
     driverId: string,
     actor: AuthenticatedUserActor,
     dto: SubmitReportDto,
+    reportId?: string,
   ) {
     const { driver, operatorId } = await this.getDriverContext(driverId);
     const driverName = driver.name || driver.email || 'Driver';
+
+    // PATCH /driver/reports/:id: the id must be one of this driver's own reports, and a saved
+    // report keeps its type and date (they are what makes it unique).
+    if (reportId !== undefined) {
+      const own = Types.ObjectId.isValid(reportId)
+        ? await this.driverReports
+            .findOne({ _id: new Types.ObjectId(reportId), operatorId, driverId: driver._id })
+            .lean<{ typeId: string; period: string }>()
+            .exec()
+        : null;
+      if (!own) {
+        throw new ApiException('RESOURCE_NOT_FOUND', 'Report not found.');
+      }
+      if (own.typeId !== dto.typeId || own.period !== dto.period) {
+        throw new ApiException('VALIDATION_FAILED', 'The report type and date of a saved report cannot be changed.');
+      }
+    }
 
     const reportTypes = await this.getReportTypes(operatorId);
     const rt = reportTypes.find((r) => r.id === dto.typeId && r.active);

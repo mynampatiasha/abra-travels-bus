@@ -1,4 +1,51 @@
-# Phase 9 report: driver rules, trip checklists and driver reports (cloud build, round 1)
+# Phase 9 REPORT: driver rules, trip checklists and driver reports
+
+## Round 5 (cloud session, 18-19 November 2026): finish, verify, PR
+
+Branch **`claude/phase9-driver-app`**, cut from `origin/phase9-cloud` (1e595ec, round 4 READY FOR TEST; the tester round 4 was never run), with `origin/main` 0c3d061 merged in (clean, no conflicts). Environment: Node 24.22.3, MongoDB 7.0 replica set (conda-forge, fresh data dir before every e2e run), Redis 7, Flutter 3.47.9.
+
+Why not `phase9-driver-app`: it holds 088a7da (7 Nov), a separate rewrite of the same four screens made from the same snapshot c863bc9. `phase9-cloud` continued from that snapshot through four fix and test rounds and is the complete one, so this PR is built on it. 088a7da is not included; the owner can close that branch.
+
+### What works now
+Everything in rounds 1 to 4 below, plus:
+1. **Bug fixed: `PATCH /driver/reports/:id` ignored the id** and upserted by the body's type and date, so the URL meant nothing. Now the id must be one of this driver's own reports (another driver's or an unknown id answers 404 "Report not found.") and a saved report keeps its type and date (400 "The report type and date of a saved report cannot be changed."). Regression test fails without the fix (checked by reverting the controller line: 1 failed).
+2. **e2e for every Phase 9 endpoint.** The coverage tool found 14 endpoints no test called (report types add / edit / switch / remove, questions add / order / remove, item order, admin and client trip-check records, PATCH draft). All now have e2e cases with success, permission refusal, another-operator isolation and bad input.
+3. **Events proven**: `trip-check.warning`, `trip-check.override` (with its audit `trip-check.started-with-override`) and `report.reminder` reach the outbox with the right payload.
+4. Labels aligned with the plan: driver app "Report something now", "Sent by you"; portal buttons "Add an item", "Add a report" (admin and client).
+5. Round 4 items (A-new-1 atomic Before-you-start save; unknown automatic check fails) are covered by the e2e probes in the spec (40 trips x 3 and x 5 simultaneous first sends, simultaneous re-sends with override reasons) and passed in every run below.
+
+### Tests (exact numbers)
+| Check | Result |
+|---|---|
+| `npx tsc --noEmit` (backend) | 0 errors |
+| `npm test` (backend unit), 9 runs | 109 suites / 1101 tests; 7 runs all passed, 2 runs had 1 failed test each (not reproduced in 7 later runs; name not captured; the known flaky timing test of main is `queue-registry.service.spec.ts`). Last run: 1101/1101 |
+| Phase 9 e2e `driver-phase9.e2e-spec.ts` + Phase 5 `trip-operations.e2e-spec.ts` | before additions 60/60 x4; final **67/67 x3** (53 Phase 9 + 14 Phase 5), each on a fresh mongod |
+| Settlements e2e on main (Phase 6 check) | 44/44 |
+| packages/shared_permissions | analyze clean, 16/16 (parity 108) |
+| apps/driver_app | analyze clean, 26/26 |
+| apps/client_portal | 1 analyze issue (same as main), 88/88 |
+| apps/admin_app | 16 analyze issues (same as main), 297 passed, 12 failed (the same 12 known failures of main: payout_test 10, admin_app_test 1, phase5_admin_safety_test 1) |
+
+### Coverage (R13): `documentation/coverage/phase9.md`
+258 items: **115 done and tested, 0 built not tested, 108 partly, 35 not done.** Partly = UI rows that are on the screen and widget-tested with a fake server but not compared with the demo page in a browser (103), plus T1, T2, T5, T6 and C2. Not done = the Table / List switch on the four portal pages (16 rows), the 16 generic "confirm" rows of the plan (plan difference, below), the demo comparison (T7), live WhatsApp delivery (B7) and the unused old branch (X2).
+
+### Not done and why (owner actions)
+- Compare the four portal pages and the driver screens with `prototypes/*_demo_model.html` in a browser (needs a served app and the owner's sign-in, R10).
+- Decide whether the Table / List switch and the Trip-checklists filters Result / When / Operator are wanted (the pages show a list view; the number cards open the Missing and Trip-check lists).
+- WhatsApp / Meta credentials for live notifications (events are in the outbox, router rules exist).
+- From round 3, still true: at launch every driver needs a licence expiry date and every bus dated papers on file, or the trip cannot start (Abra minimum, cannot be overridden).
+- Whole backend e2e sweep: run once in Phase 11 against main plus all phase branches (see handoff/FINAL_STATUS.md).
+
+### Master plan differences
+- The plan's "Page > dialog | Push / Remove / Reset | DELETE /admin/driver-rules/:id" (and `/client/...`) rows are a generic confirm placeholder; each confirm calls its own button's endpoint. No generic delete route was built.
+- The plan lists `POST /driver/reports/:id/send`; it exists, and `POST /driver/reports` with `submit: true` also sends.
+
+### Files changed outside the drivers module and the driver app in this round
+`apps/admin_app/lib/features/operators/admin_driver_rules_page.dart`, `apps/client_portal/lib/features/crew/client_driver_rules_screen.dart` (labels only); `documentation/_tools/coverage_tool.py` (new, used by every phase); `documentation/coverage/phase9.md` (new).
+
+---
+
+## Round 1 (cloud build)
 
 Built in the cloud on branch `phase9-cloud`, continuing Antigravity's WIP snapshot (c863bc9). Main commit merged: 8cd2a66 (merge commit 2120697). Nothing was pushed to main or to `phase9-driver-app`.
 Last code commit before this report: 0a5b0c6 (the report commit follows it).
