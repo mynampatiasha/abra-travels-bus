@@ -90,10 +90,7 @@ export class CrewClientManageService {
     private readonly connection: Connection,
   ) {}
 
-  private toView(
-    doc: OperatorCrewDocument,
-    tripsCount7Days?: number,
-  ): ClientCrewView {
+  private toView(doc: OperatorCrewDocument, tripsCount7Days?: number): ClientCrewView {
     const now = new Date();
     const in30Days = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
 
@@ -129,7 +126,10 @@ export class CrewClientManageService {
 
   async kpis(actor: AuthenticatedUserActor): Promise<ClientCrewKpis> {
     if (!actor.operatorId) {
-      throw new ApiException('PERMISSION_DENIED', 'Operator identification missing from session actor');
+      throw new ApiException(
+        'PERMISSION_DENIED',
+        'Operator identification missing from session actor',
+      );
     }
 
     const opId = new Types.ObjectId(actor.operatorId);
@@ -168,7 +168,10 @@ export class CrewClientManageService {
     query: CrewListQueryInput,
   ): Promise<PaginatedResult<ClientCrewView> & { kpis: ClientCrewKpis }> {
     if (!actor.operatorId) {
-      throw new ApiException('PERMISSION_DENIED', 'Operator identification missing from session actor');
+      throw new ApiException(
+        'PERMISSION_DENIED',
+        'Operator identification missing from session actor',
+      );
     }
 
     const opId = new Types.ObjectId(actor.operatorId);
@@ -218,7 +221,10 @@ export class CrewClientManageService {
     }
 
     if (actor.operatorId && doc.operatorId.toString() !== actor.operatorId) {
-      throw new ApiException('PERMISSION_DENIED', 'Cannot access crew belonging to another operator');
+      throw new ApiException(
+        'PERMISSION_DENIED',
+        'Cannot access crew belonging to another operator',
+      );
     }
 
     const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
@@ -247,7 +253,10 @@ export class CrewClientManageService {
     _clientInfo?: ClientRequestInfo,
   ): Promise<ClientCrewView> {
     if (!actor.operatorId) {
-      throw new ApiException('PERMISSION_DENIED', 'Operator identification missing from session actor');
+      throw new ApiException(
+        'PERMISSION_DENIED',
+        'Operator identification missing from session actor',
+      );
     }
 
     const opId = new Types.ObjectId(actor.operatorId);
@@ -261,7 +270,10 @@ export class CrewClientManageService {
       .exec();
 
     if (existing) {
-      throw new ApiException('ALREADY_REGISTERED', 'A crew member with phone ' + dto.phone + ' already exists for this operator');
+      throw new ApiException(
+        'ALREADY_REGISTERED',
+        'A crew member with phone ' + dto.phone + ' already exists for this operator',
+      );
     }
 
     const parsedExpiry = dto.licenseExpiryDate ? new Date(dto.licenseExpiryDate) : undefined;
@@ -304,14 +316,19 @@ export class CrewClientManageService {
           })
           .exec();
         if (dup) {
-          throw new ApiException('ALREADY_REGISTERED', 'A crew member with phone ' + trimmedPhone + ' already exists for this operator');
+          throw new ApiException(
+            'ALREADY_REGISTERED',
+            'A crew member with phone ' + trimmedPhone + ' already exists for this operator',
+          );
         }
       }
       updateData.phone = trimmedPhone;
     }
     if (dto.licenseNumber !== undefined) updateData.licenseNumber = dto.licenseNumber.trim();
     if (dto.licenseExpiryDate !== undefined) {
-      updateData.licenseExpiryDate = dto.licenseExpiryDate ? new Date(dto.licenseExpiryDate) : undefined;
+      updateData.licenseExpiryDate = dto.licenseExpiryDate
+        ? new Date(dto.licenseExpiryDate)
+        : undefined;
     }
     if (dto.badgeNumber !== undefined) updateData.badgeNumber = dto.badgeNumber.trim();
     if (dto.status !== undefined) updateData.status = dto.status;
@@ -366,7 +383,10 @@ export class CrewClientManageService {
       });
 
       if (activeTrip) {
-        throw new ApiException('RESOURCE_IN_USE', 'Cannot delete crew member assigned to active or scheduled trips');
+        throw new ApiException(
+          'RESOURCE_IN_USE',
+          'Cannot delete crew member assigned to active or scheduled trips',
+        );
       }
     } catch (err: unknown) {
       if (err instanceof ApiException) throw err;
@@ -379,10 +399,7 @@ export class CrewClientManageService {
     return { success: true, id: existing.id };
   }
 
-  async restore(
-    actor: AuthenticatedUserActor,
-    id: string,
-  ): Promise<ClientCrewView> {
+  async restore(actor: AuthenticatedUserActor, id: string): Promise<ClientCrewView> {
     if (!Types.ObjectId.isValid(id)) {
       throw new ApiException('RESOURCE_NOT_FOUND', 'Crew record with ID ' + id + ' not found');
     }
@@ -390,8 +407,9 @@ export class CrewClientManageService {
     if (!doc) {
       throw new ApiException('RESOURCE_NOT_FOUND', 'Crew record with ID ' + id + ' not found');
     }
-    if (actor.operatorId && doc.operatorId.toString() !== actor.operatorId) {
-      throw new ApiException('PERMISSION_DENIED', 'Cannot restore crew belonging to another operator');
+    // Own operator only: another operator's (or an account without an operator) gets 404
+    if (!actor.operatorId || doc.operatorId.toString() !== actor.operatorId) {
+      throw new ApiException('RESOURCE_NOT_FOUND', 'Crew record with ID ' + id + ' not found');
     }
 
     const restored = await this.crewModel

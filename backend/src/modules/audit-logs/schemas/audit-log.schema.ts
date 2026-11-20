@@ -193,6 +193,7 @@ export const AUDIT_ACTIONS = [
   'trip-check.started-with-override',
   'trip-check.completed',
   'driver-report.submitted',
+  'fare.restored',
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 

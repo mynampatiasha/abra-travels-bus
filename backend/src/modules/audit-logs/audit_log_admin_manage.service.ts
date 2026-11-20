@@ -94,6 +94,7 @@ export const AUDIT_ACTION_LABELS: Readonly<Record<AuditAction, string>> = {
   'fare.updated': 'Updated a fare rule',
   'fare.versioned': 'Saved a new version of a fare rule',
   'fare.deleted': 'Deleted a fare rule',
+  'fare.restored': 'Restored a fare rule',
   'trip.delayed': 'Delayed a trip',
   'trip.crew-assigned': 'Assigned crew to a trip',
   'seat.blocked': 'Blocked a seat',

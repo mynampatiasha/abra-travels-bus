@@ -1,14 +1,4 @@
-import {
-  Body,
-  Controller,
-  Get,
-  HttpCode,
-  Param,
-  Patch,
-  Post,
-  Query,
-  Req,
-} from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, Patch, Post, Query, Req } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { type Request } from 'express';
 import { z } from 'zod';
@@ -137,7 +127,8 @@ export class StaffClientManageController {
   @RequirePermission('users.read')
   @ApiOperation({
     summary: 'Get operator portal permission matrix',
-    description: 'Requires users.read. Returns real page permission levels derived from system roles.',
+    description:
+      'Requires users.read. Returns real page permission levels derived from system roles.',
   })
   matrix(): Promise<PortalMatrixView> {
     return this.clientStaffService.permissionMatrix();
@@ -161,7 +152,8 @@ export class StaffClientManageController {
   @ZodApiBody(InvitePortalUserDto)
   @ApiOperation({
     summary: 'Invite portal user',
-    description: 'Requires users.create. Creates an invited operator user and sends email invitation.',
+    description:
+      'Requires users.create. Creates an invited operator user and sends email invitation.',
   })
   invite(
     @CurrentActor() actor: AuthenticatedUserActor,
@@ -201,7 +193,12 @@ export class StaffClientManageController {
     @Body() body: PortalUserReasonDto,
     @Req() request: Request,
   ): Promise<PortalUserView> {
-    return this.clientStaffService.deactivate(actor, params.id, body.reason, clientRequestInfo(request));
+    return this.clientStaffService.deactivate(
+      actor,
+      params.id,
+      body.reason,
+      clientRequestInfo(request),
+    );
   }
 
   @Post(':id/activate')
@@ -218,6 +215,11 @@ export class StaffClientManageController {
     @Body() body: PortalUserReasonDto,
     @Req() request: Request,
   ): Promise<PortalUserView> {
-    return this.clientStaffService.activate(actor, params.id, body.reason, clientRequestInfo(request));
+    return this.clientStaffService.activate(
+      actor,
+      params.id,
+      body.reason,
+      clientRequestInfo(request),
+    );
   }
 }

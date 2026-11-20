@@ -143,14 +143,17 @@ export class FaresClientManageService {
     seatType: string,
     excludeId?: Types.ObjectId,
   ): Promise<void> {
-    const existing = await this.fareModel.findOne({
-      ...(excludeId ? { _id: { $ne: excludeId } } : {}),
-      operatorId,
-      routeId,
-      seatType,
-      status: 'ACTIVE',
-      isDeleted: { $ne: true },
-    }).lean<StoredFareDoc>().exec();
+    const existing = await this.fareModel
+      .findOne({
+        ...(excludeId ? { _id: { $ne: excludeId } } : {}),
+        operatorId,
+        routeId,
+        seatType,
+        status: 'ACTIVE',
+        isDeleted: { $ne: true },
+      })
+      .lean<StoredFareDoc>()
+      .exec();
 
     if (existing) {
       throw new ApiException(
@@ -172,7 +175,10 @@ export class FaresClientManageService {
     }
   }
 
-  async list(actor: AuthenticatedUserActor, query: ClientFareQueryInput): Promise<PaginatedResult<ClientFareView>> {
+  async list(
+    actor: AuthenticatedUserActor,
+    query: ClientFareQueryInput,
+  ): Promise<PaginatedResult<ClientFareView>> {
     if (!actor.operatorId) {
       throw new ApiException('PERMISSION_DENIED', 'Operator ID required');
     }
@@ -204,7 +210,13 @@ export class FaresClientManageService {
 
     const [total, fares] = await Promise.all([
       this.fareModel.countDocuments(filter).exec(),
-      this.fareModel.find(filter).sort({ createdAt: -1 }).skip(skip).limit(pageSize).lean<StoredFareDoc[]>().exec(),
+      this.fareModel
+        .find(filter)
+        .sort({ createdAt: -1 })
+        .skip(skip)
+        .limit(pageSize)
+        .lean<StoredFareDoc[]>()
+        .exec(),
     ]);
 
     const items = fares.map((f) => this.toView(f));
@@ -219,11 +231,14 @@ export class FaresClientManageService {
       throw new ApiException('PERMISSION_DENIED', 'Operator ID required');
     }
 
-    const fare = await this.fareModel.findOne({
-      _id: new Types.ObjectId(id),
-      operatorId: new Types.ObjectId(actor.operatorId),
-      isDeleted: { $ne: true },
-    }).lean<StoredFareDoc>().exec();
+    const fare = await this.fareModel
+      .findOne({
+        _id: new Types.ObjectId(id),
+        operatorId: new Types.ObjectId(actor.operatorId),
+        isDeleted: { $ne: true },
+      })
+      .lean<StoredFareDoc>()
+      .exec();
 
     if (!fare) {
       throw new ApiException('RESOURCE_NOT_FOUND', 'Fare not found');
@@ -232,7 +247,11 @@ export class FaresClientManageService {
     return this.toView(fare);
   }
 
-  async create(actor: AuthenticatedUserActor, input: CreateClientFareInput, info: ClientRequestInfo): Promise<ClientFareView> {
+  async create(
+    actor: AuthenticatedUserActor,
+    input: CreateClientFareInput,
+    info: ClientRequestInfo,
+  ): Promise<ClientFareView> {
     if (!actor.operatorId) {
       throw new ApiException('PERMISSION_DENIED', 'Operator ID required');
     }
@@ -252,7 +271,8 @@ export class FaresClientManageService {
     }
 
     const routeDoc = await this.connection.collection('routes').findOne({ _id: routeId });
-    const routeName = (routeDoc && typeof routeDoc['name'] === 'string') ? routeDoc['name'] : 'General Route';
+    const routeName =
+      routeDoc && typeof routeDoc['name'] === 'string' ? routeDoc['name'] : 'General Route';
 
     const fareRuleSetVersionId = new Types.ObjectId();
 
@@ -307,14 +327,24 @@ export class FaresClientManageService {
 
         return doc;
       },
-      describe: (record) => ({ id: record._id.toHexString(), route: record.route, seatType: record.seatType, version: 1 }),
+      describe: (record) => ({
+        id: record._id.toHexString(),
+        route: record.route,
+        seatType: record.seatType,
+        version: 1,
+      }),
       operatorIdOf: (record) => record.operatorId,
     });
 
     return this.toView(created.toObject());
   }
 
-  async update(actor: AuthenticatedUserActor, id: string, input: UpdateClientFareInput, info: ClientRequestInfo): Promise<ClientFareView> {
+  async update(
+    actor: AuthenticatedUserActor,
+    id: string,
+    input: UpdateClientFareInput,
+    info: ClientRequestInfo,
+  ): Promise<ClientFareView> {
     if (!Types.ObjectId.isValid(id)) {
       throw new ApiException('VALIDATION_FAILED', 'Invalid fare ID');
     }
@@ -322,11 +352,13 @@ export class FaresClientManageService {
       throw new ApiException('PERMISSION_DENIED', 'Operator ID required');
     }
 
-    const fare = await this.fareModel.findOne({
-      _id: new Types.ObjectId(id),
-      operatorId: new Types.ObjectId(actor.operatorId),
-      isDeleted: { $ne: true },
-    }).exec();
+    const fare = await this.fareModel
+      .findOne({
+        _id: new Types.ObjectId(id),
+        operatorId: new Types.ObjectId(actor.operatorId),
+        isDeleted: { $ne: true },
+      })
+      .exec();
 
     if (!fare) {
       throw new ApiException('RESOURCE_NOT_FOUND', 'Fare not found');
@@ -351,7 +383,7 @@ export class FaresClientManageService {
     let routeName = fare.route;
     if (input.routeId && input.routeId !== fare.routeId.toString()) {
       const routeDoc = await this.connection.collection('routes').findOne({ _id: routeId });
-      routeName = (routeDoc && typeof routeDoc['name'] === 'string') ? routeDoc['name'] : fare.route;
+      routeName = routeDoc && typeof routeDoc['name'] === 'string' ? routeDoc['name'] : fare.route;
     }
 
     const nextVersion = (fare.version ?? 1) + 1;
@@ -362,7 +394,12 @@ export class FaresClientManageService {
       client: info,
       action: 'fare.updated',
       entityType: 'fare',
-      before: { id: fare._id.toHexString(), route: fare.route, weekday: fare.weekday, version: fare.version ?? 1 },
+      before: {
+        id: fare._id.toHexString(),
+        route: fare.route,
+        weekday: fare.weekday,
+        version: fare.version ?? 1,
+      },
       apply: async (session) => {
         fare.routeId = routeId;
         fare.route = routeName;
@@ -398,14 +435,23 @@ export class FaresClientManageService {
 
         return fare;
       },
-      describe: (record) => ({ id: record._id.toHexString(), route: record.route, seatType: record.seatType, version: nextVersion }),
+      describe: (record) => ({
+        id: record._id.toHexString(),
+        route: record.route,
+        seatType: record.seatType,
+        version: nextVersion,
+      }),
       operatorIdOf: (record) => record.operatorId,
     });
 
     return this.toView(updated.toObject());
   }
 
-  async deleteFare(actor: AuthenticatedUserActor, id: string, info: ClientRequestInfo): Promise<{ success: boolean }> {
+  async deleteFare(
+    actor: AuthenticatedUserActor,
+    id: string,
+    info: ClientRequestInfo,
+  ): Promise<{ success: boolean }> {
     if (!Types.ObjectId.isValid(id)) {
       throw new ApiException('VALIDATION_FAILED', 'Invalid fare ID');
     }
@@ -413,11 +459,13 @@ export class FaresClientManageService {
       throw new ApiException('PERMISSION_DENIED', 'Operator ID required');
     }
 
-    const fare = await this.fareModel.findOne({
-      _id: new Types.ObjectId(id),
-      operatorId: new Types.ObjectId(actor.operatorId),
-      isDeleted: { $ne: true },
-    }).exec();
+    const fare = await this.fareModel
+      .findOne({
+        _id: new Types.ObjectId(id),
+        operatorId: new Types.ObjectId(actor.operatorId),
+        isDeleted: { $ne: true },
+      })
+      .exec();
 
     if (!fare) {
       throw new ApiException('RESOURCE_NOT_FOUND', 'Fare not found');
@@ -440,5 +488,42 @@ export class FaresClientManageService {
     });
 
     return { success: true };
+  }
+
+  /** Undo a delete (own operator only). Refused when an active fare already covers the same route again. */
+  async restoreFare(
+    actor: AuthenticatedUserActor,
+    id: string,
+    info: ClientRequestInfo,
+  ): Promise<ClientFareView> {
+    if (!Types.ObjectId.isValid(id) || !actor.operatorId) {
+      throw new ApiException('RESOURCE_NOT_FOUND', 'Fare not found');
+    }
+    const fare = await this.fareModel
+      .findOne({
+        _id: new Types.ObjectId(id),
+        operatorId: new Types.ObjectId(actor.operatorId),
+        isDeleted: true,
+      })
+      .exec();
+    if (!fare) {
+      throw new ApiException('RESOURCE_NOT_FOUND', 'Fare not found');
+    }
+    const restored = await this.auditedChanges.run<FareHydratedDoc>({
+      actor,
+      client: info,
+      action: 'fare.restored',
+      entityType: 'fare',
+      before: { id: fare._id.toHexString(), route: fare.route, deleted: true },
+      apply: async () => {
+        fare.isDeleted = false;
+        fare.deletedAt = undefined;
+        await fare.save();
+        return fare;
+      },
+      describe: (record) => ({ id: record._id.toHexString(), route: record.route, deleted: false }),
+      operatorIdOf: (record) => record.operatorId,
+    });
+    return this.toView(restored.toObject());
   }
 }

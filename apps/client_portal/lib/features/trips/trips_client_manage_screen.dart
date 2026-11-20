@@ -1364,17 +1364,17 @@ class _TripDetailDialogState extends ConsumerState<_TripDetailDialog> {
       ),
       actions: [
         TextButton.icon(
+          key: const Key('download-manifest'),
           icon: const Icon(Icons.download, size: 16),
-          label: const Text('Export Manifest (CSV)'),
-          onPressed: () {
-            if (t.bookedSeats == 0) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('No bookings yet.')),
-              );
-            } else {
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text('Exporting manifest for ${t.code}...')),
-              );
+          label: const Text('Download manifest'),
+          onPressed: () async {
+            final messenger = ScaffoldMessenger.of(context);
+            try {
+              // The passenger list counted by the server (GET client/trips/:id/manifest.pdf)
+              final bytes = await ref.read(appDependenciesProvider).apiClient.getBytes('client/trips/${t.id}/manifest.pdf');
+              downloadBytesFile('manifest-${t.code}.pdf', bytes, 'application/pdf');
+            } on Object {
+              messenger.showSnackBar(const SnackBar(content: Text('The manifest could not be downloaded. Try again.')));
             }
           },
         ),

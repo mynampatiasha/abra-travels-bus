@@ -1,6 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
-import { type ClientSession, type Connection, type HydratedDocument, type Model, Types } from 'mongoose';
+import {
+  type ClientSession,
+  type Connection,
+  type HydratedDocument,
+  type Model,
+  Types,
+} from 'mongoose';
 import { type StoredDocument } from '../../database/scoped-repository.base';
 import { ApiException } from '../../common/errors/api-exception';
 import { type ClientRequestInfo } from '../../common/http/client-request-info';
@@ -12,7 +18,14 @@ import { TRIP_MODEL, type Trip, type TripPoint, type TripStatus } from './schema
 import { SEAT_INVENTORY_MODEL, type SeatInventoryItem } from './schemas/seat-inventory.schema';
 import { assertBusDocumentsValid } from './bus_document_check';
 import { allocateTripCodes, tripCodeOf } from './trip_codes';
-import { busSnapshotOf, crewFieldsFor, defaultCrewOf, healRouteCities, requireBusType, routePointsOf } from './trip_snapshots';
+import {
+  busSnapshotOf,
+  crewFieldsFor,
+  defaultCrewOf,
+  healRouteCities,
+  requireBusType,
+  routePointsOf,
+} from './trip_snapshots';
 
 export type StoredTripDoc = StoredDocument<Trip>;
 export type TripHydratedDoc = HydratedDocument<Trip>;
@@ -91,6 +104,23 @@ export interface ClientTripQueryInput {
   dir?: number;
 }
 
+export interface TripManifestView {
+  trip: { id: string; code: string; route: string; departureAt: string };
+  passengers: Array<{
+    seat: string;
+    name: string;
+    age: number;
+    gender: string;
+    pnr: string;
+    mobile: string;
+    boardingPoint: string;
+    droppingPoint: string;
+    /** CHECKED_IN, NO_SHOW or NOT_YET. */
+    checkIn: string;
+  }>;
+  message: string;
+}
+
 @Injectable()
 export class TripsClientManageService {
   constructor(
@@ -158,7 +188,13 @@ export class TripsClientManageService {
   async list(
     actor: AuthenticatedUserActor,
     query: ClientTripQueryInput,
-  ): Promise<{ items: ClientTripView[]; page: number; pageSize: number; total: number; kpis: ClientTripKpis }> {
+  ): Promise<{
+    items: ClientTripView[];
+    page: number;
+    pageSize: number;
+    total: number;
+    kpis: ClientTripKpis;
+  }> {
     if (!actor.operatorId) {
       throw new ApiException('PERMISSION_DENIED', 'Operator ID required');
     }
@@ -342,14 +378,19 @@ export class TripsClientManageService {
     const mm = parseInt(mmStr ?? '30', 10);
     const depMinute = hh * 60 + mm;
 
-    const depDate = new Date(`${input.travelDate}T${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}:00`);
+    const depDate = new Date(
+      `${input.travelDate}T${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}:00`,
+    );
     const durationHours = route.hours ?? 8;
     const arrDate = new Date(depDate.getTime() + durationHours * 3600000);
 
     const busReg = bus.registrationNumber ?? bus.name ?? 'Bus';
     const seatCap = bus.seatCapacity ?? 40;
     // What the trip says about the bus comes from the bus's real bus type
-    const busType = await requireBusType(this.connection, { busTypeId: bus.busTypeId, registrationNumber: busReg });
+    const busType = await requireBusType(this.connection, {
+      busTypeId: bus.busTypeId,
+      registrationNumber: busReg,
+    });
     // Real cities and boarding and dropping points of the route (a route with made-up ids is repaired)
     const routeCities = await healRouteCities(this.connection, route);
     const points = await routePointsOf(this.connection, routeCities.stops, depDate);
@@ -416,7 +457,11 @@ export class TripsClientManageService {
               stopCityIds: [
                 ...new Map(
                   points.stopCityIds
-                    .filter((id) => !id.equals(routeCities.originCityId) && !id.equals(routeCities.destinationCityId))
+                    .filter(
+                      (id) =>
+                        !id.equals(routeCities.originCityId) &&
+                        !id.equals(routeCities.destinationCityId),
+                    )
                     .map((id) => [id.toHexString(), id] as const),
                 ).values(),
               ],
@@ -431,7 +476,9 @@ export class TripsClientManageService {
               departureTimeLocal: input.departureTime,
               // The bus's usual crew start the trip unless the owner chose someone for this trip
               ...(input.driverId ? {} : crewFieldsFor(usualCrew, depDate)),
-              ...(input.driverId ? { driverId: new Types.ObjectId(input.driverId), driverName } : {}),
+              ...(input.driverId
+                ? { driverId: new Types.ObjectId(input.driverId), driverName }
+                : {}),
               seatCounts: {
                 total: seatCap,
                 available: seatCap,
@@ -449,12 +496,22 @@ export class TripsClientManageService {
         }
 
         if (input.publish) {
-          await this.populateSeatInventory(doc, bus.activeSeatLayoutVersionId, seatCap, input.startingFarePaise, session);
+          await this.populateSeatInventory(
+            doc,
+            bus.activeSeatLayoutVersionId,
+            seatCap,
+            input.startingFarePaise,
+            session,
+          );
         }
 
         return doc;
       },
-      describe: (record) => ({ id: record._id.toHexString(), route: record.bus?.name, status: record.status }),
+      describe: (record) => ({
+        id: record._id.toHexString(),
+        route: record.bus?.name,
+        status: record.status,
+      }),
       operatorIdOf: (record) => record.operatorId,
     });
 
@@ -469,9 +526,11 @@ export class TripsClientManageService {
     session?: ClientSession,
   ): Promise<void> {
     const layout = layoutVersionId
-      ? await this.connection.collection('seat_layouts').findOne<{ seats?: { seatNumber: string; deck?: string; seatType?: string }[] }>({
-          _id: layoutVersionId,
-        })
+      ? await this.connection
+          .collection('seat_layouts')
+          .findOne<{ seats?: { seatNumber: string; deck?: string; seatType?: string }[] }>({
+            _id: layoutVersionId,
+          })
       : null;
 
     const seatsToInsert: Record<string, unknown>[] = [];
@@ -506,7 +565,9 @@ export class TripsClientManageService {
     }
 
     if (seatsToInsert.length > 0) {
-      await this.connection.collection('seat_inventory').insertMany(seatsToInsert, { ...(session ? { session } : {}) });
+      await this.connection
+        .collection('seat_inventory')
+        .insertMany(seatsToInsert, { ...(session ? { session } : {}) });
     }
   }
 
@@ -519,10 +580,12 @@ export class TripsClientManageService {
     if (!Types.ObjectId.isValid(id)) {
       throw new ApiException('VALIDATION_FAILED', 'Invalid trip ID');
     }
-    const trip = await this.tripModel.findOne({
-      _id: new Types.ObjectId(id),
-      operatorId: new Types.ObjectId(actor.operatorId),
-    }).exec();
+    const trip = await this.tripModel
+      .findOne({
+        _id: new Types.ObjectId(id),
+        operatorId: new Types.ObjectId(actor.operatorId),
+      })
+      .exec();
 
     if (!trip) {
       throw new ApiException('RESOURCE_NOT_FOUND', 'Trip not found');
@@ -550,7 +613,9 @@ export class TripsClientManageService {
           const hh = parseInt(hhStr ?? '21', 10);
           const mm = parseInt(mmStr ?? '30', 10);
           trip.departureMinuteOfDay = hh * 60 + mm;
-          const dep = new Date(`${trip.travelDate}T${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}:00`);
+          const dep = new Date(
+            `${trip.travelDate}T${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}:00`,
+          );
           trip.departureAt = dep;
           trip.arrivalAt = new Date(dep.getTime() + trip.durationMinutes * 60000);
         }
@@ -564,14 +629,20 @@ export class TripsClientManageService {
     return this.toView(updated.toObject());
   }
 
-  async publish(actor: AuthenticatedUserActor, id: string, info: ClientRequestInfo): Promise<ClientTripView> {
+  async publish(
+    actor: AuthenticatedUserActor,
+    id: string,
+    info: ClientRequestInfo,
+  ): Promise<ClientTripView> {
     if (!Types.ObjectId.isValid(id)) {
       throw new ApiException('VALIDATION_FAILED', 'Invalid trip ID');
     }
-    const trip = await this.tripModel.findOne({
-      _id: new Types.ObjectId(id),
-      operatorId: new Types.ObjectId(actor.operatorId),
-    }).exec();
+    const trip = await this.tripModel
+      .findOne({
+        _id: new Types.ObjectId(id),
+        operatorId: new Types.ObjectId(actor.operatorId),
+      })
+      .exec();
 
     if (!trip) {
       throw new ApiException('RESOURCE_NOT_FOUND', 'Trip not found');
@@ -664,10 +735,12 @@ export class TripsClientManageService {
       throw new ApiException('VALIDATION_FAILED', 'Cancellation reason is required');
     }
 
-    const trip = await this.tripModel.findOne({
-      _id: new Types.ObjectId(id),
-      operatorId: new Types.ObjectId(actor.operatorId),
-    }).exec();
+    const trip = await this.tripModel
+      .findOne({
+        _id: new Types.ObjectId(id),
+        operatorId: new Types.ObjectId(actor.operatorId),
+      })
+      .exec();
 
     if (!trip) {
       throw new ApiException('RESOURCE_NOT_FOUND', 'Trip not found');
@@ -699,7 +772,11 @@ export class TripsClientManageService {
 
         return trip;
       },
-      describe: (record) => ({ id: record._id.toHexString(), status: record.status, reason: record.cancellationReason }),
+      describe: (record) => ({
+        id: record._id.toHexString(),
+        status: record.status,
+        reason: record.cancellationReason,
+      }),
       operatorIdOf: (record) => record.operatorId,
     });
 
@@ -722,10 +799,12 @@ export class TripsClientManageService {
       throw new ApiException('VALIDATION_FAILED', 'Delay reason is required');
     }
 
-    const trip = await this.tripModel.findOne({
-      _id: new Types.ObjectId(id),
-      operatorId: new Types.ObjectId(actor.operatorId),
-    }).exec();
+    const trip = await this.tripModel
+      .findOne({
+        _id: new Types.ObjectId(id),
+        operatorId: new Types.ObjectId(actor.operatorId),
+      })
+      .exec();
 
     if (!trip) {
       throw new ApiException('RESOURCE_NOT_FOUND', 'Trip not found');
@@ -755,7 +834,11 @@ export class TripsClientManageService {
 
         return trip;
       },
-      describe: (record) => ({ id: record._id.toHexString(), status: record.status, delayMinutes: record.delayMinutes }),
+      describe: (record) => ({
+        id: record._id.toHexString(),
+        status: record.status,
+        delayMinutes: record.delayMinutes,
+      }),
       operatorIdOf: (record) => record.operatorId,
     });
 
@@ -772,10 +855,12 @@ export class TripsClientManageService {
       throw new ApiException('VALIDATION_FAILED', 'Invalid trip ID');
     }
 
-    const trip = await this.tripModel.findOne({
-      _id: new Types.ObjectId(id),
-      operatorId: new Types.ObjectId(actor.operatorId),
-    }).exec();
+    const trip = await this.tripModel
+      .findOne({
+        _id: new Types.ObjectId(id),
+        operatorId: new Types.ObjectId(actor.operatorId),
+      })
+      .exec();
 
     if (!trip) {
       throw new ApiException('RESOURCE_NOT_FOUND', 'Trip not found');
@@ -828,17 +913,86 @@ export class TripsClientManageService {
     return this.toView(updated.toObject());
   }
 
-  async manifest(actor: AuthenticatedUserActor, id: string): Promise<{ bookings: unknown[]; message: string }> {
-    await this.get(actor, id);
+  /**
+   * The passenger list of one of the operator's trips (master plan E.13): every live passenger of
+   * a paid booking, by seat, with the boarding point, the contact number and the check-in result.
+   * (This used to answer an empty list whatever was sold.)
+   */
+  async manifest(actor: AuthenticatedUserActor, id: string): Promise<TripManifestView> {
+    const trip = await this.get(actor, id);
+    const tripId = new Types.ObjectId(id);
+    const stored = await this.tripModel
+      .findById(tripId, { boardingPoints: 1, droppingPoints: 1 })
+      .lean<StoredTripDoc>()
+      .exec();
+    const pointName = new Map<string, string>();
+    for (const p of [...(stored?.boardingPoints ?? []), ...(stored?.droppingPoints ?? [])]) {
+      pointName.set(String(p.pointId), p.name);
+    }
+    const bookings = await this.connection
+      .collection<{
+        _id: Types.ObjectId;
+        pnr: string;
+        status: string;
+        contact?: { mobile?: string };
+        boardingPointId?: string;
+        droppingPointId?: string;
+        passengers?: Array<{
+          seatId: string;
+          name: string;
+          age: number;
+          gender: string;
+          status?: string;
+        }>;
+      }>('bookings')
+      .find({ tripId, status: { $in: ['CONFIRMED', 'PARTIALLY_CANCELLED', 'COMPLETED'] } })
+      .toArray();
+    const checks = await this.connection
+      .collection<{ bookingId: Types.ObjectId; seatId: string; status: string }>('check_in_records')
+      .find({ tripId })
+      .toArray();
+    const checked = new Map(
+      checks.map((c) => [`${c.bookingId.toHexString()}|${c.seatId}`, c.status]),
+    );
+    const passengers: TripManifestView['passengers'] = [];
+    for (const b of bookings) {
+      for (const p of b.passengers ?? []) {
+        if (p.status === 'CANCELLED') continue;
+        passengers.push({
+          seat: p.seatId,
+          name: p.name,
+          age: p.age,
+          gender: p.gender,
+          pnr: b.pnr,
+          mobile: b.contact?.mobile ?? '',
+          boardingPoint: pointName.get(String(b.boardingPointId)) ?? '',
+          droppingPoint: pointName.get(String(b.droppingPointId)) ?? '',
+          checkIn: checked.get(`${b._id.toHexString()}|${p.seatId}`) ?? 'NOT_YET',
+        });
+      }
+    }
+    passengers.sort((a, b) => a.seat.localeCompare(b.seat, undefined, { numeric: true }));
     return {
-      bookings: [],
-      message: 'No bookings yet.',
+      trip: {
+        id,
+        code: trip.code ?? '',
+        route: trip.route ?? '',
+        departureAt: trip.departureAt ?? '',
+      },
+      passengers,
+      message:
+        passengers.length === 0
+          ? 'No bookings yet.'
+          : `${passengers.length} passenger${passengers.length === 1 ? '' : 's'}.`,
     };
   }
 
   async listSeats(actor: AuthenticatedUserActor, tripId: string): Promise<SeatInventoryItem[]> {
     await this.get(actor, tripId);
-    return this.seatModel.find({ tripId: new Types.ObjectId(tripId) }).lean<SeatInventoryItem[]>().exec();
+    return this.seatModel
+      .find({ tripId: new Types.ObjectId(tripId) })
+      .lean<SeatInventoryItem[]>()
+      .exec();
   }
 
   async blockSeats(
@@ -851,10 +1005,12 @@ export class TripsClientManageService {
     if (!seatNumbers || seatNumbers.length === 0) {
       throw new ApiException('VALIDATION_FAILED', 'Pick at least one seat');
     }
-    const trip = await this.tripModel.findOne({
-      _id: new Types.ObjectId(tripId),
-      operatorId: new Types.ObjectId(actor.operatorId),
-    }).exec();
+    const trip = await this.tripModel
+      .findOne({
+        _id: new Types.ObjectId(tripId),
+        operatorId: new Types.ObjectId(actor.operatorId),
+      })
+      .exec();
 
     if (!trip) {
       throw new ApiException('RESOURCE_NOT_FOUND', 'Trip not found');
@@ -894,7 +1050,10 @@ export class TripsClientManageService {
         await trip.save({ session });
         return trip;
       },
-      describe: (record) => ({ tripId: record._id.toHexString(), blockedSeats: record.seatCounts.blocked }),
+      describe: (record) => ({
+        tripId: record._id.toHexString(),
+        blockedSeats: record.seatCounts.blocked,
+      }),
       operatorIdOf: (record) => record.operatorId,
     });
 
@@ -910,10 +1069,12 @@ export class TripsClientManageService {
     if (!seatNumbers || seatNumbers.length === 0) {
       throw new ApiException('VALIDATION_FAILED', 'Pick at least one seat');
     }
-    const trip = await this.tripModel.findOne({
-      _id: new Types.ObjectId(tripId),
-      operatorId: new Types.ObjectId(actor.operatorId),
-    }).exec();
+    const trip = await this.tripModel
+      .findOne({
+        _id: new Types.ObjectId(tripId),
+        operatorId: new Types.ObjectId(actor.operatorId),
+      })
+      .exec();
 
     if (!trip) {
       throw new ApiException('RESOURCE_NOT_FOUND', 'Trip not found');
@@ -948,7 +1109,10 @@ export class TripsClientManageService {
         await trip.save({ session });
         return trip;
       },
-      describe: (record) => ({ tripId: record._id.toHexString(), blockedSeats: record.seatCounts.blocked }),
+      describe: (record) => ({
+        tripId: record._id.toHexString(),
+        blockedSeats: record.seatCounts.blocked,
+      }),
       operatorIdOf: (record) => record.operatorId,
     });
 

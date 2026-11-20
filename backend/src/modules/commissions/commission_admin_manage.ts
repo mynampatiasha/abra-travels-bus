@@ -26,6 +26,7 @@ import { type AuthenticatedUserActor } from '../../common/request-context/reques
 import { exportController } from '../catalogue-shared/catalogue_export_manage';
 import { CatalogueSharedModule } from '../catalogue-shared/catalogue_shared_manage';
 import { type ExportKind, readable } from '../catalogue-shared/catalogue_export_manage.service';
+import { CommissionClientManageController } from './commission_client_manage';
 import { RequirePermission } from '../rbac/decorators/require-permission.decorator';
 import { RbacModule } from '../rbac/rbac.module';
 import { UsersModule } from '../users/users.module';
@@ -348,7 +349,7 @@ export class CommissionAdminController {
     UsersModule,
     CatalogueSharedModule,
   ],
-  controllers: [CommissionExportController, CommissionAdminController],
+  controllers: [CommissionExportController, CommissionAdminController, CommissionClientManageController],
   providers: [
     CommissionService,
     {
