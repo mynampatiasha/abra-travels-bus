@@ -219,6 +219,12 @@ abstract final class AdminNavigationRegistry {
           hint: 'Periodic operator payments, gross and net breakdown',
           icon: Icons.account_balance_outlined,
         ),
+        AdminSection(
+          path: AdminRoutes.partners,
+          title: 'Partners',
+          hint: 'Agents booking through the partner API: wallet, keys, webhooks',
+          icon: Icons.handshake_outlined,
+        ),
       ],
     ),
 

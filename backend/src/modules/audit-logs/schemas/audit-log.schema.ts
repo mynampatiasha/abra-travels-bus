@@ -194,6 +194,16 @@ export const AUDIT_ACTIONS = [
   'trip-check.completed',
   'driver-report.submitted',
   'fare.restored',
+  'partner.created',
+  'partner.updated',
+  'partner.status-changed',
+  'partner.wallet-credited',
+  'api-client.created',
+  'api-client.rotated',
+  'api-client.revoked',
+  'partner-webhook.saved',
+  'partner-webhook.removed',
+  'partner-webhook.retried',
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 

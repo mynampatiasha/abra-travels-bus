@@ -9,6 +9,7 @@ import { confirmationPayload } from '../bookings/booking_confirmation';
 import { BOOKING_MODEL, type BookingRow } from '../bookings/bookings_customer.service';
 import { SeatLocksService } from '../inventory/seat_locks_customer.service';
 import { createHash } from 'node:crypto';
+import { PARTNER_WALLET_GATEWAY, refundToWallet } from '../partners/partner_wallet';
 import { PaymentGatewayProvider } from './payment_gateway';
 
 /*
@@ -152,7 +153,8 @@ export interface PaymentResultView {
 type BookingDoc = BookingRow & { _id: Types.ObjectId };
 type PaymentDoc = PaymentRow & { _id: Types.ObjectId };
 
-class SeatsLost extends Error {}
+/** The seats of a booking were taken by someone else before it could be confirmed. */
+export class SeatsLost extends Error {}
 
 @Injectable()
 export class PaymentsCustomerService {
@@ -564,6 +566,35 @@ export class PaymentsCustomerService {
     if (amountPaise <= 0 || already + amountPaise > payment.amountPaise) {
       throw new ApiException('VALIDATION_FAILED', 'The refund is more than what was paid.');
     }
+    if (payment.gateway === PARTNER_WALLET_GATEWAY) {
+      // A partner booking was paid from the partner's wallet: the money goes back there, in the
+      // same transaction as the payment line, so a retry can never credit twice
+      await this.transactions.run(async (session) => {
+        await refundToWallet(this.connection, session, {
+          partnerId: payment.customerId,
+          amountPaise,
+          bookingId: payment.bookingId,
+          refundKey: `${payment._id.toHexString()}:${reason}`,
+        });
+        await this.payments.updateOne(
+          { _id: paymentId },
+          {
+            $inc: { refundedPaise: amountPaise },
+            $push: {
+              refunds: {
+                gatewayRefundId: `wallet-${payment._id.toHexString()}-${reason}`.slice(0, 120),
+                amountPaise,
+                reason,
+                status: 'COMPLETED',
+                at: new Date(),
+              },
+            },
+          },
+          { session },
+        );
+      });
+      return { refundedPaise: already + amountPaise };
+    }
     const sent = await (
       await this.gateways.current()
     ).createRefund({
@@ -590,7 +621,7 @@ export class PaymentsCustomerService {
   }
 
   /** Seats LOCKED by this booking's hold become BOOKED. A hold that ran out may be taken again if the seats are still free. */
-  private async takeSeats(booking: BookingDoc, session: ClientSession): Promise<void> {
+  async takeSeats(booking: BookingDoc, session: ClientSession): Promise<void> {
     if (!['PAYMENT_PENDING', 'EXPIRED'].includes(booking.status)) throw new SeatsLost();
     const numbers = booking.passengers.map((p) => p.seatId);
     const now = new Date();

@@ -41,6 +41,7 @@ abstract final class AdminRoutes {
   static const payments = '/payments';
   static const refunds = '/refunds';
   static const settlements = '/settlements';
+  static const partners = '/partners';
 
   // 7. Customers
   static const customers = '/customers';
@@ -118,6 +119,7 @@ abstract final class AdminRoutes {
     payments: PermissionKeys.paymentsRead,
     refunds: PermissionKeys.refundsRead,
     settlements: PermissionKeys.settlementsRead,
+    partners: PermissionKeys.partnersRead,
     customers: PermissionKeys.customersRead,
     tickets: PermissionKeys.supportRead,
     messages: PermissionKeys.messagesRead,
@@ -162,6 +164,7 @@ abstract final class AdminRoutes {
     payments,
     refunds,
     settlements,
+    partners,
     customers,
     tickets,
     messages,

@@ -37,7 +37,8 @@ export type RefundStatus = (typeof REFUND_STATUSES)[number];
 /** Who gives up the money: the operator (customer cancellation, trip cancelled) or Abra (admin decision). */
 export const REFUND_BEARERS = ['OPERATOR', 'PLATFORM'] as const;
 export type RefundBearer = (typeof REFUND_BEARERS)[number];
-export const CANCELLED_BY = ['CUSTOMER', 'ADMIN', 'TRIP_CANCELLED'] as const;
+/** PARTNER: cancelled through the partner API (the refund goes back to the partner wallet). */
+export const CANCELLED_BY = ['CUSTOMER', 'ADMIN', 'TRIP_CANCELLED', 'PARTNER'] as const;
 export type CancelledBy = (typeof CANCELLED_BY)[number];
 
 /** How many times the worker tries the gateway before the refund shows as Failed. */
@@ -489,7 +490,7 @@ export class RefundsCoreService {
           'The bus has already left, so this booking cannot be cancelled.',
         );
       }
-      if (trip && trip.status !== 'SCHEDULED' && input.cancelledBy === 'CUSTOMER') {
+      if (trip && trip.status !== 'SCHEDULED' && (input.cancelledBy === 'CUSTOMER' || input.cancelledBy === 'PARTNER')) {
         throw new ApiException(
           'INVALID_STATE_TRANSITION',
           'This trip has started, so seats cannot be cancelled in the app.',
@@ -546,7 +547,11 @@ export class RefundsCoreService {
               cancelledBy: input.cancelledBy,
               bearer: isAdmin ? 'PLATFORM' : 'OPERATOR',
               reason:
-                input.cancelledBy === 'CUSTOMER' ? `Cancelled by customer: ${reason}` : reason,
+                input.cancelledBy === 'CUSTOMER'
+                  ? `Cancelled by customer: ${reason}`
+                  : input.cancelledBy === 'PARTNER'
+                    ? `Cancelled by partner: ${reason}`
+                    : reason,
               refundPercent: percent,
               farePaise: sums.farePaise,
               chargePaise: sums.chargePaise,

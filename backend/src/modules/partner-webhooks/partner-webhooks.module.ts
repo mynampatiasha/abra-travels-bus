@@ -1,9 +1,13 @@
 import { Module } from '@nestjs/common';
+import { PartnerWebhooksCoreService } from './partner_webhooks_core.service';
 
 /**
- * `partner-webhooks` — Channels domain (documentation/architecture.md §5).
- * Structure only: no controllers, services or collections yet. Implemented in Phase 7
- * (documentation/implementation-plan.md), following the module layout in project-structure.md §2.
+ * `partner-webhooks`: Channels domain (documentation/architecture.md section 5). Webhooks out to
+ * partners: subscriptions, one delivery record per event, the signed sender and its retries.
+ * Managed from the admin partners page and the partner API (PartnersModule).
  */
-@Module({})
+@Module({
+  providers: [PartnerWebhooksCoreService],
+  exports: [PartnerWebhooksCoreService],
+})
 export class PartnerWebhooksModule {}
