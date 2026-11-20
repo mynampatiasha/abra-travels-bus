@@ -91,13 +91,13 @@ abstract final class AdminNavigationRegistry {
         AdminSection(
           path: AdminRoutes.driverReports,
           title: 'Driver reports',
-          hint: 'Driver misconduct, complaint records and breathalyzer compliance',
+          hint: 'Daily, weekly and event reports from every operator\'s drivers',
           icon: Icons.badge_outlined,
         ),
         AdminSection(
           path: AdminRoutes.driverRules,
           title: 'Driver rules',
-          hint: 'Driving hours, rest limits and safety compliance rules',
+          hint: 'Abra default checklists and the locked minimum',
           icon: Icons.rule_outlined,
         ),
       ],

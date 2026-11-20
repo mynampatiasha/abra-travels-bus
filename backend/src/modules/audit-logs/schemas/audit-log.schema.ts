@@ -176,6 +176,23 @@ export const AUDIT_ACTIONS = [
   'popular-route.hidden',
   'popular-route.deleted',
   'popular-route.restored',
+  'driver-rule.saved',
+  'driver-rule.changed',
+  'driver-rule.removed',
+  'driver-rule.reset',
+  'driver-rule.pushed',
+  'driver-report-type.saved',
+  'driver-report-type.changed',
+  'driver-report-type.removed',
+  'driver-report-type.question-added',
+  'driver-report-type.question-removed',
+  'driver-report.approved',
+  'driver-report.returned',
+  'driver-report.reminded',
+  'driver-report.operator-reminded',
+  'trip-check.started-with-override',
+  'trip-check.completed',
+  'driver-report.submitted',
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 

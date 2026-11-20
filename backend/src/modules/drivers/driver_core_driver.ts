@@ -146,12 +146,4 @@ export class DriverCoreDriverController {
     this.assertDriver(actor);
     return this.driverService.delayTrip(id, actor.userId, body);
   }
-
-  @Get('reports/due')
-  @RequirePermission('trips.read')
-  @ApiOperation({ summary: 'Check pending reports/checklists for driver' })
-  async getDueReports(@CurrentActor() actor: AuthenticatedUserActor) {
-    this.assertDriver(actor);
-    return this.driverService.getDueReports(actor.userId);
-  }
 }

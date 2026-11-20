@@ -190,6 +190,23 @@ export const AUDIT_ACTION_LABELS: Readonly<Record<AuditAction, string>> = {
   'popular-route.hidden': 'Hid a popular route',
   'popular-route.deleted': 'Deleted a popular route',
   'popular-route.restored': 'Restored a popular route',
+  'driver-rule.saved': 'Saved driver rule',
+  'driver-rule.changed': 'Changed driver rule',
+  'driver-rule.removed': 'Removed driver rule',
+  'driver-rule.reset': 'Reset driver rules',
+  'driver-rule.pushed': 'Pushed driver rule minimum',
+  'driver-report-type.saved': 'Saved report type',
+  'driver-report-type.changed': 'Changed report type',
+  'driver-report-type.removed': 'Removed report type',
+  'driver-report-type.question-added': 'Added question to report type',
+  'driver-report-type.question-removed': 'Removed question from report type',
+  'driver-report.approved': 'Approved driver report',
+  'driver-report.returned': 'Sent back driver report',
+  'driver-report.reminded': 'Reminded driver of report',
+  'driver-report.operator-reminded': 'Told operator of missing reports',
+  'trip-check.started-with-override': 'Trip started past a failed check',
+  'trip-check.completed': 'Completed trip check',
+  'driver-report.submitted': 'Driver submitted report',
 };
 
 /**

@@ -86,13 +86,21 @@ describe('Phase 5 Safety & Operations e2e (abra_phase5_test)', () => {
     // Seed trips
     const driverId = new Types.ObjectId(driver.id);
     const otherDriverId = new Types.ObjectId(otherDriver.id);
+    // Round 3 of Phase 9: "Before you start" now fails when the licence or bus papers have no date on file,
+    // so the driver's trip gets a valid licence and valid bus papers
+    const tripBusId = new Types.ObjectId();
+    const crewId = new Types.ObjectId();
+    const validTill = new Date(Date.now() + 365 * 86_400_000);
+    await context.connection.collection('operator_crew').insertOne({ _id: crewId, userId: driverId, operatorId });
+    await context.connection.collection('crew_documents').insertOne({ crewId, docType: 'DRIVING_LICENCE', validTill });
+    await context.connection.collection('bus_documents').insertOne({ busId: tripBusId, docType: 'RC', validTill });
     await context.connection.collection('trips').insertMany([
       {
         _id: tripId,
         operatorId,
         driverId,
         routeId: new Types.ObjectId(),
-        busId: new Types.ObjectId(),
+        busId: tripBusId,
         status: 'SCHEDULED',
         travelDate: departureAt.toISOString().slice(0, 10),
         timezone: 'Asia/Kolkata',
@@ -307,7 +315,32 @@ describe('Phase 5 Safety & Operations e2e (abra_phase5_test)', () => {
       .expect(400);
   });
 
-  it('7. Driver starts trip (C14 hook allows start)', async () => {
+  it('7. Driver starts trip: refused until "Before you start" is done (C14/C30 hook), then allowed', async () => {
+    const refused = await client(context)
+      .post(`${API}/driver/trips/${tripId.toHexString()}/start`)
+      .set(...auth(driver))
+      .expect(400);
+    expect(JSON.stringify(refused.body)).toContain('Before you start');
+
+    const list = dataOf<any>(
+      await client(context)
+        .get(`${API}/driver/trips/${tripId.toHexString()}/checklist`)
+        .set(...auth(driver))
+        .expect(200),
+    );
+    const items = list.items
+      .filter((i: any) => i.type !== 'auto')
+      .map((i: any) => ({
+        id: i.id,
+        label: i.label,
+        value: i.type === 'choice' ? i.opts.find((o: string) => o !== i.bad) : i.type === 'number' ? '1000' : 'Yes',
+      }));
+    await client(context)
+      .post(`${API}/driver/trips/${tripId.toHexString()}/checklist`)
+      .set(...auth(driver))
+      .send({ odometer: 1000, items })
+      .expect(200);
+
     const startRes = await client(context)
       .post(`${API}/driver/trips/${tripId.toHexString()}/start`)
       .set(...auth(driver))

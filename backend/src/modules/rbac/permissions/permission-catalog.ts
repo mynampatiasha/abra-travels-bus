@@ -594,6 +594,42 @@ export const TRACKING_PERMISSIONS = definePermissions('tracking', {
   },
 });
 
+export const DRIVER_RULE_PERMISSIONS = definePermissions('driver-rules', {
+  read: {
+    name: 'View driver rules',
+    description: 'View checklist items and report types.',
+    grantableTo: PLATFORM_AND_OPERATOR,
+  },
+  manage: {
+    name: 'Manage driver rules',
+    description: 'Create, edit and delete checklist items and report types.',
+    grantableTo: PLATFORM_AND_OPERATOR,
+  },
+  export: {
+    name: 'Export driver rules',
+    description: 'Download driver rules and checklists as CSV.',
+    grantableTo: PLATFORM_AND_OPERATOR,
+  },
+});
+
+export const DRIVER_REPORT_PERMISSIONS = definePermissions('driver-reports', {
+  read: {
+    name: 'View driver reports',
+    description: 'View driver reports and trip checklist records.',
+    grantableTo: PLATFORM_AND_OPERATOR,
+  },
+  manage: {
+    name: 'Manage driver reports',
+    description: 'Approve, return and remind driver reports.',
+    grantableTo: PLATFORM_AND_OPERATOR,
+  },
+  export: {
+    name: 'Export driver reports',
+    description: 'Download driver reports and checklist records as CSV.',
+    grantableTo: PLATFORM_AND_OPERATOR,
+  },
+});
+
 /** Every permission of the platform. A new module's group is added to this object. */
 export const PERMISSION_CATALOG = {
   ...USER_PERMISSIONS,
@@ -629,6 +665,8 @@ export const PERMISSION_CATALOG = {
   ...SAFETY_PERMISSIONS,
   ...TRACKING_PERMISSIONS,
   ...REFUND_PERMISSIONS,
+  ...DRIVER_RULE_PERMISSIONS,
+  ...DRIVER_REPORT_PERMISSIONS,
 } as const;
 
 /** Union of every declared permission key; the only values `@RequirePermission` accepts. */
