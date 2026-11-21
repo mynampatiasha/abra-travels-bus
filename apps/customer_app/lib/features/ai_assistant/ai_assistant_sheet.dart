@@ -94,6 +94,11 @@ class _AiAssistantSheetState extends ConsumerState<AiAssistantSheet> {
                 ),
                 const Spacer(),
                 IconButton(
+                  icon: const Icon(Icons.refresh),
+                  tooltip: 'New chat',
+                  onPressed: () => ref.read(aiAssistantMessagesProvider.notifier).clearHistory(),
+                ),
+                IconButton(
                   icon: const Icon(Icons.close),
                   onPressed: () => Navigator.of(context).pop(),
                 ),

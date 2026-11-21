@@ -3,6 +3,7 @@
 /// contains business rules or talks to the network.
 library;
 
+export 'src/abra_assistant.dart';
 export 'src/abra_brand.dart';
 export 'src/abra_button.dart';
 export 'src/abra_card.dart';
