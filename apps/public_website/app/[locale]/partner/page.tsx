@@ -9,10 +9,11 @@ export function generateStaticParams() {
 }
 
 interface PageProps {
-  params: { locale: string };
+  params: Promise<{ locale: string }>;
 }
 
-export function generateMetadata({ params }: PageProps): Metadata {
+export async function generateMetadata(props: PageProps): Promise<Metadata> {
+  const params = await props.params;
   return buildPageMetadata({
     title: 'Partner With Us',
     description:

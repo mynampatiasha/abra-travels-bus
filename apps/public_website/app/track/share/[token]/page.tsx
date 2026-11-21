@@ -3,7 +3,7 @@ import { SharedJourneyView } from '../../../../views/shared-journey-view';
 import { buildPageMetadata } from '../../../../lib/seo-metadata-builder';
 
 interface PageProps {
-  params: { token: string };
+  params: Promise<{ token: string }>;
 }
 
 export function generateMetadata(): Metadata {
@@ -15,6 +15,7 @@ export function generateMetadata(): Metadata {
   });
 }
 
-export default function SharedJourneyPage({ params }: PageProps) {
+export default async function SharedJourneyPage(props: PageProps) {
+  const params = await props.params;
   return <SharedJourneyView token={params.token} />;
 }

@@ -10,10 +10,11 @@ export function generateStaticParams() {
 }
 
 interface PageProps {
-  params: { locale: string };
+  params: Promise<{ locale: string }>;
 }
 
-export function generateMetadata({ params }: PageProps): Metadata {
+export async function generateMetadata(props: PageProps): Promise<Metadata> {
+  const params = await props.params;
   return buildPageMetadata({
     title: 'Travel Guides & Pilgrimage Routes',
     description:
@@ -23,6 +24,7 @@ export function generateMetadata({ params }: PageProps): Metadata {
   });
 }
 
-export default function LocalizedGuidesPage({ params }: PageProps) {
+export default async function LocalizedGuidesPage(props: PageProps) {
+  const params = await props.params;
   return <GuidesListView locale={params.locale} />;
 }

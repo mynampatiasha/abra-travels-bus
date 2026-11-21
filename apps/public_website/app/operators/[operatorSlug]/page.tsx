@@ -10,10 +10,11 @@ export function generateStaticParams() {
 }
 
 interface PageProps {
-  params: { operatorSlug: string };
+  params: Promise<{ operatorSlug: string }>;
 }
 
-export function generateMetadata({ params }: PageProps): Metadata {
+export async function generateMetadata(props: PageProps): Promise<Metadata> {
+  const params = await props.params;
   const opName = params.operatorSlug.replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
 
   return buildPageMetadata({
@@ -24,6 +25,7 @@ export function generateMetadata({ params }: PageProps): Metadata {
   });
 }
 
-export default function OperatorPage({ params }: PageProps) {
+export default async function OperatorPage(props: PageProps) {
+  const params = await props.params;
   return <OperatorView slug={params.operatorSlug} locale="en" />;
 }
