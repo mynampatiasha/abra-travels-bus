@@ -2,16 +2,17 @@ import { Metadata } from 'next';
 import { OperatorView } from '../../../../views/operator-view';
 import { LOCALES } from '../../../../lib/i18n';
 import { buildPageMetadata } from '../../../../lib/seo-metadata-builder';
+import { getPublicApiClient } from '../../../../lib/abra-public-api-client';
 
 export const revalidate = 900;
 
-export function generateStaticParams() {
-  const operators = ['kaveri-express', 'godavari-lines', 'deccan-voyager', 'nilgiri-travels', 'sahyadri-coaches'];
+/** Real operators only (rule R7): the list comes from the backend; nothing when it cannot be reached. */
+export async function generateStaticParams() {
+  const operators = await getPublicApiClient().operators().catch(() => []);
   const params: { locale: string; operatorSlug: string }[] = [];
-
   for (const loc of LOCALES.filter((l) => l !== 'en')) {
     for (const op of operators) {
-      params.push({ locale: loc, operatorSlug: op });
+      params.push({ locale: loc, operatorSlug: op.slug });
     }
   }
   return params;
