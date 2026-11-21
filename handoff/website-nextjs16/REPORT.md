@@ -98,3 +98,18 @@ I built the pre-upgrade commit (01101e4, Next 14.2.35) in a separate worktree an
    - `app/operators/[operatorSlug]/page.tsx` and its `[locale]` twin pre-render five hard-coded operator slugs (`kaveri-express`, ...). They render 404 and an e2e test checks that, but the list is invented (rule R7) and should come from the API.
    - `/nope` (any unknown single segment) answers 200 with the home page instead of 404 (it is caught by `[locale]`).
    - `images.remotePatterns` allows `https://**`, so any HTTPS host can go through `/_next/image` even though the site uses no `next/image`. Narrowing it to the real image hosts would shrink the optimizer's attack surface.
+
+## Follow-up (21 Nov 2026): the three PR #2 findings fixed, live Playwright run done
+
+Done in a session that has MongoDB 7.0:
+- **Operator pages** are pre-built from the backend's real operators (`GET /content/operators`) instead of five invented
+  slugs (rule R7); nothing is pre-built when the backend cannot be reached, and an unknown operator still answers 404.
+- **Unknown addresses answer 404**: `app/[locale]/layout.tsx` calls `notFound()` when the first path part is not one of the
+  7 language prefixes (`/nope` and `/xx/about` used to render the home page with status 200; `/te` still works).
+- **No open image proxy**: `images.remotePatterns` (`https://**`) removed from next.config; the site uses no `next/image`.
+- New Playwright test for the 404 cases.
+
+Results on the final code: `npm audit --omit=dev` **0 vulnerabilities**; `npx tsc --noEmit` clean; `npm run lint`
+clean; Vitest **41 passed**; `next build` succeeds; **Playwright 17 passed (the 16 original + the new 404 test)
+against a live backend** (fresh mongod 7.0 replica set, `test-support/run-website-smoke.ts` on port 4610, the site
+on `next start -p 3005`).
