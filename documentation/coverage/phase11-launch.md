@@ -65,7 +65,7 @@ Status words: **Done and tested**, **Built, not tested**, **Partly**, **Not done
 
 | Item | Status | Proof |
 |---|---|---|
-| Every backend e2e suite against main plus every phase branch (this branch holds all of them) | Done | See handoff/phase11/REPORT.md for the batch numbers |
+| Every backend e2e suite against main plus every phase branch (this branch holds all of them) | Done and tested | 94 suites, 1,107 tests, all passed (12 batches of at most 8 plus the transaction-layer suite, a fresh mongod 7.0 replica set each); handoff/phase11/REPORT.md |
 
 ## Staging, stores, sign-off
 
@@ -80,6 +80,6 @@ Status words: **Done and tested**, **Built, not tested**, **Partly**, **Not done
 
 ## Totals
 
-35 rows: 17 done and tested, 4 done (files and tools, checked by hand), 4 not done (each with its reason; the
+35 rows: 18 done and tested, 3 done (files and tools, checked by hand), 4 not done (each with its reason; the
 Next.js upgrade is a launch blocker), 10 for the owner (native-speaker review, staging and its k6 load test,
 penetration test, Atlas backup setting, stores, sign-off, accountant, Razorpay, Meta).
