@@ -122,6 +122,30 @@ export class StaffClientManageService {
     return norm;
   }
 
+  /**
+   * The role an operator may give in the portal: an operator role (userType OPERATOR_STAFF), never
+   * the owner role, a driver or conductor (they come from the crew page), or any role with full
+   * access. Anything else, platform roles included, is refused (it used to be looked up and given).
+   */
+  private async grantableRole(requested: string) {
+    const role = await this.roleRepo.findByKey(this.resolveRoleKey(requested));
+    const notGrantable = ['OPERATOR_ADMIN', 'DRIVER', 'CONDUCTOR'];
+    if (
+      !role ||
+      role.userType !== 'OPERATOR_STAFF' ||
+      notGrantable.includes(role.key) ||
+      role.permissionKeys.includes('*')
+    ) {
+      throw new ApiException('VALIDATION_FAILED', 'Choose Manager, Booking staff or Accounts.', {
+        location: 'body',
+        issues: [
+          { path: 'role', code: 'custom', message: 'Choose Manager, Booking staff or Accounts.' },
+        ],
+      });
+    }
+    return role;
+  }
+
   roles(): Promise<Array<{ key: string; name: string }>> {
     return Promise.resolve([
       { key: 'ADMIN', name: 'Manager' },
@@ -131,7 +155,12 @@ export class StaffClientManageService {
   }
 
   async permissionMatrix(): Promise<PortalMatrixView> {
-    const roleKeys = ['OPERATOR_ADMIN', 'OPERATOR_MANAGER', 'BOOKING_STAFF', 'ACCOUNT_STAFF'] as const;
+    const roleKeys = [
+      'OPERATOR_ADMIN',
+      'OPERATOR_MANAGER',
+      'BOOKING_STAFF',
+      'ACCOUNT_STAFF',
+    ] as const;
     const operatorPages = pagesFor('OPERATOR');
 
     const roleDefs: Record<
@@ -164,10 +193,17 @@ export class StaffClientManageService {
       id: page.id,
       title: page.title,
       levels: {
-        owner: inferLevel(page, roleDefs.OPERATOR_ADMIN.keys, roleDefs.OPERATOR_ADMIN.wildcard).level,
-        manager: inferLevel(page, roleDefs.OPERATOR_MANAGER.keys, roleDefs.OPERATOR_MANAGER.wildcard).level,
-        booking: inferLevel(page, roleDefs.BOOKING_STAFF.keys, roleDefs.BOOKING_STAFF.wildcard).level,
-        accounts: inferLevel(page, roleDefs.ACCOUNT_STAFF.keys, roleDefs.ACCOUNT_STAFF.wildcard).level,
+        owner: inferLevel(page, roleDefs.OPERATOR_ADMIN.keys, roleDefs.OPERATOR_ADMIN.wildcard)
+          .level,
+        manager: inferLevel(
+          page,
+          roleDefs.OPERATOR_MANAGER.keys,
+          roleDefs.OPERATOR_MANAGER.wildcard,
+        ).level,
+        booking: inferLevel(page, roleDefs.BOOKING_STAFF.keys, roleDefs.BOOKING_STAFF.wildcard)
+          .level,
+        accounts: inferLevel(page, roleDefs.ACCOUNT_STAFF.keys, roleDefs.ACCOUNT_STAFF.wildcard)
+          .level,
       },
     }));
 
@@ -182,7 +218,10 @@ export class StaffClientManageService {
     };
   }
 
-  async list(actor: AuthenticatedUserActor, query: PortalUserListQuery): Promise<PaginatedResult<PortalUserView>> {
+  async list(
+    actor: AuthenticatedUserActor,
+    query: PortalUserListQuery,
+  ): Promise<PaginatedResult<PortalUserView>> {
     const operatorId = actor.operatorId;
     if (!operatorId) {
       throw new ApiException('PERMISSION_DENIED', 'Only operator staff can access portal users');
@@ -256,11 +295,14 @@ export class StaffClientManageService {
       throw new ApiException('PERMISSION_DENIED', 'Only operator staff can view portal users');
     }
 
-    const user = await this.userModel.findOne({
-      _id: new Types.ObjectId(id),
-      operatorId: new Types.ObjectId(operatorId),
-      userType: 'OPERATOR_STAFF',
-    }).lean().exec();
+    const user = await this.userModel
+      .findOne({
+        _id: new Types.ObjectId(id),
+        operatorId: new Types.ObjectId(operatorId),
+        userType: 'OPERATOR_STAFF',
+      })
+      .lean()
+      .exec();
 
     if (!user) {
       throw new ApiException('RESOURCE_NOT_FOUND', `Portal user ${id} not found`);
@@ -300,17 +342,7 @@ export class StaffClientManageService {
       throw new ApiException('ALREADY_REGISTERED', `A user with email ${email} already exists`);
     }
 
-    const targetKey = this.resolveRoleKey(input.role);
-    let role = await this.roleRepo.findByKey(targetKey);
-    if (!role) {
-      role = await this.roleRepo.findByKey(input.role.trim().toUpperCase());
-    }
-    if (!role) {
-      role = await this.roleRepo.findByKey('BOOKING_STAFF');
-    }
-    if (!role) {
-      throw new ApiException('RESOURCE_NOT_FOUND', `Role ${input.role} does not exist`);
-    }
+    const role = await this.grantableRole(input.role);
 
     const token = randomBytes(32).toString('base64url');
     const tokenHash = hashToken(token);
@@ -420,14 +452,7 @@ export class StaffClientManageService {
 
     let nextRole: { _id: Types.ObjectId; key: string; name: string } | null = null;
     if (input.role) {
-      const targetKey = this.resolveRoleKey(input.role);
-      let role = await this.roleRepo.findByKey(targetKey);
-      if (!role) {
-        role = await this.roleRepo.findByKey(input.role.trim().toUpperCase());
-      }
-      if (role) {
-        nextRole = role;
-      }
+      nextRole = await this.grantableRole(input.role);
     }
 
     const beforeState = {
@@ -475,7 +500,10 @@ export class StaffClientManageService {
 
     const operatorId = actor.operatorId;
     if (!operatorId) {
-      throw new ApiException('PERMISSION_DENIED', 'Only operator staff can deactivate portal users');
+      throw new ApiException(
+        'PERMISSION_DENIED',
+        'Only operator staff can deactivate portal users',
+      );
     }
 
     if (actor.userId === id) {

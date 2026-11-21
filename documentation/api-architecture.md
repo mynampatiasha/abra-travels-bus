@@ -130,20 +130,60 @@ GET  /admin/search?q=                                    global search (PNR, boo
 GET  /dashboard/admin                                    [dashboard.read]
 ```
 
-### Partner API (`/partner/v1`, scopes)
+### Partner API (`/api/v1/partner/...`, scopes) — built in Phase 10
+
+Every call is signed with the key's secret (no user sign-in):
 
 ```
-GET  /trips/search                        trip:read
-GET  /trips/:tripId/availability          inventory:read
-POST /trips/:tripId/seat-locks            booking:create   Idempotency-Key
-POST /bookings                            booking:create   Idempotency-Key
-POST /bookings/:bookingId/confirm         booking:create   (partner prepaid wallet / credit model)
-GET  /bookings/:bookingId                 booking:read
-POST /bookings/:bookingId/cancel          booking:cancel   Idempotency-Key
-GET  /refunds/:refundId                   refund:read
+X-Abra-Key:       abk_<24 hex>              the public key id
+X-Abra-Timestamp: <unix seconds>            refused when more than 5 minutes off
+X-Abra-Nonce:     <16-64 of A-Z a-z 0-9 - _> new for every request; a nonce is accepted once per key
+X-Abra-Signature: sha256=<hex HMAC-SHA256(secret, timestamp \n nonce \n METHOD \n path-with-query \n sha256hex(body bytes))>
 ```
 
-Partner payment model (prepaid wallet vs. customer pays Abra) is a business decision to confirm; the architecture supports a `PartnerWalletPaymentGateway` implementation of the same payment interface.
+The path is the full path as sent (for example `/api/v1/partner/trips/search?from=...`). A missing, wrong,
+stale or replayed signature, a revoked key and an unknown key all answer the same `401 UNAUTHENTICATED`; a
+suspended partner answers `403 PERMISSION_DENIED`; a key without the endpoint's scope answers
+`403 SCOPE_MISSING`; over the key's `rateLimitPerMinute` answers `429 RATE_LIMITED`. Every call (refused ones
+included) is written to `api_request_logs` (kept 90 days).
+
+```
+GET  /partner/trips/search                     trip:read        same query and answer as GET /trips/search
+GET  /partner/trips/:tripId/seats              trip:read        the seat map
+POST /partner/seat-holds                       booking:create   Idempotency-Key; {tripId, seatIds, boardingPointId?, droppingPointId?}
+POST /partner/seat-holds/:lockId/release       booking:create
+POST /partner/bookings                         booking:create   one booking per hold (sending it again returns it)
+POST /partner/bookings/:bookingId/confirm      booking:create   pays from the prepaid wallet and confirms in one transaction
+GET  /partner/bookings  /partner/bookings/:id  booking:read     own bookings only (another partner's answers 404)
+POST /partner/bookings/:bookingId/cancel       booking:cancel   {seatIds?, reason}; refund by the slabs, back to the wallet once Abra approves it
+GET  /partner/bookings/:bookingId/refunds      refund:read
+GET  /partner/wallet                           booking:read     balance and the latest 100 ledger lines
+GET/POST /partner/webhooks  POST /partner/webhooks/:id/remove  GET /partner/webhook-deliveries   webhook:manage
+```
+
+Partner bookings go through the same `SeatLocksService.lockFor` and `BookingsCustomerService.createFor` as
+customers (one conditional update per seat), so a partner and a customer can never hold or book the same seat.
+A partner booking stores `customerId = partnerId`, `partnerId` and `channel: PARTNER_API`; coupons are refused.
+
+Payment model built: **prepaid wallet** (`partners.walletBalancePaise` and the `partner_wallet_entries` ledger:
+CREDIT by admin with the bank reference, DEBIT per confirmed booking, REFUND per approved refund; unique per booking
+and per refund, so a retry never charges or credits twice). The confirmed booking also gets a `payments` row with
+`gateway: PARTNER_WALLET`, so settlements, reports and refunds treat it like any paid booking. Confirming this model
+(versus a credit line or customer-pays-Abra) and any partner commission remain the owner's decision.
+
+Admin (Abra staff only, PlatformStaffOnlyGuard; `partners.read` / `partners.create` / `partners.update`; every change audited):
+
+```
+GET/POST /admin/partners   GET/PUT /admin/partners/:id   POST /admin/partners/:id/status
+GET /admin/partners/:id/wallet   POST /admin/partners/:id/wallet/credit
+GET/POST /admin/partners/:id/api-clients   POST /admin/api-clients/:id/rotate   POST /admin/api-clients/:id/revoke
+GET/POST /admin/partners/:id/webhooks   POST /admin/partner-webhooks/:id/remove
+GET /admin/webhook-deliveries   POST /admin/webhook-deliveries/:id/retry   GET /admin/api-monitoring
+```
+
+A key's secret (and a webhook's signing secret) is in the answer that made it and nowhere else; it is stored
+encrypted (FIELD_ENCRYPTION_KEY) because the server must recompute the signature. A rotated key keeps working for
+24 hours.
 
 ### Webhooks in
 
@@ -155,7 +195,9 @@ POST /webhooks/sms/:provider/delivery
 
 ### Webhooks out (to partners)
 
-Headers: `X-Abra-Event-Id`, `X-Abra-Event-Type`, `X-Abra-Timestamp`, `X-Abra-Signature: sha256=HMAC(secret, timestamp + "." + body)`. Partners must reject timestamps older than 5 minutes. Retries with exponential back-off for 24 hours (1m, 5m, 15m, 1h, 4h, 12h), then `FAILED` with admin alert. Events: `trip.updated, trip.delayed, trip.cancelled, bus.changed, seat.locked, seat.released, booking.created, booking.confirmed, booking.cancelled, payment.success, payment.failed, refund.created, refund.completed, tracking.updated`.
+Headers: `X-Abra-Event-Id`, `X-Abra-Event-Type`, `X-Abra-Timestamp`, `X-Abra-Signature: sha256=HMAC(secret, timestamp + "." + body)`. Partners must reject timestamps older than 5 minutes. Body: `{ id, type, createdAt, data }` where `data` is the partner's own booking (bookingId, pnr, status, tripId, amountPaise, currency, activeSeatIds, cancelledSeatIds, refundId?) — never Abra's internal message texts. One delivery per subscription and event (unique), retried after 1m, 5m, 15m, 1h, 4h, 12h, then `FAILED`; admin can send it again. https only in production, and never to a private-network address.
+
+Events built in Phase 10: `booking.confirmed`, `booking.cancelled`, `refund.updated`. Not built yet (they are not on the outbox today; trip events go straight to the notification router): `trip.updated, trip.delayed, trip.cancelled, bus.changed, seat.locked, seat.released, payment.success, payment.failed, tracking.updated`.
 
 ## 4. Real-time (Socket.IO)
 

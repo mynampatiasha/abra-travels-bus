@@ -4,9 +4,8 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   test('Client portal contains no sample data outside allow list', () {
     // Files still using sample data or containing mock in name, each with the session responsible for removing it.
-    const allowList = <String, String>{
-      'core/mock/abra_mock_db.dart': 'Phase 2 Supply (phase2-supply-v2) and Staff (phase7-staff) sessions',
-    };
+    // Phase 8: the last mock file (core/mock/abra_mock_db.dart) is removed; nothing is allowed.
+    const allowList = <String, String>{};
 
     final libDir = Directory('lib');
     expect(libDir.existsSync(), isTrue, reason: 'lib directory must exist');

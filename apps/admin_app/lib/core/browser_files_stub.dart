@@ -28,3 +28,6 @@ void downloadTextFile(
 void openFileInBrowser(Uint8List bytes, String mimeType) {
   throw UnsupportedError('Files open in a browser tab on the web only.');
 }
+
+/// Printing needs a browser; elsewhere this does nothing.
+void printPage() {}

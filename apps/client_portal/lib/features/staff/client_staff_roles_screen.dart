@@ -190,7 +190,7 @@ class _ClientStaffRolesScreenState
     } catch (e) {
       if (mounted) {
         setState(() {
-          _matrixError = 'Not connected yet';
+          _matrixError = 'The access matrix could not be loaded. Try again.';
           _isLoadingMatrix = false;
         });
       }
@@ -1117,10 +1117,10 @@ class _ClientStaffRolesScreenState
             child: const Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(Icons.lock_outline, size: 40, color: AbraColors.textSecondary),
+                Icon(Icons.error_outline, size: 40, color: AbraColors.textSecondary),
                 SizedBox(height: 12),
                 Text(
-                  'Not connected yet',
+                  'The access matrix could not be loaded.',
                   style: TextStyle(
                     fontWeight: FontWeight.w700,
                     fontSize: 16,

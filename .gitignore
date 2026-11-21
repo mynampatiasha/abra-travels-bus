@@ -21,6 +21,7 @@ secrets/
 node_modules/
 dist/
 coverage/
+!documentation/coverage/
 .next/
 out/
 *.tsbuildinfo

@@ -51,7 +51,7 @@ Files `.env.development`, `.env.test`, `.env.staging`, `.env.production` are **n
 | API_DOCS_ENABLED | true (default: true outside production; `true` is refused in production) | no |
 | TRUST_PROXY_HOPS | 0 (number of reverse proxies in front of the API; needed for the real client IP) | no (default) |
 
-Next.js (`apps/public_website/.env.local`): `NEXT_PUBLIC_API_BASE_URL`, `NEXT_PUBLIC_BOOKING_APP_URL`, `NEXT_PUBLIC_SITE_URL`, `REVALIDATE_SECRET`.
+Next.js (`apps/public_website/.env.local`): `NEXT_PUBLIC_API_BASE_URL`, `NEXT_PUBLIC_BOOKING_APP_URL`, `NEXT_PUBLIC_SITE_URL`, `REVALIDATE_SECRET` (no default: without it the revalidate route answers 503). Backend: `PUBLIC_WEBSITE_URL` and the same `REVALIDATE_SECRET`; when either is missing the backend does not call the website after a CMS change (pages refresh on their own cache timer).
 
 Production secrets live in the cloud secret manager and are injected at runtime.
 

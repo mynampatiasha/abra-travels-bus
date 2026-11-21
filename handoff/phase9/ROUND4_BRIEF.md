@@ -1,0 +1,18 @@
+# Phase 9, round 4: brief for the fixer (written by the coordinator, 10 November 2026)
+
+Repo: mynampatiasha/abra-travels-management. Work ONLY on branch `phase9-cloud` (latest commit 1b6036b or later). Nothing may be merged into main by you, never force-push.
+
+First action: push proof of life: create handoff/phase9/FIXER4_STARTED.txt with the current UTC time, commit and push to phase9-cloud. If origin/main is ahead of phase9-cloud, merge it first (append-only shared lists: keep BOTH sides; permission count 108).
+
+Read handoff/phase9/FIXES.md ("Round 3" on top) in full, especially A-new-1 and its cause analysis in `saveCheckKeepingHistory` in backend/src/modules/drivers/driver_rules_driver.service.ts. Do exactly these two things and nothing else:
+
+1. A-new-1: make simultaneous first "Before you start" sheets (and any simultaneous re-send before departure) correct and reliable: every accepted send is answered 200 and its submission ends up in the record (the latest as the current answers, every earlier one in `history`, in order, with its override reason and failed items); never a "try again" 400 caused by the server's own concurrency and never a lost submission; exactly one PRE record per trip stays guaranteed by the unique index. A robust way: do the read-modify-write inside one transaction (transactions.run, retrying transient transaction errors the way other services in this repo do) or an atomic pipeline update (findOneAndUpdate with an update pipeline that pushes the previous current into history and sets the new current). Keep the "already sent / not in a valid trip state" refusals of round 2 item 3 exactly as they are, and keep end-of-trip behaviour (one 200, the rest 400 "already sent"). Add tests: an e2e that sends 3 and 5 simultaneous first sheets on at least 40 different trips and asserts EVERY send is 200, history length == sends - 1 with all different payloads present, exactly one PRE record; a unit test of the save function if it can be isolated. The test must be deterministic enough to run in the sweep without flaking.
+2. Make the fall-through of evaluateAutoCheck a FAIL: "any other auto kind falls through to PASS 'Check completed'" becomes a FAIL with the plain message "This automatic check is not set up. Ask your operator or Abra support."; add a unit test. Do NOT change the `rest` check (passing with no earlier trip is intended), `manifest`, or anything else.
+
+Do not touch Phase 4, 5 or 6 code or fields. Never weaken a test. Do not "fix" A-new-2 (start-up on a database already holding duplicate END rows): documented, no real database holds Phase 9 data.
+
+Environment: follow `git show origin/maincheck-report:handoff/maincheck/REPORT.md` (Node 24.22.2; Redis preinstalled; MongoDB 7 via micromamba from conda-forge as a replica set; fresh mongod data dir before every e2e run, at most about 8 spec files per process; DB names `*_test`).
+
+Verify with exact numbers: `npx tsc --noEmit`; the whole backend unit suite (round 3 tester: 109 suites, 1098 tests passed); the Phase 9 e2e `driver-phase9.e2e-spec.ts` (45 tests before) run FIVE times, each with a fresh mongod, reporting each run; the Phase 5 `trip-operations.e2e-spec.ts` (14 tests); your new simultaneous-send test 10 times in a row.
+
+Then append a "Round 4" section to handoff/phase9/REPORT.md (what changed, why it is race-free, test numbers), set handoff/phase9/STATUS.md to `READY FOR TEST round 4`, update the Phase 9 row in handoff/BOARD.md. Never write PASSED yourself. Commit in clear steps and push to phase9-cloud. End each commit message with: Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>. Finish with a plain-language report with the final commit hash.

@@ -18,7 +18,6 @@ import { CurrentActor } from '../../common/decorators/current-actor.decorator';
 import { PublicEndpoint } from '../../common/decorators/public-endpoint.decorator';
 import { clientRequestInfo } from '../../common/http/client-request-info';
 import { type PaginatedResult } from '../../common/interceptors/response-envelope.interceptor';
-import { ZodApiBody } from '../../common/openapi/zod-api-body';
 import { objectIdString } from '../../common/pipes/list-query';
 import { createZodDto } from '../../common/pipes/zod-dto.factory';
 import { type AuthenticatedUserActor } from '../../common/request-context/request-actor';
@@ -26,6 +25,7 @@ import { RequirePermission } from '../rbac/decorators/require-permission.decorat
 import {
   CONTENT_STATUSES,
   ContentService,
+  GUIDE_CATEGORIES,
   MAX_ANSWER_LENGTH,
   MAX_BODY_LENGTH,
   MAX_CATEGORY_LENGTH,
@@ -34,6 +34,7 @@ import {
   PAGE_KEYS,
   type ContactView,
   type FaqView,
+  type GuideView,
   type PageView,
   type PublicPageView,
 } from './content_admin_manage.service';
@@ -42,6 +43,10 @@ const pageKey = z.enum(PAGE_KEYS);
 
 export class PageKeyParamDto extends createZodDto(z.object({ key: pageKey })) {}
 export class FaqIdParamDto extends createZodDto(z.object({ id: objectIdString })) {}
+export class GuideIdParamDto extends createZodDto(z.object({ id: objectIdString })) {}
+export class SlugParamDto extends createZodDto(
+  z.object({ slug: z.string().trim().min(1).max(160) }),
+) {}
 
 export class SavePageDto extends createZodDto(
   z.object({
@@ -81,6 +86,24 @@ export class SaveContactDto extends createZodDto(
     email: z.union([z.literal(''), z.string().trim().email().max(160)]),
     address: z.string().trim().max(400),
     hours: z.string().trim().max(200),
+    whatsapp: z.string().trim().max(40).optional(),
+    emergency: z.string().trim().max(40).optional(),
+  }),
+) {}
+
+export class GuideInputDto extends createZodDto(
+  z.object({
+    slug: z.string().trim().min(1).max(160).optional(),
+    title: z.string().trim().min(1).max(200),
+    subtitle: z.string().trim().max(300).optional(),
+    category: z.enum(GUIDE_CATEGORIES).optional(),
+    readingTimeMinutes: z.coerce.number().int().min(1).max(120).optional(),
+    publishedAt: z.string().optional(),
+    author: z.string().trim().max(120).optional(),
+    summary: z.string().trim().max(1000).optional(),
+    content: z.string().max(MAX_BODY_LENGTH).optional(),
+    relatedRouteSlugs: z.array(z.string()).optional(),
+    status: z.enum(CONTENT_STATUSES).optional(),
   }),
 ) {}
 
@@ -96,7 +119,7 @@ export class ContentPublicController {
   @Header('Cache-Control', 'public, max-age=60')
   @ApiOperation({
     summary: 'An information page',
-    description: 'No sign-in. Terms, privacy or about; only a published page is shown (else 404).',
+    description: 'No sign-in. Terms, privacy, about, refund, grievance.',
   })
   page(@Param() params: PageKeyParamDto): Promise<PublicPageView> {
     return this.content.publicPage(params.key);
@@ -120,6 +143,26 @@ export class ContentPublicController {
   })
   contact(): Promise<ContactView> {
     return this.content.publicContact();
+  }
+
+  @Get('guides')
+  @Header('Cache-Control', 'public, max-age=60')
+  @ApiOperation({
+    summary: 'Travel guides and tips',
+    description: 'No sign-in. Published travel guides.',
+  })
+  guides(): Promise<GuideView[]> {
+    return this.content.publicGuides();
+  }
+
+  @Get('guides/:slug')
+  @Header('Cache-Control', 'public, max-age=60')
+  @ApiOperation({
+    summary: 'One travel guide by slug',
+    description: 'No sign-in. Published guide by slug.',
+  })
+  guide(@Param() params: SlugParamDto): Promise<GuideView> {
+    return this.content.publicGuide(params.slug);
   }
 }
 
@@ -150,12 +193,10 @@ export class ContentAdminController {
 
   @Put('pages/:key')
   @RequirePermission('content.manage')
-  @ZodApiBody(SavePageDto)
   @ApiOperation({
-    summary: 'Save an information page',
+    summary: 'Write or edit an information page',
     description:
-      'Requires content.manage. Saves the text as a draft or publishes it; an empty page cannot ' +
-      'be published. Audited.',
+      'Requires content.manage. Sets title, body and status (DRAFT or PUBLISHED). Audited.',
   })
   savePage(
     @CurrentActor() actor: AuthenticatedUserActor,
@@ -169,8 +210,8 @@ export class ContentAdminController {
   @Get('faqs')
   @RequirePermission('content.read')
   @ApiOperation({
-    summary: 'List FAQs',
-    description: 'Requires content.read. Filters: search, status, category.',
+    summary: 'Search and list FAQs',
+    description: 'Requires content.read. Paginated, ordered by `order` ascending.',
   })
   faqs(@Query() query: FaqListQueryDto): Promise<PaginatedResult<FaqView>> {
     return this.content.listFaqs(query);
@@ -178,8 +219,11 @@ export class ContentAdminController {
 
   @Post('faqs')
   @RequirePermission('content.manage')
-  @ZodApiBody(FaqDto)
-  @ApiOperation({ summary: 'Add a FAQ', description: 'Requires content.manage. Audited.' })
+  @ApiOperation({
+    summary: 'Add an FAQ',
+    description:
+      'Requires content.manage. Adds question, answer, category and optional order. Audited.',
+  })
   createFaq(
     @CurrentActor() actor: AuthenticatedUserActor,
     @Body() body: FaqDto,
@@ -190,11 +234,7 @@ export class ContentAdminController {
 
   @Patch('faqs/:id')
   @RequirePermission('content.manage')
-  @ZodApiBody(FaqDto)
-  @ApiOperation({
-    summary: 'Change a FAQ',
-    description: 'Requires content.manage. Also publishes or unpublishes it. Audited.',
-  })
+  @ApiOperation({ summary: 'Edit an FAQ', description: 'Requires content.manage. Audited.' })
   updateFaq(
     @CurrentActor() actor: AuthenticatedUserActor,
     @Param() params: FaqIdParamDto,
@@ -207,8 +247,8 @@ export class ContentAdminController {
   @Delete('faqs/:id')
   @RequirePermission('content.manage')
   @ApiOperation({
-    summary: 'Delete a FAQ',
-    description: 'Requires content.manage. It disappears from every app. Audited.',
+    summary: 'Remove an FAQ',
+    description: 'Requires content.manage. Soft-deleted and removed from the public list. Audited.',
   })
   removeFaq(
     @CurrentActor() actor: AuthenticatedUserActor,
@@ -220,17 +260,19 @@ export class ContentAdminController {
 
   @Get('contact')
   @RequirePermission('content.read')
-  @ApiOperation({ summary: 'Contact details', description: 'Requires content.read.' })
+  @ApiOperation({
+    summary: 'The support contact details',
+    description: 'Requires content.read. The single document holding phone, email, address, hours.',
+  })
   contact(): Promise<ContactView> {
     return this.content.getContact();
   }
 
   @Put('contact')
   @RequirePermission('content.manage')
-  @ZodApiBody(SaveContactDto)
   @ApiOperation({
-    summary: 'Save the contact details',
-    description: 'Requires content.manage. At least a phone number or an email. Audited.',
+    summary: 'Save support contact details',
+    description: 'Requires content.manage. Overwrites the single contact document. Audited.',
   })
   saveContact(
     @CurrentActor() actor: AuthenticatedUserActor,
@@ -238,5 +280,62 @@ export class ContentAdminController {
     @Req() request: Request,
   ): Promise<ContactView> {
     return this.content.saveContact(actor, body, clientRequestInfo(request));
+  }
+
+  @Get('guides')
+  @RequirePermission('content.read')
+  @ApiOperation({ summary: 'List all guides', description: 'Requires content.read.' })
+  listGuides(): Promise<GuideView[]> {
+    return this.content.listGuides();
+  }
+
+  @Get('guides/:id')
+  @RequirePermission('content.read')
+  @ApiOperation({ summary: 'Get guide by id', description: 'Requires content.read.' })
+  getGuide(@Param() params: GuideIdParamDto): Promise<GuideView> {
+    return this.content.getGuide(params.id);
+  }
+
+  @Post('guides')
+  @RequirePermission('content.manage')
+  @ApiOperation({
+    summary: 'Create a travel guide',
+    description: 'Requires content.manage. Audited.',
+  })
+  createGuide(
+    @CurrentActor() actor: AuthenticatedUserActor,
+    @Body() body: GuideInputDto,
+    @Req() request: Request,
+  ): Promise<GuideView> {
+    return this.content.createGuide(actor, body, clientRequestInfo(request));
+  }
+
+  @Put('guides/:id')
+  @RequirePermission('content.manage')
+  @ApiOperation({
+    summary: 'Update a travel guide',
+    description: 'Requires content.manage. Audited.',
+  })
+  updateGuide(
+    @CurrentActor() actor: AuthenticatedUserActor,
+    @Param() params: GuideIdParamDto,
+    @Body() body: GuideInputDto,
+    @Req() request: Request,
+  ): Promise<GuideView> {
+    return this.content.updateGuide(actor, params.id, body, clientRequestInfo(request));
+  }
+
+  @Delete('guides/:id')
+  @RequirePermission('content.manage')
+  @ApiOperation({
+    summary: 'Delete a travel guide',
+    description: 'Requires content.manage. Audited.',
+  })
+  deleteGuide(
+    @CurrentActor() actor: AuthenticatedUserActor,
+    @Param() params: GuideIdParamDto,
+    @Req() request: Request,
+  ): Promise<void> {
+    return this.content.deleteGuide(actor, params.id, clientRequestInfo(request));
   }
 }

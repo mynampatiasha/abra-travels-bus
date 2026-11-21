@@ -662,7 +662,16 @@ class _ClientFaresScreenState extends ConsumerState<ClientFaresScreen> {
                   Navigator.pop(ctx);
                   _refresh();
                   ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text('Deleted fare for ${fare.route}')),
+                    SnackBar(
+                      content: Text('Deleted fare for ${fare.route}'),
+                      action: SnackBarAction(
+                        label: 'Undo',
+                        onPressed: () async {
+                          await client.post('client/fares/${fare.id}/restore');
+                          _refresh();
+                        },
+                      ),
+                    ),
                   );
                 }
               } catch (err) {

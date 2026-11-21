@@ -82,6 +82,29 @@ FakeBackend withContent(Persona persona, {List<Map<String, Object?>>? faqs}) {
       'updatedBy': 'Asha Admin',
     }),
   );
+  overrides['GET admin/content/enquiries'] = (request) => guarded(
+    'content.read',
+    () => FakeResponse.ok(<Map<String, Object?>>[
+      <String, Object?>{
+        'id': 'e1', 'enquiryNo': 'EQ-0000A1B2', 'type': 'partner', 'name': 'Sita', 'mobile': '9876500000',
+        'email': 'sita@example.com', 'pnr': '', 'message': '', 'companyName': 'Sita Travels', 'city': 'Guntur',
+        'fleetSize': 6, 'status': 'NEW', 'note': '', 'createdAt': '2026-11-18T10:00:00.000Z',
+      },
+      <String, Object?>{
+        'id': 'e2', 'enquiryNo': 'EQ-0000A1B3', 'type': 'contact', 'name': 'Ravi', 'mobile': '9876543210',
+        'email': '', 'pnr': 'ABRWEB01', 'message': 'Boarding point question', 'companyName': '', 'city': '',
+        'fleetSize': null, 'status': 'NEW', 'note': '', 'createdAt': '2026-11-18T11:00:00.000Z',
+      },
+    ], meta: <String, Object?>{'page': 1, 'pageSize': 100, 'total': 2}),
+  );
+  overrides['PATCH admin/content/enquiries/e1'] = (request) => guarded(
+    'content.manage',
+    () => FakeResponse.ok(<String, Object?>{
+      'id': 'e1', 'enquiryNo': 'EQ-0000A1B2', 'type': 'partner', 'name': 'Sita', 'mobile': '9876500000',
+      'email': 'sita@example.com', 'pnr': '', 'message': '', 'companyName': 'Sita Travels', 'city': 'Guntur',
+      'fleetSize': 6, ...(request.body! as Map<String, Object?>), 'createdAt': '2026-11-18T10:00:00.000Z',
+    }),
+  );
   overrides['POST admin/content/faqs'] = (_) => guarded('content.manage', () => FakeResponse.ok(faq('f3', 'New')));
   overrides['DELETE admin/content/faqs/f1'] = (_) => guarded('content.manage', () => FakeResponse.ok(faq('f1', 'How do I cancel?')));
   return backend;
@@ -195,6 +218,35 @@ void main() {
       await tapOn(tester, find.widgetWithText(TextButton, 'View').first);
       expect(find.widgetWithText(FilledButton, 'Publish'), findsNothing);
       expect(find.widgetWithText(TextButton, 'Close'), findsOneWidget);
+    });
+  });
+
+  group('Website enquiries', () {
+    testWidgets('lists contact and partner enquiries from the website; Super Admin marks one contacted with a note', (tester) async {
+      final app = await openContent(tester, withContent(Persona.superAdmin));
+      await tapOn(tester, find.text('Website enquiries'));
+
+      expect(find.text('Sita Travels · Guntur'), findsOneWidget);
+      expect(find.text('Ravi'), findsOneWidget);
+      expect(find.text('Boarding point question'), findsOneWidget);
+      expect(find.textContaining('PNR ABRWEB01'), findsOneWidget);
+      expect(app.requestsTo('admin/content/enquiries', 'GET').first.options.queryParameters['status'], 'NEW');
+
+      await tapOn(tester, find.byKey(const Key('contacted-e1')));
+      await tester.enterText(find.byKey(const Key('enquiry-note')), 'Called, sending the KYC link');
+      await tapOn(tester, find.byKey(const Key('enquiry-save')));
+
+      final sent = app.requestsTo('admin/content/enquiries/e1', 'PATCH');
+      expect(sent, hasLength(1));
+      expect(sent.single.body, <String, Object?>{'status': 'CONTACTED', 'note': 'Called, sending the KYC link'});
+    });
+
+    testWidgets('a view-only role reads the enquiries but has no buttons', (tester) async {
+      await openContent(tester, withContent(viewer));
+      await tapOn(tester, find.text('Website enquiries'));
+      expect(find.text('Sita Travels · Guntur'), findsOneWidget);
+      expect(find.widgetWithText(OutlinedButton, 'Mark contacted'), findsNothing);
+      expect(find.widgetWithText(OutlinedButton, 'Close'), findsNothing);
     });
   });
 }

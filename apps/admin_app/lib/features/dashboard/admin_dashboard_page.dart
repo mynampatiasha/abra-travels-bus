@@ -1,33 +1,65 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:shared_models/shared_models.dart';
+import 'package:shared_permissions/shared_permissions.dart';
 import 'package:shared_theme/shared_theme.dart';
 
+import '../../app/providers.dart';
+import '../../core/browser_files.dart';
 import '../../routing/admin_routes.dart';
+import 'insights_api.dart';
 
-/// Dashboard screen matching prototypes/admin_demo_model.html.
-class AdminDashboardPage extends StatefulWidget {
+/// Dashboard (master plan D.1): number cards that open the records behind them, what needs
+/// attention, bookings over time, booking status, top routes and operators, latest activity.
+/// Every value comes from GET /admin/dashboard.
+class AdminDashboardPage extends ConsumerStatefulWidget {
   const AdminDashboardPage({super.key});
 
   @override
-  State<AdminDashboardPage> createState() => _AdminDashboardPageState();
+  ConsumerState<AdminDashboardPage> createState() => _AdminDashboardPageState();
 }
 
-class _AdminDashboardPageState extends State<AdminDashboardPage> {
-  int _rangeDays = 7;
+class _AdminDashboardPageState extends ConsumerState<AdminDashboardPage> {
+  String _range = '7d';
+  late final bool _allowed = ref
+      .read(accessProvider)
+      .can(PermissionKeys.bookingsRead);
+  late Future<DashboardData> _future = _load();
+
+  /// Roles without bookings.read still land here: a plain note, and no server call.
+  Future<DashboardData> _load() => _allowed
+      ? ref.read(insightsApiProvider).dashboard(_range)
+      : Future<DashboardData>.error(_NoAccess());
+
+  void _setRange(String range) => setState(() {
+    _range = range;
+    _future = _load();
+  });
+
+  Future<void> _export() async {
+    try {
+      final bytes = await ref.read(insightsApiProvider).dashboardCsv(_range);
+      downloadBytesFile('dashboard-$_range.csv', bytes, mimeType: 'text/csv');
+    } on Object catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(problemText(error))));
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-
     return Scaffold(
-      backgroundColor: isDark ? const Color(0xFF0B1620) : const Color(0xFFF3F5F7),
+      backgroundColor: const Color(0xFFF3F5F7),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(AbraSpacing.xl),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
-            // Page Header: the range chips wrap under the title when there is no room beside it
             Wrap(
               alignment: WrapAlignment.spaceBetween,
               crossAxisAlignment: WrapCrossAlignment.end,
@@ -41,263 +73,72 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                       'Dashboard',
                       style: theme.textTheme.headlineMedium?.copyWith(
                         fontWeight: FontWeight.w800,
-                        color: isDark ? const Color(0xFFE6EEF5) : AbraColors.navy,
+                        color: AbraColors.navy,
                       ),
                     ),
                     const SizedBox(height: AbraSpacing.xs),
                     Text(
                       'Everything that needs attention, and how sales are going.',
                       style: theme.textTheme.bodyMedium?.copyWith(
-                        color: isDark ? const Color(0xFF9FB6C9) : AbraColors.textSecondary,
+                        color: AbraColors.textSecondary,
                       ),
                     ),
                   ],
                 ),
                 Wrap(
                   spacing: AbraSpacing.sm,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: <Widget>[
-                    for (final r in [
-                      (1, 'Today'),
-                      (7, '7 days'),
-                      (30, '30 days'),
+                    for (final r in const <(String, String)>[
+                      ('today', 'Today'),
+                      ('7d', '7 days'),
+                      ('30d', '30 days'),
                     ])
                       ChoiceChip(
+                        key: Key('range-${r.$1}'),
                         label: Text(r.$2),
-                        selected: _rangeDays == r.$1,
-                        onSelected: (val) {
-                          if (val) setState(() => _rangeDays = r.$1);
-                        },
-                        selectedColor: AbraColors.skyContainer,
-                        labelStyle: TextStyle(
-                          color: _rangeDays == r.$1
-                              ? AbraColors.deepBlue
-                              : (isDark ? Colors.white70 : AbraColors.textPrimary),
-                          fontWeight: _rangeDays == r.$1 ? FontWeight.w700 : FontWeight.w500,
-                        ),
+                        selected: _range == r.$1,
+                        onSelected: (_) => _setRange(r.$1),
                       ),
                     OutlinedButton.icon(
-                      onPressed: () {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text('Not connected yet'),
-                            behavior: SnackBarBehavior.floating,
-                          ),
-                        );
-                      },
-                      icon: const Icon(Icons.download, size: 16),
+                      key: const Key('dashboard-export'),
+                      onPressed: _export,
+                      icon: const Icon(Icons.download, size: 18),
                       label: const Text('Export'),
-                      style: OutlinedButton.styleFrom(
-                        shape: const RoundedRectangleBorder(
-                          borderRadius: BorderRadius.all(Radius.circular(10)),
-                        ),
-                      ),
                     ),
                   ],
                 ),
               ],
             ),
             const SizedBox(height: AbraSpacing.lg),
-
-            // Top 4 KPI Cards
-            LayoutBuilder(
-              builder: (context, constraints) {
-                final cols = constraints.maxWidth > 980 ? 4 : (constraints.maxWidth > 600 ? 2 : 1);
-                return GridView.count(
-                  crossAxisCount: cols,
-                  crossAxisSpacing: AbraSpacing.md,
-                  mainAxisSpacing: AbraSpacing.md,
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  childAspectRatio: 2.2,
-                  children: const <Widget>[
-                    _KpiCard(
-                      icon: Icons.confirmation_number_outlined,
-                      value: '1,428',
-                      label: 'Bookings',
-                      delta: '+8.2% vs previous',
-                      isPositive: true,
+            FutureBuilder<DashboardData>(
+              future: _future,
+              builder: (context, snapshot) {
+                if (snapshot.error is _NoAccess) {
+                  return _Panel(child: Text('${snapshot.error}'));
+                }
+                if (snapshot.hasError) {
+                  return _Panel(
+                    child: Column(
+                      children: <Widget>[
+                        Text(problemText(snapshot.error!)),
+                        const SizedBox(height: 12),
+                        FilledButton(
+                          onPressed: () => _setRange(_range),
+                          child: const Text('Try again'),
+                        ),
+                      ],
                     ),
-                    _KpiCard(
-                      icon: Icons.account_balance_wallet_outlined,
-                      value: '₹14.2 L',
-                      label: 'Gross sales',
-                      delta: '+5.4% vs previous',
-                      isPositive: true,
-                    ),
-                    _KpiCard(
-                      icon: Icons.percent_outlined,
-                      value: '₹1.42 L',
-                      label: 'Commission earned',
-                      delta: '+5.4% vs previous',
-                      isPositive: true,
-                    ),
-                    _KpiCard(
-                      icon: Icons.business_center_outlined,
-                      value: '14',
-                      label: 'Active operators',
-                      delta: '2 joined this month',
-                      isPositive: true,
-                    ),
-                    _KpiCard(
-                      icon: Icons.directions_bus_outlined,
-                      value: '28',
-                      label: 'Active trips',
-                      delta: 'Across 12 routes',
-                      isPositive: true,
-                    ),
-                    _KpiCard(
-                      icon: Icons.navigation_outlined,
-                      value: '8',
-                      label: 'Buses live now',
-                      delta: 'Live GPS tracked',
-                      isPositive: true,
-                    ),
-                    _KpiCard(
-                      icon: Icons.currency_exchange_outlined,
-                      value: '4',
-                      label: 'Refunds pending',
-                      delta: 'Needs attention',
-                      isPositive: false,
-                    ),
-                    _KpiCard(
-                      icon: Icons.bar_chart_outlined,
-                      value: '76%',
-                      label: 'Average occupancy',
-                      delta: '+1.1 pts',
-                      isPositive: true,
-                    ),
-                  ],
-                );
+                  );
+                }
+                if (!snapshot.hasData) {
+                  return const Padding(
+                    padding: EdgeInsets.all(48),
+                    child: Center(child: CircularProgressIndicator()),
+                  );
+                }
+                return _Body(data: snapshot.data!);
               },
-            ),
-            const SizedBox(height: AbraSpacing.xl),
-
-            // Needs Your Attention Section
-            Container(
-              padding: const EdgeInsets.all(AbraSpacing.lg),
-              decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF13222F) : AbraColors.white,
-                borderRadius: const BorderRadius.all(Radius.circular(16)),
-                border: Border.all(
-                  color: isDark ? const Color(0xFF2A3E50) : AbraColors.border,
-                ),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Text(
-                    'Needs your attention',
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w800,
-                      color: isDark ? const Color(0xFFE6EEF5) : AbraColors.navy,
-                    ),
-                  ),
-                  const SizedBox(height: AbraSpacing.md),
-                  LayoutBuilder(
-                    builder: (context, constraints) {
-                      final cols = constraints.maxWidth > 900 ? 3 : (constraints.maxWidth > 600 ? 2 : 1);
-                      return GridView.count(
-                        crossAxisCount: cols,
-                        crossAxisSpacing: AbraSpacing.md,
-                        mainAxisSpacing: AbraSpacing.md,
-                        shrinkWrap: true,
-                        physics: const NeverScrollableScrollPhysics(),
-                        childAspectRatio: 3.2,
-                        children: const <Widget>[
-                          _AttentionItem(
-                            icon: Icons.verified_user_outlined,
-                            count: '3',
-                            title: 'KYC waiting for review',
-                            path: AdminRoutes.reviews,
-                          ),
-                          _AttentionItem(
-                            icon: Icons.warning_amber_rounded,
-                            count: '2',
-                            title: 'Open SOS alerts',
-                            path: AdminRoutes.sos,
-                            isUrgent: true,
-                          ),
-                          _AttentionItem(
-                            icon: Icons.payment_outlined,
-                            count: '1',
-                            title: 'Failed payments',
-                            path: AdminRoutes.payments,
-                          ),
-                          _AttentionItem(
-                            icon: Icons.account_balance_outlined,
-                            count: '4',
-                            title: 'Settlements to approve',
-                            path: AdminRoutes.settlements,
-                          ),
-                          _AttentionItem(
-                            icon: Icons.directions_bus_outlined,
-                            count: '2',
-                            title: 'Bus documents expiring in 14d',
-                            path: AdminRoutes.buses,
-                          ),
-                          _AttentionItem(
-                            icon: Icons.place_outlined,
-                            count: '1',
-                            title: 'Place requests',
-                            path: AdminRoutes.places,
-                          ),
-                        ],
-                      );
-                    },
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: AbraSpacing.xl),
-
-            // Recent Activity / Audit Log Preview
-            Container(
-              padding: const EdgeInsets.all(AbraSpacing.lg),
-              decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF13222F) : AbraColors.white,
-                borderRadius: const BorderRadius.all(Radius.circular(16)),
-                border: Border.all(
-                  color: isDark ? const Color(0xFF2A3E50) : AbraColors.border,
-                ),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: <Widget>[
-                      Flexible(child: Text(
-                        'Latest activity',
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w800,
-                          color: isDark ? const Color(0xFFE6EEF5) : AbraColors.navy,
-                        ),
-                      )),
-                      TextButton(
-                        onPressed: () => context.go(AdminRoutes.audit),
-                        child: const Text('View full audit log'),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: AbraSpacing.md),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: AbraSpacing.md),
-                    child: Center(
-                      child: Text(
-                        'Not connected yet',
-                        style: TextStyle(
-                          color: isDark ? const Color(0xFF9FB6C9) : AbraColors.textSecondary,
-                          fontSize: 13,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
             ),
           ],
         ),
@@ -306,169 +147,363 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
   }
 }
 
-class _KpiCard extends StatelessWidget {
-  const _KpiCard({
-    required this.icon,
-    required this.value,
-    required this.label,
-    required this.delta,
-    required this.isPositive,
-  });
+class _NoAccess implements Exception {
+  @override
+  String toString() =>
+      'Your role does not include the dashboard numbers. Use the menu to open your pages.';
+}
 
-  final IconData icon;
-  final String value;
-  final String label;
-  final String delta;
-  final bool isPositive;
+class _Body extends StatelessWidget {
+  const _Body({required this.data});
+
+  final DashboardData data;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF13222F) : AbraColors.white,
-        borderRadius: const BorderRadius.all(Radius.circular(14)),
-        border: Border.all(
-          color: isDark ? const Color(0xFF2A3E50) : AbraColors.border,
-        ),
-      ),
-      child: Row(
-        children: <Widget>[
-          Container(
-            width: 44,
-            height: 44,
-            decoration: const BoxDecoration(
-              color: AbraColors.skyContainer,
-              borderRadius: BorderRadius.all(Radius.circular(12)),
-            ),
-            child: Icon(icon, color: AbraColors.deepBlue, size: 22),
-          ),
-          const SizedBox(width: AbraSpacing.md),
-          Expanded(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.start,
+    final wide = MediaQuery.sizeOf(context).width > 1100;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        LayoutBuilder(
+          builder: (context, box) {
+            final columns = box.maxWidth > 1000
+                ? 4
+                : (box.maxWidth > 560 ? 2 : 1);
+            final width = (box.maxWidth - (columns - 1) * 12) / columns;
+            return Wrap(
+              spacing: 12,
+              runSpacing: 12,
               children: <Widget>[
-                Text(
-                  value,
-                  style: TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w800,
-                    color: isDark ? const Color(0xFFE6EEF5) : AbraColors.textPrimary,
-                    height: 1.1,
-                  ),
-                ),
-                Text(
-                  label,
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: isDark ? const Color(0xFF9FB6C9) : AbraColors.textSecondary,
-                  ),
-                ),
-                if (delta.isNotEmpty)
-                  Text(
-                    delta,
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      color: isPositive ? AbraColors.tealDark : AbraColors.danger,
-                    ),
+                for (final card in data.cards)
+                  SizedBox(
+                    width: width,
+                    child: _CardTile(card: card),
                   ),
               ],
-            ),
+            );
+          },
+        ),
+        const SizedBox(height: 16),
+        _Panel(
+          title: 'Needs your attention',
+          child: Column(
+            children: <Widget>[
+              for (final item in data.attention)
+                ListTile(
+                  key: Key('attention-${item.key}'),
+                  dense: true,
+                  leading: CircleAvatar(
+                    radius: 14,
+                    backgroundColor: item.count > 0
+                        ? const Color(0xFFFEE2E2)
+                        : const Color(0xFFE2E8F0),
+                    child: Text(
+                      '${item.count}',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: item.count > 0
+                            ? const Color(0xFFB91C1C)
+                            : AbraColors.textSecondary,
+                      ),
+                    ),
+                  ),
+                  title: Text(item.title),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => context.go(item.goTo),
+                ),
+            ],
           ),
+        ),
+        const SizedBox(height: 16),
+        Flex(
+          direction: wide ? Axis.horizontal : Axis.vertical,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Flexible(
+              fit: wide ? FlexFit.tight : FlexFit.loose,
+              child: _Panel(
+                title: 'Bookings over time',
+                child: _Bars(
+                  points: data.byDay,
+                  value: (p) => p.bookings,
+                  label: (p) => '${p.bookings}',
+                ),
+              ),
+            ),
+            const SizedBox(width: 16, height: 16),
+            Flexible(
+              fit: wide ? FlexFit.tight : FlexFit.loose,
+              child: _Panel(
+                title: 'Revenue and commission',
+                child: _Bars(
+                  points: data.byDay,
+                  value: (p) => p.grossPaise,
+                  label: (p) =>
+                      '${rupeesText(p.grossPaise)} · ${rupeesText(p.commissionPaise)}',
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        _Panel(
+          title: 'Booking status',
+          child: data.status.isEmpty
+              ? const Text('No bookings in this period.')
+              : Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: <Widget>[
+                    for (final s in data.status)
+                      Chip(label: Text('${s['status']}: ${s['count']}')),
+                  ],
+                ),
+        ),
+        const SizedBox(height: 16),
+        Flex(
+          direction: wide ? Axis.horizontal : Axis.vertical,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Flexible(
+              fit: wide ? FlexFit.tight : FlexFit.loose,
+              child: _Panel(
+                title: 'Top routes by bookings',
+                child: _Rows(
+                  rows: data.topRoutes,
+                  cells: (r) => <String>[
+                    '${r['route']}',
+                    '${r['bookings']} bookings',
+                    rupeesText(r['grossPaise'] as num? ?? 0),
+                  ],
+                  onTap: (_) =>
+                      context.go('${AdminRoutes.reports}?type=routes'),
+                ),
+              ),
+            ),
+            const SizedBox(width: 16, height: 16),
+            Flexible(
+              fit: wide ? FlexFit.tight : FlexFit.loose,
+              child: _Panel(
+                title: 'Top operators by sales',
+                child: _Rows(
+                  rows: data.topOperators,
+                  cells: (r) => <String>[
+                    '${r['operator']}',
+                    '${r['bookings']} bookings',
+                    rupeesText(r['grossPaise'] as num? ?? 0),
+                  ],
+                  onTap: (_) =>
+                      context.go('${AdminRoutes.reports}?type=operators'),
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        _Panel(
+          title: 'Latest activity',
+          trailing: TextButton(
+            onPressed: () => context.go(AdminRoutes.audit),
+            child: const Text('View full audit log'),
+          ),
+          child: _Rows(
+            rows: data.activity,
+            cells: (a) => <String>[
+              '${a['label']}',
+              '${a['actor']}',
+              _when('${a['at']}'),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  static String _when(String iso) {
+    final at = DateTime.tryParse(iso)?.toLocal();
+    if (at == null) {
+      return '';
+    }
+    String two(int n) => n.toString().padLeft(2, '0');
+    return '${two(at.day)}/${two(at.month)} ${two(at.hour)}:${two(at.minute)}';
+  }
+}
+
+class _CardTile extends StatelessWidget {
+  const _CardTile({required this.card});
+
+  final NumberCard card;
+
+  @override
+  Widget build(BuildContext context) {
+    final change = card.changePercent;
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(
+        key: Key('card-${card.key}'),
+        borderRadius: BorderRadius.circular(12),
+        onTap: () => context.go(card.goTo),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text(
+                card.label,
+                style: const TextStyle(color: AbraColors.textSecondary),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                card.valueText,
+                style: const TextStyle(
+                  fontSize: 26,
+                  fontWeight: FontWeight.w800,
+                  color: AbraColors.navy,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                change == null
+                    ? card.note
+                    : '${change >= 0 ? '+' : ''}$change${card.unit == 'percent' ? ' pts' : '%'} vs previous · ${card.note}',
+                style: TextStyle(
+                  fontSize: 12,
+                  color: change == null
+                      ? AbraColors.textSecondary
+                      : (change >= 0
+                            ? const Color(0xFF15803D)
+                            : const Color(0xFFB91C1C)),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A simple bar per day; the label of each bar is its exact value.
+class _Bars extends StatelessWidget {
+  const _Bars({required this.points, required this.value, required this.label});
+
+  final List<DayPoint> points;
+  final num Function(DayPoint) value;
+  final String Function(DayPoint) label;
+
+  @override
+  Widget build(BuildContext context) {
+    if (points.isEmpty || points.every((p) => value(p) == 0)) {
+      return const Text('No bookings in this period.');
+    }
+    final top = points.map(value).reduce((a, b) => a > b ? a : b);
+    return SizedBox(
+      height: 140,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: <Widget>[
+          for (final p in points)
+            Expanded(
+              child: Tooltip(
+                message: '${p.day}: ${label(p)}',
+                child: Container(
+                  margin: const EdgeInsets.symmetric(horizontal: 1),
+                  height: top == 0 ? 0 : 120 * (value(p) / top) + 2,
+                  decoration: BoxDecoration(
+                    color: AbraColors.blue,
+                    borderRadius: BorderRadius.circular(3),
+                  ),
+                ),
+              ),
+            ),
         ],
       ),
     );
   }
 }
 
-class _AttentionItem extends StatelessWidget {
-  const _AttentionItem({
-    required this.icon,
-    required this.count,
-    required this.title,
-    required this.path,
-    this.isUrgent = false,
-  });
+class _Rows extends StatelessWidget {
+  const _Rows({required this.rows, required this.cells, this.onTap});
 
-  final IconData icon;
-  final String count;
-  final String title;
-  final String path;
-  final bool isUrgent;
+  final List<JsonMap> rows;
+  final List<String> Function(JsonMap) cells;
+  final void Function(JsonMap)? onTap;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-
-    return InkWell(
-      onTap: () => context.go(path),
-      borderRadius: const BorderRadius.all(Radius.circular(12)),
-      child: Container(
-        padding: const EdgeInsets.all(AbraSpacing.md),
-        decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF0F1C27) : const Color(0xFFF8FAFB),
-          borderRadius: const BorderRadius.all(Radius.circular(12)),
-          border: Border.all(
-            color: isDark ? const Color(0xFF2A3E50) : AbraColors.border,
-          ),
-        ),
-        child: Row(
-          children: <Widget>[
-            Container(
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(
-                color: isUrgent ? const Color(0xFFFDE8E8) : AbraColors.skyContainer,
-                borderRadius: const BorderRadius.all(Radius.circular(10)),
-              ),
-              child: Icon(
-                icon,
-                color: isUrgent ? const Color(0xFFB91C1C) : AbraColors.deepBlue,
-                size: 18,
-              ),
-            ),
-            const SizedBox(width: AbraSpacing.md),
-            Expanded(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.start,
+    if (rows.isEmpty) {
+      return const Text('Nothing yet.');
+    }
+    return Column(
+      children: <Widget>[
+        for (final row in rows)
+          InkWell(
+            onTap: onTap == null ? null : () => onTap!(row),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Row(
                 children: <Widget>[
-                  Text(
-                    count,
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w800,
-                      color: isUrgent
-                          ? const Color(0xFFB91C1C)
-                          : (isDark ? const Color(0xFFE6EEF5) : AbraColors.navy),
+                  for (final (i, cell) in cells(row).indexed)
+                    Expanded(
+                      flex: i == 0 ? 3 : 2,
+                      child: Text(
+                        cell,
+                        textAlign: i == 0 ? TextAlign.start : TextAlign.end,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
-                  ),
-                  Text(
-                    title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: isDark ? const Color(0xFF9FB6C9) : AbraColors.textSecondary,
-                    ),
-                  ),
                 ],
               ),
             ),
-            Icon(
-              Icons.chevron_right,
-              size: 18,
-              color: isDark ? const Color(0xFF9FB6C9) : AbraColors.textSecondary,
-            ),
-          ],
-        ),
-      ),
+          ),
+      ],
     );
   }
+}
+
+class _Panel extends StatelessWidget {
+  const _Panel({required this.child, this.title, this.trailing});
+
+  final Widget child;
+  final String? title;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: Colors.white,
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(12),
+      side: const BorderSide(color: Color(0xFFE2E8F0)),
+    ),
+    child: Padding(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          if (title != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Row(
+                children: <Widget>[
+                  Expanded(
+                    child: Text(
+                      title!,
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        color: AbraColors.navy,
+                      ),
+                    ),
+                  ),
+                  ?trailing,
+                ],
+              ),
+            ),
+          child,
+        ],
+      ),
+    ),
+  );
 }

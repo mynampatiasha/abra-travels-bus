@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { type Response } from 'express';
 import { API_ERROR_STATUS, type ApiErrorCode, errorCodeForStatus } from '../errors/api-error-codes';
+import { TransactionRetriesExhaustedError } from '../../database/transaction-errors';
 import { ApiException } from '../errors/api-exception';
 import { RequestContextService } from '../request-context/request-context.service';
 
@@ -91,6 +92,17 @@ export class ApiExceptionFilter implements ExceptionFilter {
         status: code === 'INTERNAL_ERROR' ? API_ERROR_STATUS.INTERNAL_ERROR : status,
         code,
         message: FIXED_MESSAGES[code] ?? exception.message,
+      };
+    }
+
+    // Too many changes to the same records at the same moment, even after the retries: nothing
+    // was saved, and trying again a second later works (never a bare 500)
+    if (exception instanceof TransactionRetriesExhaustedError) {
+      return {
+        status: API_ERROR_STATUS.SERVICE_UNAVAILABLE,
+        code: 'SERVICE_UNAVAILABLE',
+        message: 'Busy right now. Please try again in a moment.',
+        details: { retryAfterSeconds: 1 },
       };
     }
 

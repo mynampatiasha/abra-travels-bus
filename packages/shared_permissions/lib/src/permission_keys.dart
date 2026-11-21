@@ -104,6 +104,12 @@ abstract final class PermissionKeys {
   static const refundsRead = 'refunds.read';
   static const refundsManage = 'refunds.manage';
   static const refundsExport = 'refunds.export';
+  static const driverRulesRead = 'driver-rules.read';
+  static const driverRulesManage = 'driver-rules.manage';
+  static const driverRulesExport = 'driver-rules.export';
+  static const driverReportsRead = 'driver-reports.read';
+  static const driverReportsManage = 'driver-reports.manage';
+  static const driverReportsExport = 'driver-reports.export';
   static const settlementsManage = 'settlements.manage';
   static const settlementsPay = 'settlements.pay';
   static const settlementsExport = 'settlements.export';
@@ -209,6 +215,12 @@ abstract final class PermissionKeys {
     refundsRead,
     refundsManage,
     refundsExport,
+    driverRulesRead,
+    driverRulesManage,
+    driverRulesExport,
+    driverReportsRead,
+    driverReportsManage,
+    driverReportsExport,
     settlementsManage,
     settlementsPay,
     settlementsExport,

@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Delete,
+  HttpCode,
   Get,
   Param,
   Post,
@@ -22,10 +23,7 @@ import { createZodDto } from '../../common/pipes/zod-dto.factory';
 import { RequestContextService } from '../../common/request-context/request-context.service';
 import { type AuthenticatedUserActor } from '../../common/request-context/request-actor';
 import { exportController } from '../catalogue-shared/catalogue_export_manage';
-import {
-  type ExportKind,
-  readable,
-} from '../catalogue-shared/catalogue_export_manage.service';
+import { type ExportKind, readable } from '../catalogue-shared/catalogue_export_manage.service';
 import { RequirePermission } from '../rbac/decorators/require-permission.decorator';
 import {
   type ClientFare,
@@ -96,7 +94,10 @@ export const CLIENT_FARES_EXPORT_KIND: ExportKind<ClientFareView> = {
     { header: 'Weekday', value: (f) => `₹${(f.weekday / 100).toFixed(2)}` },
     { header: 'Weekend', value: (f) => `₹${(f.weekend / 100).toFixed(2)}` },
     { header: 'Festival', value: (f) => `₹${(f.festival / 100).toFixed(2)}` },
-    { header: 'Customer Pays (Weekday)', value: (f) => `₹${(f.customerPaysWeekday.total / 100).toFixed(2)}` },
+    {
+      header: 'Customer Pays (Weekday)',
+      value: (f) => `₹${(f.customerPaysWeekday.total / 100).toFixed(2)}`,
+    },
     { header: 'Status', value: (f) => readable(f.status) },
   ],
 };
@@ -165,6 +166,18 @@ export class FaresClientController {
     @Req() request: Request,
   ): Promise<ClientFareView> {
     return this.service.update(actor, params.id, body, clientRequestInfo(request));
+  }
+
+  @Post(':id/restore')
+  @HttpCode(200)
+  @RequirePermission('fares.update')
+  @ApiOperation({ summary: 'Undo a fare delete' })
+  restore(
+    @CurrentActor() actor: AuthenticatedUserActor,
+    @Param() params: ClientFareIdParamDto,
+    @Req() request: Request,
+  ): Promise<ClientFareView> {
+    return this.service.restoreFare(actor, params.id, clientRequestInfo(request));
   }
 
   @Delete(':id')

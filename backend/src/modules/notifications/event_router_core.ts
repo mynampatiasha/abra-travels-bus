@@ -631,6 +631,20 @@ export const CORE_EVENT_RULES: readonly EventRule[] = [
     live: [{ type: 'ticket.replied', to: [{ user: 'customerId' }, 'staff'], data: ['ticketId'] }],
   },
   {
+    event: 'enquiry.received',
+    notices: [
+      {
+        to: [staff('content.read')],
+        title: (p) => (p.type === 'partner' ? 'New partner enquiry' : 'New website message'),
+        body: (p) =>
+          p.type === 'partner'
+            ? `${String(p.companyName)} from ${String(p.city)} wants to join (${String(p.enquiryNo)}).`
+            : `${String(p.name)} wrote on the website (${String(p.enquiryNo)}).`,
+        goTo: '/content',
+      },
+    ],
+  },
+  {
     event: 'offer.requested',
     notices: [
       {

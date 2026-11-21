@@ -38,6 +38,7 @@ import '../features/safety/admin_incidents_page.dart';
 import '../features/safety/admin_safety_settings_page.dart';
 import '../features/safety/admin_sos_page.dart';
 import '../features/sales/admin_bookings_page.dart';
+import '../features/sales/admin_partners_page.dart';
 import '../features/sales/admin_payments_page.dart';
 import '../features/sales/admin_refunds_page.dart';
 import '../features/sales/admin_settlements_page.dart';
@@ -93,6 +94,7 @@ final adminRouterProvider = Provider<GoRouter>((ref) {
     AdminRoutes.payments: const AdminPaymentsPage(),
     AdminRoutes.refunds: const AdminRefundsPage(),
     AdminRoutes.settlements: const AdminSettlementsPage(),
+    AdminRoutes.partners: const AdminPartnersPage(),
 
     // 7. Customers
     AdminRoutes.customers: const AdminCustomersPage(),

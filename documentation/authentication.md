@@ -15,7 +15,7 @@ Authorization (roles, permissions, overrides, data scope) is a separate concern:
 | Driver / conductor | Phone OTP (also password if one is set) | implemented |
 | Driver / conductor | Device binding | optional / future |
 | Partner portal users | Email + password + TOTP MFA (MFA optional today) | implemented; mandatory partner MFA decided in Phase 7 |
-| Partner API | API key + HMAC request signature, or OAuth2 client credentials | Phase 7 |
+| Partner API | API key + HMAC request signature (X-Abra-Key, X-Abra-Timestamp, X-Abra-Nonce, X-Abra-Signature; see api-architecture.md) | implemented (Phase 10); OAuth2 client credentials not built |
 
 Phone OTP sign-in is accepted only for CUSTOMER and DRIVER accounts; other user types get `PERMISSION_DENIED` and must use their password.
 

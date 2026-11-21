@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   Module,
@@ -141,11 +142,30 @@ export class StaffAdminManageController {
     return this.staffService.list(query);
   }
 
+  @Get('sessions')
+  @RequirePermission('users.read')
+  @ApiOperation({ summary: 'Signed-in staff devices: person, device, IP address, signed in' })
+  sessions() {
+    return this.staffService.listSessions();
+  }
+
+  @Delete('sessions/:sessionId')
+  @RequirePermission('users.update')
+  @ApiOperation({ summary: 'Sign one staff device out' })
+  revokeSession(
+    @CurrentActor() actor: AuthenticatedUserActor,
+    @Param('sessionId') sessionId: string,
+    @Req() request: Request,
+  ) {
+    return this.staffService.revokeSession(actor, clientRequestInfo(request), sessionId);
+  }
+
   @Get('roles')
   @RequirePermission('users.read')
   @ApiOperation({
     summary: 'List assignable staff roles',
-    description: 'Returns available staff roles and their display names matching the demo specification.',
+    description:
+      'Returns available staff roles and their display names matching the demo specification.',
   })
   roles(): Promise<Array<{ key: string; name: string }>> {
     return this.staffService.roles();
@@ -181,7 +201,8 @@ export class StaffAdminManageController {
   @ZodApiBody(UpdateStaffDto)
   @ApiOperation({
     summary: 'Update staff member',
-    description: 'Requires users.update. Updates name and/or role. Refuses to remove the last Super Admin.',
+    description:
+      'Requires users.update. Updates name and/or role. Refuses to remove the last Super Admin.',
   })
   update(
     @CurrentActor() actor: AuthenticatedUserActor,
@@ -255,7 +276,8 @@ export class StaffPublicInvitationsController {
   @ZodApiBody(InspectStaffInvitationDto)
   @ApiOperation({
     summary: 'Inspect staff invitation link',
-    description: 'Public. Returns the staff member name, email and role. Returns 404 if invalid or expired.',
+    description:
+      'Public. Returns the staff member name, email and role. Returns 404 if invalid or expired.',
   })
   inspect(@Body() body: InspectStaffInvitationDto): Promise<StaffInvitationPreview> {
     return this.staffService.inspectInvitation(body.token);
@@ -291,7 +313,11 @@ export class StaffPublicInvitationsController {
     CatalogueSharedModule,
     AuthenticationModule,
   ],
-  controllers: [StaffExportController, StaffAdminManageController, StaffPublicInvitationsController],
+  controllers: [
+    StaffExportController,
+    StaffAdminManageController,
+    StaffPublicInvitationsController,
+  ],
   providers: [StaffAdminManageService],
   exports: [StaffAdminManageService],
 })

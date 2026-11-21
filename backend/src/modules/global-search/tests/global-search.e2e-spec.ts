@@ -10,7 +10,8 @@ import {
   uniqueIp,
   uniquePhone,
 } from '../../authentication/tests/auth-e2e.harness';
-import { seedAndSignIn, type SeededUser } from '../../rbac/tests/rbac-e2e.harness';
+import { Types } from 'mongoose';
+import { seedAndSignIn, seedUser, signIn, type SeededUser } from '../../rbac/tests/rbac-e2e.harness';
 import { type GlobalSearchOutput } from '../global_search_admin_manage.service';
 
 type Caller = SeededUser & { tokens: Tokens };
@@ -31,7 +32,17 @@ describe('Global Search e2e', () => {
     context = await createAuthTestApp();
     superAdmin = await seedAndSignIn(context, { roleKeys: ['SUPER_ADMIN'] });
     support = await seedAndSignIn(context, { roleKeys: ['SUPPORT'] });
-    accounts = await seedAndSignIn(context, { roleKeys: ['ACCOUNTS'] });
+    // Accounts has Bookings View (plan Appendix C), so the "no bookings" case is an Accounts user
+    // whose bookings.read is taken away by a DENY override
+    const noBookings = await seedUser(context, { roleKeys: ['ACCOUNTS'] });
+    await context.connection.collection('permission_overrides').insertOne({
+      userId: new Types.ObjectId(noBookings.id),
+      permissionKey: 'bookings.read',
+      effect: 'DENY',
+      reason: 'Test: a staff member without booking access',
+      grantedBy: new Types.ObjectId(),
+    });
+    accounts = { ...noBookings, tokens: await signIn(context, noBookings) };
     customerTokens = await signInWithOtp(context, uniquePhone(), uniqueIp());
 
     // Seed a customer record
@@ -129,7 +140,7 @@ describe('Global Search e2e', () => {
     expect(item!.subtitle).toBe(testEmail); // Super Admin sees real email unmasked
   });
 
-  it('role without View on bookings (Accounts) gets no bookings group', async () => {
+  it('a staff member without View on bookings gets no bookings group', async () => {
     const res = await client(context)
       .get(`/api/v1/admin/search?q=${testPnr}`)
       .set(...bearer(accounts.tokens))

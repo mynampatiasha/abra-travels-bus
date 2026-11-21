@@ -24,6 +24,8 @@ export interface AdminBookingRow {
   pnr: string;
   status: BookingStatus;
   customerName: string;
+  /** Where the booking came from: MOBILE_APP (also older rows) or PARTNER_API. */
+  channel: string;
   customerPhone: string;
   customerEmail: string;
   route: string;
@@ -123,6 +125,7 @@ export class BookingsAdminService {
       pnr: row.pnr,
       status: row.status,
       customerName: row.passengers[0]?.name ?? '',
+      channel: row.channel ?? 'MOBILE_APP',
       customerPhone: row.contact.mobile,
       customerEmail: row.contact.email,
       route: [ctx.cityName(trip?.originCityId), ctx.cityName(trip?.destinationCityId)].filter(Boolean).join(' to '),

@@ -1,9 +1,21 @@
 import { Module } from '@nestjs/common';
+import { MongooseModule } from '@nestjs/mongoose';
+import { POPULAR_ROUTE_MODEL, popularRouteSchema } from './schemas/popular-route.schema';
+import { PopularRoutesService } from './services/popular-routes.service';
+import { PopularRoutesController } from './controllers/popular-routes.controller';
+import { CommissionsModule } from '../commissions/commission_admin_manage';
+import { RbacModule } from '../rbac/rbac.module';
+import { PopularRoutesAdminManageController } from './popular_routes_admin_manage';
+import { PopularRoutesAdminManageService } from './popular_routes_admin_manage.service';
 
-/**
- * `popular-routes` — Content domain (documentation/architecture.md §5).
- * Structure only: no controllers, services or collections yet. Implemented in Phase 6
- * (documentation/implementation-plan.md), following the module layout in project-structure.md §2.
- */
-@Module({})
+@Module({
+  imports: [
+    MongooseModule.forFeature([{ name: POPULAR_ROUTE_MODEL, schema: popularRouteSchema }]),
+    CommissionsModule,
+    RbacModule,
+  ],
+  controllers: [PopularRoutesController, PopularRoutesAdminManageController],
+  providers: [PopularRoutesService, PopularRoutesAdminManageService],
+  exports: [PopularRoutesService],
+})
 export class PopularRoutesModule {}

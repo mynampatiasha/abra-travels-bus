@@ -1,3 +1,4 @@
+import { OfferRequestsClientExtraController } from './offer_requests_client_extra';
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import { CatalogueSharedModule } from '../catalogue-shared/catalogue_shared_manage';
@@ -10,7 +11,11 @@ import {
   OfferRequestsClientController,
   OffersPublicController,
 } from './coupons';
-import { OFFER_REQUEST_MODEL, OfferRequestsService, offerRequestSchema } from './offer_requests.service';
+import {
+  OFFER_REQUEST_MODEL,
+  OfferRequestsService,
+  offerRequestSchema,
+} from './offer_requests.service';
 import { COUPON_MODEL, CouponsService, couponSchema } from './coupons.service';
 
 /**
@@ -32,6 +37,7 @@ import { COUPON_MODEL, CouponsService, couponSchema } from './coupons.service';
     CouponsCustomerController,
     CouponsAdminController,
     OfferRequestsAdminController,
+    OfferRequestsClientExtraController,
     OfferRequestsClientController,
     OffersPublicController,
   ],

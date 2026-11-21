@@ -293,7 +293,9 @@ export class AvailabilityGuard implements CanActivate {
       const actor = RequestContextService.actor();
       const app = isAuthenticatedUserActor(actor)
         ? appOfUserType(actor.userType)
-        : appOfHeader(request.headers['x-abra-app']);
+        : path.startsWith('/partner/')
+          ? 'partner'
+          : appOfHeader(request.headers['x-abra-app']);
       if (app && maintenanceActive(snapshot.maintenance, app, new Date())) {
         if (!(isAuthenticatedUserActor(actor) && (await this.mayBypass(actor)))) {
           throw new ApiException('MAINTENANCE_MODE', snapshot.maintenance.message, {

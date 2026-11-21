@@ -22,7 +22,7 @@ class _AdminContentPageState extends ConsumerState<AdminContentPage>
   late final ContentApi _api = ContentApi(
     ref.read(appDependenciesProvider).apiClient,
   );
-  late final TabController _tabs = TabController(length: 3, vsync: this);
+  late final TabController _tabs = TabController(length: 4, vsync: this);
 
   // What the person may do. The server checks again; this only hides buttons.
   bool get _canEdit =>
@@ -58,6 +58,7 @@ class _AdminContentPageState extends ConsumerState<AdminContentPage>
                   Tab(text: 'Contact details'),
                   Tab(text: 'Frequently asked questions'),
                   Tab(text: 'Policy pages'),
+                  Tab(text: 'Website enquiries'),
                 ],
               ),
             ),
@@ -69,6 +70,7 @@ class _AdminContentPageState extends ConsumerState<AdminContentPage>
                   _ContactTab(api: _api, canEdit: _canEdit),
                   _FaqTab(api: _api, canEdit: _canEdit),
                   _PagesTab(api: _api, canEdit: _canEdit),
+                  _EnquiriesTab(api: _api, canEdit: _canEdit),
                 ],
               ),
             ),
@@ -101,7 +103,7 @@ void _say(BuildContext context, String message) {
 /// Loads something when the tab opens and shows loading, a failure with
 /// "Try again", or the data.
 class _Loader<T> extends StatefulWidget {
-  const _Loader({required this.load, required this.builder});
+  const _Loader({super.key, required this.load, required this.builder});
 
   final Future<T> Function() load;
   final Widget Function(BuildContext context, T data, VoidCallback reload)
@@ -133,7 +135,10 @@ class _LoaderState<T> extends State<_Loader<T>> {
               children: <Widget>[
                 Text(text),
                 const SizedBox(height: 12),
-                FilledButton(onPressed: _reload, child: const Text('Try again')),
+                FilledButton(
+                  onPressed: _reload,
+                  child: const Text('Try again'),
+                ),
               ],
             ),
           );
@@ -181,6 +186,8 @@ class _ContactFormState extends State<_ContactForm> {
   late final _email = TextEditingController(text: widget.contact.email);
   late final _address = TextEditingController(text: widget.contact.address);
   late final _hours = TextEditingController(text: widget.contact.hours);
+  late final _whatsapp = TextEditingController(text: widget.contact.whatsapp);
+  late final _emergency = TextEditingController(text: widget.contact.emergency);
   String? _error;
   bool _saving = false;
 
@@ -190,6 +197,8 @@ class _ContactFormState extends State<_ContactForm> {
     _email.dispose();
     _address.dispose();
     _hours.dispose();
+    _whatsapp.dispose();
+    _emergency.dispose();
     super.dispose();
   }
 
@@ -206,6 +215,8 @@ class _ContactFormState extends State<_ContactForm> {
           email: _email.text,
           address: _address.text,
           hours: _hours.text,
+          whatsapp: _whatsapp.text,
+          emergency: _emergency.text,
         ),
       );
       if (mounted) _say(context, 'Contact details saved.');
@@ -216,19 +227,22 @@ class _ContactFormState extends State<_ContactForm> {
     }
   }
 
-  Widget _field(String label, TextEditingController controller, {int lines = 1}) =>
-      Padding(
-        padding: const EdgeInsets.only(bottom: 14),
-        child: TextField(
-          controller: controller,
-          readOnly: !widget.canEdit,
-          maxLines: lines,
-          decoration: InputDecoration(
-            labelText: label,
-            border: const OutlineInputBorder(),
-          ),
-        ),
-      );
+  Widget _field(
+    String label,
+    TextEditingController controller, {
+    int lines = 1,
+  }) => Padding(
+    padding: const EdgeInsets.only(bottom: 14),
+    child: TextField(
+      controller: controller,
+      readOnly: !widget.canEdit,
+      maxLines: lines,
+      decoration: InputDecoration(
+        labelText: label,
+        border: const OutlineInputBorder(),
+      ),
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -247,6 +261,8 @@ class _ContactFormState extends State<_ContactForm> {
             _field('Support email', _email),
             _field('Address', _address, lines: 2),
             _field('Opening hours', _hours),
+            _field('WhatsApp number', _whatsapp),
+            _field('Emergency number', _emergency),
             if (_error != null)
               Padding(
                 padding: const EdgeInsets.only(bottom: 12),
@@ -544,7 +560,10 @@ class _FaqDialogState extends State<_FaqDialog> {
               if (_error != null)
                 Padding(
                   padding: const EdgeInsets.only(top: 12),
-                  child: Text(_error!, style: const TextStyle(color: Colors.red)),
+                  child: Text(
+                    _error!,
+                    style: const TextStyle(color: Colors.red),
+                  ),
                 ),
             ],
           ),
@@ -708,7 +727,10 @@ class _PageDialogState extends State<_PageDialog> {
               if (_error != null)
                 Padding(
                   padding: const EdgeInsets.only(top: 12),
-                  child: Text(_error!, style: const TextStyle(color: Colors.red)),
+                  child: Text(
+                    _error!,
+                    style: const TextStyle(color: Colors.red),
+                  ),
                 ),
             ],
           ),
@@ -738,4 +760,250 @@ class _PageDialogState extends State<_PageDialog> {
       ],
     );
   }
+}
+
+// ===== website enquiries (Contact us and Partner with us) =====
+
+const Map<String, String> _enquiryStatusWords = <String, String>{
+  'NEW': 'New',
+  'CONTACTED': 'Contacted',
+  'CLOSED': 'Closed',
+};
+
+class _EnquiriesTab extends StatefulWidget {
+  const _EnquiriesTab({required this.api, required this.canEdit});
+
+  final ContentApi api;
+  final bool canEdit;
+
+  @override
+  State<_EnquiriesTab> createState() => _EnquiriesTabState();
+}
+
+class _EnquiriesTabState extends State<_EnquiriesTab> {
+  String? _type;
+  String? _status = 'NEW';
+  int _version = 0;
+
+  Future<void> _move(
+    WebsiteEnquiry enquiry,
+    String status,
+    VoidCallback reload,
+  ) async {
+    final text = await showDialog<String>(
+      context: context,
+      builder: (_) => _EnquiryNoteDialog(
+        title: status == 'CLOSED'
+            ? 'Close ${enquiry.enquiryNo}'
+            : 'Mark ${enquiry.enquiryNo} contacted',
+        initial: enquiry.note,
+      ),
+    );
+    if (text == null || !mounted) return;
+    try {
+      await widget.api.updateEnquiry(enquiry.id, status: status, note: text);
+      if (mounted) _say(context, 'Enquiry ${enquiry.enquiryNo} saved.');
+      reload();
+    } on ContentApiError catch (error) {
+      if (mounted) _say(context, error.message);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Wrap(
+          spacing: 12,
+          runSpacing: 8,
+          children: <Widget>[
+            DropdownButton<String?>(
+              key: const Key('enquiry-type'),
+              value: _type,
+              items: const <DropdownMenuItem<String?>>[
+                DropdownMenuItem<String?>(
+                  value: null,
+                  child: Text('Contact and partner'),
+                ),
+                DropdownMenuItem<String?>(
+                  value: 'contact',
+                  child: Text('Contact us'),
+                ),
+                DropdownMenuItem<String?>(
+                  value: 'partner',
+                  child: Text('Partner with us'),
+                ),
+              ],
+              onChanged: (value) => setState(() {
+                _type = value;
+                _version++;
+              }),
+            ),
+            DropdownButton<String?>(
+              key: const Key('enquiry-status'),
+              value: _status,
+              items: const <DropdownMenuItem<String?>>[
+                DropdownMenuItem<String?>(
+                  value: null,
+                  child: Text('Every status'),
+                ),
+                DropdownMenuItem<String?>(value: 'NEW', child: Text('New')),
+                DropdownMenuItem<String?>(
+                  value: 'CONTACTED',
+                  child: Text('Contacted'),
+                ),
+                DropdownMenuItem<String?>(
+                  value: 'CLOSED',
+                  child: Text('Closed'),
+                ),
+              ],
+              onChanged: (value) => setState(() {
+                _status = value;
+                _version++;
+              }),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        Expanded(
+          child: _Loader<List<WebsiteEnquiry>>(
+            key: ValueKey<int>(_version),
+            load: () => widget.api.enquiries(type: _type, status: _status),
+            builder: (context, rows, reload) => rows.isEmpty
+                ? const Center(child: Text('No enquiries here.'))
+                : ListView.separated(
+                    itemCount: rows.length,
+                    separatorBuilder: (_, _) => const SizedBox(height: 10),
+                    itemBuilder: (context, index) {
+                      final e = rows[index];
+                      final partner = e.type == 'partner';
+                      return _card(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: <Widget>[
+                            Row(
+                              children: <Widget>[
+                                Expanded(
+                                  child: Text(
+                                    partner
+                                        ? '${e.companyName} · ${e.city}'
+                                        : e.name,
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                                Text(
+                                  '${e.enquiryNo} · ${_enquiryStatusWords[e.status] ?? e.status}',
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              <String>[
+                                if (partner)
+                                  'Partner with us'
+                                else
+                                  'Contact us',
+                                if (partner) e.name,
+                                e.mobile,
+                                if (e.email.isNotEmpty) e.email,
+                                if (e.pnr.isNotEmpty) 'PNR ${e.pnr}',
+                                if (e.fleetSize != null) '${e.fleetSize} buses',
+                              ].join(' · '),
+                              style: TextStyle(color: Colors.grey.shade700),
+                            ),
+                            if (e.message.isNotEmpty) ...<Widget>[
+                              const SizedBox(height: 6),
+                              Text(e.message),
+                            ],
+                            if (e.note.isNotEmpty) ...<Widget>[
+                              const SizedBox(height: 6),
+                              Text(
+                                'Note: ${e.note}',
+                                style: TextStyle(color: Colors.grey.shade600),
+                              ),
+                            ],
+                            if (widget.canEdit &&
+                                e.status != 'CLOSED') ...<Widget>[
+                              const SizedBox(height: 8),
+                              Wrap(
+                                spacing: 8,
+                                children: <Widget>[
+                                  if (e.status == 'NEW')
+                                    OutlinedButton(
+                                      key: Key('contacted-${e.id}'),
+                                      onPressed: () =>
+                                          _move(e, 'CONTACTED', reload),
+                                      child: const Text('Mark contacted'),
+                                    ),
+                                  OutlinedButton(
+                                    key: Key('close-${e.id}'),
+                                    onPressed: () => _move(e, 'CLOSED', reload),
+                                    child: const Text('Close'),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ],
+                        ),
+                      );
+                    },
+                  ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Asks for the note; returns it, or null when cancelled. Owns its text controller so the field
+/// can still be drawn while the dialog closes.
+class _EnquiryNoteDialog extends StatefulWidget {
+  const _EnquiryNoteDialog({required this.title, required this.initial});
+
+  final String title;
+  final String initial;
+
+  @override
+  State<_EnquiryNoteDialog> createState() => _EnquiryNoteDialogState();
+}
+
+class _EnquiryNoteDialogState extends State<_EnquiryNoteDialog> {
+  late final TextEditingController _note = TextEditingController(
+    text: widget.initial,
+  );
+
+  @override
+  void dispose() {
+    _note.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: Text(widget.title),
+    content: TextField(
+      key: const Key('enquiry-note'),
+      controller: _note,
+      maxLines: 3,
+      maxLength: 1000,
+      decoration: const InputDecoration(
+        labelText: 'Note (what was done)',
+        border: OutlineInputBorder(),
+      ),
+    ),
+    actions: <Widget>[
+      TextButton(
+        onPressed: () => Navigator.of(context).pop(),
+        child: const Text('Cancel'),
+      ),
+      FilledButton(
+        key: const Key('enquiry-save'),
+        onPressed: () => Navigator.of(context).pop(_note.text),
+        child: const Text('Save'),
+      ),
+    ],
+  );
 }

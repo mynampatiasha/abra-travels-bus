@@ -10,6 +10,7 @@ import 'package:shared_theme/shared_theme.dart';
 import '../../app/providers.dart';
 import '../../core/browser_files.dart';
 import '../../routing/admin_routes.dart';
+import 'staff_access_tabs.dart';
 
 // ===== 1. MODELS ====================================================================
 
@@ -409,8 +410,8 @@ class _StaffAdminManageScreenState extends ConsumerState<StaffAdminManageScreen>
               index: _tabController.index,
               children: [
                 _buildStaffListTab(context, query, staffAsync, rolesList),
-                _buildPermissionMatrixTab(context),
-                _buildSessionsTab(context),
+                const AccessMatrixTab(),
+                const StaffSessionsTab(),
               ],
             ),
           ],
@@ -1178,84 +1179,7 @@ class _StaffAdminManageScreenState extends ConsumerState<StaffAdminManageScreen>
     }
   }
 
-  Widget _buildPermissionMatrixTab(BuildContext context) {
-    return Card(
-      elevation: 0,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(10),
-        side: BorderSide(color: Colors.grey.shade300),
-      ),
-      child: const Padding(
-        padding: EdgeInsets.all(48),
-        child: Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(Icons.grid_view_rounded, size: 48, color: AbraColors.navy),
-              SizedBox(height: 16),
-              Text(
-                'Permission matrix',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                  color: AbraColors.navy,
-                ),
-              ),
-              SizedBox(height: 8),
-              Text(
-                'Not connected yet (built in Step 2: Permission matrix and roles)',
-                style: TextStyle(fontSize: 14, color: Colors.grey),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
 
-  Widget _buildSessionsTab(BuildContext context) {
-    return Card(
-      elevation: 0,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(10),
-        side: BorderSide(color: Colors.grey.shade300),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(48),
-        child: Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.devices_outlined, size: 48, color: AbraColors.navy),
-              const SizedBox(height: 16),
-              const Text(
-                'Active staff sessions',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                  color: AbraColors.navy,
-                ),
-              ),
-              const SizedBox(height: 8),
-              const Text(
-                'Not connected yet (built in Step 4: Active staff sessions)',
-                style: TextStyle(fontSize: 14, color: Colors.grey),
-              ),
-              const SizedBox(height: 16),
-              Tooltip(
-                message: 'Not connected yet',
-                child: OutlinedButton.icon(
-                  onPressed: null,
-                  icon: const Icon(Icons.logout, size: 16),
-                  label: const Text('Sign out'),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
 
 
   Widget _buildStatusBadge(String status) {

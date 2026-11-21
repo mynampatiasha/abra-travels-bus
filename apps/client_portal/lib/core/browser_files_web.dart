@@ -44,3 +44,10 @@ void openFileInBrowser(Uint8List bytes, String mimeType) {
   );
   web.window.open(web.URL.createObjectURL(blob), '_blank');
 }
+
+/// Opens a link such as tel:+91... (Call passenger) in the browser, which hands it to the phone app.
+void openLink(String url) {
+  (web.document.createElement('a') as web.HTMLAnchorElement)
+    ..href = url
+    ..click();
+}

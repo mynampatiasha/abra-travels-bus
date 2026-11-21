@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_core/shared_core.dart';
 import 'package:shared_network/shared_network.dart';
 import 'package:shared_notifications/shared_notifications.dart';
-import '../core/mock/driver_mock_db.dart';
 
 class DriverTokenSource implements AuthTokenSource {
   String? token;
@@ -47,13 +46,6 @@ final driverApiClientProvider = Provider<ApiClient>((ref) {
 final driverNotificationsRepositoryProvider =
     Provider<NotificationsRepository>((ref) {
   return NotificationsRepository(ref.watch(driverApiClientProvider));
-});
-
-final driverMockDbProvider = Provider<DriverMockDb>((ref) {
-  final db = DriverMockDb.instance;
-  db.init();
-  ref.onDispose(db.dispose);
-  return db;
 });
 
 // Active driver name

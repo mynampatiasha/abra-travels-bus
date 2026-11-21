@@ -318,7 +318,7 @@ void main() {
       }
       final source = sources.toString();
       final keys = <String>{};
-      final group = RegExp(r"definePermissions\('([a-z.-]+)',\s*\{");
+      final group = RegExp(r"definePermissions\('([a-z._-]+)',\s*\{");
       for (final match in group.allMatches(source)) {
         final module = match.group(1)!;
         var depth = 1;
@@ -334,7 +334,7 @@ void main() {
         var level = 0;
         for (final line in body.toString().split('\n')) {
           final action = RegExp(
-            r'^\s*([a-z][a-zA-Z-]*):\s*\{',
+            r'^\s*([a-z][a-zA-Z_-]*):\s*\{',
           ).firstMatch(line);
           if (level == 0 && action != null) {
             keys.add('$module.${action.group(1)}');
@@ -347,7 +347,7 @@ void main() {
 
     test('PermissionKeys is exactly the backend catalogue', () {
       final backend = backendPermissionKeys();
-      expect(backend, hasLength(102), reason: 'backend catalogue size changed');
+      expect(backend, hasLength(108), reason: 'backend catalogue size changed');
       expect(
         PermissionKeys.all.difference(backend),
         isEmpty,

@@ -7,6 +7,7 @@ import 'package:shared_theme/shared_theme.dart';
 
 import '../../app/providers.dart';
 import '../../core/async_value_view.dart';
+import '../../core/browser_files.dart';
 import '../../core/widgets/portal_kpi_card.dart';
 import '../../core/widgets/portal_section_title.dart';
 import '../../core/widgets/portal_status_chip.dart';
@@ -245,6 +246,24 @@ class _ClientBookingsScreenState extends ConsumerState<ClientBookingsScreen> {
                 icon: const Icon(Icons.clear, size: 14),
                 label: const Text('Clear'),
               ),
+              OutlinedButton.icon(
+                key: const Key('bookings-export'),
+                icon: const Icon(Icons.download, size: 16),
+                label: const Text('Export CSV'),
+                onPressed: () async {
+                  final messenger = ScaffoldMessenger.of(context);
+                  try {
+                    final query = <String, String>{
+                      if (_query.search.trim().isNotEmpty) 'search': _query.search.trim(),
+                      if (_query.status.isNotEmpty) 'status': _query.status,
+                    };
+                    final bytes = await ref.read(appDependenciesProvider).apiClient.getBytes('client/bookings/export?${Uri(queryParameters: query).query}');
+                    downloadBytesFile('bookings.csv', bytes, 'text/csv');
+                  } on Object {
+                    messenger.showSnackBar(const SnackBar(content: Text('The file could not be made. Try again.')));
+                  }
+                },
+              ),
             ],
           ),
           const SizedBox(height: AbraSpacing.lg),
@@ -378,7 +397,16 @@ class _BookingDialog extends ConsumerWidget {
           ),
         ),
       ),
-      actions: <Widget>[TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Close'))],
+      actions: <Widget>[
+        if ('${detail.asData?.value['customerPhone'] ?? ''}'.trim().isNotEmpty)
+          TextButton.icon(
+            key: const Key('call-passenger'),
+            icon: const Icon(Icons.call, size: 16),
+            label: const Text('Call passenger'),
+            onPressed: () => openLink('tel:${'${detail.asData!.value['customerPhone']}'.replaceAll(RegExp(r'[^0-9+]'), '')}'),
+          ),
+        TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Close')),
+      ],
     );
   }
 }

@@ -7,9 +7,11 @@ import {
   Put,
   Query,
   Req,
+  Res,
+  StreamableFile,
 } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
-import { type Request } from 'express';
+import { type Request, type Response } from 'express';
 import { z } from 'zod';
 import { CurrentActor } from '../../common/decorators/current-actor.decorator';
 import { clientRequestInfo } from '../../common/http/client-request-info';
@@ -29,8 +31,10 @@ import { RequirePermission } from '../rbac/decorators/require-permission.decorat
 import {
   type ClientTripKpis,
   type ClientTripView,
+  type TripManifestView,
   TripsClientManageService,
 } from './trips_client_manage.service';
+import { renderManifestPdf } from './trip_manifest_pdf';
 import { type SeatInventoryItem } from './schemas/seat-inventory.schema';
 
 export const ClientCreateTripSchema = z.object({
@@ -45,8 +49,14 @@ export const ClientCreateTripSchema = z.object({
 });
 
 export const ClientUpdateTripSchema = z.object({
-  travelDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
-  departureTime: z.string().regex(/^\d{1,2}:\d{2}$/).optional(),
+  travelDate: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .optional(),
+  departureTime: z
+    .string()
+    .regex(/^\d{1,2}:\d{2}$/)
+    .optional(),
   startingFarePaise: z.coerce.number().min(10000).optional(),
   busId: objectIdString.optional(),
   routeId: objectIdString.optional(),
@@ -232,12 +242,31 @@ export class TripsClientController {
 
   @Get(':id/manifest')
   @RequirePermission('trips.read')
-  @ApiOperation({ summary: 'Get passenger manifest for trip' })
+  @ApiOperation({
+    summary: 'Passenger list of the trip: seat, passenger, PNR, phone, boarding point, check-in',
+  })
   manifest(
     @CurrentActor() actor: AuthenticatedUserActor,
     @Param() params: ClientTripIdParamDto,
-  ): Promise<{ bookings: unknown[]; message: string }> {
+  ): Promise<TripManifestView> {
     return this.service.manifest(actor, params.id);
+  }
+
+  @Get(':id/manifest.pdf')
+  @RequirePermission('trips.read')
+  @ApiOperation({ summary: 'The passenger list as a printable PDF (Download manifest)' })
+  async manifestPdf(
+    @CurrentActor() actor: AuthenticatedUserActor,
+    @Param() params: ClientTripIdParamDto,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<StreamableFile> {
+    const view = await this.service.manifest(actor, params.id);
+    response.setHeader(
+      'Content-Disposition',
+      `attachment; filename="manifest-${view.trip.code || params.id}.pdf"`,
+    );
+    response.setHeader('Cache-Control', 'no-store');
+    return new StreamableFile(await renderManifestPdf(view), { type: 'application/pdf' });
   }
 
   @Get(':id/seats')
@@ -260,7 +289,13 @@ export class TripsClientController {
     @Body() body: ClientTripBlockSeatsDto,
     @Req() request: Request,
   ): Promise<{ blockedCount: number }> {
-    return this.service.blockSeats(actor, params.id, body.seatNumbers, body.reason, clientRequestInfo(request));
+    return this.service.blockSeats(
+      actor,
+      params.id,
+      body.seatNumbers,
+      body.reason,
+      clientRequestInfo(request),
+    );
   }
 
   @Post(':id/seats/unblock')
@@ -273,6 +308,11 @@ export class TripsClientController {
     @Body() body: ClientTripUnblockSeatsDto,
     @Req() request: Request,
   ): Promise<{ unblockedCount: number }> {
-    return this.service.unblockSeats(actor, params.id, body.seatNumbers, clientRequestInfo(request));
+    return this.service.unblockSeats(
+      actor,
+      params.id,
+      body.seatNumbers,
+      clientRequestInfo(request),
+    );
   }
 }
