@@ -1018,7 +1018,18 @@ class _CrewClientManageScreenState extends ConsumerState<CrewClientManageScreen>
                 if (context.mounted) {
                   Navigator.pop(ctx);
                   _refresh();
-                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Deleted ${c.name}')));
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text('Deleted ${c.name}'),
+                      action: SnackBarAction(
+                        label: 'Undo',
+                        onPressed: () async {
+                          await client.post('client/crew/${c.id}/restore');
+                          _refresh();
+                        },
+                      ),
+                    ),
+                  );
                 }
               } catch (err) {
                 if (context.mounted) {

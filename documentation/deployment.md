@@ -37,5 +37,5 @@ Structured JSON logs with requestId and redaction (passwords, tokens, card data 
 
 - Atlas continuous backup with point-in-time recovery; daily snapshots kept 35 days, monthly kept 1 year.
 - Object storage versioning + cross-region replication.
-- **Quarterly restore test** into a scratch environment, with a recorded result.
+- **Quarterly restore test** into a scratch environment, with a recorded result. Runbook and the automatic drill: [backup-restore.md](backup-restore.md).
 - Targets: RPO ≤ 5 min, RTO ≤ 1 h. Runbooks for DB failover, Redis loss (safe by design), gateway outage, notification outage, region outage.

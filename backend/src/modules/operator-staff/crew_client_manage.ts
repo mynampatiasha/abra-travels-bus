@@ -81,7 +81,10 @@ export const OperatorCrewSchema = new Schema(
   },
 );
 
-OperatorCrewSchema.index({ operatorId: 1, phone: 1 }, { unique: true, partialFilterExpression: { isDeleted: false } });
+OperatorCrewSchema.index(
+  { operatorId: 1, phone: 1 },
+  { unique: true, partialFilterExpression: { isDeleted: false } },
+);
 OperatorCrewSchema.index({ operatorId: 1, role: 1 });
 OperatorCrewSchema.index({ operatorId: 1, status: 1 });
 OperatorCrewSchema.index({ operatorId: 1, licenseExpiryDate: 1 });
@@ -91,7 +94,10 @@ export const ClientCreateCrewSchema = z.object({
   role: z.enum(CREW_ROLES).default('DRIVER'),
   phone: z.string().min(7, 'Phone number must be at least 7 characters').max(20),
   licenseNumber: z.string().max(50).optional(),
-  licenseExpiryDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Invalid date format (YYYY-MM-DD)').optional(),
+  licenseExpiryDate: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, 'Invalid date format (YYYY-MM-DD)')
+    .optional(),
   badgeNumber: z.string().max(50).optional(),
   status: z.enum(CREW_STATUSES).default('ACTIVE'),
 });
@@ -101,7 +107,10 @@ export const ClientUpdateCrewSchema = z.object({
   role: z.enum(CREW_ROLES).optional(),
   phone: z.string().min(7).max(20).optional(),
   licenseNumber: z.string().max(50).optional(),
-  licenseExpiryDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Invalid date format (YYYY-MM-DD)').optional(),
+  licenseExpiryDate: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, 'Invalid date format (YYYY-MM-DD)')
+    .optional(),
   badgeNumber: z.string().max(50).optional(),
   status: z.enum(CREW_STATUSES).optional(),
 });
@@ -131,7 +140,10 @@ export const CLIENT_CREW_EXPORT_KIND: ExportKind<ClientCrewView> = {
     { header: 'Role', value: (c) => c.role },
     { header: 'Phone', value: (c) => c.phone },
     { header: 'License Number', value: (c) => c.licenseNumber ?? '-' },
-    { header: 'License Expiry', value: (c) => (c.licenseExpiryDate ? timeOf(c.licenseExpiryDate) : '-') },
+    {
+      header: 'License Expiry',
+      value: (c) => (c.licenseExpiryDate ? timeOf(c.licenseExpiryDate) : '-'),
+    },
     { header: 'Badge Number', value: (c) => c.badgeNumber ?? '-' },
     { header: 'Status', value: (c) => readable(c.status) },
   ],
@@ -178,9 +190,15 @@ export class CrewClientManageController {
   ): Promise<PaginatedResult<ClientCrewView> & { kpis: ClientCrewKpis }> {
     const result = await this.service.list(actor, query);
     // How many documents each person has, and how many are expiring or expired
-    const counts = await this.documents.countsFor(actor, result.items.map((person) => person.id));
+    const counts = await this.documents.countsFor(
+      actor,
+      result.items.map((person) => person.id),
+    );
     // Whether each person can sign in to the driver app
-    const loginStates = await this.logins.statesFor(actor, result.items.map((person) => person.id));
+    const loginStates = await this.logins.statesFor(
+      actor,
+      result.items.map((person) => person.id),
+    );
     for (const person of result.items) {
       Object.assign(
         person,
@@ -236,6 +254,20 @@ export class CrewClientManageController {
     @Body() dto: ClientUpdateCrewStatusDto,
   ): Promise<ClientCrewView> {
     return this.service.updateStatus(actor, param.id, dto.status);
+  }
+
+  @Post(':id/restore')
+  @RequirePermission('buses.delete')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      'Undo the removal of a crew member (the driver app sign-in stays off until switched on)',
+  })
+  async restore(
+    @CurrentActor() actor: AuthenticatedUserActor,
+    @Param() param: ClientCrewIdParamDto,
+  ) {
+    return this.service.restore(actor, param.id);
   }
 
   @Delete(':id')

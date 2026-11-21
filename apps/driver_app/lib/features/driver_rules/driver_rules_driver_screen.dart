@@ -1,338 +1,175 @@
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../app/providers.dart';
 import '../../routing/driver_routes.dart';
+import '../driver_core/driver_core_driver_screen.dart';
+import 'driver_api_helpers.dart';
 
-// ===== 1. MODELS =====
-enum CheckItemLevel { block, warn }
-enum CheckItemState { pass, fail, pending }
+/// One checklist as the server sends it: `GET /driver/trips/:id/checklist` or `/end-checklist`.
+class ChecklistData {
+  ChecklistData({
+    required this.tripCode,
+    required this.route,
+    required this.bus,
+    required this.items,
+  });
 
-class PreTripItem {
-  PreTripItem({
+  factory ChecklistData.fromJson(Map<String, dynamic> json) => ChecklistData(
+        tripCode: '${json['tripCode'] ?? ''}',
+        route: '${json['route'] ?? ''}',
+        bus: '${json['busRegistration'] ?? ''}',
+        items: ((json['items'] as List?) ?? const <Object?>[])
+            .whereType<Map>()
+            .map((m) => ChecklistItem.fromJson(m.cast<String, dynamic>()))
+            .toList(),
+      );
+
+  final String tripCode;
+  final String route;
+  final String bus;
+  final List<ChecklistItem> items;
+}
+
+class ChecklistItem {
+  ChecklistItem({
     required this.id,
     required this.label,
-    required this.isAuto,
+    required this.type,
     required this.level,
-    required this.requiresPhoto,
-    this.autoMsg,
-    this.value,
-    this.state = CheckItemState.pending,
+    required this.photo,
+    required this.locked,
+    required this.opts,
+    required this.bad,
+    this.autoOk,
+    this.autoMessage,
+    this.hint,
   });
+
+  factory ChecklistItem.fromJson(Map<String, dynamic> json) {
+    final auto = json['autoResult'];
+    return ChecklistItem(
+      id: '${json['id']}',
+      label: '${json['label']}',
+      type: '${json['type'] ?? 'yesno'}',
+      level: '${json['level'] ?? 'WARN'}',
+      photo: json['photo'] == true,
+      locked: json['locked'] == true,
+      opts: ((json['opts'] as List?) ?? const <Object?>[]).map((e) => '$e').toList(),
+      bad: json['bad'] == null ? null : '${json['bad']}',
+      autoOk: auto is Map ? auto['ok'] == true : null,
+      autoMessage: auto is Map ? '${auto['msg'] ?? ''}' : null,
+      hint: json['hint'] == null ? null : '${json['hint']}',
+    );
+  }
 
   final String id;
   final String label;
-  final bool isAuto;
-  final CheckItemLevel level;
-  final bool requiresPhoto;
-  String? autoMsg;
-  String? value;
-  CheckItemState state;
+  final String type; // auto | yesno | choice | number
+  final String level; // BLOCK | WARN
+  final bool photo;
+  final bool locked;
+  final List<String> opts;
+  final String? bad;
+  final bool? autoOk;
+  final String? autoMessage;
+
+  /// Set for an automatic item the server cannot know (location sharing): shown under the question.
+  final String? hint;
+
+  bool get isAuto => type == 'auto';
+  bool get blocks => level == 'BLOCK';
+  List<String> get choices => type == 'yesno' ? const ['Yes', 'No'] : opts;
 }
 
-// ===== 2. PRE-TRIP CHECKLIST SCREEN =====
-class DriverPreTripChecklistScreen extends ConsumerStatefulWidget {
-  const DriverPreTripChecklistScreen({
-    required this.tripId,
-    super.key,
-  });
+final preTripChecklistProvider = FutureProvider.autoDispose.family<ChecklistData, String>((ref, tripId) async {
+  final res = await ref.watch(driverApiClientProvider).get('/driver/trips/$tripId/checklist');
+  return ChecklistData.fromJson((res.data as Map).cast<String, dynamic>());
+});
 
-  final String tripId;
+final endTripChecklistProvider = FutureProvider.autoDispose.family<ChecklistData, String>((ref, tripId) async {
+  final res = await ref.watch(driverApiClientProvider).get('/driver/trips/$tripId/end-checklist');
+  return ChecklistData.fromJson((res.data as Map).cast<String, dynamic>());
+});
 
-  @override
-  ConsumerState<DriverPreTripChecklistScreen> createState() => _DriverPreTripChecklistScreenState();
-}
+/// The answers the driver gives; shared by "Before you start" and "End of trip".
+mixin _ChecklistAnswers<T extends ConsumerStatefulWidget> on ConsumerState<T> {
+  final TextEditingController odometer = TextEditingController();
+  final Map<String, String> answers = <String, String>{};
+  final Map<String, List<String>> proofs = <String, List<String>>{};
+  String? error;
+  bool busy = false;
 
-class _DriverPreTripChecklistScreenState extends ConsumerState<DriverPreTripChecklistScreen> {
-  final TextEditingController _odoController = TextEditingController();
-  final TextEditingController _overrideReasonController = TextEditingController();
-  bool _overridePhotoAttached = false;
-  late List<PreTripItem> _items;
+  void disposeAnswers() => odometer.dispose();
 
-  @override
-  void initState() {
-    super.initState();
-    _items = [
-      PreTripItem(
-        id: 'licence',
-        label: 'Driver Licence Verification',
-        isAuto: true,
-        autoMsg: 'Check driver licence on file',
-        level: CheckItemLevel.block,
-        requiresPhoto: false,
-        state: CheckItemState.pending,
-      ),
-      PreTripItem(
-        id: 'bus_docs',
-        label: 'Bus Fitness & Insurance Papers',
-        isAuto: true,
-        autoMsg: 'Check bus fitness & insurance papers',
-        level: CheckItemLevel.block,
-        requiresPhoto: false,
-        state: CheckItemState.pending,
-      ),
-      PreTripItem(
-        id: 'rest',
-        label: 'Mandatory Driver Rest (8h Rule)',
-        isAuto: true,
-        autoMsg: 'Check driver duty rest compliance',
-        level: CheckItemLevel.block,
-        requiresPhoto: false,
-        state: CheckItemState.pending,
-      ),
-      PreTripItem(
-        id: 'location',
-        label: 'GPS & Location Sharing',
-        isAuto: true,
-        autoMsg: 'Device location sharing required',
-        level: CheckItemLevel.block,
-        requiresPhoto: false,
-        state: CheckItemState.pending,
-      ),
-      PreTripItem(
-        id: 'tyres',
-        label: 'Tyres & Pressure Condition',
-        isAuto: false,
-        level: CheckItemLevel.block,
-        requiresPhoto: false,
-        value: 'Yes',
-        state: CheckItemState.pass,
-      ),
-      PreTripItem(
-        id: 'lights',
-        label: 'Headlights & Indicators Check',
-        isAuto: false,
-        level: CheckItemLevel.warn,
-        requiresPhoto: false,
-        value: 'Yes',
-        state: CheckItemState.pass,
-      ),
-      PreTripItem(
-        id: 'clean',
-        label: 'Bus Cleanliness & Sanitization',
-        isAuto: false,
-        level: CheckItemLevel.warn,
-        requiresPhoto: false,
-        value: 'Yes',
-        state: CheckItemState.pass,
-      ),
-    ];
+  bool isBad(ChecklistItem item) {
+    final value = answers[item.id];
+    final bad = item.bad;
+    return value != null && bad != null && value.toLowerCase() == bad.toLowerCase();
   }
 
-  bool get _hasBlockingFailure =>
-      _items.any((i) => i.state == CheckItemState.fail && i.level == CheckItemLevel.block);
-
-  // ignore: unused_element
-  bool get _hasPending => _items.any((i) => i.state == CheckItemState.pending);
-
-  // ignore: unused_element
-  void _submitTripStart() {
-    if (_hasBlockingFailure && _overrideReasonController.text.trim().length < 5) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Please write why you are overriding the failed checks.'),
-          backgroundColor: Color(0xFFEF4444),
-        ),
-      );
-      return;
+  Future<void> attach(String key) async {
+    try {
+      final files = await ref.read(proofPickerProvider)();
+      if (files.isEmpty) return;
+      final ids = <String>[];
+      for (final file in files) {
+        ids.add(await uploadProof(ref, file));
+      }
+      setState(() => proofs[key] = [...?proofs[key], ...ids]);
+    } catch (e) {
+      setState(() => error = plainError(e));
     }
-
-    final db = ref.read(driverMockDbProvider);
-    db.setTripStatus(widget.tripId, 'IN_TRANSIT');
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Trip started successfully! Location sharing is now live.'),
-        backgroundColor: Color(0xFF10B981),
-      ),
-    );
-    context.go(DriverRoutes.trip);
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final db = ref.watch(driverMockDbProvider);
-    final trip = db.trips.firstWhere(
-      (t) => t['id'] == widget.tripId,
-      orElse: () => <String, dynamic>{},
-    );
+  List<Map<String, Object?>> answerBody(List<ChecklistItem> items) => [
+        for (final item in items.where((i) => !i.isAuto))
+          if (answers[item.id] != null)
+            <String, Object?>{
+              'id': item.id,
+              'label': item.label,
+              'value': answers[item.id],
+              'files': proofs[item.id] ?? const <String>[],
+            },
+      ];
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Before You Start', style: TextStyle(fontWeight: FontWeight.w700)),
-        backgroundColor: const Color(0xFF12304A),
-        foregroundColor: Colors.white,
-      ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            // Trip Hero Info
-            Card(
-              color: const Color(0xFF12304A),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      trip.isNotEmpty ? '${trip['id']} · ${trip['route']}' : 'Not connected yet - built in Phase 9',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w700,
-                        fontSize: 16,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      trip.isNotEmpty ? 'Bus: ${trip['bus']} · ${trip['type']}' : 'Trip details pending backend connection',
-                      style: const TextStyle(color: Color(0xFFDDF3FC), fontSize: 13),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
-
-            // Odometer card
-            Card(
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'Starting Odometer Reading (km) *',
-                      style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
-                    ),
-                    const SizedBox(height: 10),
-                    TextField(
-                      controller: _odoController,
-                      keyboardType: TextInputType.number,
-                      decoration: InputDecoration(
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                        suffixText: 'km',
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
-
-            const Text(
-              'Mandatory Checklist Items',
-              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: Color(0xFF1E293B)),
-            ),
-            const SizedBox(height: 8),
-
-            // Item cards
-            for (int i = 0; i < _items.length; i++) ...[
-              _buildItemCard(_items[i], i),
-              const SizedBox(height: 10),
-            ],
-
-            // Override section if any block failed
-            if (_hasBlockingFailure) ...[
-              const SizedBox(height: 12),
-              Card(
-                color: const Color(0xFFFEF2F2),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  side: const BorderSide(color: Color(0xFFFCA5A5)),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      const Row(
-                        children: [
-                          Icon(Icons.warning_amber_rounded, color: Color(0xFFEF4444)),
-                          SizedBox(width: 8),
-                          Text(
-                            'Start with Override',
-                            style: TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF991B1B)),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                      const Text(
-                        'One or more checks failed. You can only start if you state the reason and provide proof. Your operator and Abra are alerted.',
-                        style: TextStyle(fontSize: 13, color: Color(0xFF7F1D1D)),
-                      ),
-                      const SizedBox(height: 12),
-                      TextField(
-                        controller: _overrideReasonController,
-                        maxLines: 2,
-                        decoration: InputDecoration(
-                          hintText: 'Why are you starting anyway? *',
-                          filled: true,
-                          fillColor: Colors.white,
-                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      OutlinedButton.icon(
-                        icon: Icon(
-                          _overridePhotoAttached ? Icons.check_circle : Icons.camera_alt,
-                          color: _overridePhotoAttached ? Colors.green : Colors.grey,
-                        ),
-                        label: Text(
-                          _overridePhotoAttached
-                              ? 'Proof Photo Attached (override.jpg)'
-                              : 'Attach Photo Evidence *',
-                        ),
-                        onPressed: () {
-                          setState(() => _overridePhotoAttached = !_overridePhotoAttached);
-                        },
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-
-            const SizedBox(height: 24),
-            Tooltip(
-              message: 'Not connected yet',
-              child: ElevatedButton.icon(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF10B981),
-                  foregroundColor: Colors.white,
-                  minimumSize: const Size.fromHeight(56),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                ),
-                icon: const Icon(Icons.play_arrow_rounded, size: 28),
-                label: Text(
-                  _hasBlockingFailure ? 'Start Trip with Override' : 'Start Trip & Share GPS',
-                  style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17),
-                ),
-                onPressed: null,
-              ),
-            ),
-            const SizedBox(height: 32),
-          ],
-        ),
-      ),
+  Widget itemInput(ChecklistItem item) {
+    if (item.type == 'number') {
+      return TextField(
+        key: Key('answer-${item.id}'),
+        keyboardType: TextInputType.number,
+        decoration: const InputDecoration(border: OutlineInputBorder(), isDense: true),
+        onChanged: (v) => setState(() {
+          if (v.trim().isEmpty) {
+            answers.remove(item.id);
+          } else {
+            answers[item.id] = v.trim();
+          }
+        }),
+      );
+    }
+    return Wrap(
+      spacing: 8,
+      children: [
+        for (final option in item.choices)
+          ChoiceChip(
+            key: Key('answer-${item.id}-$option'),
+            label: Text(option),
+            selected: answers[item.id] == option,
+            onSelected: (_) => setState(() => answers[item.id] = option),
+          ),
+      ],
     );
   }
 
-  Widget _buildItemCard(PreTripItem item, int index) {
+  Widget itemTile(ChecklistItem item) {
+    final bad = isBad(item);
     return Card(
+      margin: const EdgeInsets.only(bottom: 10),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: BorderSide(
-          color: item.state == CheckItemState.pass
-              ? const Color(0xFFE2E8F0)
-              : item.level == CheckItemLevel.block
-                  ? const Color(0xFFFCA5A5)
-                  : const Color(0xFFFDE68A),
-        ),
+        side: BorderSide(color: bad ? const Color(0xFFEF4444) : const Color(0xFFE2E8F0)),
       ),
       child: Padding(
         padding: const EdgeInsets.all(14),
@@ -340,75 +177,30 @@ class _DriverPreTripChecklistScreenState extends ConsumerState<DriverPreTripChec
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Expanded(
-                  child: Text(
-                    item.label,
-                    style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
-                  ),
-                ),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: item.state == CheckItemState.pass
-                        ? const Color(0xFFDCFCE7)
-                        : item.level == CheckItemLevel.block
-                            ? const Color(0xFFFEE2E2)
-                            : const Color(0xFFFEF3C7),
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                  child: Text(
-                    item.state == CheckItemState.pass
-                        ? 'PASS'
-                        : item.level == CheckItemLevel.block
-                            ? 'BLOCK'
-                            : 'WARN',
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      color: item.state == CheckItemState.pass
-                          ? const Color(0xFF166534)
-                          : item.level == CheckItemLevel.block
-                              ? const Color(0xFF991B1B)
-                              : const Color(0xFF92400E),
-                    ),
-                  ),
-                ),
+                Expanded(child: Text(item.label, style: const TextStyle(fontWeight: FontWeight.w700))),
+                _LevelBadge(blocks: item.blocks),
               ],
             ),
-            if (item.isAuto) ...[
-              const SizedBox(height: 6),
-              Text(
-                item.autoMsg ?? '',
-                style: const TextStyle(color: Color(0xFF64748B), fontSize: 12),
-              ),
-            ] else ...[
-              const SizedBox(height: 10),
+            if (item.hint != null && item.hint!.isNotEmpty) ...[
+              const SizedBox(height: 4),
+              Text(item.hint!, key: Key('hint-${item.id}'), style: const TextStyle(color: Color(0xFF64748B), fontSize: 12)),
+            ],
+            const SizedBox(height: 8),
+            itemInput(item),
+            if (item.photo || bad) ...[
+              const SizedBox(height: 8),
               Row(
                 children: [
-                  ChoiceChip(
-                    label: const Text('Yes (All Good)'),
-                    selected: item.value == 'Yes',
-                    onSelected: (selected) {
-                      setState(() {
-                        item.value = 'Yes';
-                        item.state = CheckItemState.pass;
-                      });
-                    },
+                  OutlinedButton.icon(
+                    key: Key('photo-${item.id}'),
+                    icon: const Icon(Icons.attach_file, size: 18),
+                    label: Text(item.photo ? 'Add photo' : 'Add proof'),
+                    onPressed: () => attach(item.id),
                   ),
                   const SizedBox(width: 8),
-                  ChoiceChip(
-                    label: const Text('No (Issue Found)'),
-                    selected: item.value == 'No',
-                    selectedColor: const Color(0xFFFEE2E2),
-                    onSelected: (selected) {
-                      setState(() {
-                        item.value = 'No';
-                        item.state = CheckItemState.fail;
-                      });
-                    },
-                  ),
+                  if ((proofs[item.id] ?? const <String>[]).isNotEmpty)
+                    Text('${proofs[item.id]!.length} attached', style: const TextStyle(color: Color(0xFF16A34A))),
                 ],
               ),
             ],
@@ -417,116 +209,282 @@ class _DriverPreTripChecklistScreenState extends ConsumerState<DriverPreTripChec
       ),
     );
   }
+
+  Widget odometerField() => TextField(
+        key: const Key('odometer'),
+        controller: odometer,
+        keyboardType: TextInputType.number,
+        decoration: const InputDecoration(
+          labelText: 'Odometer (km)',
+          border: OutlineInputBorder(),
+        ),
+      );
+
+  Widget errorBanner() => error == null
+      ? const SizedBox.shrink()
+      : Container(
+          key: const Key('checklist-error'),
+          margin: const EdgeInsets.only(bottom: 12),
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: const Color(0xFFFEF2F2),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: const Color(0xFFFCA5A5)),
+          ),
+          child: Text(error!, style: const TextStyle(color: Color(0xFFB91C1C), fontWeight: FontWeight.w600)),
+        );
 }
 
-// ===== 3. END-OF-TRIP CHECKLIST SCREEN =====
-class DriverEndTripChecklistScreen extends ConsumerStatefulWidget {
-  const DriverEndTripChecklistScreen({
-    required this.tripId,
-    super.key,
-  });
+class _LevelBadge extends StatelessWidget {
+  const _LevelBadge({required this.blocks});
+  final bool blocks;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = blocks ? const Color(0xFFDC2626) : const Color(0xFFD97706);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(20)),
+      child: Text(blocks ? 'Must pass' : 'Warning', style: TextStyle(color: color, fontSize: 11, fontWeight: FontWeight.w700)),
+    );
+  }
+}
+
+// ===== "Before you start" =====
+class DriverPreTripChecklistScreen extends ConsumerStatefulWidget {
+  const DriverPreTripChecklistScreen({required this.tripId, super.key});
 
   final String tripId;
 
   @override
-  ConsumerState<DriverEndTripChecklistScreen> createState() => _DriverEndTripChecklistScreenState();
+  ConsumerState<DriverPreTripChecklistScreen> createState() => _PreTripState();
 }
 
-class _DriverEndTripChecklistScreenState extends ConsumerState<DriverEndTripChecklistScreen> {
-  final TextEditingController _endOdoController = TextEditingController();
-  bool _lostItemsChecked = true;
-  bool _busParkedLocked = true;
+class _PreTripState extends ConsumerState<DriverPreTripChecklistScreen> with _ChecklistAnswers {
+  final TextEditingController _reason = TextEditingController();
 
-  // ignore: unused_element
-  void _finishTrip() {
-    final db = ref.read(driverMockDbProvider);
-    db.setTripStatus(widget.tripId, 'ARRIVED');
+  @override
+  void dispose() {
+    disposeAnswers();
+    _reason.dispose();
+    super.dispose();
+  }
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Trip completed! All passenger bookings marked as arrived.'),
-        backgroundColor: Color(0xFF10B981),
-      ),
-    );
-    context.go(DriverRoutes.home);
+  Future<void> _start(ChecklistData data) async {
+    setState(() {
+      busy = true;
+      error = null;
+    });
+    final client = ref.read(driverApiClientProvider);
+    try {
+      final reason = _reason.text.trim();
+      await client.post('/driver/trips/${widget.tripId}/checklist', body: <String, Object?>{
+        if (odometer.text.trim().isNotEmpty) 'odometer': num.tryParse(odometer.text.trim()),
+        'items': answerBody(data.items),
+        if (reason.isNotEmpty)
+          'override': <String, Object?>{'reason': reason, 'files': proofs['override'] ?? const <String>[]},
+      });
+      await client.post('/driver/trips/${widget.tripId}/start');
+      ref.invalidate(driverTripsProvider);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Trip started. Live location is on.')));
+      context.go(DriverRoutes.home);
+    } catch (e) {
+      if (mounted) setState(() => error = plainError(e));
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
+    final checklist = ref.watch(preTripChecklistProvider(widget.tripId));
     return Scaffold(
       appBar: AppBar(
-        title: const Text('End of Trip Check', style: TextStyle(fontWeight: FontWeight.w700)),
+        title: const Text('Before you start', style: TextStyle(fontWeight: FontWeight.w700)),
         backgroundColor: const Color(0xFF12304A),
         foregroundColor: Colors.white,
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+      body: checklist.when(
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (e, _) => Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Text(plainError(e), textAlign: TextAlign.center),
+              const SizedBox(height: 12),
+              OutlinedButton(onPressed: () => ref.invalidate(preTripChecklistProvider(widget.tripId)), child: const Text('Try again')),
+            ]),
+          ),
+        ),
+        data: (data) {
+          final autos = data.items.where((i) => i.isAuto).toList();
+          final questions = data.items.where((i) => !i.isAuto).toList();
+          final blockingBad = questions.any((i) => i.blocks && isBad(i)) || autos.any((i) => i.blocks && i.autoOk == false);
+          final unanswered = questions.where((i) => i.blocks && answers[i.id] == null).toList();
+          final lockedBad = [...questions.where((i) => i.locked && isBad(i)), ...autos.where((i) => i.locked && i.autoOk == false)];
+          final needsOverride = questions.any((i) => i.blocks && isBad(i));
+          final canStart = !busy && unanswered.isEmpty && lockedBad.isEmpty && (!needsOverride || _reason.text.trim().isNotEmpty) && !autos.any((i) => i.blocks && i.autoOk == false);
+          return ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              Text('${data.route}  ${data.bus.isEmpty ? '' : '· ${data.bus}'}', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+              const SizedBox(height: 14),
+              errorBanner(),
+              if (autos.isNotEmpty) ...[
+                const Text('Automatic checks', style: TextStyle(fontWeight: FontWeight.w800)),
+                const SizedBox(height: 8),
+                for (final item in autos)
+                  ListTile(
+                    key: Key('auto-${item.id}'),
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    leading: Icon(
+                      item.autoOk == false ? Icons.cancel : Icons.check_circle,
+                      color: item.autoOk == false ? const Color(0xFFEF4444) : const Color(0xFF16A34A),
+                    ),
+                    title: Text(item.label),
+                    subtitle: Text(item.autoMessage ?? ''),
+                    trailing: _LevelBadge(blocks: item.blocks),
+                  ),
+                const SizedBox(height: 12),
+              ],
+              if (questions.isNotEmpty) ...[
+                const Text('Answer these', style: TextStyle(fontWeight: FontWeight.w800)),
+                const SizedBox(height: 8),
+                for (final item in questions) itemTile(item),
+              ],
+              const SizedBox(height: 4),
+              odometerField(),
+              if (needsOverride && lockedBad.isEmpty) ...[
+                const SizedBox(height: 14),
+                const Text('A must-pass item is not OK. If you must still go, write why and add a photo.', style: TextStyle(color: Color(0xFFB91C1C))),
+                const SizedBox(height: 8),
+                TextField(
+                  key: const Key('override-reason'),
+                  controller: _reason,
+                  maxLines: 2,
+                  onChanged: (_) => setState(() {}),
+                  decoration: const InputDecoration(labelText: 'Reason', border: OutlineInputBorder()),
+                ),
+                const SizedBox(height: 8),
+                Row(children: [
+                  OutlinedButton.icon(
+                    key: const Key('photo-override'),
+                    icon: const Icon(Icons.attach_file, size: 18),
+                    label: const Text('Add photo'),
+                    onPressed: () => attach('override'),
+                  ),
+                  const SizedBox(width: 8),
+                  if ((proofs['override'] ?? const <String>[]).isNotEmpty) Text('${proofs['override']!.length} attached'),
+                ]),
+              ],
+              if (lockedBad.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 12),
+                  child: Text(
+                    '${lockedBad.first.label} is part of the Abra minimum. Fix it before you start.',
+                    style: const TextStyle(color: Color(0xFFB91C1C), fontWeight: FontWeight.w700),
+                  ),
+                ),
+              if (blockingBad && unanswered.isNotEmpty) const SizedBox.shrink(),
+              const SizedBox(height: 18),
+              FilledButton.icon(
+                key: const Key('start-trip'),
+                style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52), backgroundColor: const Color(0xFF10B981)),
+                icon: busy
+                    ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                    : const Icon(Icons.play_arrow_rounded),
+                label: const Text('Start trip', style: TextStyle(fontWeight: FontWeight.w800)),
+                onPressed: canStart ? () => _start(data) : null,
+              ),
+              if (unanswered.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text('Answer the ${unanswered.length} must-pass item(s) above to start.', textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFF64748B))),
+                ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+// ===== "End of trip" =====
+class DriverEndTripChecklistScreen extends ConsumerStatefulWidget {
+  const DriverEndTripChecklistScreen({required this.tripId, super.key});
+
+  final String tripId;
+
+  @override
+  ConsumerState<DriverEndTripChecklistScreen> createState() => _EndTripState();
+}
+
+class _EndTripState extends ConsumerState<DriverEndTripChecklistScreen> with _ChecklistAnswers {
+  @override
+  void dispose() {
+    disposeAnswers();
+    super.dispose();
+  }
+
+  Future<void> _end(ChecklistData data) async {
+    setState(() {
+      busy = true;
+      error = null;
+    });
+    try {
+      await ref.read(driverApiClientProvider).post('/driver/trips/${widget.tripId}/end-checklist', body: <String, Object?>{
+        if (odometer.text.trim().isNotEmpty) 'odometer': num.tryParse(odometer.text.trim()),
+        'items': answerBody(data.items),
+      });
+      ref.invalidate(driverTripsProvider);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Trip ended. Well done!')));
+      context.go(DriverRoutes.home);
+    } catch (e) {
+      if (mounted) setState(() => error = plainError(e));
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final checklist = ref.watch(endTripChecklistProvider(widget.tripId));
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('End of trip', style: TextStyle(fontWeight: FontWeight.w700)),
+        backgroundColor: const Color(0xFF12304A),
+        foregroundColor: Colors.white,
+      ),
+      body: checklist.when(
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (e, _) => Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Text(plainError(e), textAlign: TextAlign.center),
+              const SizedBox(height: 12),
+              OutlinedButton(onPressed: () => ref.invalidate(endTripChecklistProvider(widget.tripId)), child: const Text('Try again')),
+            ]),
+          ),
+        ),
+        data: (data) => ListView(
+          padding: const EdgeInsets.all(16),
           children: [
-            Card(
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'End Odometer Reading (km) *',
-                      style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
-                    ),
-                    const SizedBox(height: 10),
-                    TextField(
-                      controller: _endOdoController,
-                      keyboardType: TextInputType.number,
-                      decoration: InputDecoration(
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                        suffixText: 'km',
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
-            Card(
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-              child: Column(
-                children: [
-                  CheckboxListTile(
-                    title: const Text('Interior Checked for Lost Items',
-                        style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
-                    subtitle: const Text('No luggage or items left behind by passengers'),
-                    value: _lostItemsChecked,
-                    onChanged: (v) => setState(() => _lostItemsChecked = v ?? false),
-                  ),
-                  const Divider(height: 1),
-                  CheckboxListTile(
-                    title: const Text('Bus Parked & Safely Locked',
-                        style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
-                    subtitle: const Text('Parked at authorized terminal bay'),
-                    value: _busParkedLocked,
-                    onChanged: (v) => setState(() => _busParkedLocked = v ?? false),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 24),
-            Tooltip(
-              message: 'Not connected yet',
-              child: ElevatedButton.icon(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF12304A),
-                  foregroundColor: Colors.white,
-                  minimumSize: const Size.fromHeight(56),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                ),
-                icon: const Icon(Icons.flag_rounded),
-                label: const Text('Submit & Finish Trip',
-                    style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
-                onPressed: null,
-              ),
+            Text('${data.route}  ${data.bus.isEmpty ? '' : '· ${data.bus}'}', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+            const SizedBox(height: 14),
+            errorBanner(),
+            for (final item in data.items.where((i) => !i.isAuto)) itemTile(item),
+            odometerField(),
+            const SizedBox(height: 18),
+            FilledButton.icon(
+              key: const Key('end-trip'),
+              style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52), backgroundColor: const Color(0xFFEF4444)),
+              icon: const Icon(Icons.flag_rounded),
+              label: const Text('End trip', style: TextStyle(fontWeight: FontWeight.w800)),
+              onPressed: busy ? null : () => _end(data),
             ),
           ],
         ),
@@ -534,3 +492,6 @@ class _DriverEndTripChecklistScreenState extends ConsumerState<DriverEndTripChec
     );
   }
 }
+
+// Kept so other screens can reference the picked file type without importing file_picker.
+typedef ProofFile = PlatformFile;

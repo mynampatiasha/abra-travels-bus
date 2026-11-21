@@ -229,7 +229,7 @@ void main() {
       expect(find.text('Routes & Stops'), findsOneWidget);
     });
 
-    testWidgets('shows Not connected yet when matrix endpoint fails', (tester) async {
+    testWidgets('shows a plain error when the matrix endpoint fails', (tester) async {
       final backend = withPortalUsers(Persona.owner);
       backend.overrides['GET client/users/matrix'] =
           (request) => const FakeResponse(500, 'Server error');
@@ -238,7 +238,7 @@ void main() {
       final matrixTab = find.text('Permission matrix');
       await tapOn(tester, matrixTab);
 
-      expect(find.text('Not connected yet'), findsOneWidget);
+      expect(find.text('The access matrix could not be loaded.'), findsOneWidget);
     });
 
     testWidgets('invites new user via dialog', (tester) async {

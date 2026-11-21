@@ -13,6 +13,7 @@ export const SESSION_REVOCATION_REASONS = [
   'PASSWORD_CHANGED',
   'MFA_CHANGED',
   'ACCOUNT_DISABLED',
+  'REVOKED_BY_ADMIN',
 ] as const;
 export type SessionRevocationReason = (typeof SESSION_REVOCATION_REASONS)[number];
 

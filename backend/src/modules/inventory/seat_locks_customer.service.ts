@@ -4,6 +4,7 @@ import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import { type ClientSession, type Connection, type Model, Schema, Types } from 'mongoose';
 import { ApiException } from '../../common/errors/api-exception';
 import { type AuthenticatedUserActor } from '../../common/request-context/request-actor';
+import { TransactionRetriesExhaustedError } from '../../database/transaction-errors';
 import { TransactionRunner } from '../../database/transaction-runner.service';
 import { CommissionService, shownSeatFare } from '../commissions/commission_admin_manage.service';
 import { LivePublisher } from '../realtime/live_updates_channel.service';
@@ -19,6 +20,8 @@ import { LivePublisher } from '../realtime/live_updates_channel.service';
 
 /** 10 minutes, as in the demo. */
 export const SEAT_HOLD_SECONDS = 600;
+/** Tries of one hold transaction: a popular trip gets many holds at the same moment. */
+export const SEAT_LOCK_TRANSACTION_ATTEMPTS = 6;
 /** At most this many seats in one hold. */
 export const MAX_SEATS_PER_HOLD = 6;
 
@@ -30,6 +33,8 @@ export interface SeatLockGroup {
   lockId: string;
   tripId: Types.ObjectId;
   holderId: Types.ObjectId;
+  /** CUSTOMER when missing (holds made before partners). */
+  holderType?: 'CUSTOMER' | 'PARTNER';
   seatNumbers: string[];
   boardingPointId?: string;
   droppingPointId?: string;
@@ -46,6 +51,7 @@ export const seatLockGroupSchema = new Schema<SeatLockGroup>(
     lockId: { type: String, required: true },
     tripId: { type: Schema.Types.ObjectId, required: true },
     holderId: { type: Schema.Types.ObjectId, required: true },
+    holderType: { type: String, enum: ['CUSTOMER', 'PARTNER'] },
     seatNumbers: { type: [String], required: true },
     boardingPointId: { type: String },
     droppingPointId: { type: String },
@@ -286,8 +292,23 @@ export class SeatLocksService implements OnModuleDestroy {
     if (actor.userType !== 'CUSTOMER') {
       throw new ApiException('PERMISSION_DENIED', 'Only a customer account can hold seats.');
     }
+    return this.lockFor({ holderId: new Types.ObjectId(actor.userId), holderType: 'CUSTOMER' }, tripIdText, input, idempotencyKey);
+  }
+
+  /**
+   * The one way seats are held, for a customer or a partner (seat-locking.md section 7). A customer
+   * has one hold per trip: a new hold gives back the seats of the old one. A partner books for many
+   * travellers at once, so its holds stand side by side.
+   */
+  async lockFor(
+    holder: { holderId: Types.ObjectId; holderType: 'CUSTOMER' | 'PARTNER' },
+    tripIdText: string,
+    input: { seatIds: string[]; boardingPointId?: string | undefined; droppingPointId?: string | undefined },
+    idempotencyKey?: string,
+  ): Promise<SeatLockView> {
     const tripId = this.objectId(tripIdText, 'Trip');
-    const holderId = new Types.ObjectId(actor.userId);
+    const holderId = holder.holderId;
+    const replacesEarlier = holder.holderType === 'CUSTOMER';
     const seatNumbers = [...new Set(input.seatIds.map((id) => id.trim()).filter((id) => id !== ''))].sort(
       naturalOrder,
     );
@@ -317,85 +338,102 @@ export class SeatLocksService implements OnModuleDestroy {
     const lockId = randomUUID();
     const expiresAt = new Date(Date.now() + SEAT_HOLD_SECONDS * 1000);
 
-    const group = await this.transactions.run(async (session) => {
-      const now = new Date();
-      // Seats this customer already holds on this trip and does not ask for again go back on sale
-      const previous = await this.groups
-        .find({ tripId, holderId, status: 'ACTIVE' }, null, { session })
-        .lean<SeatLockGroup[]>()
-        .exec();
-      for (const old of previous) {
-        await this.seats().updateMany(
-          { tripId, 'lock.lockId': old.lockId, seatNumber: { $nin: seatNumbers } },
-          { $set: { status: 'AVAILABLE' }, $unset: { lock: '' } },
-          { session },
-        );
-        await this.groups.updateOne(
-          { lockId: old.lockId },
-          { $set: { status: 'RELEASED' }, $unset: { idempotencyKey: '' } },
-          { session },
-        );
-      }
-      // An old hold with the same request key (expired) frees the key
-      if (idempotencyKey) {
-        await this.groups.updateMany(
-          { holderId, idempotencyKey },
-          { $unset: { idempotencyKey: '' } },
-          { session },
-        );
-      }
-
-      // One conditional update per seat, in a fixed order: a seat is taken only if it is free,
-      // its hold has run out, or this same customer already holds it
-      for (const seatNumber of seatNumbers) {
-        const taken = await this.seats().findOneAndUpdate(
-          {
-            tripId,
-            seatNumber,
-            $or: [
-              { status: 'AVAILABLE' },
-              { status: 'LOCKED', 'lock.expiresAt': { $lte: now } },
-              { status: 'LOCKED', 'lock.holderId': holderId },
-            ],
-          },
-          {
-            $set: { status: 'LOCKED', lock: { lockId, holderId, expiresAt }, updatedAt: now },
-            $inc: { version: 1 },
-          },
-          { session, returnDocument: 'after' },
-        );
-        if (!taken) {
-          throw new ApiException('SEAT_NOT_AVAILABLE', `Seat ${seatNumber} was just taken. Please choose another seat.`, {
-            seatId: seatNumber,
-          });
+    let group: SeatLockGroup;
+    try {
+      group = await this.transactions.run(async (session) => {
+        const now = new Date();
+        // Seats this customer already holds on this trip and does not ask for again go back on sale
+        const previous = !replacesEarlier ? [] : await this.groups
+          .find({ tripId, holderId, status: 'ACTIVE' }, null, { session })
+          .lean<SeatLockGroup[]>()
+          .exec();
+        for (const old of previous) {
+          await this.seats().updateMany(
+            { tripId, 'lock.lockId': old.lockId, seatNumber: { $nin: seatNumbers } },
+            { $set: { status: 'AVAILABLE' }, $unset: { lock: '' } },
+            { session },
+          );
+          await this.groups.updateOne(
+            { lockId: old.lockId },
+            { $set: { status: 'RELEASED' }, $unset: { idempotencyKey: '' } },
+            { session },
+          );
         }
-      }
+        // An old hold with the same request key (expired) frees the key
+        if (idempotencyKey) {
+          await this.groups.updateMany(
+            { holderId, idempotencyKey },
+            { $unset: { idempotencyKey: '' } },
+            { session },
+          );
+        }
 
-      const [created] = await this.groups.create(
-        [
-          {
-            lockId,
-            tripId,
-            holderId,
-            seatNumbers,
-            ...(input.boardingPointId ? { boardingPointId: input.boardingPointId } : {}),
-            ...(input.droppingPointId ? { droppingPointId: input.droppingPointId } : {}),
-            status: 'ACTIVE',
-            expiresAt,
-            ...(idempotencyKey ? { idempotencyKey } : {}),
-          },
-        ],
-        { session },
-      );
-      if (!created) throw new Error('The hold could not be saved');
-      await this.recount(tripId, session);
-      return created.toObject();
-    });
+        // One conditional update per seat, in a fixed order: a seat is taken only if it is free,
+        // its hold has run out, or this same customer already holds it
+        for (const seatNumber of seatNumbers) {
+          const taken = await this.seats().findOneAndUpdate(
+            {
+              tripId,
+              seatNumber,
+              $or: [
+                { status: 'AVAILABLE' },
+                { status: 'LOCKED', 'lock.expiresAt': { $lte: now } },
+                ...(replacesEarlier ? [{ status: 'LOCKED' as const, 'lock.holderId': holderId }] : []),
+              ],
+            },
+            {
+              $set: { status: 'LOCKED', lock: { lockId, holderId, expiresAt }, updatedAt: now },
+              $inc: { version: 1 },
+            },
+            { session, returnDocument: 'after' },
+          );
+          if (!taken) {
+            throw new ApiException('SEAT_NOT_AVAILABLE', `Seat ${seatNumber} was just taken. Please choose another seat.`, {
+              seatId: seatNumber,
+            });
+          }
+        }
+
+        const [created] = await this.groups.create(
+          [
+            {
+              lockId,
+              tripId,
+              holderId,
+              holderType: holder.holderType,
+              seatNumbers,
+              ...(input.boardingPointId ? { boardingPointId: input.boardingPointId } : {}),
+              ...(input.droppingPointId ? { droppingPointId: input.droppingPointId } : {}),
+              status: 'ACTIVE',
+              expiresAt,
+              ...(idempotencyKey ? { idempotencyKey } : {}),
+            },
+          ],
+          { session },
+        );
+        if (!created) throw new Error('The hold could not be saved');
+        await this.recount(tripId, session);
+        return created.toObject();
+      }, { maxAttempts: SEAT_LOCK_TRANSACTION_ATTEMPTS });
+    } catch (error) {
+      // Many holds on one trip at the same moment: after the retries this caller lost the race
+      // (seat-locking.md step 6). Nothing was held.
+      if (error instanceof TransactionRetriesExhaustedError) {
+        throw new ApiException('SEAT_NOT_AVAILABLE', 'These seats are being booked right now. Please choose again.', {
+          seatIds: seatNumbers,
+        });
+      }
+      throw error;
+    }
     return this.view(group);
   }
 
   async release(actor: AuthenticatedUserActor, lockId: string): Promise<{ released: boolean }> {
-    const holderId = new Types.ObjectId(actor.userId);
+    return this.releaseFor(new Types.ObjectId(actor.userId), lockId);
+  }
+
+  /** Gives the seats of one hold back; only its holder can. */
+  async releaseFor(holderId: Types.ObjectId, lockId: string): Promise<{ released: boolean }> {
     const group = await this.groups.findOne({ lockId, holderId }).lean<SeatLockGroup>().exec();
     if (!group) throw new ApiException('RESOURCE_NOT_FOUND', 'Hold not found.');
     if (group.status !== 'ACTIVE') return { released: false };

@@ -215,7 +215,10 @@ export class StaffAdminManageService {
     // Aggregate overrides count per user
     const overrideMap = new Map<string, number>();
     if (this.overrideRepo?.['model']) {
-      const overrideCounts = await this.overrideRepo['model'].aggregate<{ _id: Types.ObjectId; count: number }>([
+      const overrideCounts = await this.overrideRepo['model'].aggregate<{
+        _id: Types.ObjectId;
+        count: number;
+      }>([
         { $match: { userId: { $in: userIds } } },
         { $group: { _id: '$userId', count: { $sum: 1 } } },
       ]);
@@ -426,7 +429,10 @@ export class StaffAdminManageService {
           status: 'ACTIVE',
         });
         if (count <= 1) {
-          throw new ApiException('INVALID_STATE_TRANSITION', 'There must be at least one Super Admin');
+          throw new ApiException(
+            'INVALID_STATE_TRANSITION',
+            'There must be at least one Super Admin',
+          );
         }
       }
     }
@@ -477,7 +483,10 @@ export class StaffAdminManageService {
       throw new ApiException('RESOURCE_NOT_FOUND', 'Staff member not found.');
     }
     if (user.status !== 'INVITED') {
-      throw new ApiException('INVALID_STATE_TRANSITION', 'Invitation can only be resent for invited staff.');
+      throw new ApiException(
+        'INVALID_STATE_TRANSITION',
+        'Invitation can only be resent for invited staff.',
+      );
     }
 
     const token = randomBytes(32).toString('base64url');
@@ -700,5 +709,88 @@ export class StaffAdminManageService {
     });
 
     return { email: invitation.email };
+  }
+
+  /** Every signed-in staff device (master plan D.35, Sessions tab): person, device, IP, signed in. */
+  async listSessions(): Promise<
+    Array<{
+      id: string;
+      userId: string;
+      person: string;
+      email: string;
+      device: string;
+      ip: string;
+      signedInAt: string;
+      lastUsedAt: string;
+    }>
+  > {
+    const staff = await this.userModel
+      .find({ userType: 'STAFF' }, { name: 1, email: 1 })
+      .lean<Array<{ _id: Types.ObjectId; name?: string; email?: string }>>()
+      .exec();
+    if (staff.length === 0) return [];
+    const who = new Map(staff.map((u) => [u._id.toHexString(), u]));
+    const sessions = await this.sessionModel
+      .find({
+        userId: { $in: staff.map((u) => u._id) },
+        revokedAt: null,
+        expiresAt: { $gt: new Date() },
+      })
+      .sort({ lastUsedAt: -1 })
+      .limit(500)
+      .lean<Array<AuthSession & { _id: Types.ObjectId; createdAt?: Date }>>()
+      .exec();
+    return sessions.map((s) => {
+      const user = who.get(s.userId.toHexString());
+      return {
+        id: s._id.toHexString(),
+        userId: s.userId.toHexString(),
+        person: user?.name ?? '',
+        email: user?.email ?? '',
+        device: s.deviceName || s.userAgent || s.clientType,
+        ip: s.ip ?? '',
+        signedInAt: (s.createdAt ?? s.rotatedAt).toISOString(),
+        lastUsedAt: s.lastUsedAt.toISOString(),
+      };
+    });
+  }
+
+  /** Signs one staff device out (it must sign in again). Audited. */
+  async revokeSession(
+    actor: AuthenticatedUserActor,
+    client: ClientRequestInfo,
+    sessionId: string,
+  ): Promise<{ id: string; revoked: true }> {
+    if (!Types.ObjectId.isValid(sessionId))
+      throw new ApiException('RESOURCE_NOT_FOUND', 'Session not found.');
+    const session = await this.sessionModel
+      .findOne({ _id: new Types.ObjectId(sessionId), revokedAt: null })
+      .lean<AuthSession & { _id: Types.ObjectId }>()
+      .exec();
+    const owner = session
+      ? await this.userModel.exists({ _id: session.userId, userType: 'STAFF' }).exec()
+      : null;
+    if (!session || !owner) throw new ApiException('RESOURCE_NOT_FOUND', 'Session not found.');
+    await this.auditedChanges.run({
+      actor,
+      client,
+      action: 'staff.session.revoked',
+      entityType: 'session',
+      before: { userId: session.userId.toHexString(), revokedAt: null },
+      apply: async (dbSession) => {
+        const updated = await this.sessionModel
+          .findOneAndUpdate(
+            { _id: session._id, revokedAt: null },
+            { $set: { revokedAt: new Date(), revokedReason: 'REVOKED_BY_ADMIN' } },
+            { new: true, session: dbSession },
+          )
+          .lean<AuthSession & { _id: Types.ObjectId }>()
+          .exec();
+        if (!updated) throw new ApiException('RESOURCE_NOT_FOUND', 'Session not found.');
+        return updated;
+      },
+      describe: (row) => ({ userId: row.userId.toHexString(), revokedAt: row.revokedAt ?? null }),
+    });
+    return { id: sessionId, revoked: true };
   }
 }

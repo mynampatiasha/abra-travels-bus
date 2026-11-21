@@ -77,6 +77,7 @@ export const SYSTEM_ROLES: readonly RoleDefinition[] = [
       'messages.resend',
       'support.read',
       'support.manage',
+      'driver-reports.read',
     ],
   },
   {
@@ -87,7 +88,7 @@ export const SYSTEM_ROLES: readonly RoleDefinition[] = [
     description: 'Looks at commission and the audit trail for the money side of the platform.',
     userType: 'STAFF',
     dataScopeType: 'ALL',
-    permissionKeys: ['commissions.read', 'commissions.export', 'audit.read', 'refunds.read', 'refunds.manage', 'refunds.export', 'settlements.read', 'settlements.manage', 'settlements.export'],
+    permissionKeys: ['commissions.read', 'commissions.export', 'audit.read', 'refunds.read', 'refunds.manage', 'refunds.export', 'settlements.read', 'settlements.manage', 'settlements.export', 'bookings.read', 'reports.read'],
   },
   {
     key: 'OPERATOR_ADMIN',
@@ -138,6 +139,12 @@ export const SYSTEM_ROLES: readonly RoleDefinition[] = [
       'operators.update',
       'notifications.read',
       'audit.read',
+      'driver-rules.read',
+      'driver-rules.manage',
+      'driver-rules.export',
+      'driver-reports.read',
+      'driver-reports.manage',
+      'driver-reports.export',
     ],
   },
   {
@@ -169,6 +176,12 @@ export const SYSTEM_ROLES: readonly RoleDefinition[] = [
       'bookings.update',
       'customers.read',
       'reports.read',
+      'driver-rules.read',
+      'driver-rules.manage',
+      'driver-rules.export',
+      'driver-reports.read',
+      'driver-reports.manage',
+      'driver-reports.export',
     ],
   },
   {
@@ -186,6 +199,7 @@ export const SYSTEM_ROLES: readonly RoleDefinition[] = [
       'trips.read',
       'buses.read',
       'fares.read',
+      'driver-reports.read',
     ],
   },
   {

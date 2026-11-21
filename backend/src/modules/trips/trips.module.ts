@@ -66,6 +66,6 @@ import { TripsAdminManageService } from './trips_admin_manage.service';
     TripsAdminManageService,
     TripCodeBackfill,
   ],
-  exports: [MongooseModule, TripsClientManageService, TripsAdminManageService],
+  exports: [MongooseModule, TripsClientManageService, TripsAdminManageService, TripDiscoveryService],
 })
 export class TripsModule {}

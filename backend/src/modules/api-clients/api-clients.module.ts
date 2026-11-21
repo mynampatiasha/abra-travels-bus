@@ -1,9 +1,13 @@
 import { Module } from '@nestjs/common';
+import { ApiClientsCoreService } from './api_clients_core.service';
 
 /**
- * `api-clients` — Channels domain (documentation/architecture.md §5).
- * Structure only: no controllers, services or collections yet. Implemented in Phase 7
- * (documentation/implementation-plan.md), following the module layout in project-structure.md §2.
+ * `api-clients`: Channels domain (documentation/architecture.md section 5). Partner API keys,
+ * their scopes and the check of every signed partner request. Managed from the admin partners
+ * page (PartnersModule).
  */
-@Module({})
+@Module({
+  providers: [ApiClientsCoreService],
+  exports: [ApiClientsCoreService],
+})
 export class ApiClientsModule {}

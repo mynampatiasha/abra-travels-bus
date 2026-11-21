@@ -41,6 +41,7 @@ abstract final class AdminRoutes {
   static const payments = '/payments';
   static const refunds = '/refunds';
   static const settlements = '/settlements';
+  static const partners = '/partners';
 
   // 7. Customers
   static const customers = '/customers';
@@ -95,12 +96,12 @@ abstract final class AdminRoutes {
 
   /// The permission needed to open each management section.
   static const Map<String, String> requiredPermission = <String, String>{
-    dashboard: PermissionKeys.catalogueRead,
+    dashboard: PermissionKeys.bookingsRead,
     invitations: PermissionKeys.operatorsCreate,
     reviews: PermissionKeys.documentsReview,
     operators: PermissionKeys.operatorsRead,
-    driverReports: PermissionKeys.operatorsRead,
-    driverRules: PermissionKeys.operatorsRead,
+    driverReports: PermissionKeys.driverReportsRead,
+    driverRules: PermissionKeys.driverRulesRead,
     commission: PermissionKeys.commissionsRead,
     payout: PermissionKeys.payoutRead,
     places: PermissionKeys.catalogueRead,
@@ -118,6 +119,7 @@ abstract final class AdminRoutes {
     payments: PermissionKeys.paymentsRead,
     refunds: PermissionKeys.refundsRead,
     settlements: PermissionKeys.settlementsRead,
+    partners: PermissionKeys.partnersRead,
     customers: PermissionKeys.customersRead,
     tickets: PermissionKeys.supportRead,
     messages: PermissionKeys.messagesRead,
@@ -125,7 +127,7 @@ abstract final class AdminRoutes {
     banners: PermissionKeys.bannersRead,
     offers: PermissionKeys.offersRead,
     announcements: PermissionKeys.notificationsManage,
-    popularRoutes: PermissionKeys.routesRead,
+    popularRoutes: PermissionKeys.contentRead,
     sos: PermissionKeys.tripsRead,
     incidents: PermissionKeys.tripsRead,
     safetySettings: PermissionKeys.settingsRead,
@@ -162,6 +164,7 @@ abstract final class AdminRoutes {
     payments,
     refunds,
     settlements,
+    partners,
     customers,
     tickets,
     messages,
