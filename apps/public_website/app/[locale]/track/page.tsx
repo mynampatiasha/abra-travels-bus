@@ -8,11 +8,12 @@ export function generateStaticParams() {
 }
 
 interface PageProps {
-  params: { locale: string };
-  searchParams: { pnr?: string };
+  params: Promise<{ locale: string }>;
+  searchParams: Promise<{ pnr?: string }>;
 }
 
-export function generateMetadata({ params }: PageProps): Metadata {
+export async function generateMetadata(props: PageProps): Promise<Metadata> {
+  const params = await props.params;
   return buildPageMetadata({
     title: 'Track Your Bus Live',
     description: 'Enter your booking PNR to see real-time bus location, driver progress, and estimated arrival time.',
@@ -21,6 +22,7 @@ export function generateMetadata({ params }: PageProps): Metadata {
   });
 }
 
-export default function LocalizedTrackPage({ searchParams }: PageProps) {
+export default async function LocalizedTrackPage(props: PageProps) {
+  const searchParams = await props.searchParams;
   return <TrackView initialPnr={searchParams.pnr || ''} />;
 }

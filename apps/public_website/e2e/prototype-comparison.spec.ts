@@ -58,6 +58,12 @@ test.describe('Every page shows real data, and plain states where there is none'
     expect((await page.goto('/operators/kaveri-express'))?.status()).toBe(404);
   });
 
+  test('An address that does not exist answers 404, also with a language-like first part', async ({ page }) => {
+    expect((await page.goto('/nope'))?.status()).toBe(404);
+    expect((await page.goto('/xx/about'))?.status()).toBe(404);
+    expect((await page.goto('/te'))?.status()).toBe(200);
+  });
+
   test('Offers page with no live offers says so', async ({ page }) => {
     await page.goto('/offers');
     await expect(page.locator('h2')).toHaveText('Offers');

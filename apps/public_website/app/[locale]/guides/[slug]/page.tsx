@@ -21,10 +21,11 @@ export async function generateStaticParams() {
 }
 
 interface PageProps {
-  params: { locale: string; slug: string };
+  params: Promise<{ locale: string; slug: string }>;
 }
 
-export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
+export async function generateMetadata(props: PageProps): Promise<Metadata> {
+  const params = await props.params;
   const api = getPublicApiClient();
   const guide = await api.guide(params.slug);
 
@@ -46,7 +47,8 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   });
 }
 
-export default async function LocalizedGuidePage({ params }: PageProps) {
+export default async function LocalizedGuidePage(props: PageProps) {
+  const params = await props.params;
   const api = getPublicApiClient();
   const guide = await api.guide(params.slug);
 

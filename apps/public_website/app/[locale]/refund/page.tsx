@@ -10,10 +10,11 @@ export function generateStaticParams() {
 }
 
 interface PageProps {
-  params: { locale: string };
+  params: Promise<{ locale: string }>;
 }
 
-export function generateMetadata({ params }: PageProps): Metadata {
+export async function generateMetadata(props: PageProps): Promise<Metadata> {
+  const params = await props.params;
   return buildPageMetadata({
     title: 'Cancellation & Refund Policy',
     description: 'Detailed policy on bus ticket cancellation slabs, refund calculations, and bank processing timelines.',
@@ -22,6 +23,7 @@ export function generateMetadata({ params }: PageProps): Metadata {
   });
 }
 
-export default function LocalizedRefundPage({ params }: PageProps) {
+export default async function LocalizedRefundPage(props: PageProps) {
+  const params = await props.params;
   return <LegalView pageKey="refund" locale={params.locale} />;
 }

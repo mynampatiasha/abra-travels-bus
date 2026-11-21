@@ -1,19 +1,22 @@
 import { Metadata } from 'next';
 import { OperatorView } from '../../../views/operator-view';
 import { buildPageMetadata } from '../../../lib/seo-metadata-builder';
+import { getPublicApiClient } from '../../../lib/abra-public-api-client';
 
 export const revalidate = 900;
 
-export function generateStaticParams() {
-  const operators = ['kaveri-express', 'godavari-lines', 'deccan-voyager', 'nilgiri-travels', 'sahyadri-coaches'];
-  return operators.map((operatorSlug) => ({ operatorSlug }));
+/** Real operators only (rule R7): the list comes from the backend; nothing when it cannot be reached. */
+export async function generateStaticParams() {
+  const operators = await getPublicApiClient().operators().catch(() => []);
+  return operators.map((operator) => ({ operatorSlug: operator.slug }));
 }
 
 interface PageProps {
-  params: { operatorSlug: string };
+  params: Promise<{ operatorSlug: string }>;
 }
 
-export function generateMetadata({ params }: PageProps): Metadata {
+export async function generateMetadata(props: PageProps): Promise<Metadata> {
+  const params = await props.params;
   const opName = params.operatorSlug.replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
 
   return buildPageMetadata({
@@ -24,6 +27,7 @@ export function generateMetadata({ params }: PageProps): Metadata {
   });
 }
 
-export default function OperatorPage({ params }: PageProps) {
+export default async function OperatorPage(props: PageProps) {
+  const params = await props.params;
   return <OperatorView slug={params.operatorSlug} locale="en" />;
 }
