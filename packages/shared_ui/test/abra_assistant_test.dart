@@ -157,6 +157,29 @@ void main() {
     expect(backend.calls.last, 'feedback:t1:UP');
   });
 
+  testWidgets('voice: the microphone asks by speech, each answer is passed on to be read aloud', (tester) async {
+    final backend = ScriptedBackend();
+    final spoken = <String>[];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: AbraAssistantPanel(
+            backend: backend,
+            onListen: () async => 'next stop',
+            onAnswer: spoken.add,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final mic = tester.getSize(find.byKey(const Key('assistant-mic')));
+    expect(mic.width, greaterThanOrEqualTo(56)); // large enough to hit while driving
+    await tester.tap(find.byKey(const Key('assistant-mic')));
+    await tester.pumpAndSettle();
+    expect(backend.calls, <String>['ask:next stop:null']);
+    expect(spoken, <String>['Answer to next stop']);
+  });
+
   group('JsonAssistantBackend', () {
     test('sends only the new question with the session id, and reads proposals', () async {
       final posted = <String, Object?>{};

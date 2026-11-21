@@ -6,12 +6,14 @@ import 'package:shared_ui/shared_ui.dart';
 
 import '../../app/providers.dart';
 import '../../core/l10n/driver_strings.dart';
+import 'driver_speech.dart';
 
 /// The driver's assistant. It runs on the backend for the trips this driver is
 /// assigned to: today's trips, the next stop with its time, who boards there,
 /// who has not checked in, and reporting a delay. A delay is only proposed: it
 /// is reported (and passengers are told) when the driver presses Confirm. In
-/// danger it always points to the SOS button and 112.
+/// danger it always points to the SOS button and 112. With a speech engine
+/// ([driverSpeechProvider]) the driver can ask by voice and hear the answer.
 AssistantBackend driverAssistantBackend(ApiClient client) => JsonAssistantBackend(
   get: (path) async => (await client.get(path)).data,
   post: (path, body) async => (await client.post(path, body: body)).data,
@@ -38,6 +40,7 @@ class AssistantDriverSheet extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final lang = ref.watch(driverLanguageProvider);
+    final speech = ref.watch(driverSpeechProvider);
     return Container(
       height: MediaQuery.of(context).size.height * 0.8,
       clipBehavior: Clip.antiAlias,
@@ -59,6 +62,9 @@ class AssistantDriverSheet extends ConsumerWidget {
         ],
         text: const AssistantPanelText(title: 'Driver assistant'),
         onClose: () => Navigator.of(context).pop(),
+        // Voice: ask by speaking, hear the answer (when the device can)
+        onListen: speech.isAvailable ? () => speech.listen(lang) : null,
+        onAnswer: speech.isAvailable ? (answer) => speech.speak(answer, lang) : null,
       ),
     );
   }

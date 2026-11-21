@@ -354,12 +354,12 @@ class _PortalShellState extends ConsumerState<PortalShell> {
               ),
             ),
             const SizedBox(width: 6),
-            IconButton(
-              icon: const Icon(Icons.auto_awesome, size: 20, color: AbraColors.blue),
-              tooltip: 'Abra assistant',
-              onPressed: () => _openAiAssistant(context),
-            ),
           ],
+          IconButton(
+            icon: const Icon(Icons.auto_awesome, size: 20, color: AbraColors.blue),
+            tooltip: 'Abra assistant',
+            onPressed: () => _openAiAssistant(context),
+          ),
           IconButton(
             icon: Icon(isDark ? Icons.wb_sunny_outlined : Icons.nightlight_round_outlined, size: 20),
             tooltip: 'Toggle theme',

@@ -211,8 +211,9 @@ class AssistantController extends ChangeNotifier {
 
   final AssistantBackend backend;
 
-  /// The app's language (one of the 8); null lets the backend decide.
-  final String? language;
+  /// The app's language (one of the 8); null lets the backend decide. The
+  /// panel updates it when the app's language changes.
+  String? language;
 
   final List<AssistantLine> _lines = <AssistantLine>[];
   List<AssistantLine> get lines => List<AssistantLine>.unmodifiable(_lines);
@@ -360,6 +361,7 @@ class AssistantPanelText {
     this.notHelpful = 'Not helpful',
     this.thinking = 'Looking it up...',
     this.proposalNote = 'Nothing changes until you confirm.',
+    this.speak = 'Speak',
   });
 
   final String title;
@@ -375,6 +377,7 @@ class AssistantPanelText {
   final String notHelpful;
   final String thinking;
   final String proposalNote;
+  final String speak;
 }
 
 /// The chat panel: suggestions, the conversation with proposal cards, and the
@@ -388,9 +391,18 @@ class AbraAssistantPanel extends StatefulWidget {
     this.language,
     this.text = const AssistantPanelText(),
     this.onClose,
+    this.onListen,
+    this.onAnswer,
   });
 
   final AssistantBackend backend;
+
+  /// Voice input: returns what the person said (speech to text), or null.
+  /// When given, a large microphone button is shown.
+  final Future<String?> Function()? onListen;
+
+  /// Called with each new answer, for example to read it aloud.
+  final void Function(String answer)? onAnswer;
 
   /// Questions the person can tap; each one is answered from real data.
   final List<String> suggestions;
@@ -455,8 +467,25 @@ class _AbraAssistantPanelState extends State<AbraAssistantPanel> {
     _chat.checkAvailable();
   }
 
+  int _spoken = 0;
+
+  @override
+  void didUpdateWidget(AbraAssistantPanel oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _chat.language = widget.language;
+  }
+
   void _onChange() {
     if (!mounted) return;
+    final lines = _chat.lines;
+    final onAnswer = widget.onAnswer;
+    if (lines.length < _spoken) _spoken = 0;
+    if (onAnswer != null) {
+      for (final line in lines.skip(_spoken)) {
+        if (!line.fromPerson) onAnswer(line.text);
+      }
+    }
+    _spoken = lines.length;
     setState(() {});
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (_scroll.hasClients) _scroll.jumpTo(_scroll.position.maxScrollExtent);
@@ -477,6 +506,20 @@ class _AbraAssistantPanelState extends State<AbraAssistantPanel> {
     if (question.isEmpty) return;
     _input.clear();
     _chat.send(question);
+  }
+
+  bool _listening = false;
+
+  Future<void> _listen() async {
+    final listen = widget.onListen;
+    if (listen == null || _listening) return;
+    setState(() => _listening = true);
+    try {
+      final heard = await listen();
+      if (heard != null && heard.trim().isNotEmpty) _send(heard);
+    } finally {
+      if (mounted) setState(() => _listening = false);
+    }
   }
 
   @override
@@ -610,6 +653,23 @@ class _AbraAssistantPanelState extends State<AbraAssistantPanel> {
             padding: const EdgeInsets.all(AbraSpacing.md),
             child: Row(
               children: <Widget>[
+                if (widget.onListen != null) ...<Widget>[
+                  SizedBox(
+                    width: 56,
+                    height: 56,
+                    child: IconButton.filled(
+                      key: const Key('assistant-mic'),
+                      tooltip: text.speak,
+                      iconSize: 28,
+                      style: IconButton.styleFrom(
+                        backgroundColor: _listening ? scheme.error : scheme.primary,
+                      ),
+                      icon: Icon(_listening ? Icons.mic : Icons.mic_none),
+                      onPressed: available && !_chat.busy ? _listen : null,
+                    ),
+                  ),
+                  const SizedBox(width: AbraSpacing.sm),
+                ],
                 Expanded(
                   child: TextField(
                     key: const Key('assistant-input'),

@@ -92,4 +92,49 @@ void main() {
     expect(afterConfirm.last.proposals.first.status, 'DONE');
     expect(afterConfirm.last.proposals.first.resultMessage, 'Booking cancelled successfully.');
   });
+
+  testWidgets('sends only the new question with one session id; a new chat forgets it', (tester) async {
+    final chats = <Map<Object?, Object?>>[];
+    final deletes = <String>[];
+    final app = TestApp(
+      stored: storedSession,
+      handler: (req) async {
+        if (req.path == 'me') return currentUserResponse;
+        if (req.path.contains('assistant/status')) {
+          return FakeResponse.ok(<String, Object?>{'available': true, 'provider': 'development'});
+        }
+        if (req.path.contains('assistant/chat')) {
+          chats.add(req.body as Map<Object?, Object?>);
+          return FakeResponse.ok(<String, Object?>{
+            'reply': 'Answer ${chats.length}',
+            'turnId': 'turn-${chats.length}',
+            'toolsUsed': <String>[],
+            'proposals': <Object?>[],
+          });
+        }
+        if (req.path.contains('assistant/sessions/')) {
+          deletes.add(req.path);
+          return FakeResponse.ok(<String, Object?>{'forgotten': true});
+        }
+        return const FakeResponse(404, <String, Object?>{'message': 'Not found'});
+      },
+    );
+    await app.pump(tester);
+    final container = ProviderScope.containerOf(tester.element(find.byType(MaterialApp)));
+    final notifier = container.read(aiAssistantMessagesProvider.notifier);
+    for (var i = 0; i < 12; i += 1) {
+      await app.run(tester, notifier.sendMessage('Question $i'));
+    }
+    // Twelve questions: every request still holds one message (the backend remembers the rest)
+    expect(chats, hasLength(12));
+    expect(chats.every((c) => (c['messages'] as List).length == 1), isTrue);
+    expect(chats.map((c) => c['sessionId']).toSet(), hasLength(1));
+    expect(chats.first.containsKey('language'), isFalse); // the backend uses Accept-Language
+    final first = notifier.sessionId;
+    notifier.clearHistory();
+    await app.run(tester, Future<void>.delayed(Duration.zero));
+    expect(deletes.single, endsWith('assistant/sessions/$first'));
+    await app.run(tester, notifier.sendMessage('Again'));
+    expect(chats.last['sessionId'], isNot(first));
+  });
 }
