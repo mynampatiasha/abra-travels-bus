@@ -26,3 +26,4 @@ Last full update: 19 November 2026 (Claude cloud session finishing the remaining
 
 
 
+| Bus import from a file; trip events to partner webhooks | Claude (cloud) | claude/bus-import-trip-webhooks (from claude/phase11-launch-readiness, main 8c21baf merged in) | BUILT, e2e not run | 21 Nov 2026 (handoff/bus-import-trip-webhooks/REPORT.md): operator bus import (template, dry run, confirm, per-row reasons, own operator only, audited) and Buses page Import; trip.delayed/cancelled/departed/arrived on the outbox in the change's transaction, router gets them once (trip.arrived double notice fixed), one signed delivery per subscribed partner with bookings on the trip (contract C37). tsc 0, unit 112/1116. New e2e (2 suites) and flutter tests written, NOT run here (MongoDB and Flutter could not be installed); commands in the report. Not done: bus.changed (no bus change of a published trip exists) |
