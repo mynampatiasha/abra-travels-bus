@@ -60,6 +60,8 @@ import {
   CREW_ROLES,
   CREW_STATUSES,
 } from './crew_client_manage.service';
+import { AssistantRegistryModule } from '../chatbot/assistant_registry';
+import { CrewAssistantTools } from './crew_assistant_tools';
 
 export const OperatorCrewSchema = new Schema(
   {
@@ -300,6 +302,7 @@ export class CrewClientManageController {
     UsersModule,
     SessionsModule,
     AuthenticationModule,
+    AssistantRegistryModule,
   ],
   controllers: [
     CrewClientExportController,
@@ -311,6 +314,7 @@ export class CrewClientManageController {
     CrewClientManageService,
     CrewDocumentsClientManageService,
     CrewLoginClientManageService,
+    CrewAssistantTools,
     { provide: FILE_STORAGE, inject: [AppConfigService], useFactory: createFileStorage },
   ],
   exports: [CrewClientManageService, CrewDocumentsClientManageService],

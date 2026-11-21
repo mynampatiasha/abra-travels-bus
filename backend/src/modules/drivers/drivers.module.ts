@@ -4,6 +4,7 @@ import { EventsModule } from '../../events/events.module';
 import { AuditLogsModule } from '../audit-logs/audit-logs.module';
 import { BOOKING_MODEL, bookingSchema } from '../bookings/bookings_customer.service';
 import { BUS_MODEL, busSchema } from '../buses/schemas/bus.schema';
+import { AssistantRegistryModule } from '../chatbot/assistant_registry';
 import { CheckInModule } from '../check-in/check-in.module';
 import { OPERATOR_MODEL, operatorSchema } from '../operators/schemas/operator.schema';
 import { RbacModule } from '../rbac/rbac.module';
@@ -12,6 +13,7 @@ import { TRIP_MODEL, tripSchema } from '../trips/schemas/trip.schema';
 import { USER_MODEL, userSchema } from '../users/schemas/user.schema';
 import { DriverCoreDriverController } from './driver_core_driver';
 import { DriverCoreDriverService } from './driver_core_driver.service';
+import { DriversAssistantTools } from './drivers_assistant_tools';
 import { DriverReportsAdminManageController } from './driver_reports_admin_manage';
 import { DriverReportsAdminManageService } from './driver_reports_admin_manage.service';
 import { DriverReportsClientManageController } from './driver_reports_client_manage';
@@ -47,6 +49,7 @@ import { TRIP_CHECK_MODEL, tripCheckSchema } from './schemas/trip-check.schema';
     RbacModule,
     AuditLogsModule,
     EventsModule,
+    AssistantRegistryModule,
   ],
   controllers: [
     DriverCoreDriverController,
@@ -65,6 +68,7 @@ import { TRIP_CHECK_MODEL, tripCheckSchema } from './schemas/trip-check.schema';
     DriverReportsAdminManageService,
     DriverReportsClientManageService,
     DriverReportsDriverService,
+    DriversAssistantTools,
   ],
   exports: [
     DriverCoreDriverService,

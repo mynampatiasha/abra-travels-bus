@@ -22,6 +22,14 @@ import { WhatsAppSettingsAdminService } from './services/whatsapp-settings-admin
 export const INTEGRATION_SETTINGS_MODEL = 'IntegrationSettings';
 
 export const INTEGRATION_KEYS = ['razorpay', 'maps', 'sms', 'push', 'assistant'] as const;
+
+/**
+ * AI providers the administrator can choose for the assistant. `development` is the built-in
+ * assistant without an AI service. A new provider is added here and implemented and registered
+ * in chatbot/assistant_providers.ts; every provider other than `development` needs a key and a
+ * model, saved here (never in code).
+ */
+export const ASSISTANT_PROVIDER_KEYS = ['groq', 'development'] as const;
 export type IntegrationKey = (typeof INTEGRATION_KEYS)[number];
 
 export interface StoredSecret {
@@ -212,7 +220,7 @@ export const INTEGRATIONS: Readonly<Record<IntegrationKey, IntegrationDefinition
     description:
       'The assistant in every app. It runs on the backend and answers only from data the person may see.',
     fields: [
-      { name: 'provider', label: 'Provider', env: 'AI_PROVIDER', options: ['groq', 'development'] },
+      { name: 'provider', label: 'Provider', env: 'AI_PROVIDER', options: ASSISTANT_PROVIDER_KEYS },
       {
         name: 'apiKey',
         label: 'API key',
@@ -234,7 +242,8 @@ export const INTEGRATIONS: Readonly<Record<IntegrationKey, IntegrationDefinition
         boolean: true,
       },
     ],
-    required: (values) => (values.provider === 'groq' ? missing(values, ['apiKey', 'model']) : []),
+    required: (values) =>
+      values.provider && values.provider !== 'development' ? missing(values, ['apiKey', 'model']) : [],
   },
 };
 

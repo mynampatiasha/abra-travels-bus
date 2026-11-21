@@ -1,6 +1,8 @@
 ﻿import { Module, forwardRef } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import { BOOKING_MODEL, bookingSchema } from '../bookings/bookings_customer.service';
+import { AssistantRegistryModule } from '../chatbot/assistant_registry';
+import { FeatureFlagsModule } from '../feature-flags/flags_admin_manage';
 import { FilesModule } from '../files/files.module';
 import { LIVE_TRACKING_MODEL, liveTrackingSchema } from '../live-tracking/schemas/live-tracking.schema';
 import { NotificationsModule } from '../notifications/notifications.module';
@@ -9,6 +11,7 @@ import { RealtimeModule } from '../realtime/live_updates_channel';
 import { TRIP_MODEL, tripSchema } from '../trips/schemas/trip.schema';
 import { IncidentsAdminManageController } from './incidents_admin_manage';
 import { IncidentsAdminManageService } from './incidents_admin_manage.service';
+import { SafetyAssistantTools } from './safety_assistant_tools';
 import { SafetySettingsAdminManageService } from './safety_settings_admin_manage.service';
 import { EMERGENCY_CONTACT_MODEL, emergencyContactSchema } from './schemas/emergency-contact.schema';
 import { INCIDENT_MODEL, incidentSchema } from './schemas/incident.schema';
@@ -38,6 +41,8 @@ import { TripSharingCoreService } from './trip_sharing_core.service';
     FilesModule,
     RealtimeModule,
     forwardRef(() => NotificationsModule),
+    AssistantRegistryModule,
+    FeatureFlagsModule,
   ],
   controllers: [
     SosCustomerController,
@@ -52,6 +57,7 @@ import { TripSharingCoreService } from './trip_sharing_core.service';
     SafetySettingsAdminManageService,
     TripSharingCoreService,
     IncidentsAdminManageService,
+    SafetyAssistantTools,
   ],
   exports: [
     SosCoreService,

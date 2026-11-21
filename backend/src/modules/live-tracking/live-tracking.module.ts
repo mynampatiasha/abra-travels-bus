@@ -3,6 +3,8 @@ import { InjectConnection, MongooseModule } from '@nestjs/mongoose';
 import { type Connection, Types } from 'mongoose';
 import { RateLimitModule } from '../../common/rate-limit/rate-limit.module';
 import { BOOKING_MODEL, bookingSchema } from '../bookings/bookings_customer.service';
+import { AssistantRegistryModule } from '../chatbot/assistant_registry';
+import { FeatureFlagsModule } from '../feature-flags/flags_admin_manage';
 import { RealtimeModule } from '../realtime/live_updates_channel';
 import { TopicAuthorizerRegistry } from '../realtime/live_updates_channel.service';
 import { TRIP_MODEL, tripSchema } from '../trips/schemas/trip.schema';
@@ -14,6 +16,7 @@ import {
   liveTrackingSchema,
 } from './schemas/live-tracking.schema';
 import { TrackingAdminManageController } from './tracking_admin_manage';
+import { TrackingAssistantTools } from './tracking_assistant_tools';
 import { TrackingClientManageController } from './tracking_client_manage';
 import { TrackingCustomerController } from './tracking_customer';
 import { TrackingDriverController } from './tracking_driver';
@@ -29,6 +32,8 @@ import { TrackingPublicController } from './tracking_public';
     ]),
     RealtimeModule,
     RateLimitModule,
+    AssistantRegistryModule,
+    FeatureFlagsModule,
   ],
   controllers: [
     TrackingDriverController,
@@ -37,7 +42,7 @@ import { TrackingPublicController } from './tracking_public';
     TrackingAdminManageController,
     TrackingPublicController,
   ],
-  providers: [LiveTrackingCoreService],
+  providers: [LiveTrackingCoreService, TrackingAssistantTools],
   exports: [LiveTrackingCoreService],
 })
 export class LiveTrackingModule implements OnModuleInit {
