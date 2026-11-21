@@ -10,10 +10,11 @@ export function generateStaticParams() {
 }
 
 interface PageProps {
-  params: { locale: string };
+  params: Promise<{ locale: string }>;
 }
 
-export function generateMetadata({ params }: PageProps): Metadata {
+export async function generateMetadata(props: PageProps): Promise<Metadata> {
+  const params = await props.params;
   return buildPageMetadata({
     title: 'Grievance Officer',
     description: 'Designated Grievance Officer contact details and dispute resolution process under IT Rules 2021.',
@@ -22,6 +23,7 @@ export function generateMetadata({ params }: PageProps): Metadata {
   });
 }
 
-export default function LocalizedGrievancePage({ params }: PageProps) {
+export default async function LocalizedGrievancePage(props: PageProps) {
+  const params = await props.params;
   return <LegalView pageKey="grievance" locale={params.locale} />;
 }

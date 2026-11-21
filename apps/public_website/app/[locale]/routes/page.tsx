@@ -10,10 +10,11 @@ export function generateStaticParams() {
 }
 
 interface PageProps {
-  params: { locale: string };
+  params: Promise<{ locale: string }>;
 }
 
-export function generateMetadata({ params }: PageProps): Metadata {
+export async function generateMetadata(props: PageProps): Promise<Metadata> {
+  const params = await props.params;
   return buildPageMetadata({
     title: 'Bus Routes Across South India',
     description:
@@ -23,6 +24,7 @@ export function generateMetadata({ params }: PageProps): Metadata {
   });
 }
 
-export default function LocalizedRoutesPage({ params }: PageProps) {
+export default async function LocalizedRoutesPage(props: PageProps) {
+  const params = await props.params;
   return <RoutesListView locale={params.locale} />;
 }

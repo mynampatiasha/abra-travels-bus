@@ -25,10 +25,11 @@ export async function generateStaticParams() {
 }
 
 interface PageProps {
-  params: { locale: string; routeSlug: string };
+  params: Promise<{ locale: string; routeSlug: string }>;
 }
 
-export function generateMetadata({ params }: PageProps): Metadata {
+export async function generateMetadata(props: PageProps): Promise<Metadata> {
+  const params = await props.params;
   const slug = params.routeSlug || '';
 
   if (slug.startsWith('from-')) {
@@ -55,7 +56,8 @@ export function generateMetadata({ params }: PageProps): Metadata {
   });
 }
 
-export default function LocalizedBusTicketsPage({ params }: PageProps) {
+export default async function LocalizedBusTicketsPage(props: PageProps) {
+  const params = await props.params;
   const slug = params.routeSlug || '';
 
   if (slug.startsWith('from-')) {

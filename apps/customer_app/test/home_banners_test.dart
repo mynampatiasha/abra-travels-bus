@@ -1,3 +1,5 @@
+import 'dart:ui' show Tristate;
+
 import 'package:customer_app/app/providers.dart';
 import 'package:customer_app/features/home/home_banner_carousel.dart';
 import 'package:customer_app/features/home/home_banners_repository.dart';
@@ -44,7 +46,7 @@ Finder dot(int current, int total) =>
     find.bySemanticsLabel('Banner $current of $total');
 
 bool isSelected(WidgetTester tester, Finder finder) =>
-    tester.getSemantics(finder).flagsCollection.isSelected;
+    tester.getSemantics(finder).flagsCollection.isSelected == Tristate.isTrue;
 
 /// The banners sit below the search form (demo order), so scroll them into view.
 Future<void> showCarousel(WidgetTester tester) async {

@@ -10,10 +10,11 @@ export function generateStaticParams() {
 }
 
 interface PageProps {
-  params: { locale: string };
+  params: Promise<{ locale: string }>;
 }
 
-export function generateMetadata({ params }: PageProps): Metadata {
+export async function generateMetadata(props: PageProps): Promise<Metadata> {
+  const params = await props.params;
   return buildPageMetadata({
     title: 'Book bus tickets the easy way',
     description:
@@ -23,6 +24,7 @@ export function generateMetadata({ params }: PageProps): Metadata {
   });
 }
 
-export default function LocalizedHomePage({ params }: PageProps) {
+export default async function LocalizedHomePage(props: PageProps) {
+  const params = await props.params;
   return <HomeView locale={params.locale} />;
 }

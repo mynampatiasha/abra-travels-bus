@@ -26,7 +26,8 @@ export async function POST(request: NextRequest) {
       revalidatePath(body.path);
     }
     if (body.tag) {
-      revalidateTag(body.tag);
+      // Next 16 needs a profile; { expire: 0 } keeps the Next 14 behaviour (expire now, next request refetches).
+      revalidateTag(body.tag, { expire: 0 });
     }
     if (!body.path && !body.tag) {
       revalidatePath('/', 'layout');
