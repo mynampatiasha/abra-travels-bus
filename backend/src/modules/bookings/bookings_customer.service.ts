@@ -339,43 +339,52 @@ export class BookingsCustomerService {
 
     const operatorId = seatRows.find((row) => row.operatorId)?.operatorId;
     const cancellationPolicy = await this.currentPolicy();
-    const created = await this.transactions.run(async (session) => {
-      const [row] = await this.bookings.create(
-        [
-          {
-            customerId,
-            ...(buyer.partnerId ? { partnerId: buyer.partnerId } : {}),
-            channel: buyer.channel,
-            tripId: group.tripId,
-            ...(operatorId ? { operatorId } : {}),
-            lockId: group.lockId,
-            status: 'PAYMENT_PENDING',
-            pnr: newPnr(),
-            passengers,
-            contact: input.contact,
-            ...(input.gst ? { gst: input.gst } : {}),
-            ...(group.boardingPointId ? { boardingPointId: group.boardingPointId } : {}),
-            ...(group.droppingPointId ? { droppingPointId: group.droppingPointId } : {}),
-            ...(input.couponCode ? { couponCode: input.couponCode } : {}),
-            baseFarePaise,
-            commissionPaise,
-            ...(rate ? { commissionRule: { ruleId: rate.ruleId, version: rate.version, mode: rate.mode, value: rate.value } } : {}),
-            gstPaise: fare.gstPaise,
-            convenienceFeePaise: fare.convenienceFeePaise,
-            discountPaise: fare.discountPaise,
-            amountPaise,
-            currency: 'INR',
-            holdExpiresAt: group.expiresAt,
-            ...(trip?.departureAt ? { departureAt: trip.departureAt } : {}),
-            cancellationPolicy,
-          },
-        ],
-        { session },
-      );
-      if (!row) throw new Error('The booking could not be saved');
-      if (input.couponCode) await this.coupons.reserve(customerId, row._id, input.couponCode, session);
-      return row.toObject() as BookingRow & { _id: Types.ObjectId };
-    });
+    let created: BookingRow & { _id: Types.ObjectId };
+    try {
+      created = await this.transactions.run(async (session) => {
+        const [row] = await this.bookings.create(
+          [
+            {
+              customerId,
+              ...(buyer.partnerId ? { partnerId: buyer.partnerId } : {}),
+              channel: buyer.channel,
+              tripId: group.tripId,
+              ...(operatorId ? { operatorId } : {}),
+              lockId: group.lockId,
+              status: 'PAYMENT_PENDING',
+              pnr: newPnr(),
+              passengers,
+              contact: input.contact,
+              ...(input.gst ? { gst: input.gst } : {}),
+              ...(group.boardingPointId ? { boardingPointId: group.boardingPointId } : {}),
+              ...(group.droppingPointId ? { droppingPointId: group.droppingPointId } : {}),
+              ...(input.couponCode ? { couponCode: input.couponCode } : {}),
+              baseFarePaise,
+              commissionPaise,
+              ...(rate ? { commissionRule: { ruleId: rate.ruleId, version: rate.version, mode: rate.mode, value: rate.value } } : {}),
+              gstPaise: fare.gstPaise,
+              convenienceFeePaise: fare.convenienceFeePaise,
+              discountPaise: fare.discountPaise,
+              amountPaise,
+              currency: 'INR',
+              holdExpiresAt: group.expiresAt,
+              ...(trip?.departureAt ? { departureAt: trip.departureAt } : {}),
+              cancellationPolicy,
+            },
+          ],
+          { session },
+        );
+        if (!row) throw new Error('The booking could not be saved');
+        if (input.couponCode) await this.coupons.reserve(customerId, row._id, input.couponCode, session);
+        return row.toObject() as BookingRow & { _id: Types.ObjectId };
+      });
+    } catch (error) {
+      // The same hold booked by two requests at the same moment: the one that lost gets the
+      // booking the other made (one booking per hold, unique lockId)
+      const made = await this.bookings.findOne({ lockId: group.lockId, customerId }).lean<BookingRow & { _id: Types.ObjectId }>().exec();
+      if (made) return this.view(made);
+      throw error;
+    }
     return this.view(created);
   }
 
