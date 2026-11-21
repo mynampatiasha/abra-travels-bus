@@ -10,10 +10,11 @@ export function generateStaticParams() {
 }
 
 interface PageProps {
-  params: { locale: string };
+  params: Promise<{ locale: string }>;
 }
 
-export function generateMetadata({ params }: PageProps): Metadata {
+export async function generateMetadata(props: PageProps): Promise<Metadata> {
+  const params = await props.params;
   return buildPageMetadata({
     title: 'Terms & Conditions',
     description: 'Terms and conditions governing bus ticket booking and platform use on Abra Travels.',
@@ -22,6 +23,7 @@ export function generateMetadata({ params }: PageProps): Metadata {
   });
 }
 
-export default function LocalizedTermsPage({ params }: PageProps) {
+export default async function LocalizedTermsPage(props: PageProps) {
+  const params = await props.params;
   return <LegalView pageKey="terms" locale={params.locale} />;
 }

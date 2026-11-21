@@ -3,11 +3,13 @@ import { SearchView } from '../../../views/search-view';
 import { buildPageMetadata } from '../../../lib/seo-metadata-builder';
 
 interface PageProps {
-  params: { locale: string };
-  searchParams: { from?: string; to?: string; date?: string };
+  params: Promise<{ locale: string }>;
+  searchParams: Promise<{ from?: string; to?: string; date?: string }>;
 }
 
-export function generateMetadata({ params, searchParams }: PageProps): Metadata {
+export async function generateMetadata(props: PageProps): Promise<Metadata> {
+  const searchParams = await props.searchParams;
+  const params = await props.params;
   const from = searchParams.from || 'Origin';
   const to = searchParams.to || 'Destination';
 
@@ -19,7 +21,9 @@ export function generateMetadata({ params, searchParams }: PageProps): Metadata 
   });
 }
 
-export default function LocalizedSearchPage({ params, searchParams }: PageProps) {
+export default async function LocalizedSearchPage(props: PageProps) {
+  const searchParams = await props.searchParams;
+  const params = await props.params;
   return (
     <SearchView
       from={searchParams.from}

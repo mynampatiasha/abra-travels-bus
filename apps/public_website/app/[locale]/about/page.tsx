@@ -10,10 +10,11 @@ export function generateStaticParams() {
 }
 
 interface PageProps {
-  params: { locale: string };
+  params: Promise<{ locale: string }>;
 }
 
-export function generateMetadata({ params }: PageProps): Metadata {
+export async function generateMetadata(props: PageProps): Promise<Metadata> {
+  const params = await props.params;
   return buildPageMetadata({
     title: 'About Us',
     description: 'Learn about Abra Travels, our verified bus carrier network, and our commitment to comfortable, safe intercity travel.',
@@ -22,6 +23,7 @@ export function generateMetadata({ params }: PageProps): Metadata {
   });
 }
 
-export default function LocalizedAboutPage({ params }: PageProps) {
+export default async function LocalizedAboutPage(props: PageProps) {
+  const params = await props.params;
   return <LegalView pageKey="about" locale={params.locale} />;
 }

@@ -21,6 +21,8 @@ export function Header({ locale = 'en' }: HeaderProps) {
 
   useEffect(() => {
     const savedTheme = (localStorage.getItem('abra_m_theme') as 'light' | 'dark') || 'light';
+    // localStorage exists only in the browser, so the saved theme is applied after hydration.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setTheme(savedTheme);
     document.documentElement.setAttribute('data-theme', savedTheme);
   }, []);

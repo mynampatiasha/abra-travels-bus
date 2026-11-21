@@ -10,9 +10,10 @@ export const metadata: Metadata = buildPageMetadata({
 });
 
 interface PageProps {
-  searchParams: { pnr?: string };
+  searchParams: Promise<{ pnr?: string }>;
 }
 
-export default function TrackPage({ searchParams }: PageProps) {
+export default async function TrackPage(props: PageProps) {
+  const searchParams = await props.searchParams;
   return <TrackView initialPnr={searchParams.pnr || ''} />;
 }

@@ -13,6 +13,8 @@ export function CookieBanner({ locale = 'en' }: CookieBannerProps) {
   const dict = getDictionary(locale);
 
   useEffect(() => {
+    // localStorage exists only in the browser, so it is read after hydration (reading it during render would mismatch the server HTML).
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setMounted(true);
     const saved = localStorage.getItem('abra_w_cookie');
     if (saved) {

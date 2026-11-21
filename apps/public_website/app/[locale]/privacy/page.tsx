@@ -10,10 +10,11 @@ export function generateStaticParams() {
 }
 
 interface PageProps {
-  params: { locale: string };
+  params: Promise<{ locale: string }>;
 }
 
-export function generateMetadata({ params }: PageProps): Metadata {
+export async function generateMetadata(props: PageProps): Promise<Metadata> {
+  const params = await props.params;
   return buildPageMetadata({
     title: 'Privacy Policy',
     description: 'Understand how Abra Travels collects, uses, and safeguards passenger and account data.',
@@ -22,6 +23,7 @@ export function generateMetadata({ params }: PageProps): Metadata {
   });
 }
 
-export default function LocalizedPrivacyPage({ params }: PageProps) {
+export default async function LocalizedPrivacyPage(props: PageProps) {
+  const params = await props.params;
   return <LegalView pageKey="privacy" locale={params.locale} />;
 }
