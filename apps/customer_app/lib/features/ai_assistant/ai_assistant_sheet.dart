@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:shared_theme/shared_theme.dart';
 import 'package:shared_ui/shared_ui.dart';
 
+import '../../routing/app_routes.dart';
 import 'controllers/ai_assistant_controller.dart';
 
 class AiAssistantSheet extends ConsumerStatefulWidget {
@@ -54,7 +56,82 @@ class _AiAssistantSheetState extends ConsumerState<AiAssistantSheet> {
 
   Future<void> _say(String text) async {
     final voice = _voice;
-    if (voice != null && voice.canSpeak) await voice.speak(text, _locale);
+    if (voice == null || !voice.canSpeak) return;
+    try {
+      await voice.speak(text, _locale);
+    } on AssistantVoiceProblem catch (problem) {
+      // No voice for this language on this phone: the answer stays on the screen
+      if (mounted) setState(() => _voiceNote = problem.message);
+    } catch (_) {
+      if (mounted) setState(() => _voiceNote = 'Voice is not working on this phone. Please read the answer.');
+    }
+  }
+
+  /// Answers already read aloud (each once, when complete).
+  final Set<int> _spoken = <int>{};
+  bool _speakChosenHere = false;
+
+  // ----- inbox -----
+  AssistantInbox _inbox = AssistantInbox.empty;
+  bool _showInbox = false;
+  bool _inboxLoading = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // What is on screen already is not read out when "Speak replies" is switched on later
+    _spoken.addAll(ref.read(aiAssistantMessagesProvider).map((m) => m.id));
+    _loadSettings();
+    _loadInbox();
+  }
+
+  Future<void> _loadSettings() async {
+    if (!(ref.read(customerAssistantVoiceProvider)?.canSpeak ?? false)) return;
+    final saved = await ref.read(customerAssistantBackendProvider).speakReplies();
+    if (mounted && saved != null && !_speakChosenHere) setState(() => _speakReplies = saved);
+  }
+
+  void _setSpeakReplies(bool on) {
+    _speakChosenHere = true;
+    setState(() => _speakReplies = on);
+    if (!on) _voice?.stop();
+    // Remembered for this person on every phone they sign in on
+    ref.read(customerAssistantBackendProvider).saveSpeakReplies(on);
+  }
+
+  Future<void> _loadInbox() async {
+    setState(() => _inboxLoading = true);
+    try {
+      final inbox = await ref.read(customerAssistantBackendProvider).inbox();
+      if (mounted) setState(() => _inbox = inbox);
+    } catch (_) {
+      // The inbox is extra help: the chat works without it
+    } finally {
+      if (mounted) setState(() => _inboxLoading = false);
+    }
+  }
+
+  void _toggleInbox() {
+    setState(() => _showInbox = !_showInbox);
+    if (_showInbox) _loadInbox();
+  }
+
+  /// Marks the message read and opens what it is about: the booking, or My trips.
+  Future<void> _openInboxItem(AssistantInboxItem item) async {
+    final router = GoRouter.of(context);
+    final navigator = Navigator.of(context);
+    if (!item.read) {
+      setState(() => _inbox = _inbox.markRead(item.id));
+      try {
+        await ref.read(customerAssistantBackendProvider).markInboxRead(item.id);
+      } catch (_) {
+        // Shown as read here; marked on the server the next time
+      }
+    }
+    if (!mounted) return;
+    navigator.pop();
+    final bookingId = item.bookingId;
+    router.go(bookingId != null ? AppRoutes.myTrip(bookingId) : AppRoutes.myTrips);
   }
   final _inputController = TextEditingController();
   final _scrollController = ScrollController();
@@ -88,11 +165,13 @@ class _AiAssistantSheetState extends ConsumerState<AiAssistantSheet> {
     final voice = ref.watch(customerAssistantVoiceProvider);
     final canListen = voice?.canListen ?? false;
     final canSpeak = voice?.canSpeak ?? false;
-    // Read new answers aloud when "Speak replies" is on (a change still needs Confirm)
+    // Read each answer aloud once, when it is complete, if "Speak replies" is on (a change
+    // still needs Confirm on the screen)
     ref.listen(aiAssistantMessagesProvider, (before, after) {
-      if (!_speakReplies || before == null || after.length <= before.length) return;
-      for (final m in after.skip(before.length)) {
-        if (m.sender == 'user') continue;
+      final fresh = after.where((m) => m.sender != 'user' && !m.streaming && !_spoken.contains(m.id)).toList();
+      _spoken.addAll(fresh.map((m) => m.id));
+      if (!_speakReplies) return;
+      for (final m in fresh) {
         _say(<String>[
           m.text,
           for (final p in m.proposals) '${p.description}. Nothing changes until you confirm.',
@@ -151,12 +230,14 @@ class _AiAssistantSheetState extends ConsumerState<AiAssistantSheet> {
                   Switch(
                     key: const Key('assistant-speak-replies'),
                     value: _speakReplies,
-                    onChanged: (on) {
-                      setState(() => _speakReplies = on);
-                      if (!on) voice?.stop();
-                    },
+                    onChanged: _setSpeakReplies,
                   ),
                 ],
+                AssistantInboxButton(
+                  unread: _inbox.unread,
+                  selected: _showInbox,
+                  onPressed: _toggleInbox,
+                ),
                 IconButton(
                   icon: const Icon(Icons.refresh),
                   tooltip: 'New chat',
@@ -209,6 +290,48 @@ class _AiAssistantSheetState extends ConsumerState<AiAssistantSheet> {
               ),
             ),
 
+          if (_showInbox)
+            Expanded(
+              // Material (not a coloured box): the list's tap splashes stay visible
+              child: Material(
+                color: AbraColors.white,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(AbraSpacing.md, AbraSpacing.sm, AbraSpacing.sm, 0),
+                      child: Row(
+                        children: [
+                          const Expanded(
+                            child: Text('Messages', style: TextStyle(fontWeight: FontWeight.bold)),
+                          ),
+                          TextButton.icon(
+                            key: const Key('assistant-back-to-chat'),
+                            onPressed: _toggleInbox,
+                            icon: const Icon(Icons.chat_bubble_outline, size: 18),
+                            label: const Text('Back to chat'),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Expanded(
+                      child: AssistantInboxList(
+                        inbox: _inbox,
+                        loading: _inboxLoading,
+                        onOpen: _openInboxItem,
+                        onAsk: isAvailable
+                            ? (question) {
+                                setState(() => _showInbox = false);
+                                _send(question);
+                              }
+                            : null,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            )
+          else
           // Message history
           Expanded(
             child: ListView.builder(
@@ -259,7 +382,7 @@ class _AiAssistantSheetState extends ConsumerState<AiAssistantSheet> {
                               height: 1.35,
                             ),
                           ),
-                          if (!isUser && canSpeak)
+                          if (!isUser && canSpeak && !m.streaming)
                             IconButton(
                               tooltip: 'Read aloud',
                               visualDensity: VisualDensity.compact,

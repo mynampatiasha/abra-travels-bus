@@ -35,7 +35,15 @@ class AiChatMessage {
     this.chips = const <String>[],
     this.isDanger = false,
     this.feedback, // 'UP' or 'DOWN'
+    this.id = 0,
+    this.streaming = false,
   });
+
+  /// Unique within one chat: each answer is read aloud once.
+  final int id;
+
+  /// The answer is still being written (shown as it arrives, read aloud when done).
+  final bool streaming;
 
   final String sender;
   final String text;
@@ -59,6 +67,8 @@ class AiChatMessage {
       chips: chips,
       isDanger: isDanger,
       feedback: feedback ?? this.feedback,
+      id: id,
+      streaming: streaming,
     );
   }
 }

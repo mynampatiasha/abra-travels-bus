@@ -28,6 +28,9 @@ export interface AssistantInboxItem {
   text: string;
   /** A question the person can ask next, answered by a tool ("Where is my bus?"). */
   suggestion?: string;
+  /** What a tap opens in the app: the trip or the booking the message is about. */
+  tripId?: Types.ObjectId;
+  bookingId?: Types.ObjectId;
   readAt?: Date;
   expiresAt: Date;
   createdAt?: Date;
@@ -40,6 +43,8 @@ export const assistantInboxSchema = new Schema<AssistantInboxItem>(
     kind: { type: String, required: true },
     text: { type: String, required: true, maxlength: 500 },
     suggestion: { type: String, maxlength: 120 },
+    tripId: { type: Schema.Types.ObjectId },
+    bookingId: { type: Schema.Types.ObjectId },
     readAt: { type: Date },
     expiresAt: { type: Date, required: true },
   },
@@ -60,6 +65,9 @@ export interface InboxItemView {
   kind: AssistantInboxItem['kind'];
   text: string;
   suggestion: string | null;
+  /** The trip or booking the message is about (the app opens it on a tap), or null. */
+  tripId: string | null;
+  bookingId: string | null;
   read: boolean;
   createdAt: string;
 }
@@ -92,7 +100,12 @@ export class AssistantInboxService implements DomainEventHandler, OnModuleInit {
     kind: AssistantInboxItem['kind'],
     message: string,
     suggestion?: string,
+    related: { tripId?: unknown; bookingId?: unknown } = {},
   ): Promise<number> {
+    const tripId = isValidObjectId(related.tripId) ? new Types.ObjectId(text(related.tripId)) : undefined;
+    const bookingId = isValidObjectId(related.bookingId)
+      ? new Types.ObjectId(text(related.bookingId))
+      : undefined;
     if (userIds.length === 0) return 0;
     const expiresAt = new Date(Date.now() + KEEP_DAYS * 86_400_000);
     const result = await this.items.bulkWrite(
@@ -106,6 +119,8 @@ export class AssistantInboxService implements DomainEventHandler, OnModuleInit {
               kind,
               text: message.slice(0, 500),
               ...(suggestion ? { suggestion } : {}),
+              ...(tripId ? { tripId } : {}),
+              ...(bookingId ? { bookingId } : {}),
               expiresAt,
               createdAt: new Date(),
             },
@@ -123,13 +138,20 @@ export class AssistantInboxService implements DomainEventHandler, OnModuleInit {
     switch (event.type) {
       case 'trip.delayed': {
         if (!isValidObjectId(payload.tripId)) return;
-        const customers = await this.connection
-          .collection<{ customerId: Types.ObjectId }>('bookings')
-          .distinct('customerId', {
-            tripId: new Types.ObjectId(text(payload.tripId)),
-            status: { $in: LIVE_BOOKINGS },
-            channel: { $ne: 'PARTNER_API' },
-          });
+        // The outbox event names its passengers (customerIds, CUSTOMER accounts only); an event
+        // without them (handed to the router directly) is looked up here
+        const customers = Array.isArray(payload.customerIds)
+          ? payload.customerIds
+              .map((id) => text(id))
+              .filter((id) => isValidObjectId(id))
+              .map((id) => new Types.ObjectId(id))
+          : await this.connection
+              .collection<{ customerId: Types.ObjectId }>('bookings')
+              .distinct('customerId', {
+                tripId: new Types.ObjectId(text(payload.tripId)),
+                status: { $in: LIVE_BOOKINGS },
+                channel: { $ne: 'PARTNER_API' },
+              });
         const minutes = Number(payload.minutes);
         const reason = text(payload.reason);
         await this.add(
@@ -139,11 +161,14 @@ export class AssistantInboxService implements DomainEventHandler, OnModuleInit {
           `Your bus ${text(payload.route)} is running about ${Number.isFinite(minutes) ? minutes : '?'} minutes late.` +
             (reason ? ` Reason from the driver: ${reason}.` : ''),
           'Where is my bus?',
+          { tripId: payload.tripId },
         );
         return;
       }
       case 'booking.cancelled': {
         if (!isValidObjectId(payload.customerId) || payload.cancelledBy === 'PARTNER') return;
+        // A partner booking's buyer is the partner's account, not a traveller
+        if (payload.partnerBooking === true) return;
         const refund = text(payload.refundAmountText);
         await this.add(
           [new Types.ObjectId(text(payload.customerId))],
@@ -153,6 +178,7 @@ export class AssistantInboxService implements DomainEventHandler, OnModuleInit {
             `(${text(payload.route)}) ${String(payload.seatsText).includes(',') ? 'are' : 'is'} cancelled.` +
             (refund && refund !== 'Rs 0' ? ` Refund: ${refund}.` : ''),
           'Refund status',
+          { bookingId: payload.bookingId },
         );
         return;
       }
@@ -165,6 +191,7 @@ export class AssistantInboxService implements DomainEventHandler, OnModuleInit {
           `Refund ${text(payload.refundNo)} of ${text(payload.amountText)} for booking ${text(payload.pnr)} is now ${text(payload.statusLabel)}.` +
             (text(payload.reference) ? ` Bank reference: ${text(payload.reference)}.` : ''),
           'Refund status',
+          { bookingId: payload.bookingId },
         );
         return;
       }
@@ -210,6 +237,7 @@ export class AssistantInboxService implements DomainEventHandler, OnModuleInit {
         'TRIP_WITHOUT_DRIVER',
         `Trip ${trip.tripCode ?? ''} (${trip.route ?? ''}, ${indiaDateTime(trip.departureAt) ?? ''}) has no driver yet.`,
         'Trips without a driver',
+        { tripId: trip._id.toHexString() },
       );
     }
     if (written > 0)
@@ -230,6 +258,8 @@ export class AssistantInboxService implements DomainEventHandler, OnModuleInit {
         kind: row.kind,
         text: row.text,
         suggestion: row.suggestion ?? null,
+        tripId: row.tripId ? row.tripId.toHexString() : null,
+        bookingId: row.bookingId ? row.bookingId.toHexString() : null,
         read: Boolean(row.readAt),
         createdAt: (row.createdAt ?? new Date()).toISOString(),
       })),

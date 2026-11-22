@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_core/shared_core.dart';
+import 'package:shared_device_voice/shared_device_voice.dart';
 import 'package:shared_ui/shared_ui.dart';
 import '../../../app/providers.dart';
 import '../models/ai_models.dart';
@@ -20,11 +21,27 @@ final aiAssistantStatusProvider =
   }
 });
 
-/// The phone's speech engine for the assistant. None yet: on-device speech
-/// (speech_to_text and flutter_tts) needs the plugins and the microphone
-/// permission (an owner step, see handoff/ai-assistant/REPORT.md). Without an
-/// engine the voice buttons are hidden. Tests put a fake here.
-final customerAssistantVoiceProvider = Provider<AssistantVoice?>((ref) => null);
+/// The speech engine for the assistant: the phone's own recogniser and voice
+/// (speech_to_text, flutter_tts; the microphone is asked for on the first tap
+/// of the microphone), the browser's on the web; null elsewhere, which hides
+/// the voice buttons. Tests put a fake here.
+final customerAssistantVoiceProvider = Provider<AssistantVoice?>((ref) => deviceAssistantVoice());
+
+/// The assistant API (`/assistant/*`) over the app's client: answers streamed
+/// as they are written (whole-answer fallback), the inbox and the person's
+/// "Speak replies" setting.
+final customerAssistantBackendProvider = Provider<JsonAssistantBackend>((ref) {
+  final client = ref.watch(appDependenciesProvider).apiClient;
+  return JsonAssistantBackend(
+    get: (path) async => (await client.get(path)).data,
+    post: (path, body) async => (await client.post(path, body: body)).data,
+    put: (path, body) async => (await client.put(path, body: body)).data,
+    delete: (path) async => (await client.delete(path)).data,
+    postStream: (path, body) => client.postStream(path, body: body),
+    messageOf: (error) =>
+        error is AppException && error.failure is ApiFailure ? (error.failure as ApiFailure).message : null,
+  );
+});
 
 final aiAssistantMessagesProvider =
     NotifierProvider<AiAssistantNotifier, List<AiChatMessage>>(
@@ -42,6 +59,14 @@ String newAssistantSessionId() {
 
 class AiAssistantNotifier extends Notifier<List<AiChatMessage>> {
   String _sessionId = newAssistantSessionId();
+  int _nextId = 1;
+
+  void _putAnswer(int id, AiChatMessage message) {
+    final index = state.indexWhere((m) => m.id == id && m.sender == 'ai');
+    state = index < 0
+        ? <AiChatMessage>[...state, message]
+        : <AiChatMessage>[...state.sublist(0, index), message, ...state.sublist(index + 1)];
+  }
 
   /// The id of the current chat (a new one after [clearHistory]).
   String get sessionId => _sessionId;
@@ -76,70 +101,53 @@ class AiAssistantNotifier extends Notifier<List<AiChatMessage>> {
       sender: 'user',
       text: trimmed,
       timestamp: DateTime.now(),
+      id: _nextId++,
     );
 
     state = [...state, userMessage];
-
-    final client = ref.read(appDependenciesProvider).apiClient;
+    final answerId = _nextId++;
 
     try {
-      // Only the new question: the backend remembers this chat by its session id
-      final res = await client.post(
-        'assistant/chat',
-        body: <String, Object?>{
-          'messages': <Map<String, String>>[
-            <String, String>{'role': 'user', 'content': trimmed.length > 2000 ? trimmed.substring(0, 2000) : trimmed},
-          ],
-          'sessionId': _sessionId,
-          'language': ?language,
-        },
-      );
-
-      final data = res.data is Map ? Map<String, Object?>.from(res.data as Map) : <String, Object?>{};
-      final replyText = data['reply'] as String? ?? 'No response received.';
-      final turnId = data['turnId'] as String?;
-      final rawProposals = data['proposals'] is List ? data['proposals'] as List : const <Object?>[];
-
-      final proposals = rawProposals
-          .whereType<Map<Object?, Object?>>()
-          .map((p) => AiActionProposal(
-                id: p['id'] as String? ?? '',
-                description: p['description'] as String? ?? '',
-              ))
-          .toList();
-
-      final aiMessage = AiChatMessage(
-        sender: 'ai',
-        text: replyText,
-        timestamp: DateTime.now(),
-        turnId: turnId,
-        proposals: proposals,
-      );
-
-      state = [...state, aiMessage];
-    } on AppException catch (e) {
-      final msg = e.failure is ApiFailure
-          ? (e.failure as ApiFailure).message
-          : 'Unable to reach the assistant. Please try again.';
-      state = [
-        ...state,
+      // Only the new question: the backend remembers this chat by its session id. The answer
+      // is shown while it is written; without a stream the whole answer comes the usual way
+      final reply = await ref.read(customerAssistantBackendProvider).askStreaming(
+            question: trimmed.length > 2000 ? trimmed.substring(0, 2000) : trimmed,
+            sessionId: _sessionId,
+            language: language,
+            onText: (soFar) => _putAnswer(
+              answerId,
+              AiChatMessage(sender: 'ai', text: soFar, timestamp: DateTime.now(), id: answerId, streaming: true),
+            ),
+          );
+      _putAnswer(
+        answerId,
         AiChatMessage(
           sender: 'ai',
-          text: msg,
+          text: reply.text.isEmpty ? 'No response received.' : reply.text,
           timestamp: DateTime.now(),
-          isDanger: true,
+          turnId: reply.turnId,
+          id: answerId,
+          proposals: reply.proposals
+              .map((p) => AiActionProposal(id: p.id, description: p.description))
+              .toList(),
         ),
-      ];
-    } catch (e) {
-      state = [
-        ...state,
+      );
+    } on AssistantFailure catch (failure) {
+      _putAnswer(
+        answerId,
+        AiChatMessage(sender: 'ai', text: failure.message, timestamp: DateTime.now(), isDanger: true, id: answerId),
+      );
+    } catch (_) {
+      _putAnswer(
+        answerId,
         AiChatMessage(
           sender: 'ai',
           text: 'Unable to reach the assistant. Please try again.',
           timestamp: DateTime.now(),
           isDanger: true,
+          id: answerId,
         ),
-      ];
+      );
     }
   }
 

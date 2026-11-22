@@ -1,9 +1,14 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import 'package:shared_core/shared_core.dart';
 import 'package:shared_theme/shared_theme.dart';
 
+import 'abra_assistant_stream.dart';
 import 'abra_assistant_voice.dart';
+
+part 'abra_assistant_inbox.dart';
 
 /// The assistant panel of every Abra app (admin, client portal, driver).
 ///
@@ -32,13 +37,12 @@ class AssistantProposal {
   final String status;
   final String? result;
 
-  AssistantProposal copyWith({String? status, String? result}) =>
-      AssistantProposal(
-        id: id,
-        description: description,
-        status: status ?? this.status,
-        result: result ?? this.result,
-      );
+  AssistantProposal copyWith({String? status, String? result}) => AssistantProposal(
+    id: id,
+    description: description,
+    status: status ?? this.status,
+    result: result ?? this.result,
+  );
 }
 
 /// The answer to one question.
@@ -77,20 +81,92 @@ abstract interface class AssistantBackend {
   Future<void> forget(String sessionId);
 }
 
+/// A backend that can send the answer while it is written
+/// (`POST /assistant/chat/stream`). The panel uses it when the backend has it
+/// and falls back to [AssistantBackend.ask] by itself.
+abstract interface class AssistantStreamingBackend {
+  /// Asks; [onText] gets the answer so far each time a piece arrives. Resolves
+  /// with the whole answer (with its proposals).
+  Future<AssistantReply> askStreaming({
+    required String question,
+    required String sessionId,
+    String? language,
+    required void Function(String textSoFar) onText,
+  });
+}
+
+/// The person's own assistant settings, kept on the server so they follow the
+/// person to every device (`/assistant/preferences`).
+abstract interface class AssistantPreferencesBackend {
+  /// "Speak replies", or null when the person never chose (the app's default).
+  Future<bool?> speakReplies();
+  Future<void> saveSpeakReplies(bool on);
+}
+
+/// The assistant's inbox (`/assistant/inbox`).
+abstract interface class AssistantInboxBackend {
+  Future<AssistantInbox> inbox();
+  Future<void> markInboxRead(String id);
+}
+
+/// Whether a failed stream call should be answered by the whole-answer call:
+/// no answer came (offline, timeout, a proxy page) or the server has no
+/// stream endpoint (404, 405, 501). A refusal with the server's own sentence
+/// (rate limit, switched off) is shown as it is: asking again would not help.
+bool assistantStreamUnavailable(Object error) {
+  if (error is! AppException) return true;
+  final failure = error.failure;
+  if (failure is ApiFailure) return const <int>{404, 405, 501}.contains(failure.statusCode);
+  return failure is! SessionExpiredFailure && failure is! CancelledFailure;
+}
+
+AssistantReply _replyOf(Object? data) {
+  final map = data is Map ? data : const <Object?, Object?>{};
+  final proposals = (map['proposals'] is List ? map['proposals'] as List : const <Object?>[])
+      .whereType<Map<Object?, Object?>>()
+      .map(
+        (p) => AssistantProposal(id: '${p['id'] ?? ''}', description: '${p['description'] ?? ''}'),
+      )
+      .where((p) => p.id.isNotEmpty)
+      .toList();
+  return AssistantReply(
+    text: map['reply'] is String ? map['reply'] as String : '',
+    turnId: map['turnId'] is String ? map['turnId'] as String : null,
+    proposals: proposals,
+  );
+}
+
 /// [AssistantBackend] over the JSON API of `/assistant`. The app passes its
 /// API client's calls (they return the `data` of the envelope) and a way to
-/// read the backend's sentence out of an error.
-class JsonAssistantBackend implements AssistantBackend {
+/// read the backend's sentence out of an error. With [postStream] (the API
+/// client's `postStream`) answers are streamed; with [put] "Speak replies" is
+/// remembered on the server.
+class JsonAssistantBackend
+    implements
+        AssistantBackend,
+        AssistantStreamingBackend,
+        AssistantPreferencesBackend,
+        AssistantInboxBackend {
   JsonAssistantBackend({
     required this.get,
     required this.post,
     required this.delete,
     required this.messageOf,
+    this.put,
+    this.postStream,
+    this.fallBackOn = assistantStreamUnavailable,
   });
 
   final Future<Object?> Function(String path) get;
   final Future<Object?> Function(String path, Object? body) post;
   final Future<Object?> Function(String path) delete;
+  final Future<Object?> Function(String path, Object? body)? put;
+
+  /// Posts and gives the server-sent events body as it arrives.
+  final Future<Stream<List<int>>> Function(String path, Object? body)? postStream;
+
+  /// Whether a failed stream call is answered by the whole-answer call instead.
+  final bool Function(Object error) fallBackOn;
 
   /// The backend's sentence for an error, or null for a transport error.
   final String? Function(Object error) messageOf;
@@ -113,43 +189,132 @@ class JsonAssistantBackend implements AssistantBackend {
     }
   }
 
+  Map<String, Object?> _question(String question, String sessionId, String? language) =>
+      <String, Object?>{
+        'messages': <Map<String, String>>[
+          <String, String>{'role': 'user', 'content': question},
+        ],
+        'sessionId': sessionId,
+        'language': ?language,
+      };
+
   @override
   Future<AssistantReply> ask({
     required String question,
     required String sessionId,
     String? language,
-  }) => _guard(() async {
-    final data = await post('assistant/chat', <String, Object?>{
-      'messages': <Map<String, String>>[
-        <String, String>{'role': 'user', 'content': question},
-      ],
-      'sessionId': sessionId,
-      'language': ?language,
-    });
-    final map = data is Map ? data : const <Object?, Object?>{};
-    final proposals = (map['proposals'] is List ? map['proposals'] as List : const <Object?>[])
-        .whereType<Map<Object?, Object?>>()
-        .map(
-          (p) => AssistantProposal(
-            id: '${p['id'] ?? ''}',
-            description: '${p['description'] ?? ''}',
-          ),
-        )
-        .where((p) => p.id.isNotEmpty)
-        .toList();
-    return AssistantReply(
-      text: map['reply'] is String ? map['reply'] as String : '',
-      turnId: map['turnId'] is String ? map['turnId'] as String : null,
-      proposals: proposals,
+  }) => _guard(
+    () async => _replyOf(await post('assistant/chat', _question(question, sessionId, language))),
+    'The assistant could not answer. Please try again.',
+  );
+
+  static const String _cutOff = 'The answer was cut off. Please ask again.';
+
+  @override
+  Future<AssistantReply> askStreaming({
+    required String question,
+    required String sessionId,
+    String? language,
+    required void Function(String textSoFar) onText,
+  }) async {
+    final open = postStream;
+    Future<AssistantReply> whole() =>
+        ask(question: question, sessionId: sessionId, language: language);
+    if (open == null) return whole();
+    final Stream<List<int>> body;
+    try {
+      body = await open('assistant/chat/stream', _question(question, sessionId, language));
+    } catch (error) {
+      // No stream here (offline, old server): the whole answer the usual way
+      if (fallBackOn(error)) return whole();
+      throw AssistantFailure(
+        messageOf(error) ?? 'The assistant could not answer. Please try again.',
+      );
+    }
+    final text = StringBuffer();
+    var received = false;
+    final result = Completer<AssistantReply>();
+    // The answer is complete at `done` (the server then ends the stream, which is read to its
+    // end so the connection is released normally); anything after it is ignored
+    void finish(FutureOr<AssistantReply> Function() outcome) {
+      if (result.isCompleted) return;
+      try {
+        final value = outcome();
+        result.complete(value);
+      } catch (error) {
+        result.completeError(error);
+      }
+    }
+
+    parseServerSentEvents(body).listen(
+      (event) {
+        final data = event.json;
+        switch (event.event) {
+          case 'delta':
+            final piece = data is Map && data['text'] is String ? data['text'] as String : '';
+            if (piece.isEmpty) return;
+            received = true;
+            text.write(piece);
+            onText(text.toString());
+          case 'done':
+            finish(() => _replyOf(data));
+          case 'error':
+            final message = data is Map && data['message'] is String
+                ? data['message'] as String
+                : null;
+            finish(
+              () => throw AssistantFailure(
+                message ?? 'The assistant could not answer. Please try again.',
+              ),
+            );
+        }
+      },
+      // The connection broke: before the first piece the whole answer is asked for instead
+      onError: (Object _) =>
+          finish(() => received ? throw const AssistantFailure(_cutOff) : whole()),
+      onDone: () => finish(() => received ? throw const AssistantFailure(_cutOff) : whole()),
+      cancelOnError: true,
     );
-  }, 'The assistant could not answer. Please try again.');
+    return result.future;
+  }
+
+  @override
+  Future<bool?> speakReplies() async {
+    if (put == null) return null;
+    try {
+      final data = await get('assistant/preferences');
+      final value = data is Map ? data['speakReplies'] : null;
+      return value is bool ? value : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  @override
+  Future<void> saveSpeakReplies(bool on) async {
+    final save = put;
+    if (save == null) return;
+    try {
+      await save('assistant/preferences', <String, Object?>{'speakReplies': on});
+    } catch (_) {
+      // The switch still works on this device; it is saved the next time
+    }
+  }
+
+  @override
+  Future<AssistantInbox> inbox() => _guard(
+    () async => AssistantInbox.fromJson(await get('assistant/inbox')),
+    'Could not load the messages.',
+  );
+
+  @override
+  Future<void> markInboxRead(String id) =>
+      _guard(() => post('assistant/inbox/$id/read', null), 'Could not mark the message as read.');
 
   @override
   Future<String> confirm(String proposalId) => _guard(() async {
     final data = await post('assistant/actions/$proposalId/confirm', null);
-    return data is Map && data['message'] is String
-        ? data['message'] as String
-        : 'Done.';
+    return data is Map && data['message'] is String ? data['message'] as String : 'Done.';
   }, 'The change could not be made.');
 
   @override
@@ -160,9 +325,7 @@ class JsonAssistantBackend implements AssistantBackend {
 
   @override
   Future<void> feedback(String turnId, String value) => _guard(
-    () => post('assistant/messages/$turnId/feedback', <String, Object?>{
-      'value': value,
-    }),
+    () => post('assistant/messages/$turnId/feedback', <String, Object?>{'value': value}),
     'Could not save your feedback.',
   );
 
@@ -186,8 +349,15 @@ class AssistantLine {
     this.proposals = const <AssistantProposal>[],
     this.isError = false,
     this.feedback,
+    this.id = 0,
+    this.streaming = false,
   });
 
+  /// Unique within one chat (the panel reads each answer aloud once).
+  final int id;
+
+  /// The answer is still being written.
+  final bool streaming;
   final bool fromPerson;
   final String text;
   final String? turnId;
@@ -195,15 +365,16 @@ class AssistantLine {
   final bool isError;
   final String? feedback;
 
-  AssistantLine copyWith({List<AssistantProposal>? proposals, String? feedback}) =>
-      AssistantLine(
-        fromPerson: fromPerson,
-        text: text,
-        turnId: turnId,
-        proposals: proposals ?? this.proposals,
-        isError: isError,
-        feedback: feedback ?? this.feedback,
-      );
+  AssistantLine copyWith({List<AssistantProposal>? proposals, String? feedback}) => AssistantLine(
+    fromPerson: fromPerson,
+    text: text,
+    turnId: turnId,
+    proposals: proposals ?? this.proposals,
+    isError: isError,
+    feedback: feedback ?? this.feedback,
+    id: id,
+    streaming: streaming,
+  );
 }
 
 /// The state of one chat: the lines, whether it is waiting for an answer and
@@ -249,41 +420,77 @@ class AssistantController extends ChangeNotifier {
     _changed();
   }
 
+  int _nextId = 1;
+
+  /// The answer being written (shown as it arrives), or null.
+  int? _liveId;
+
+  void _putAnswer(AssistantLine line) {
+    final index = _liveId == null ? -1 : _lines.indexWhere((l) => l.id == _liveId);
+    if (index >= 0) {
+      _lines[index] = line;
+    } else {
+      _lines.add(line);
+    }
+  }
+
   Future<void> send(String text) async {
     final question = text.trim();
     if (question.isEmpty || _busy) return;
-    _lines.add(AssistantLine(fromPerson: true, text: question));
+    _lines.add(AssistantLine(fromPerson: true, text: question, id: _nextId++));
     _busy = true;
+    _liveId = null;
     _changed();
+    final asked = question.length > 2000 ? question.substring(0, 2000) : question;
+    final answerId = _nextId++;
     try {
-      final reply = await backend.ask(
-        question: question.length > 2000 ? question.substring(0, 2000) : question,
-        sessionId: _sessionId,
-        language: language,
-      );
-      _lines.add(
+      final streaming = backend;
+      final reply = streaming is AssistantStreamingBackend
+          ? await (streaming as AssistantStreamingBackend).askStreaming(
+              question: asked,
+              sessionId: _sessionId,
+              language: language,
+              onText: (soFar) {
+                if (_disposed) return;
+                _putAnswer(
+                  AssistantLine(fromPerson: false, text: soFar, id: answerId, streaming: true),
+                );
+                _liveId = answerId;
+                _changed();
+              },
+            )
+          : await backend.ask(question: asked, sessionId: _sessionId, language: language);
+      _putAnswer(
         AssistantLine(
           fromPerson: false,
           text: reply.text,
           turnId: reply.turnId,
           proposals: reply.proposals,
+          id: answerId,
         ),
       );
     } on AssistantFailure catch (failure) {
-      _lines.add(AssistantLine(fromPerson: false, text: failure.message, isError: true));
+      _putAnswer(
+        AssistantLine(fromPerson: false, text: failure.message, isError: true, id: answerId),
+      );
     } catch (_) {
-      _lines.add(
-        const AssistantLine(
+      _putAnswer(
+        AssistantLine(
           fromPerson: false,
           text: 'The assistant could not answer. Please try again.',
           isError: true,
+          id: answerId,
         ),
       );
     } finally {
+      _liveId = null;
       _busy = false;
       _changed();
     }
   }
+
+  /// Whether an answer is being written right now (shown in its bubble).
+  bool get writing => _lines.any((line) => line.streaming);
 
   void _setProposal(String id, String status, String? result) {
     for (var i = 0; i < _lines.length; i += 1) {
@@ -373,6 +580,10 @@ class AssistantPanelText {
     this.tapConfirm = 'To make the change, tap Confirm on the screen.',
     this.emergency =
         'If you are in danger, press the SOS button in the app now and call 112. The assistant cannot call for help.',
+    this.inbox = 'Messages',
+    this.inboxEmpty = 'No messages from the assistant yet.',
+    this.inboxAsk = 'Ask',
+    this.backToChat = 'Back to chat',
   });
 
   final String title;
@@ -397,6 +608,10 @@ class AssistantPanelText {
   final String voiceFailed;
   final String tapConfirm;
   final String emergency;
+  final String inbox;
+  final String inboxEmpty;
+  final String inboxAsk;
+  final String backToChat;
 }
 
 /// The chat panel: suggestions, the conversation with proposal cards, and the
@@ -414,9 +629,14 @@ class AbraAssistantPanel extends StatefulWidget {
     this.speakReplies = false,
     this.onSpeakRepliesChanged,
     this.sendVoiceAtOnce = false,
+    this.onOpenInboxItem,
   });
 
   final AssistantBackend backend;
+
+  /// Opens what an inbox message is about (the app's own screen). Without it
+  /// a tap only marks the message read.
+  final ValueChanged<AssistantInboxItem>? onOpenInboxItem;
 
   /// The speech engine; null (or one that can do nothing) hides the voice
   /// buttons.
@@ -450,6 +670,7 @@ class AbraAssistantPanel extends StatefulWidget {
     AssistantVoice? voice,
     bool speakReplies = false,
     ValueChanged<bool>? onSpeakRepliesChanged,
+    ValueChanged<AssistantInboxItem>? onOpenInboxItem,
   }) {
     final wide = MediaQuery.sizeOf(context).width >= 760;
     Widget panel(BuildContext ctx) => AbraAssistantPanel(
@@ -462,6 +683,13 @@ class AbraAssistantPanel extends StatefulWidget {
       voice: voice,
       speakReplies: speakReplies,
       onSpeakRepliesChanged: onSpeakRepliesChanged,
+      // The panel closes first, then the app opens its screen
+      onOpenInboxItem: onOpenInboxItem == null
+          ? null
+          : (item) {
+              Navigator.of(ctx).pop();
+              onOpenInboxItem(item);
+            },
     );
     if (wide) {
       return showDialog<void>(
@@ -475,10 +703,7 @@ class AbraAssistantPanel extends StatefulWidget {
     return showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      builder: (ctx) => SizedBox(
-        height: MediaQuery.sizeOf(ctx).height * 0.85,
-        child: panel(ctx),
-      ),
+      builder: (ctx) => SizedBox(height: MediaQuery.sizeOf(ctx).height * 0.85, child: panel(ctx)),
     );
   }
 
@@ -499,9 +724,79 @@ class _AbraAssistantPanelState extends State<AbraAssistantPanel> {
     super.initState();
     _chat.addListener(_onChange);
     _chat.checkAvailable();
+    _loadSpeakReplies();
+    _loadInbox();
   }
 
-  int _spoken = 0;
+  /// The answers already read aloud (or there before "Speak replies" was on).
+  final Set<int> _spoken = <int>{};
+
+  /// Set when the person flips the switch here, so a late answer from the server does not undo it.
+  bool _speakChosenHere = false;
+
+  Future<void> _loadSpeakReplies() async {
+    final backend = widget.backend;
+    if (backend is! AssistantPreferencesBackend || !_canSpeak) return;
+    final saved = await (backend as AssistantPreferencesBackend).speakReplies();
+    if (!mounted || saved == null || _speakChosenHere) return;
+    setState(() => _speakReplies = saved);
+  }
+
+  void _setSpeakReplies(bool on) {
+    _speakChosenHere = true;
+    setState(() => _speakReplies = on);
+    if (!on) widget.voice?.stop();
+    widget.onSpeakRepliesChanged?.call(on);
+    final backend = widget.backend;
+    if (backend is AssistantPreferencesBackend) {
+      (backend as AssistantPreferencesBackend).saveSpeakReplies(on);
+    }
+  }
+
+  // ----- inbox -----
+  AssistantInbox _inbox = AssistantInbox.empty;
+  bool _showInbox = false;
+  bool _inboxLoading = false;
+
+  bool get _hasInbox => widget.backend is AssistantInboxBackend;
+
+  Future<void> _loadInbox() async {
+    final backend = widget.backend;
+    if (backend is! AssistantInboxBackend) return;
+    setState(() => _inboxLoading = true);
+    try {
+      final inbox = await (backend as AssistantInboxBackend).inbox();
+      if (mounted) setState(() => _inbox = inbox);
+    } catch (_) {
+      // The inbox is extra help: the chat works without it
+    } finally {
+      if (mounted) setState(() => _inboxLoading = false);
+    }
+  }
+
+  void _toggleInbox() {
+    setState(() => _showInbox = !_showInbox);
+    if (_showInbox) _loadInbox();
+  }
+
+  Future<void> _openInboxItem(AssistantInboxItem item) async {
+    final backend = widget.backend;
+    if (!item.read && backend is AssistantInboxBackend) {
+      setState(() => _inbox = _inbox.markRead(item.id));
+      try {
+        await (backend as AssistantInboxBackend).markInboxRead(item.id);
+      } catch (_) {
+        // Shown as read here; the server marks it the next time
+      }
+    }
+    if (!mounted) return;
+    widget.onOpenInboxItem?.call(item);
+  }
+
+  void _askFromInbox(String question) {
+    setState(() => _showInbox = false);
+    _send(question);
+  }
 
   @override
   void didUpdateWidget(AbraAssistantPanel oldWidget) {
@@ -528,15 +823,25 @@ class _AbraAssistantPanelState extends State<AbraAssistantPanel> {
   Future<void> _say(AssistantLine line) async {
     final voice = widget.voice;
     if (voice == null || !voice.canSpeak) return;
-    await voice.speak(_spokenText(line), _locale);
+    try {
+      await voice.speak(_spokenText(line), _locale);
+    } on AssistantVoiceProblem catch (problem) {
+      // No voice for this language here: the answer stays on the screen
+      if (mounted) setState(() => _voiceNote = problem.message);
+    } catch (_) {
+      if (mounted) setState(() => _voiceNote = widget.text.voiceFailed);
+    }
   }
 
   void _onChange() {
     if (!mounted) return;
     final lines = _chat.lines;
-    if (lines.length < _spoken) _spoken = 0;
-    final fresh = lines.skip(_spoken).where((line) => !line.fromPerson).toList();
-    _spoken = lines.length;
+    if (lines.isEmpty) _spoken.clear();
+    // An answer is read aloud once, when it is complete (not while it is written)
+    final fresh = lines
+        .where((line) => !line.fromPerson && !line.streaming && !_spoken.contains(line.id))
+        .toList();
+    _spoken.addAll(fresh.map((line) => line.id));
     if (fresh.isNotEmpty && (_speakReplies || _handsFree)) {
       () async {
         for (final line in fresh) {
@@ -619,7 +924,8 @@ class _AbraAssistantPanelState extends State<AbraAssistantPanel> {
   }
 
   bool get _emergency =>
-      _chat.lines.any((l) => l.fromPerson && looksLikeEmergency(l.text)) || looksLikeEmergency(_input.text);
+      _chat.lines.any((l) => l.fromPerson && looksLikeEmergency(l.text)) ||
+      looksLikeEmergency(_input.text);
 
   @override
   Widget build(BuildContext context) {
@@ -633,7 +939,12 @@ class _AbraAssistantPanelState extends State<AbraAssistantPanel> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
           Padding(
-            padding: const EdgeInsets.fromLTRB(AbraSpacing.lg, AbraSpacing.md, AbraSpacing.sm, AbraSpacing.sm),
+            padding: const EdgeInsets.fromLTRB(
+              AbraSpacing.lg,
+              AbraSpacing.md,
+              AbraSpacing.sm,
+              AbraSpacing.sm,
+            ),
             child: Row(
               children: <Widget>[
                 Icon(Icons.auto_awesome, color: scheme.primary),
@@ -645,7 +956,9 @@ class _AbraAssistantPanelState extends State<AbraAssistantPanel> {
                       Text(text.title, style: Theme.of(context).textTheme.titleMedium),
                       Text(
                         text.subtitle,
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+                        style: Theme.of(
+                          context,
+                        ).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
                       ),
                     ],
                   ),
@@ -660,14 +973,17 @@ class _AbraAssistantPanelState extends State<AbraAssistantPanel> {
                         Switch(
                           key: const Key('assistant-speak-replies'),
                           value: _speakReplies,
-                          onChanged: (on) {
-                            setState(() => _speakReplies = on);
-                            if (!on) widget.voice?.stop();
-                            widget.onSpeakRepliesChanged?.call(on);
-                          },
+                          onChanged: _setSpeakReplies,
                         ),
                       ],
                     ),
+                  ),
+                if (_hasInbox)
+                  AssistantInboxButton(
+                    unread: _inbox.unread,
+                    tooltip: text.inbox,
+                    selected: _showInbox,
+                    onPressed: _toggleInbox,
                   ),
                 TextButton.icon(
                   onPressed: lines.isEmpty ? null : _chat.newChat,
@@ -720,87 +1036,136 @@ class _AbraAssistantPanelState extends State<AbraAssistantPanel> {
             Container(
               key: const Key('assistant-voice-note'),
               color: scheme.secondaryContainer,
-              padding: const EdgeInsets.symmetric(horizontal: AbraSpacing.md, vertical: AbraSpacing.sm),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AbraSpacing.md,
+                vertical: AbraSpacing.sm,
+              ),
               child: Text(_voiceNote!, style: TextStyle(color: scheme.onSecondaryContainer)),
             ),
-          Expanded(
-            child: ListView(
-              controller: _scroll,
-              padding: const EdgeInsets.all(AbraSpacing.lg),
-              children: <Widget>[
-                if (widget.greeting != null) _Bubble(fromPerson: false, text: widget.greeting!),
-                if (widget.suggestions.isNotEmpty)
+          if (_showInbox)
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
                   Padding(
-                    padding: const EdgeInsets.symmetric(vertical: AbraSpacing.sm),
-                    child: Wrap(
-                      spacing: AbraSpacing.sm,
-                      runSpacing: AbraSpacing.sm,
-                      children: <Widget>[
-                        for (final suggestion in widget.suggestions)
-                          ActionChip(
-                            label: Text(suggestion),
-                            onPressed: available && !_chat.busy ? () => _send(suggestion) : null,
-                          ),
-                      ],
+                    padding: const EdgeInsets.fromLTRB(
+                      AbraSpacing.md,
+                      AbraSpacing.sm,
+                      AbraSpacing.md,
+                      0,
                     ),
-                  ),
-                for (final line in lines) ...<Widget>[
-                  _Bubble(fromPerson: line.fromPerson, text: line.text, isError: line.isError),
-                  if (!line.fromPerson && _canSpeak)
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: IconButton(
-                        tooltip: text.listenAgain,
-                        visualDensity: VisualDensity.compact,
-                        icon: const Icon(Icons.volume_up_outlined, size: 18),
-                        onPressed: () => _say(line),
-                      ),
-                    ),
-                  for (final proposal in line.proposals)
-                    _ProposalCard(
-                      proposal: proposal,
-                      text: text,
-                      onConfirm: () => _chat.confirm(proposal.id),
-                      onDecline: () => _chat.decline(proposal.id),
-                    ),
-                  if (!line.fromPerson && line.turnId != null)
-                    Row(
-                      children: <Widget>[
-                        IconButton(
-                          tooltip: text.helpful,
-                          visualDensity: VisualDensity.compact,
-                          icon: Icon(
-                            line.feedback == 'UP' ? Icons.thumb_up : Icons.thumb_up_alt_outlined,
-                            size: 16,
-                          ),
-                          onPressed: () => _chat.rate(line.turnId!, 'UP'),
-                        ),
-                        IconButton(
-                          tooltip: text.notHelpful,
-                          visualDensity: VisualDensity.compact,
-                          icon: Icon(
-                            line.feedback == 'DOWN' ? Icons.thumb_down : Icons.thumb_down_alt_outlined,
-                            size: 16,
-                          ),
-                          onPressed: () => _chat.rate(line.turnId!, 'DOWN'),
-                        ),
-                      ],
-                    ),
-                ],
-                if (_chat.busy)
-                  Padding(
-                    padding: const EdgeInsets.all(AbraSpacing.sm),
                     child: Row(
                       children: <Widget>[
-                        const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
-                        const SizedBox(width: AbraSpacing.sm),
-                        Text(text.thinking),
+                        Expanded(
+                          child: Text(text.inbox, style: Theme.of(context).textTheme.titleSmall),
+                        ),
+                        TextButton.icon(
+                          key: const Key('assistant-back-to-chat'),
+                          onPressed: _toggleInbox,
+                          icon: const Icon(Icons.chat_bubble_outline, size: 18),
+                          label: Text(text.backToChat),
+                        ),
                       ],
                     ),
                   ),
-              ],
+                  Expanded(
+                    child: AssistantInboxList(
+                      inbox: _inbox,
+                      loading: _inboxLoading,
+                      empty: text.inboxEmpty,
+                      ask: text.inboxAsk,
+                      onOpen: _openInboxItem,
+                      onAsk: available && !_chat.busy ? _askFromInbox : null,
+                    ),
+                  ),
+                ],
+              ),
+            )
+          else
+            Expanded(
+              child: ListView(
+                controller: _scroll,
+                padding: const EdgeInsets.all(AbraSpacing.lg),
+                children: <Widget>[
+                  if (widget.greeting != null) _Bubble(fromPerson: false, text: widget.greeting!),
+                  if (widget.suggestions.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: AbraSpacing.sm),
+                      child: Wrap(
+                        spacing: AbraSpacing.sm,
+                        runSpacing: AbraSpacing.sm,
+                        children: <Widget>[
+                          for (final suggestion in widget.suggestions)
+                            ActionChip(
+                              label: Text(suggestion),
+                              onPressed: available && !_chat.busy ? () => _send(suggestion) : null,
+                            ),
+                        ],
+                      ),
+                    ),
+                  for (final line in lines) ...<Widget>[
+                    _Bubble(fromPerson: line.fromPerson, text: line.text, isError: line.isError),
+                    if (!line.fromPerson && !line.streaming && _canSpeak)
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: IconButton(
+                          tooltip: text.listenAgain,
+                          visualDensity: VisualDensity.compact,
+                          icon: const Icon(Icons.volume_up_outlined, size: 18),
+                          onPressed: () => _say(line),
+                        ),
+                      ),
+                    for (final proposal in line.proposals)
+                      _ProposalCard(
+                        proposal: proposal,
+                        text: text,
+                        onConfirm: () => _chat.confirm(proposal.id),
+                        onDecline: () => _chat.decline(proposal.id),
+                      ),
+                    if (!line.fromPerson && line.turnId != null)
+                      Row(
+                        children: <Widget>[
+                          IconButton(
+                            tooltip: text.helpful,
+                            visualDensity: VisualDensity.compact,
+                            icon: Icon(
+                              line.feedback == 'UP' ? Icons.thumb_up : Icons.thumb_up_alt_outlined,
+                              size: 16,
+                            ),
+                            onPressed: () => _chat.rate(line.turnId!, 'UP'),
+                          ),
+                          IconButton(
+                            tooltip: text.notHelpful,
+                            visualDensity: VisualDensity.compact,
+                            icon: Icon(
+                              line.feedback == 'DOWN'
+                                  ? Icons.thumb_down
+                                  : Icons.thumb_down_alt_outlined,
+                              size: 16,
+                            ),
+                            onPressed: () => _chat.rate(line.turnId!, 'DOWN'),
+                          ),
+                        ],
+                      ),
+                  ],
+                  if (_chat.busy && !_chat.writing)
+                    Padding(
+                      padding: const EdgeInsets.all(AbraSpacing.sm),
+                      child: Row(
+                        children: <Widget>[
+                          const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          ),
+                          const SizedBox(width: AbraSpacing.sm),
+                          Text(text.thinking),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
             ),
-          ),
           const Divider(height: 1),
           Padding(
             padding: const EdgeInsets.all(AbraSpacing.md),
@@ -934,7 +1299,10 @@ class _ProposalCard extends StatelessWidget {
                 Icon(Icons.rule, size: 18, color: scheme.primary),
                 const SizedBox(width: AbraSpacing.sm),
                 Expanded(
-                  child: Text(proposal.description, style: const TextStyle(fontWeight: FontWeight.w600)),
+                  child: Text(
+                    proposal.description,
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
                 ),
               ],
             ),

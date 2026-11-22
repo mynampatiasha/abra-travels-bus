@@ -8,6 +8,7 @@ import {
   Module,
   Param,
   Post,
+  Put,
   Req,
   Res,
 } from '@nestjs/common';
@@ -43,6 +44,12 @@ import {
 import { AssistantInboxModule, AssistantInboxService, type InboxItemView } from './assistant_inbox';
 import { AssistantInsightsController, AssistantInsightsService } from './assistant_insights';
 import { AssistantMemory } from './assistant_memory';
+import {
+  ASSISTANT_PREFERENCE_MODEL,
+  AssistantPreferencesService,
+  type AssistantPreferencesView,
+  assistantPreferenceSchema,
+} from './assistant_preferences';
 import { AssistantSpeechService, SPEECH_AUDIO_TYPES } from './assistant_speech';
 import { AssistantProviderRegistry, GroqChatClient } from './assistant_providers';
 import { AssistantRegistryModule } from './assistant_registry';
@@ -104,6 +111,7 @@ export class SessionIdParamDto extends createZodDto(z.object({ sessionId: sessio
 
 export class ActionIdParamDto extends createZodDto(z.object({ id: objectIdString })) {}
 export class TurnIdParamDto extends createZodDto(z.object({ turnId: objectIdString })) {}
+export class PreferencesDto extends createZodDto(z.object({ speakReplies: z.boolean() })) {}
 export class FeedbackDto extends createZodDto(z.object({ value: z.enum(['UP', 'DOWN']) })) {}
 
 // ===== 2. CONTROLLER ================================================================
@@ -122,7 +130,32 @@ export class AssistantChatController {
     private readonly assistant: AssistantChatService,
     private readonly inbox: AssistantInboxService,
     private readonly speech: AssistantSpeechService,
+    private readonly preferences: AssistantPreferencesService,
   ) {}
+
+  // access: signed-in person, own settings | audit: none (a personal display setting)
+  @Get('preferences')
+  @ApiOperation({
+    summary: 'My assistant settings',
+    description:
+      'Settings that follow the person to every device: speakReplies (read answers aloud), null ' +
+      'until the person chose (the app then uses its own default).',
+  })
+  preferencesGet(@CurrentActor() actor: AuthenticatedUserActor): Promise<AssistantPreferencesView> {
+    return this.preferences.get(actor);
+  }
+
+  // access: signed-in person, own settings | audit: none (a personal display setting)
+  @Put('preferences')
+  @HttpCode(200)
+  @ZodApiBody(PreferencesDto)
+  @ApiOperation({ summary: 'Save my assistant settings (speakReplies)' })
+  preferencesSave(
+    @CurrentActor() actor: AuthenticatedUserActor,
+    @Body() body: PreferencesDto,
+  ): Promise<AssistantPreferencesView> {
+    return this.preferences.save(actor, body);
+  }
 
   // access: signed-in person | audit: none (the audio is not stored) | rate limit: 20 a minute
   @Post('speech/transcribe')
@@ -344,6 +377,7 @@ export class AssistantChatController {
     MongooseModule.forFeature([
       { name: ASSISTANT_TURN_MODEL, schema: assistantTurnSchema },
       { name: ASSISTANT_ACTION_MODEL, schema: assistantActionSchema },
+      { name: ASSISTANT_PREFERENCE_MODEL, schema: assistantPreferenceSchema },
     ]),
     SystemSettingsModule,
     RbacModule,
@@ -363,6 +397,7 @@ export class AssistantChatController {
     AssistantChatService,
     AssistantInsightsService,
     AssistantSpeechService,
+    AssistantPreferencesService,
   ],
   exports: [AssistantRegistryModule],
 })

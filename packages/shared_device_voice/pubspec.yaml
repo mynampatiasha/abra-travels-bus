@@ -1,0 +1,20 @@
+name: shared_device_voice
+description: On-device speech for the Abra assistant on phones - speech_to_text for the question, flutter_tts for the answer - behind the AssistantVoice interface of shared_ui.
+version: 0.1.0
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.9.0
+  flutter: ">=3.35.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_tts: ^4.2.5
+  shared_ui:
+  speech_to_text: ^7.5.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter

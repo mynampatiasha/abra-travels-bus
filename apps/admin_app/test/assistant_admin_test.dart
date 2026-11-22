@@ -139,6 +139,88 @@ void main() {
     await settle(tester);
     expect(voice.spoken, hasLength(1));
   });
+
+  // ----- streamed answers and the inbox -----
+
+  TestAdmin startWith(Future<FakeResponse?> Function(RecordedRequest request) assistant) {
+    final app = TestAdmin.signedIn(FakeBackend(Persona.superAdmin));
+    asked = <RecordedRequest>[];
+    final real = app.adapter.handler;
+    app.adapter.handler = (request) async {
+      if (!request.path.startsWith('assistant/')) return real(request);
+      asked.add(request);
+      if (request.path == 'assistant/status') {
+        return FakeResponse.ok(<String, Object?>{'available': true, 'provider': 'development'});
+      }
+      return await assistant(request) ?? const FakeResponse(404, <String, Object?>{'message': 'Not found'});
+    };
+    return app;
+  }
+
+  testWidgets('answers come through the stream endpoint, shown as they are written', (tester) async {
+    final app = startWith((request) async {
+      if (request.path != 'assistant/chat/stream') return null;
+      return FakeResponse.events(<(String, Object?)>[
+        ('delta', <String, Object?>{'text': '3 KYC files '}),
+        ('delta', <String, Object?>{'text': 'wait for review.'}),
+        ('done', <String, Object?>{'reply': '3 KYC files wait for review.', 'turnId': '66f0c0ffee0000000000aa09', 'proposals': <Object?>[]}),
+      ], gap: const Duration(milliseconds: 300));
+    });
+    await app.pump(tester, size: const Size(1600, 1000));
+    await tester.tap(find.byTooltip('Abra assistant'));
+    await settle(tester);
+    await tester.tap(find.text('KYC waiting'));
+    for (var i = 0; i < 50 && find.text('3 KYC files ').evaluate().isEmpty; i++) {
+      await tester.pump(const Duration(milliseconds: 20));
+    }
+    expect(find.text('3 KYC files '), findsOneWidget);
+    await tester.pump(const Duration(seconds: 1));
+    await settle(tester);
+    expect(find.text('3 KYC files wait for review.'), findsOneWidget);
+    expect(find.byTooltip('Helpful'), findsOneWidget);
+    expect(asked.where((r) => r.path == 'assistant/chat/stream'), hasLength(1));
+    expect(asked.where((r) => r.path == 'assistant/chat'), isEmpty);
+  });
+
+  testWidgets('inbox: a message about a booking is marked read and opens Bookings', (tester) async {
+    final app = startWith((request) async {
+      if (request.path == 'assistant/inbox') {
+        return FakeResponse.ok(<String, Object?>{
+          'unread': 1,
+          'items': <Object?>[
+            <String, Object?>{
+              'id': '66f0c0ffee0000000000ab02',
+              'kind': 'REFUND_UPDATED',
+              'text': 'Refund RF-1 of Rs 900 for booking ABR123 is now Completed.',
+              'bookingId': '66f0c0ffee0000000000ac02',
+              'read': false,
+            },
+          ],
+        });
+      }
+      if (request.path.endsWith('/read')) return FakeResponse.ok(<String, Object?>{'read': true});
+      return null;
+    });
+    await app.pump(tester, size: const Size(1600, 1000));
+    await tester.tap(find.byTooltip('Abra assistant'));
+    await settle(tester);
+    expect(find.byTooltip('Messages (1)'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('assistant-inbox')));
+    await settle(tester);
+    await tester.tap(find.textContaining('Refund RF-1'));
+    await settle(tester);
+    expect(asked.where((r) => r.method == 'POST' && r.path == 'assistant/inbox/66f0c0ffee0000000000ab02/read'), hasLength(1));
+    expect(find.byType(AbraAssistantPanel), findsNothing);
+    expect(locationOf(tester), '/bookings');
+  });
+
+  test('inbox targets: booking, trip, else the dashboard', () {
+    AssistantInboxItem item({String? tripId, String? bookingId}) =>
+        AssistantInboxItem(id: 'x', kind: 'K', text: 't', read: false, tripId: tripId, bookingId: bookingId);
+    expect(adminInboxTarget(item(bookingId: 'b')), '/bookings');
+    expect(adminInboxTarget(item(tripId: 't')), '/trips');
+    expect(adminInboxTarget(item()), '/dashboard');
+  });
 }
 
 class _FakeVoice implements AssistantVoice {

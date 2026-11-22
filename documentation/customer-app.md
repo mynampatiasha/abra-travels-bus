@@ -162,6 +162,9 @@ A session that ends on the server while the customer is on a public screen leave
 | Permission | Platform | Why | When requested |
 |---|---|---|---|
 | `INTERNET` | Android | Talk to the backend | Install time (not a runtime permission) |
+| `RECORD_AUDIO` | Android | The assistant's microphone (speech_to_text); only the recognised text is used, nothing is recorded | When the customer taps the microphone in the assistant, the first time |
+| `NSMicrophoneUsageDescription`, `NSSpeechRecognitionUsageDescription` | iOS | The same (the phone's own speech recogniser) | When the customer taps the microphone in the assistant, the first time |
+| Queries `android.speech.RecognitionService`, `android.intent.action.TTS_SERVICE` | Android 11+ | Find the phone's recogniser and voices (not a permission) | Never asked |
 
 Nothing else is declared in 10A and nothing is requested at start-up. Location, camera and notification permissions are added with the feature that needs them, requested in context with an explanation, and listed here.
 

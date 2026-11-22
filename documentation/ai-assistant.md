@@ -77,6 +77,14 @@ spoken) contains words of danger in any of the 8 languages; nothing is raised by
   session, so another person's same id sees nothing. `DELETE /assistant/sessions/:id` forgets it.
 - Streaming: `POST /assistant/chat/stream` answers with server-sent events (`delta`, then `done`
   with the whole result, or `error`). Groq streams; the development assistant sends one `delta`.
+- The apps use the stream (`ApiClient.postStream`: Dio's streamed response on phones, the
+  browser's `fetch` with a readable body on the web, because Dio's browser adapter hands the body
+  over only when it is complete) and show the answer as it is written; a finished answer is read
+  aloud once. Fallback to `POST /assistant/chat` when the stream call got no answer at all or the
+  server has no stream endpoint (404, 405, 501, or a non-JSON error page); never after a refusal
+  with the server's sentence (rate limit, switched off) or once the answer has started (then "The
+  answer was cut off. Please ask again."), so a question is never asked twice. A plain JSON
+  success to the stream call is read as the finished answer.
 
 ## 5. Providers and Settings
 
@@ -90,7 +98,11 @@ Groq calls time out after 30 seconds; every failure becomes a plain sentence.
 
 ## 6. Proactive inbox
 
-`GET /assistant/inbox`, `POST /assistant/inbox/:id/read`. Messages written by code from events
+`GET /assistant/inbox`, `POST /assistant/inbox/:id/read`. Each item also names its `tripId` or
+`bookingId`. In every app the assistant has an inbox button with the number not read; a tap marks
+the message read and opens what it is about (customer: that booking, or My trips; driver: the trip
+screen; client portal: Trips or Bookings; admin: Bookings or Trips), and "Ask" puts its suggested
+question to the assistant. Messages written by code from events
 (never by a model): bus late (`trip.delayed`, to the customers of the trip), seats cancelled
 (`booking.cancelled`), refund moved (`refund.updated`), and for operator staff trips in the next
 48 hours without a driver (hourly worker, once per trip per day). One message per person per
@@ -111,14 +123,34 @@ an event exactly when the notifications do (API process for trip events, worker 
 
 - Every app's assistant takes an `AssistantVoice` (shared_ui): a large microphone, the recognised
   text shown in the question box to check, edit or clear (the driver app sends it at once), a
-  "Speak replies" switch (on by default in the driver app when the phone can speak), a read-aloud
-  button on every answer, a hands-free mode (listen, answer spoken, listen again until stopped or
-  nothing is heard). Proposals are read out with "Nothing changes until you confirm"; a spoken
-  "confirm" never confirms: only the on-screen button does. Only the recognised text is sent, by
-  the same chat call as typed text; no audio reaches the AI service and nothing is recorded.
-- Engines: none ship yet. On phones, `speech_to_text` and `flutter_tts` (plugins, microphone
-  permission) and on the web the browser's Web Speech API are owner/real-device steps; until an
-  engine is wired the voice buttons are hidden.
+  "Speak replies" switch, a read-aloud button on every answer, a hands-free mode (listen, answer
+  spoken, listen again until stopped or nothing is heard). Proposals are read out with "Nothing
+  changes until you confirm"; a spoken "confirm" never confirms: only the on-screen button does.
+  Only the recognised text is sent, by the same chat call as typed text; no audio reaches the AI
+  service and nothing is recorded.
+- Engines (the buttons show only when the device has one):
+  - Phones (customer and driver apps on Android and iPhone): `DeviceSpeechVoice`
+    (`packages/shared_device_voice`, `speech_to_text` 7.5 and `flutter_tts` 4.2). The microphone
+    permission is asked the first time the person taps the microphone, never at start-up; only the
+    final result is used; the phone's own recogniser (Google on Android, Apple on iPhone) may use
+    its maker's online service. On an iPhone a language missing from the recogniser list is
+    refused at once; on Android (whose list shows only on-device recognisers) it is tried and a
+    "language not supported" error is explained.
+  - Browsers (admin app, client portal, and the customer app on the web): `BrowserSpeechVoice`
+    (shared_ui, Web Speech API through `dart:js_interop`: `SpeechRecognition` or
+    `webkitSpeechRecognition`, and `speechSynthesis` with a voice of the language, the exact
+    locale first). Chrome and Edge listen and speak; Firefox only speaks (no microphone shown).
+    The browser asks for the microphone when the person taps it. A conditional import keeps
+    phones and VM tests free of the web code.
+  - Locales: en-IN, hi-IN, te-IN, kn-IN, ta-IN, ml-IN, mr-IN, bn-IN. No recogniser or no voice for
+    the language: a clear sentence ("This phone has no speech recogniser for Telugu ...", "This
+    browser has no voice for Kannada. The answer is on the screen.") and the answer stays on screen.
+- "Speak replies" is remembered per person on the server (`GET/PUT /assistant/preferences`,
+  collection `assistant_preferences`, `speakReplies` null until chosen) and follows the person to
+  every device; until the person chooses, the app's default (on in the driver app, off elsewhere).
+- Permissions: customer app Android `RECORD_AUDIO` and the recogniser/TTS `<queries>`; iOS
+  `NSMicrophoneUsageDescription` and `NSSpeechRecognitionUsageDescription`. The driver app has no
+  android/ios folders in the repository yet; when they are created, add the same entries.
 - Server speech: `POST /assistant/speech/transcribe` and `/speech/synthesize` behind the
   `SpeechProvider` interface, off unless a speech provider is chosen in Settings (503 otherwise);
   audio is used for that request only, wiped from memory and never stored.
@@ -129,6 +161,7 @@ an event exactly when the notifications do (API process for trip events, worker 
    never faked; with `development` the deterministic assistant answers from the real tools).
 2. Allow actions when ready ("may propose actions").
 3. Optionally set the daily limit.
-4. Voice: add the speech plugins and permissions to the customer and driver apps, a Web Speech
-   binding to the web apps, and check them on real phones and browsers in the 8 languages.
+4. Voice: run the real-device check (handoff/assistant-followup/REPORT.md: Android phone, iPhone,
+   Chrome, Edge, in Telugu and Hindi); create the driver app's android/ios folders with the
+   microphone entries when the driver app ships to phones.
 5. Review behaviour with the real model, including attempts to break its rules, in staging.

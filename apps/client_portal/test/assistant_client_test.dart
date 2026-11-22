@@ -25,6 +25,11 @@ void main() {
       if (request.path == 'assistant/status') {
         return FakeResponse.ok(<String, Object?>{'available': true, 'provider': 'development'});
       }
+      // This fake server has no stream endpoint: the panel falls back to the whole answer
+      // (streaming has its own test below)
+      if (request.path == 'assistant/chat/stream') {
+        return const FakeResponse(404, <String, Object?>{'message': 'Not found'});
+      }
       if (request.path == 'assistant/chat') {
         final question = (((request.body as Map)['messages'] as List).single as Map)['content'];
         if (question == 'Trips without a driver') {
@@ -114,6 +119,106 @@ void main() {
     final app = start();
     await openPanel(tester, app);
     expect(inPanel(find.byKey(const Key('assistant-mic'))), findsNothing);
+  });
+
+  // ----- streamed answers, the inbox, "Speak replies" remembered -----
+
+  TestPortal startWith(Future<FakeResponse?> Function(RecordedRequest request) assistant) {
+    final app = TestPortal.signedIn(FakeBackend(Persona.operatorManager));
+    asked = <RecordedRequest>[];
+    final real = app.adapter.handler;
+    app.adapter.handler = (request) async {
+      if (!request.path.startsWith('assistant/')) return real(request);
+      asked.add(request);
+      if (request.path == 'assistant/status') {
+        return FakeResponse.ok(<String, Object?>{'available': true, 'provider': 'development'});
+      }
+      return await assistant(request) ?? const FakeResponse(404, <String, Object?>{'message': 'Not found'});
+    };
+    return app;
+  }
+
+  testWidgets('the answer comes through the stream endpoint and is shown as it is written', (tester) async {
+    final app = startWith((request) async {
+      if (request.path != 'assistant/chat/stream') return null;
+      return FakeResponse.events(<(String, Object?)>[
+        ('delta', <String, Object?>{'text': 'Today: 12 bookings, '}),
+        ('delta', <String, Object?>{'text': '84% full.'}),
+        ('done', <String, Object?>{'reply': 'Today: 12 bookings, 84% full.', 'turnId': '66f0c0ffee0000000000cc09', 'proposals': <Object?>[]}),
+      ], gap: const Duration(milliseconds: 300));
+    });
+    await openPanel(tester, app);
+    await tester.tap(inPanel(find.text('Daily summary')));
+    // The first piece is on screen while the rest is still being written
+    for (var i = 0; i < 50 && inPanel(find.text('Today: 12 bookings, ')).evaluate().isEmpty; i++) {
+      await tester.pump(const Duration(milliseconds: 20));
+    }
+    expect(inPanel(find.text('Today: 12 bookings, ')), findsOneWidget);
+    expect(inPanel(find.text('Today: 12 bookings, 84% full.')), findsNothing);
+    await tester.pump(const Duration(seconds: 1));
+    await settle(tester);
+    expect(inPanel(find.text('Today: 12 bookings, 84% full.')), findsOneWidget);
+    // The whole result (done) arrived: the answer has its thumbs
+    expect(inPanel(find.byTooltip('Helpful')), findsOneWidget);
+    final stream = asked.singleWhere((r) => r.path == 'assistant/chat/stream');
+    expect(stream.header('Accept'), 'text/event-stream');
+    expect((((stream.body as Map)['messages'] as List).single as Map)['content'], 'Daily summary');
+    expect(asked.where((r) => r.path == 'assistant/chat'), isEmpty);
+  });
+
+  testWidgets('inbox: unread badge; a tap marks the message read and opens Trips', (tester) async {
+    final app = startWith((request) async {
+      if (request.path == 'assistant/inbox') {
+        return FakeResponse.ok(<String, Object?>{
+          'unread': 1,
+          'items': <Object?>[
+            <String, Object?>{
+              'id': '66f0c0ffee0000000000ab01',
+              'kind': 'TRIP_WITHOUT_DRIVER',
+              'text': 'Trip TRP-1042 (Hyderabad to Bengaluru, 23 Nov 9:30 pm) has no driver yet.',
+              'suggestion': 'Trips without a driver',
+              'tripId': '66f0c0ffee0000000000ac01',
+              'bookingId': null,
+              'read': false,
+              'createdAt': '2026-11-22T08:00:00.000Z',
+            },
+          ],
+        });
+      }
+      if (request.path.endsWith('/read')) return FakeResponse.ok(<String, Object?>{'read': true});
+      return null;
+    });
+    await openPanel(tester, app);
+    expect(inPanel(find.byTooltip('Messages (1)')), findsOneWidget);
+    await tester.tap(inPanel(find.byKey(const Key('assistant-inbox'))));
+    await settle(tester);
+    await tester.tap(inPanel(find.textContaining('has no driver yet')));
+    await settle(tester);
+    expect(asked.where((r) => r.path == 'assistant/inbox/66f0c0ffee0000000000ab01/read' && r.method == 'POST'), hasLength(1));
+    expect(find.byType(AbraAssistantPanel), findsNothing); // closed
+    expect(locationOf(tester), '/trips');
+  });
+
+  testWidgets('"Speak replies" is loaded from the server and a change is saved there', (tester) async {
+    final app = startWith((request) async {
+      if (request.path == 'assistant/preferences' && request.method == 'GET') {
+        return FakeResponse.ok(<String, Object?>{'speakReplies': true});
+      }
+      if (request.path == 'assistant/preferences' && request.method == 'PUT') {
+        return FakeResponse.ok(request.body);
+      }
+      return null;
+    });
+    await app.pump(tester, size: const Size(1600, 1000), overrides: [clientAssistantVoiceProvider.overrideWithValue(_FakeVoice(<VoiceHearing>[]))]);
+    await tester.tap(find.byTooltip('Abra assistant'));
+    await settle(tester);
+    final speakSwitch = inPanel(find.byKey(const Key('assistant-speak-replies')));
+    expect(tester.widget<Switch>(speakSwitch).value, isTrue);
+    await tester.tap(speakSwitch);
+    await settle(tester);
+    final saved = asked.singleWhere((r) => r.method == 'PUT');
+    expect(saved.path, 'assistant/preferences');
+    expect(saved.body, <String, Object?>{'speakReplies': false});
   });
 }
 

@@ -5,6 +5,9 @@
     <uses-permission android:name="android.permission.INTERNET"/>
     <!-- Android 13 and newer: shown in context by the notification banner, never at start-up. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <!-- The assistant's microphone (speech_to_text): asked only when the customer taps the
+         microphone in the assistant. Only the recognised text is used; nothing is recorded. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO"/>
     <!-- allowBackup is off so that session data never leaves the device through
          cloud backup or device transfer. -->
     <application
@@ -55,6 +58,14 @@
         <intent>
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>
+        </intent>
+        <!-- Android 11 and newer: the phone's speech recogniser and text-to-speech voices,
+             for the assistant's microphone and "Speak replies" -->
+        <intent>
+            <action android:name="android.speech.RecognitionService"/>
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE"/>
         </intent>
     </queries>
 </manifest>

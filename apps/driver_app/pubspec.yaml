@@ -27,6 +27,7 @@ dependencies:
   shared_permissions:
   shared_storage:
   shared_theme:
+  shared_device_voice:
   shared_ui:
   web: ^1.1.1
 

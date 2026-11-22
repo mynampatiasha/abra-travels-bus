@@ -8,6 +8,7 @@ import 'package:shared_models/shared_models.dart';
 
 import 'auth_token_source.dart';
 import 'failure_mapper.dart';
+import 'streaming/event_stream_transport.dart';
 
 /// Creates the value of the `X-Request-Id` header.
 typedef RequestIdFactory = String Function();
@@ -29,11 +30,13 @@ class ApiClient {
     AppLogger logger = const SilentLogger(),
     String Function()? languageTag,
     RequestIdFactory? requestIdFactory,
+    EventStreamTransport? eventStreamTransport,
   }) : _config = config,
        _logger = logger,
        _languageTag = languageTag,
        _requestIdFactory = requestIdFactory ?? _randomRequestId,
-       _dio = dio ?? Dio() {
+       _dio = dio ?? Dio(),
+       _eventStreamTransport = eventStreamTransport {
     _dio.options
       ..baseUrl = config.apiV1Url.toString()
       ..connectTimeout = config.connectTimeout
@@ -51,6 +54,7 @@ class ApiClient {
   final String Function()? _languageTag;
   final RequestIdFactory _requestIdFactory;
   AuthTokenSource? _tokenSource;
+  final EventStreamTransport? _eventStreamTransport;
 
   static final Random _random = Random.secure();
 
@@ -114,6 +118,103 @@ class ApiClient {
     authenticated: true,
     contentType: Headers.multipartFormDataContentType,
   );
+
+  /// Posts [body] to an endpoint that answers with server-sent events
+  /// (`text/event-stream`), for example `assistant/chat/stream`, and gives the
+  /// body as it arrives. Authentication, language, request id and the web
+  /// cookie are as for [post]; a refusal (an error status) throws the same
+  /// [AppException] as [post] would, after one session refresh when the token
+  /// merely expired. A success that is a normal JSON envelope instead of a
+  /// stream (a server or proxy that does not stream) is handed on as one
+  /// `done` event with the envelope's `data`, so the caller never has to ask
+  /// twice.
+  Future<Stream<List<int>>> postStream(String path, {Object? body}) =>
+      _postStream(path, body, isRetryAfterRefresh: false);
+
+  Future<Stream<List<int>>> _postStream(
+    String path,
+    Object? body, {
+    required bool isRetryAfterRefresh,
+  }) async {
+    final tokenSource = _tokenSource;
+    final accessToken = await tokenSource?.accessToken();
+    if (accessToken == null) throw const AppException(SessionExpiredFailure());
+    final relative = path.startsWith('/') ? path.substring(1) : path;
+    final base = _dio.options.baseUrl.endsWith('/')
+        ? _dio.options.baseUrl
+        : '${_dio.options.baseUrl}/';
+    final languageTag = _languageTag?.call();
+    final requestId = _requestIdFactory();
+    final web = _config.clientType == ClientType.web;
+    final transport = _eventStreamTransport ?? defaultEventStreamTransport(_dio);
+    final response = await transport(
+      StreamedHttpRequest(
+        url: Uri.parse(base).resolve(relative),
+        path: relative,
+        headers: <String, String>{
+          'X-Request-Id': requestId,
+          'Accept': 'text/event-stream',
+          'Content-Type': Headers.jsonContentType,
+          'Accept-Language': ?languageTag,
+          'Authorization': 'Bearer $accessToken',
+          if (web) 'X-Abra-Client': 'web',
+        },
+        body: jsonEncode(body),
+        withCredentials: web,
+      ),
+    );
+    final status = response.statusCode;
+    _logger.debug(
+      'API POST (stream)',
+      context: <String, Object?>{
+        'path': path,
+        'status': status,
+        'requestId': response.requestId ?? requestId,
+      },
+    );
+    final isEventStream =
+        (response.contentType ?? '').toLowerCase().contains('text/event-stream');
+    if (status >= 200 && status < 300 && isEventStream) return response.body;
+
+    // Not a stream: read the whole answer (an error, or a server that does not stream)
+    final bytes = <int>[];
+    try {
+      await for (final chunk in response.body) {
+        bytes.addAll(chunk);
+      }
+    } on Object {
+      throw const AppException(NetworkFailure());
+    }
+    Object? decoded;
+    try {
+      decoded = bytes.isEmpty ? null : jsonDecode(utf8.decode(bytes));
+    } on FormatException {
+      decoded = null;
+    }
+    if (status >= 200 && status < 300) {
+      if (decoded is! Map) {
+        throw AppException(ServerFailure(statusCode: status, requestId: response.requestId));
+      }
+      final data = decoded.containsKey('data') ? decoded['data'] : decoded;
+      return Stream<List<int>>.value(utf8.encode('event: done\ndata: ${jsonEncode(data)}\n\n'));
+    }
+    final failure = FailureMapper.fromErrorResponse(
+      status,
+      decoded,
+      requestIdHeader: response.requestId ?? requestId,
+    );
+    if (failure is ApiFailure && failure.isUnauthenticated && tokenSource != null) {
+      if (failure.isRefreshable && !isRetryAfterRefresh) {
+        if (await tokenSource.refreshAccessToken()) {
+          return _postStream(path, body, isRetryAfterRefresh: true);
+        }
+        throw const AppException(SessionExpiredFailure());
+      }
+      await tokenSource.onSessionRejected();
+      throw const AppException(SessionExpiredFailure());
+    }
+    throw AppException(failure);
+  }
 
   /// Downloads a file the signed-in person may see (a document). Refreshes the session once
   /// when the token merely expired, like every other call.

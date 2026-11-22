@@ -47,6 +47,13 @@ the next 48 hours without a driver. The text is written by code from the event's
 per person per event. It is in-app only: push, WhatsApp, SMS and e-mail stay with the rules above,
 so nothing is sent twice. Trip events that trip operations hand to the router directly (trip.boarding-started, trip.started)
 now carry `customerIds` (the customers of the trip's live bookings) and the trip operations module
-has the router, so passengers are told (they were not before). The outbox trip events of C37
-(delayed, cancelled, departed, arrived) still carry no customerIds: see REQUESTS.md R-assistant-1.
-The assistant inbox looks the customers of a delayed trip up itself. See ai-assistant.md.
+has the router, so passengers are told (they were not before). The outbox trip events of C37 now
+carry them too (contract C39, R-assistant-1): trip.delayed, trip.cancelled (active bookings) and
+trip.arrived get `customerIds` (CUSTOMER accounts only, never partner bookings or partner ids),
+read in the change's transaction, and a delay records one `booking.trip-delayed` per active
+customer booking, which sends the `bus_delayed` WhatsApp and e-mail to that booking's contact.
+A cancelled trip is told by `trip.cancelled` (app notice) and by the refund worker's
+`booking.cancelled` with cancelledBy TRIP_CANCELLED (the `trip_cancelled` message, C22); that
+booking event gives no second app notice and sends nothing to a partner booking's traveller (the
+partner tells them through its webhook). The assistant inbox uses the event's `customerIds`.
+See ai-assistant.md.

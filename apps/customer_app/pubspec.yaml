@@ -24,6 +24,7 @@ dependencies:
   shared_notifications:
   shared_storage:
   shared_theme:
+  shared_device_voice:
   shared_ui:
   shared_validation:
   intl: any

@@ -362,13 +362,22 @@ export const CORE_EVENT_RULES: readonly EventRule[] = [
   },
   {
     event: 'booking.cancelled',
+    // A cancelled trip: the customers and owners were told once by `trip.cancelled` (customerIds,
+    // R-assistant-1); one more notice per booking would tell them twice
     notices: [
-      { to: [OWNERS], title: 'Booking cancelled', body: '{pnr} on {route}.', goTo: '/bookings' },
+      {
+        to: [OWNERS],
+        title: 'Booking cancelled',
+        body: '{pnr} on {route}.',
+        goTo: '/bookings',
+        when: (payload) => payload.cancelledBy !== 'TRIP_CANCELLED',
+      },
       {
         to: [CUSTOMER],
         title: 'Booking cancelled',
         body: '{pnr} on {route}. Your refund has started.',
         goTo: '/my-trips',
+        when: (payload) => payload.cancelledBy !== 'TRIP_CANCELLED',
       },
     ],
     live: [
@@ -386,12 +395,13 @@ export const CORE_EVENT_RULES: readonly EventRule[] = [
         contact: BOOKING_CONTACT,
         when: (payload) => payload.cancelledBy !== 'TRIP_CANCELLED',
       },
-      // The operator cancelled the trip: the refund worker cancels each booking (contract C22)
+      // The operator cancelled the trip: the refund worker cancels each booking (contract C22).
+      // A partner booking's traveller is told by the partner (trip.cancelled webhook, C37)
       {
         template: 'trip_cancelled',
         channels: ALL_CHANNELS,
         contact: BOOKING_CONTACT,
-        when: (payload) => payload.cancelledBy === 'TRIP_CANCELLED',
+        when: (payload) => payload.cancelledBy === 'TRIP_CANCELLED' && payload.partnerBooking !== true,
       },
     ],
   },

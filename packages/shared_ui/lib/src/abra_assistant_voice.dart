@@ -16,6 +16,16 @@ class VoiceHearing {
   final String? problem;
 }
 
+/// Thrown by [AssistantVoice.speak] (or [AssistantVoice.listen]) with a
+/// sentence for the person, for example when the device has no voice for the
+/// language: the panel shows it and the answer stays on the screen.
+class AssistantVoiceProblem implements Exception {
+  const AssistantVoiceProblem(this.message);
+  final String message;
+  @override
+  String toString() => message;
+}
+
 /// A speech engine. Implementations ask for the microphone only when
 /// [listen] is called (when the person taps the microphone).
 abstract interface class AssistantVoice {

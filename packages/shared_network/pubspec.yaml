@@ -12,6 +12,7 @@ dependencies:
   meta: ^1.16.0
   shared_core:
   shared_models:
+  web: ^1.1.1
 
 dev_dependencies:
   test: ^1.25.0

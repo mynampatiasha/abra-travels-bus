@@ -180,9 +180,11 @@ export async function createAssistantWorld(databaseName: string) {
       pricePaise: 100_000,
     })),
   );
-  // Refund slabs: 24 h or more before departure 75%, else nothing
+  // Refund slabs: 12 h or more before departure 75%, else nothing. The booked trip leaves tomorrow at
+  // 21:30 India time, which is 21.5 to 45.5 hours away whatever the time of day the tests run; a 24 h
+  // slab made them fail between 21:30 and midnight India time (0% instead of 75%)
   await db('refund_slabs').insertMany([
-    { hoursBefore: 24, refundPct: 75, deletedAt: null },
+    { hoursBefore: 12, refundPct: 75, deletedAt: null },
     { hoursBefore: 0, refundPct: 0, deletedAt: null },
   ]);
 
