@@ -333,6 +333,12 @@ abstract final class AdminNavigationRegistry {
           hint: 'Revenue, occupancy and cancellation analytics',
           icon: Icons.bar_chart_outlined,
         ),
+        AdminSection(
+          path: AdminRoutes.assistantInsights,
+          title: 'Assistant insights',
+          hint: 'Questions per app, failures, thumbs and top tools',
+          icon: Icons.auto_awesome_outlined,
+        ),
       ],
     ),
 

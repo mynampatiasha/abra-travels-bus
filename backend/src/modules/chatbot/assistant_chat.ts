@@ -43,6 +43,7 @@ import {
 import { AssistantInboxModule, AssistantInboxService, type InboxItemView } from './assistant_inbox';
 import { AssistantInsightsController, AssistantInsightsService } from './assistant_insights';
 import { AssistantMemory } from './assistant_memory';
+import { AssistantSpeechService, SPEECH_AUDIO_TYPES } from './assistant_speech';
 import { AssistantProviderRegistry, GroqChatClient } from './assistant_providers';
 import { AssistantRegistryModule } from './assistant_registry';
 
@@ -83,6 +84,22 @@ export class ChatDto extends createZodDto(
   }),
 ) {}
 
+export class TranscribeDto extends createZodDto(
+  z.object({
+    /** The recording, base64 (about 45 seconds at most). Never stored. */
+    audio: z.string().min(16).max(960_000),
+    mimeType: z.enum(SPEECH_AUDIO_TYPES),
+    language: z.enum(Object.keys(LANGUAGES) as [string, ...string[]]).optional(),
+  }),
+) {}
+
+export class SynthesizeDto extends createZodDto(
+  z.object({
+    text: z.string().trim().min(1).max(2000),
+    language: z.enum(Object.keys(LANGUAGES) as [string, ...string[]]).optional(),
+  }),
+) {}
+
 export class SessionIdParamDto extends createZodDto(z.object({ sessionId: sessionIdSchema })) {}
 
 export class ActionIdParamDto extends createZodDto(z.object({ id: objectIdString })) {}
@@ -104,7 +121,45 @@ export class AssistantChatController {
   constructor(
     private readonly assistant: AssistantChatService,
     private readonly inbox: AssistantInboxService,
+    private readonly speech: AssistantSpeechService,
   ) {}
+
+  // access: signed-in person | audit: none (the audio is not stored) | rate limit: 20 a minute
+  @Post('speech/transcribe')
+  @HttpCode(200)
+  @ZodApiBody(TranscribeDto)
+  @ApiOperation({
+    summary: 'Speech to text on the server',
+    description:
+      'For an app whose phone or browser cannot recognise speech. Off unless a speech provider ' +
+      'is chosen in Settings (503 otherwise). The audio is used for this request only and never ' +
+      'stored; the app sends the text through POST /assistant/chat like a typed question.',
+  })
+  transcribe(
+    @CurrentActor() actor: AuthenticatedUserActor,
+    @Body() body: TranscribeDto,
+  ): Promise<{ text: string }> {
+    return this.speech.transcribe(actor, {
+      audioBase64: body.audio,
+      mimeType: body.mimeType,
+      language: body.language,
+    });
+  }
+
+  // access: signed-in person | audit: none | rate limit: 20 a minute
+  @Post('speech/synthesize')
+  @HttpCode(200)
+  @ZodApiBody(SynthesizeDto)
+  @ApiOperation({
+    summary: 'Text to speech on the server',
+    description: 'Reads an answer aloud when the device cannot. Off unless set up (503 otherwise).',
+  })
+  synthesize(
+    @CurrentActor() actor: AuthenticatedUserActor,
+    @Body() body: SynthesizeDto,
+  ): Promise<{ audioBase64: string; mimeType: string }> {
+    return this.speech.synthesize(actor, body);
+  }
 
   // access: signed-in person, own messages | audit: none
   @Get('inbox')
@@ -307,6 +362,7 @@ export class AssistantChatController {
     AssistantMemory,
     AssistantChatService,
     AssistantInsightsService,
+    AssistantSpeechService,
   ],
   exports: [AssistantRegistryModule],
 })

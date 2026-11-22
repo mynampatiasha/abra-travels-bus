@@ -5,6 +5,7 @@ import 'package:shared_theme/shared_theme.dart';
 import 'package:shared_ui/shared_ui.dart';
 
 import '../app/providers.dart';
+import '../features/assistant/assistant_insights_page.dart';
 import '../features/audit/audit_admin_manage_screen.dart';
 import '../features/auth/access_gate_screen.dart';
 import '../features/auth/sign_in_screen.dart';
@@ -115,6 +116,7 @@ final adminRouterProvider = Provider<GoRouter>((ref) {
 
     // 10. Insights
     AdminRoutes.reports: const AdminReportsPage(),
+    AdminRoutes.assistantInsights: const AssistantInsightsPage(),
 
     // 11. System
     AdminRoutes.settings: const SettingsPage(),

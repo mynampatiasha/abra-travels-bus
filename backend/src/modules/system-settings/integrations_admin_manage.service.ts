@@ -30,6 +30,12 @@ export const INTEGRATION_KEYS = ['razorpay', 'maps', 'sms', 'push', 'assistant']
  * model, saved here (never in code).
  */
 export const ASSISTANT_PROVIDER_KEYS = ['groq', 'development'] as const;
+
+/**
+ * Speech providers on the server for the assistant (chatbot/assistant_speech.ts). Only "none"
+ * today: a provider is added with its own integration and key (an owner decision).
+ */
+export const ASSISTANT_SPEECH_PROVIDER_KEYS = ['none'] as const;
 export type IntegrationKey = (typeof INTEGRATION_KEYS)[number];
 
 export interface StoredSecret {
@@ -240,6 +246,18 @@ export const INTEGRATIONS: Readonly<Record<IntegrationKey, IntegrationDefinition
         name: 'allowActions',
         label: 'The assistant may propose actions (each one still needs a confirmation)',
         boolean: true,
+      },
+      {
+        name: 'speechProvider',
+        label: 'Speech on the server (when a phone or browser has none)',
+        options: ASSISTANT_SPEECH_PROVIDER_KEYS,
+      },
+      {
+        name: 'speechApiKey',
+        label: 'Speech service key',
+        secret: true,
+        minLength: 20,
+        maxLength: 256,
       },
       {
         name: 'dailyLimit',

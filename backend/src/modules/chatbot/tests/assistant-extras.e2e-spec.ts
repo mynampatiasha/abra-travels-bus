@@ -248,4 +248,24 @@ describe('Assistant extras e2e (abra_assistant_extras_test)', () => {
       await w.chat(anna, 'who am i?').expect(200);
     });
   });
+
+  it('server speech is off by default: a clean 503 sentence, nothing stored', async () => {
+    const response = await w
+      .api()
+      .post(`${API}/assistant/speech/transcribe`)
+      .set(...w.as(driver))
+      .send({
+        audio: Buffer.from('a short fake recording').toString('base64'),
+        mimeType: 'audio/webm',
+        language: 'te',
+      })
+      .expect(503);
+    expect(JSON.stringify(response.body)).toContain('Speech on the server is not set up');
+    await w
+      .api()
+      .post(`${API}/assistant/speech/transcribe`)
+      .set(...w.as(driver))
+      .send({ audio: 'x', mimeType: 'video/mp4' })
+      .expect(400);
+  });
 });

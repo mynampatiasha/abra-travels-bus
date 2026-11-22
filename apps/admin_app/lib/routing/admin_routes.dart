@@ -62,6 +62,7 @@ abstract final class AdminRoutes {
 
   // 10. Insights
   static const reports = '/reports';
+  static const assistantInsights = '/assistant-insights';
 
   // 11. System
   static const settings = '/settings';
@@ -132,6 +133,7 @@ abstract final class AdminRoutes {
     incidents: PermissionKeys.tripsRead,
     safetySettings: PermissionKeys.settingsRead,
     reports: PermissionKeys.reportsRead,
+    assistantInsights: PermissionKeys.settingsRead,
     settings: PermissionKeys.settingsRead,
     staff: PermissionKeys.usersPermissionsRead,
     featureFlags: PermissionKeys.settingsRead,
@@ -177,6 +179,7 @@ abstract final class AdminRoutes {
     incidents,
     safetySettings,
     reports,
+    assistantInsights,
     settings,
     staff,
     featureFlags,
