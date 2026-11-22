@@ -1,6 +1,8 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { InjectConnection } from '@nestjs/mongoose';
-import { type Connection, Types } from 'mongoose';
+import { type ClientSession, type Connection, Types } from 'mongoose';
+import { OutboxService } from '../../../events/outbox.service';
+import { recordTripEvent } from '../../partner-webhooks/trip_webhook_events';
 import { ApiException } from '../../../common/errors/api-exception';
 import { type ClientRequestInfo } from '../../../common/http/client-request-info';
 import { PaginatedResult } from '../../../common/interceptors/response-envelope.interceptor';
@@ -158,6 +160,8 @@ export class TripManagementService {
     private readonly cities: CityRepository,
     private readonly changes: AuditedChangeRunner,
     @InjectConnection() private readonly connection: Connection,
+    /** trip.cancelled goes on the outbox in the transaction of the change. */
+    @Optional() private readonly outbox?: OutboxService,
   ) {}
 
   async list(
@@ -318,6 +322,23 @@ export class TripManagementService {
         { $set: { status: 'CANCELLED', cancelledAt: new Date(), cancellationReason: reason } },
         reason,
         { status: before.status },
+        async (saved, session) => {
+          if (!this.outbox) return;
+          await recordTripEvent(
+            this.outbox,
+            this.connection,
+            'trip.cancelled',
+            saved._id,
+            {
+              operatorId: saved.operatorId.toHexString(),
+              route: saved.route ?? '',
+              departureText: saved.departureAt ? saved.departureAt.toISOString() : '',
+              cancelledAt: (saved.cancelledAt ?? new Date()).toISOString(),
+              status: 'CANCELLED',
+            },
+            session,
+          );
+        },
       ),
     );
   }
@@ -390,6 +411,8 @@ export class TripManagementService {
     update: Record<string, unknown>,
     reason?: string,
     guard: Record<string, unknown> = {},
+    /** Runs in the same transaction after the save (used to record the trip's event). */
+    afterSave?: (saved: StoredTrip, session: ClientSession) => Promise<void>,
   ): Promise<StoredTrip> {
     return this.changes.run({
       actor,
@@ -408,6 +431,7 @@ export class TripManagementService {
             'The trip was changed by someone else. Reload it and try again.',
           );
         }
+        await afterSave?.(saved, session);
         return saved;
       },
       describe: auditStateOf,

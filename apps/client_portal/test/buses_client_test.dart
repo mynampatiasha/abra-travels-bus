@@ -1,3 +1,7 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:client_portal/features/buses/bus_import_dialog.dart';
 import 'package:client_portal/routing/portal_routes.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -265,6 +269,92 @@ void main() {
       await settle(tester);
       final sent = app.requestsTo('client/buses/b-1', 'PATCH').single.body! as Map;
       expect(sent, <String, Object?>{'defaultDriverId': 'c-1'});
+    });
+  });
+
+  group('bus import', () {
+    Map<String, Object?> answer({required bool dryRun}) => <String, Object?>{
+          'dryRun': dryRun,
+          'total': 2,
+          'accepted': 1,
+          'rejected': 1,
+          'ignoredColumns': <Object?>[],
+          'rows': <Object?>[
+            <String, Object?>{'row': 2, 'label': 'TS09UB1234', 'status': dryRun ? 'OK' : 'CREATED', 'errors': <Object?>[]},
+            <String, Object?>{
+              'row': 3,
+              'label': 'KA01AB1234',
+              'status': 'ERROR',
+              'errors': <Object?>['A bus with registration KA01AB1234 already exists.'],
+            },
+          ],
+        };
+
+    testWidgets('Import: template, check (nothing saved), then add the right rows', (tester) async {
+      final backend = withBuses(<Map<String, Object?>>[bus()]);
+      backend.overrides['POST client/buses/import?dryRun=true'] = (req) => FakeResponse.ok(answer(dryRun: true));
+      backend.overrides['POST client/buses/import?dryRun=false'] = (req) => FakeResponse.ok(answer(dryRun: false));
+      final previous = pickBusImportFile;
+      pickBusImportFile = () async => (
+            name: 'buses.csv',
+            bytes: Uint8List.fromList(utf8.encode('Registration,Bus Name,Bus Type,Seats\nTS09UB1234,Kaveri,AC Sleeper,36\n')),
+          );
+      addTearDown(() => pickBusImportFile = previous);
+
+      final app = await openBuses(tester, backend);
+      await tester.tap(find.byKey(const Key('bus-import')));
+      await settle(tester);
+      expect(find.text('Import buses from a file'), findsOneWidget);
+      expect(find.text('Template (CSV)'), findsOneWidget);
+      expect(find.text('Template (Excel)'), findsOneWidget);
+
+      // Checking without a file says what to do and sends nothing
+      await tester.tap(find.byKey(const Key('bus-import-check')));
+      await settle(tester);
+      expect(find.text('Choose the filled CSV or Excel file first.'), findsOneWidget);
+      expect(app.requestsTo('client/buses/import?dryRun=true', 'POST'), isEmpty);
+
+      await tester.tap(find.byKey(const Key('bus-import-choose')));
+      await settle(tester);
+      expect(find.text('buses.csv'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('bus-import-check')));
+      await settle(tester);
+
+      // The preview lists every row, with the reason for the refused one; nothing saved yet
+      expect(app.requestsTo('client/buses/import?dryRun=true', 'POST'), hasLength(1));
+      expect(app.requestsTo('client/buses/import?dryRun=false', 'POST'), isEmpty);
+      expect(find.text('Check before adding'), findsOneWidget);
+      expect(find.text('Ready to add'), findsOneWidget);
+      expect(find.text('Refused'), findsWidgets);
+      expect(find.text('A bus with registration KA01AB1234 already exists.'), findsOneWidget);
+      expect(find.text('Add 1 bus'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('bus-import-confirm')));
+      await settle(tester);
+      expect(app.requestsTo('client/buses/import?dryRun=false', 'POST'), hasLength(1));
+      expect(find.text('Import summary'), findsOneWidget);
+      expect(find.text('Added'), findsWidgets);
+      // The list is loaded again after buses were added
+      expect(app.requestsTo('client/buses', 'GET').length, greaterThanOrEqualTo(2));
+    });
+
+    testWidgets('a refused upload (no permission) shows the server message', (tester) async {
+      final backend = withBuses(<Map<String, Object?>>[bus()]);
+      backend.overrides['POST client/buses/import?dryRun=true'] =
+          (req) => FakeResponse.error(403, 'PERMISSION_DENIED');
+      final previous = pickBusImportFile;
+      pickBusImportFile = () async => (name: 'buses.csv', bytes: Uint8List.fromList(utf8.encode('Registration\n')));
+      addTearDown(() => pickBusImportFile = previous);
+
+      await openBuses(tester, backend);
+      await tester.tap(find.byKey(const Key('bus-import')));
+      await settle(tester);
+      await tester.tap(find.byKey(const Key('bus-import-choose')));
+      await settle(tester);
+      await tester.tap(find.byKey(const Key('bus-import-check')));
+      await settle(tester);
+      expect(find.text('Check before adding'), findsNothing);
+      expect(find.text('Import buses from a file'), findsOneWidget);
     });
   });
 }

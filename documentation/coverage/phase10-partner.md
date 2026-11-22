@@ -63,6 +63,7 @@ Status words: **Done and tested** (code plus a test that fails without it), **Bu
 | Item | Status | Proof |
 |---|---|---|
 | booking.confirmed, booking.cancelled, refund.updated | Done and tested | e2e: delivered to a local server, signature verified with the whsec secret, partner payload has no contact phone |
+| trip.delayed, trip.cancelled, trip.departed, trip.arrived (added later, contract C37) | Built, unit tested; e2e written, not yet run | partner-trip-webhooks.e2e-spec.ts, trip_webhook_events.spec.ts; see documentation/coverage/bus-import-trip-webhooks.md. bus.changed not built: no bus change of a published trip exists |
 | One delivery per subscription and event | Done and tested | e2e handles every event twice; each type arrives once |
 | Retries 1m, 5m, 15m, 1h, 4h, 12h, then FAILED | Done and tested (first retry) | e2e: 503, next try after more than 50 s; schedule constant `WEBHOOK_RETRY_MINUTES` |
 | Admin retry | Done and tested | e2e and admin widget test |

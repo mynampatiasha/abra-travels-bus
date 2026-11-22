@@ -9,6 +9,7 @@ import '../../core/widgets/portal_kpi_card.dart';
 import '../../core/widgets/portal_section_title.dart';
 import '../../core/widgets/portal_status_chip.dart';
 import 'bus_documents_client_screen.dart';
+import 'bus_import_dialog.dart';
 
 // ===== 1. MODELS =====
 
@@ -296,6 +297,15 @@ class _ClientBusesViewState extends ConsumerState<_ClientBusesView> {
                     subtitle: '${kpis.totalBuses} buses in your fleet',
                     breadcrumbs: const ['Fleet', 'Buses'],
                     actions: [
+                      OutlinedButton.icon(
+                        key: const Key('bus-import'),
+                        icon: const Icon(Icons.file_upload_outlined, size: 16),
+                        label: const Text('Import'),
+                        onPressed: () => showDialog<void>(
+                          context: context,
+                          builder: (_) => BusImportDialog(onImported: () => ref.invalidate(clientBusesProvider)),
+                        ),
+                      ),
                       FilledButton.icon(
                         icon: const Icon(Icons.add, size: 16),
                         label: const Text('Add bus'),

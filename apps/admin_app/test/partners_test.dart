@@ -1,5 +1,6 @@
 // Phase 10: the admin Partners page reads partners, wallet, keys, webhooks and API calls from the
 // backend (/admin/partners ...). A key's secret is shown once, from the answer that made it.
+import 'package:admin_app/features/sales/partners_api.dart' show webhookEvents;
 import 'package:admin_app/routing/admin_routes.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -115,5 +116,14 @@ void main() {
     expect(find.byKey(const Key('add-money')), findsNothing);
     expect(find.text('Send again'), findsNothing);
     expect(find.text('Revoke'), findsNothing);
+  });
+
+  test('the webhook event list offers the trip events the backend sends', () {
+    expect(
+      webhookEvents,
+      containsAll(<String>['trip.delayed', 'trip.cancelled', 'trip.departed', 'trip.arrived']),
+    );
+    // The first three stay first, in their order (the list is only appended to)
+    expect(webhookEvents.take(3), ['booking.confirmed', 'booking.cancelled', 'refund.updated']);
   });
 }
