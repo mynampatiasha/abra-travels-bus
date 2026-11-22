@@ -36,3 +36,15 @@ State change (in transaction) ─▶ outbox_events ─▶ outbox-relay.worker �
 | refund.created / refund.completed | WhatsApp/SMS/email | — | — |
 | safety SOS | confirmation to reporter + emergency contact SMS | WhatsApp alert | WhatsApp + in-app critical alert |
 | webhook / payment / inventory failures | — | — | WhatsApp admin bot + dashboard alert |
+
+
+## Assistant inbox (proactive help)
+
+The assistant observes the notification router (`EventRouter.observe`) and writes short in-app
+messages in the person's assistant inbox (`assistant_inbox`, `GET /assistant/inbox`) for
+`trip.delayed`, `booking.cancelled` and `refund.updated`, plus an hourly check for operator trips in
+the next 48 hours without a driver. The text is written by code from the event's data, one message
+per person per event. It is in-app only: push, WhatsApp, SMS and e-mail stay with the rules above,
+so nothing is sent twice. Since this change, trip events from the driver app carry `customerIds`
+(the customers of the trip's live bookings) and the trip operations module has the router, so a
+delay reported by a driver now reaches the passengers (it reached nobody before). See ai-assistant.md.

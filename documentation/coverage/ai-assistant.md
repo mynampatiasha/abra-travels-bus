@@ -1,0 +1,109 @@
+# Coverage: advanced AI assistant (rule R13)
+
+Source: the task of this session (items 1 to 6), the scope updates from the parent session (A to D
+and voice), master plan rows "AI assistant (Groq)", D.33, F.26, G.9.
+Status words: **Done and tested**, **Built, not tested**, **Partly**, **Not done** (with the reason),
+**Owner** (only the owner can do it; never faked).
+
+## 1. Customer
+
+| Item | Status | Proof / reason |
+|---|---|---|
+| search_trips (from, to, date) through the real search | Done and tested | assistant-customer e2e "finds buses" |
+| my_bookings, booking_details by PNR | Done and tested | customer e2e |
+| Another customer's booking unreachable (details, tracking, refunds, cancel, confirm) | Done and tested | customer e2e "never shows another customer's booking", "does not propose to cancel another customer's booking", confirm by Ben 404 |
+| where_is_my_bus (not live yet / live: next stop, minutes; no coordinates, no driver name) | Done and tested | customer e2e |
+| refund_status | Done and tested | customer e2e |
+| cancellation_quote, changes nothing | Done and tested | customer e2e |
+| propose_cancel_booking; confirm calls the Cancel flow; audited (both entries); once; expired 404 | Done and tested | customer e2e (4 tests, incl. two confirms at once) |
+| Women safety help with SOS steps and emergency numbers, never a substitute for SOS | Done and tested | customer e2e, staff e2e (driver), system prompt unit test |
+
+## 2. Driver
+
+| Item | Status | Proof / reason |
+|---|---|---|
+| my_trips_today, next_stop with time | Done and tested | staff e2e; nextStopOf unit tests |
+| boarding_at_next_stop (short names), not_checked_in (real check-in records) | Done and tested | staff e2e |
+| Another driver's trip unreachable | Done and tested | staff e2e |
+| propose_report_delay (minutes, reason) through DriverCoreDriverService.delayTrip; asks the reason; remembers the minutes | Done and tested | staff e2e, development unit test |
+| Delay reaches passengers (bug found: trip operations had no event router, trip events had no customerIds) | Done and tested | extras e2e "tells the passengers once" (notification "Bus running late") |
+
+## 3. Operator (client portal)
+
+| Item | Status | Proof / reason |
+|---|---|---|
+| New assistant panel (replaced a dialog of canned "not connected yet" answers) | Done and tested | client_portal assistant_client_test (5) |
+| bookings_today = dashboard count (C34/C35), no customer contact details | Done and tested | staff e2e compares with GET /client/dashboard |
+| occupancy_by_trip, trips_without_driver, my_drivers | Done and tested | staff e2e |
+| propose_assign_driver; confirm through assignCrew; audited | Done and tested | staff e2e |
+| daily_summary = dashboard numbers | Done and tested | staff e2e |
+| Another operator's data unreachable | Done and tested | staff e2e "never reaches another operator's data", confirm by other operator 404 |
+
+## 4. Admin
+
+| Item | Status | Proof / reason |
+|---|---|---|
+| New assistant panel in the header | Done and tested | admin assistant_admin_test (4) |
+| find_booking by PNR or phone, phone masked, no e-mail, short name | Done and tested | staff e2e |
+| refunds_waiting = Refunds page summary | Done and tested | staff e2e |
+| kyc_waiting = dashboard "KYC waiting" | Done and tested | staff e2e |
+| sales_today = admin dashboard today | Done and tested | staff e2e |
+| Staff permissions respected (ACCOUNTS has no KYC tool) | Done and tested | staff e2e |
+| Assistant insights page (questions per app, failures, thumbs, top tools) | Done and tested | GET /admin/assistant/insights extras e2e; admin assistant_insights_test |
+
+## 5. All apps
+
+| Item | Status | Proof / reason |
+|---|---|---|
+| Answer in the person's language (app, Accept-Language, profile, 8 languages) | Done and tested | customer e2e, guards unit tests |
+| Detect the language of the message's script | Done and tested | guards unit tests, extras e2e (Telugu) |
+| Development assistant answers in the person's language | Not done | It is deterministic English text; the real model follows the language rule. Translations are an owner step (multilingual.md) |
+| Short memory per chat (server memory, 30 min TTL, 12 messages), never stored as text | Done and tested | memory unit tests, customer e2e (memory per person, turn log has no text), forget |
+| Streamed replies (SSE) with whole-reply fallback | Done and tested | Groq stream unit tests, service unit test, customer e2e stream |
+| Apps show text as it arrives | Not done | The apps call POST /assistant/chat (whole answer). The panels can switch to /chat/stream when the HTTP client supports reading a stream on web and mobile |
+| Provider interface; groq and development; keys only from Settings | Done and tested | providers unit tests |
+| Customer app sends only the new question with one session id (old code sent the whole chat, which failed after about 10 questions) | Done and tested | customer_assistant_test |
+
+## 6. Safety, cost and quality
+
+| Item | Status | Proof / reason |
+|---|---|---|
+| Per-person limit (20/min), per-app limit (600/min), daily limit setting with a clean refusal | Done and tested | limits unit tests, extras e2e daily limit |
+| Max tool rounds 4, max 3 proposals per answer, trimmed valid-JSON tool results | Done and tested | service unit tests, guards unit tests |
+| Prompt-injection defence: tool output is data (rule, control characters removed), forbidden tools refused, proposals only | Done and tested | advanced unit test with an obeying fake model; extras e2e with an ordering passenger name |
+| No personal data of other people returned | Done and tested | e2e checks for phones, e-mails, full names, coordinates, driver name |
+| Every proposal expires (15 min) | Done and tested | customer e2e expired 404 |
+| Nothing changes without confirm | Done and tested | customer, staff e2e, all Flutter proposal tests |
+| Thumbs, tools used, latency, tokens, errors recorded; insights | Done and tested | extras e2e, insights page test |
+| Behaviour with the real Groq model | Owner | Needs the real key; never faked |
+
+## 7. Help, proactive, WhatsApp
+
+| Item | Status | Proof / reason |
+|---|---|---|
+| help_articles from published FAQs, pages, guides with link; never a draft, never invented | Done and tested | extras e2e |
+| Proactive inbox: trip.delayed, booking.cancelled, refund.updated, trips without a driver in 48 h; one per event; in-app only | Done and tested | extras e2e (real events through the router, handled twice) |
+| Inbox shown in the apps | Not done | GET /assistant/inbox exists; the app screens do not list it yet |
+| WhatsApp assistant | Not done | There is no inbound WhatsApp webhook in the backend, the provider can only send approved templates (no free-text replies), and a webhook needs the Meta app secret and verify token in Settings. Building it means a new public endpoint with signature checks and a provider change; left for its own change with the owner's Meta setup |
+
+## 8. Voice
+
+| Item | Status | Proof / reason |
+|---|---|---|
+| Mic in all four apps, recognised text shown to check/edit (driver: sent at once), same pipeline | Done and tested (with fakes) | shared_ui voice tests (8), admin, portal, customer, driver tests |
+| Speak replies switch, read-aloud per answer, proposals read with "nothing changes until you confirm" | Done and tested (with fakes) | shared_ui voice tests, customer and driver tests |
+| Hands-free loop | Done and tested (with fakes) | shared_ui voice test |
+| Spoken "confirm" never confirms | Done and tested | shared_ui voice test |
+| Words of danger in the 8 languages show the SOS line, nothing raised by itself | Done and tested | shared_ui voice test, customer test |
+| Permission or no-recogniser message | Done and tested (with fakes) | shared_ui and portal tests |
+| Real engines: speech_to_text / flutter_tts on phones, Web Speech API on web | Not done / Owner | New plugins and a browser binding need real devices and browsers to check; none here. Without an engine the buttons are hidden |
+| "Speak replies" remembered per person | Partly | The panel reports changes (onSpeakRepliesChanged); the apps do not store it yet |
+| Server STT/TTS behind a provider interface, off by default, audio not stored | Done and tested (test double) | assistant-speech unit tests, extras e2e 503 |
+
+## Counts
+
+55 items: 48 done and tested (43 against the real backend or app code, 5 of them with fakes or a
+test double standing in only for a speech engine or speech service), 1 partly ("Speak replies"
+not stored per person), 5 not done (development answers in other languages, apps reading the
+stream, inbox screens, WhatsApp, real speech engines), 1 owner (behaviour with the real model).
+Real speech engines are both "not done" and an owner check on real phones and browsers.

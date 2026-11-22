@@ -52,7 +52,12 @@ POST /safety/sos                                      me      { bookingId?, loca
 POST /safety/incidents                                me
 POST /safety/trip-shares                              me      → share link
 POST /support/tickets   GET /me/support/tickets        me
-POST /assistant/messages                              me/public  AI assistant
+POST /assistant/chat  /assistant/chat/stream (SSE)   me      AI assistant (see ai-assistant.md)
+POST /assistant/actions/:id/confirm|decline           me      a proposed change; confirm calls the normal service
+POST /assistant/messages/:turnId/feedback             me      thumbs up or down
+GET /assistant/status  /assistant/inbox  POST /assistant/inbox/:id/read  DELETE /assistant/sessions/:id   me
+POST /assistant/speech/transcribe|synthesize          me      server speech, off unless set up (503)
+GET /admin/assistant/insights                         staff, settings.read
 ```
 
 ### Catalogue management (implemented; see catalogue-management.md)
