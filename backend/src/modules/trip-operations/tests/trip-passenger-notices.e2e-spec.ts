@@ -262,6 +262,17 @@ describe('Trip delay and cancellation notices to passengers e2e (abra_trip_passe
     // The assistant inbox: once per person (it reads customerIds of the same event)
     expect(await db('assistant_inbox').countDocuments({ userId: new Types.ObjectId(anna.id) })).toBe(1);
     expect(await db('assistant_inbox').countDocuments({ userId: new Types.ObjectId(ben.id) })).toBe(1);
+    // The app opens the trip from the inbox message
+    const inbox = dataOf<{ unread: number; items: any[] }>(
+      await client(context).get(`${API}/assistant/inbox`).set(...bearer(anna.tokens)).expect(200),
+    );
+    expect(inbox.unread).toBe(1);
+    expect(inbox.items[0]).toMatchObject({
+      kind: 'TRIP_DELAYED',
+      tripId: delayedTrip.toHexString(),
+      bookingId: null,
+      read: false,
+    });
   });
 
   it("a partner booking's traveller is not told by Abra (the partner tells them), nor the partner's account", async () => {
