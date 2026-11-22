@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_core/shared_core.dart';
 import 'package:shared_network/shared_network.dart';
+import 'package:shared_ui/shared_ui.dart';
 
 class _SignedIn implements AuthTokenSource {
   @override
@@ -18,28 +19,34 @@ class _SignedIn implements AuthTokenSource {
 }
 
 /// Speech double: "hears" the next phrase, records what was read aloud.
-class FakeSpeech implements DriverSpeech {
+class FakeSpeech implements AssistantVoice {
   final List<String> heard = <String>['Report 30 min delay, traffic jam near the toll gate'];
   final List<String> spoken = <String>[];
   final List<String> languages = <String>[];
 
   @override
-  bool get isAvailable => true;
+  bool get canListen => true;
 
   @override
-  Future<String?> listen(String language) async {
-    languages.add(language);
-    return heard.isEmpty ? null : heard.removeAt(0);
+  bool get canSpeak => true;
+
+  @override
+  Future<VoiceHearing> listen(String localeTag) async {
+    languages.add(localeTag);
+    return heard.isEmpty ? const VoiceHearing.problem('Nothing was heard.') : VoiceHearing.heard(heard.removeAt(0));
   }
 
   @override
-  Future<void> speak(String text, String language) async => spoken.add(text);
+  Future<void> speak(String text, String localeTag) async => spoken.add(text);
+
+  @override
+  Future<void> stop() async {}
 }
 
 void main() {
   late List<RecordedRequest> asked;
 
-  Widget app({DriverSpeech? speech, String language = 'en'}) {
+  Widget app({AssistantVoice? speech, String language = 'en'}) {
     asked = <RecordedRequest>[];
     final adapter = FakeHttpAdapter((request) async {
       asked.add(request);
@@ -113,10 +120,13 @@ void main() {
     expect(find.text('తదుపరి స్టాప్'), findsOneWidget); // Telugu suggestions
     await tester.tap(find.byKey(const Key('assistant-mic')));
     await tester.pumpAndSettle();
-    expect(speech.languages, <String>['te']);
+    expect(speech.languages.first, 'te-IN');
     final chat = asked.firstWhere((r) => r.path.endsWith('assistant/chat'));
     expect((((chat.body as Map)['messages'] as List).single as Map)['content'], 'Report 30 min delay, traffic jam near the toll gate');
     expect((chat.body as Map)['language'], 'te');
     expect(speech.spoken.single, startsWith('I can do this: Report a 30-minute delay'));
+    // The proposal is read out with the reminder; it still waits for the on-screen Confirm
+    expect(speech.spoken.single, endsWith('Nothing changes until you confirm.'));
+    expect(asked.where((r) => r.path.endsWith('/confirm')), isEmpty);
   });
 }

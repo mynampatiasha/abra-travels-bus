@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_ui/shared_ui.dart';
 
+import 'fake_voice.dart';
+
 /// A backend that answers from a script and records every call.
 class ScriptedBackend implements AssistantBackend {
   ScriptedBackend({this.isAvailable = true});
@@ -155,29 +157,6 @@ void main() {
     await tester.tap(find.byTooltip('Helpful'));
     await tester.pumpAndSettle();
     expect(backend.calls.last, 'feedback:t1:UP');
-  });
-
-  testWidgets('voice: the microphone asks by speech, each answer is passed on to be read aloud', (tester) async {
-    final backend = ScriptedBackend();
-    final spoken = <String>[];
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: AbraAssistantPanel(
-            backend: backend,
-            onListen: () async => 'next stop',
-            onAnswer: spoken.add,
-          ),
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-    final mic = tester.getSize(find.byKey(const Key('assistant-mic')));
-    expect(mic.width, greaterThanOrEqualTo(56)); // large enough to hit while driving
-    await tester.tap(find.byKey(const Key('assistant-mic')));
-    await tester.pumpAndSettle();
-    expect(backend.calls, <String>['ask:next stop:null']);
-    expect(spoken, <String>['Answer to next stop']);
   });
 
   group('JsonAssistantBackend', () {

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:admin_app/features/assistant/assistant_admin.dart';
 import 'package:shared_network/shared_network.dart';
+import 'package:shared_ui/shared_ui.dart';
 
 import 'support/test_admin.dart';
 
@@ -111,4 +113,51 @@ void main() {
     await settle(tester);
     expect(asked.where((r) => r.path == 'assistant/chat'), isEmpty);
   });
+
+  testWidgets('voice: the spoken question is shown to check, then goes through the same chat', (tester) async {
+    final voice = _FakeVoice(<VoiceHearing>[const VoiceHearing.heard('Refunds waiting')]);
+    final app = start(FakeBackend(Persona.superAdmin));
+    await app.pump(
+      tester,
+      size: const Size(1600, 1000),
+      overrides: [adminAssistantVoiceProvider.overrideWithValue(voice)],
+    );
+    await tester.tap(find.byTooltip('Abra assistant'));
+    await settle(tester);
+    await tester.tap(find.byKey(const Key('assistant-mic')));
+    await settle(tester);
+    expect(find.text('Heard: Refunds waiting'), findsOneWidget);
+    expect(asked.where((r) => r.path == 'assistant/chat'), isEmpty);
+    await tester.tap(find.byTooltip('Send'));
+    await settle(tester);
+    expect(find.textContaining('2 refunds wait for approval'), findsOneWidget);
+    expect(voice.locales.single, 'en-IN');
+    expect(voice.spoken, isEmpty); // replies are spoken only when the person switches it on
+    await tester.tap(find.byKey(const Key('assistant-speak-replies')));
+    await settle(tester);
+    await tester.tap(find.text('KYC waiting'));
+    await settle(tester);
+    expect(voice.spoken, hasLength(1));
+  });
+}
+
+class _FakeVoice implements AssistantVoice {
+  _FakeVoice(this.hearings);
+  final List<VoiceHearing> hearings;
+  final List<String> locales = <String>[];
+  final List<String> spoken = <String>[];
+  @override
+  bool get canListen => true;
+  @override
+  bool get canSpeak => true;
+  @override
+  Future<VoiceHearing> listen(String localeTag) async {
+    locales.add(localeTag);
+    return hearings.isEmpty ? const VoiceHearing.problem('Nothing was heard.') : hearings.removeAt(0);
+  }
+
+  @override
+  Future<void> speak(String text, String localeTag) async => spoken.add(text);
+  @override
+  Future<void> stop() async {}
 }

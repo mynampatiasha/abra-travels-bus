@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:client_portal/features/assistant/assistant_client.dart';
 import 'package:shared_network/shared_network.dart';
 import 'package:shared_ui/shared_ui.dart';
 
@@ -96,4 +97,38 @@ void main() {
     await openPanel(tester, app, size: const Size(740, 900));
     expect(inPanel(find.text('Daily summary')), findsOneWidget);
   });
+
+  testWidgets('voice: microphone and "Speak replies" when the browser has speech; none without', (tester) async {
+    final app = start();
+    final voice = _FakeVoice(<VoiceHearing>[const VoiceHearing.problem('Speech is not available in this browser. Please type.')]);
+    await app.pump(tester, size: const Size(1600, 1000), overrides: [clientAssistantVoiceProvider.overrideWithValue(voice)]);
+    await tester.tap(find.byTooltip('Abra assistant'));
+    await settle(tester);
+    await tester.tap(inPanel(find.byKey(const Key('assistant-mic'))));
+    await settle(tester);
+    expect(find.text('Speech is not available in this browser. Please type.'), findsOneWidget);
+    expect(asked.where((r) => r.path == 'assistant/chat'), isEmpty);
+  });
+
+  testWidgets('no speech engine: no voice buttons', (tester) async {
+    final app = start();
+    await openPanel(tester, app);
+    expect(inPanel(find.byKey(const Key('assistant-mic'))), findsNothing);
+  });
+}
+
+class _FakeVoice implements AssistantVoice {
+  _FakeVoice(this.hearings);
+  final List<VoiceHearing> hearings;
+  @override
+  bool get canListen => true;
+  @override
+  bool get canSpeak => true;
+  @override
+  Future<VoiceHearing> listen(String localeTag) async =>
+      hearings.isEmpty ? const VoiceHearing.problem('Nothing was heard.') : hearings.removeAt(0);
+  @override
+  Future<void> speak(String text, String localeTag) async {}
+  @override
+  Future<void> stop() async {}
 }

@@ -62,9 +62,11 @@ class AssistantDriverSheet extends ConsumerWidget {
         ],
         text: const AssistantPanelText(title: 'Driver assistant'),
         onClose: () => Navigator.of(context).pop(),
-        // Voice: ask by speaking, hear the answer (when the device can)
-        onListen: speech.isAvailable ? () => speech.listen(lang) : null,
-        onAnswer: speech.isAvailable ? (answer) => speech.speak(answer, lang) : null,
+        // Voice: ask by speaking (sent at once, no typing on the road) and hear
+        // the answer; a change still needs the on-screen Confirm
+        voice: speech,
+        speakReplies: speech.canSpeak,
+        sendVoiceAtOnce: true,
       ),
     );
   }

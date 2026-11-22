@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_core/shared_core.dart';
 import 'package:shared_network/shared_network.dart';
 import 'package:shared_ui/shared_ui.dart';
@@ -25,7 +26,13 @@ AssistantBackend adminAssistantBackend(ApiClient client) => JsonAssistantBackend
       error is AppException && error.failure is ApiFailure ? (error.failure as ApiFailure).message : null,
 );
 
-Future<void> openAdminAssistant(BuildContext context, ApiClient client) {
+/// The speech engine of the assistant on this app. None yet: the browser's
+/// speech recognition and synthesis (Web Speech API) still need a binding and
+/// a check in real browsers (see handoff/ai-assistant/REPORT.md); without an
+/// engine the voice buttons are hidden. Tests put a fake here.
+final adminAssistantVoiceProvider = Provider<AssistantVoice?>((ref) => null);
+
+Future<void> openAdminAssistant(BuildContext context, ApiClient client, {AssistantVoice? voice}) {
   return AbraAssistantPanel.show(
     context,
     backend: adminAssistantBackend(client),
@@ -33,5 +40,6 @@ Future<void> openAdminAssistant(BuildContext context, ApiClient client) {
     greeting:
         'Ask about bookings, refunds, KYC or today\'s sales. I only show what your role may see, and I never change anything without your confirmation.',
     language: Localizations.localeOf(context).languageCode,
+    voice: voice,
   );
 }

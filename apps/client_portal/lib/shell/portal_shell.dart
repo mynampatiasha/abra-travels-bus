@@ -608,7 +608,11 @@ class _PortalShellState extends ConsumerState<PortalShell> {
   }
 
   void _openAiAssistant(BuildContext context) {
-    openClientAssistant(context, ref.read(appDependenciesProvider).apiClient);
+    openClientAssistant(
+      context,
+      ref.read(appDependenciesProvider).apiClient,
+      voice: ref.read(clientAssistantVoiceProvider),
+    );
   }
 
   @override

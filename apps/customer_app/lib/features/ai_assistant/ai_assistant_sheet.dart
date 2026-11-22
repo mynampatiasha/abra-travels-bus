@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_theme/shared_theme.dart';
+import 'package:shared_ui/shared_ui.dart';
 
 import 'controllers/ai_assistant_controller.dart';
 
@@ -21,6 +22,40 @@ class AiAssistantSheet extends ConsumerStatefulWidget {
 }
 
 class _AiAssistantSheetState extends ConsumerState<AiAssistantSheet> {
+  // Voice (when the phone has a speech engine): speak the question, hear the answer
+  bool _speakReplies = false;
+  bool _listening = false;
+  String? _voiceNote;
+
+  AssistantVoice? get _voice => ref.read(customerAssistantVoiceProvider);
+  String get _locale => speechLocaleOf(Localizations.maybeLocaleOf(context)?.languageCode);
+
+  Future<void> _listen() async {
+    final voice = _voice;
+    if (voice == null || !voice.canListen || _listening) return;
+    setState(() {
+      _listening = true;
+      _voiceNote = null;
+    });
+    final hearing = await voice.listen(_locale);
+    if (!mounted) return;
+    setState(() {
+      _listening = false;
+      final heard = hearing.text?.trim() ?? '';
+      if (heard.isEmpty) {
+        _voiceNote = hearing.problem ?? 'Nothing was heard. Tap the microphone and speak again.';
+      } else {
+        // Shown in the box first: the customer checks it, edits it, then sends
+        _inputController.text = heard;
+        _voiceNote = 'Heard: $heard';
+      }
+    });
+  }
+
+  Future<void> _say(String text) async {
+    final voice = _voice;
+    if (voice != null && voice.canSpeak) await voice.speak(text, _locale);
+  }
   final _inputController = TextEditingController();
   final _scrollController = ScrollController();
 
@@ -50,6 +85,22 @@ class _AiAssistantSheetState extends ConsumerState<AiAssistantSheet> {
   @override
   Widget build(BuildContext context) {
     final messages = ref.watch(aiAssistantMessagesProvider);
+    final voice = ref.watch(customerAssistantVoiceProvider);
+    final canListen = voice?.canListen ?? false;
+    final canSpeak = voice?.canSpeak ?? false;
+    // Read new answers aloud when "Speak replies" is on (a change still needs Confirm)
+    ref.listen(aiAssistantMessagesProvider, (before, after) {
+      if (!_speakReplies || before == null || after.length <= before.length) return;
+      for (final m in after.skip(before.length)) {
+        if (m.sender == 'user') continue;
+        _say(<String>[
+          m.text,
+          for (final p in m.proposals) '${p.description}. Nothing changes until you confirm.',
+        ].join(' '));
+      }
+    });
+    final emergency = messages.any((m) => m.sender == 'user' && looksLikeEmergency(m.text)) ||
+        looksLikeEmergency(_inputController.text);
     final statusAsync = ref.watch(aiAssistantStatusProvider);
     final isAvailable = statusAsync.value ?? true;
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
@@ -84,15 +135,28 @@ class _AiAssistantSheetState extends ConsumerState<AiAssistantSheet> {
                   child: const Icon(Icons.auto_awesome, color: AbraColors.blue, size: 20),
                 ),
                 const SizedBox(width: AbraSpacing.sm),
-                const Text(
-                  'Abra AI Assistant',
-                  style: TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 16,
-                    color: AbraColors.deepBlue,
+                const Expanded(
+                  child: Text(
+                    'Abra AI Assistant',
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 16,
+                      color: AbraColors.deepBlue,
+                    ),
                   ),
                 ),
-                const Spacer(),
+                if (canSpeak) ...[
+                  const Icon(Icons.volume_up_outlined, size: 18, color: AbraColors.textSecondary),
+                  Switch(
+                    key: const Key('assistant-speak-replies'),
+                    value: _speakReplies,
+                    onChanged: (on) {
+                      setState(() => _speakReplies = on);
+                      if (!on) voice?.stop();
+                    },
+                  ),
+                ],
                 IconButton(
                   icon: const Icon(Icons.refresh),
                   tooltip: 'New chat',
@@ -106,6 +170,25 @@ class _AiAssistantSheetState extends ConsumerState<AiAssistantSheet> {
             ),
           ),
 
+          if (emergency)
+            Container(
+              key: const Key('assistant-emergency'),
+              width: double.infinity,
+              color: AbraColors.danger,
+              padding: const EdgeInsets.all(AbraSpacing.md),
+              child: const Text(
+                'If you are in danger, hold the SOS button in the app now and call 112. The assistant cannot call for help.',
+                style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
+              ),
+            ),
+          if (_voiceNote != null)
+            Container(
+              key: const Key('assistant-voice-note'),
+              width: double.infinity,
+              color: AbraColors.lightBlue,
+              padding: const EdgeInsets.symmetric(horizontal: AbraSpacing.md, vertical: 8),
+              child: Text(_voiceNote!, style: const TextStyle(fontSize: 12)),
+            ),
           // Server unavailable banner if applicable
           if (!isAvailable)
             Container(
@@ -176,6 +259,13 @@ class _AiAssistantSheetState extends ConsumerState<AiAssistantSheet> {
                               height: 1.35,
                             ),
                           ),
+                          if (!isUser && canSpeak)
+                            IconButton(
+                              tooltip: 'Read aloud',
+                              visualDensity: VisualDensity.compact,
+                              icon: const Icon(Icons.volume_up_outlined, size: 16),
+                              onPressed: () => _say(m.text),
+                            ),
                           if (!isUser && m.turnId != null) ...[
                             const SizedBox(height: 6),
                             Row(
@@ -358,8 +448,22 @@ class _AiAssistantSheetState extends ConsumerState<AiAssistantSheet> {
             ),
             child: Row(
               children: [
+                if (canListen) ...[
+                  IconButton.filled(
+                    key: const Key('assistant-mic'),
+                    tooltip: 'Speak',
+                    style: IconButton.styleFrom(
+                      backgroundColor: _listening ? AbraColors.danger : AbraColors.blue,
+                    ),
+                    icon: Icon(_listening ? Icons.mic : Icons.mic_none, size: 22),
+                    onPressed: isAvailable ? _listen : null,
+                  ),
+                  const SizedBox(width: AbraSpacing.sm),
+                ],
                 Expanded(
                   child: TextField(
+                    key: const Key('assistant-input'),
+                    onChanged: (_) => setState(() {}),
                     controller: _inputController,
                     enabled: isAvailable,
                     decoration: InputDecoration(

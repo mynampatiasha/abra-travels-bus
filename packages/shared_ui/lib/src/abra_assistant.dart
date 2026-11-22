@@ -3,6 +3,8 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:shared_theme/shared_theme.dart';
 
+import 'abra_assistant_voice.dart';
+
 /// The assistant panel of every Abra app (admin, client portal, driver).
 ///
 /// The assistant runs on the backend (`/assistant/*`): it answers only from
@@ -362,6 +364,15 @@ class AssistantPanelText {
     this.thinking = 'Looking it up...',
     this.proposalNote = 'Nothing changes until you confirm.',
     this.speak = 'Speak',
+    this.speakReplies = 'Speak replies',
+    this.listenAgain = 'Read aloud',
+    this.handsFree = 'Hands-free',
+    this.heard = 'Heard:',
+    this.nothingHeard = 'Nothing was heard. Tap the microphone and speak again.',
+    this.voiceFailed = 'Voice is not working on this device. Please type instead.',
+    this.tapConfirm = 'To make the change, tap Confirm on the screen.',
+    this.emergency =
+        'If you are in danger, press the SOS button in the app now and call 112. The assistant cannot call for help.',
   });
 
   final String title;
@@ -378,6 +389,14 @@ class AssistantPanelText {
   final String thinking;
   final String proposalNote;
   final String speak;
+  final String speakReplies;
+  final String listenAgain;
+  final String handsFree;
+  final String heard;
+  final String nothingHeard;
+  final String voiceFailed;
+  final String tapConfirm;
+  final String emergency;
 }
 
 /// The chat panel: suggestions, the conversation with proposal cards, and the
@@ -391,18 +410,27 @@ class AbraAssistantPanel extends StatefulWidget {
     this.language,
     this.text = const AssistantPanelText(),
     this.onClose,
-    this.onListen,
-    this.onAnswer,
+    this.voice,
+    this.speakReplies = false,
+    this.onSpeakRepliesChanged,
+    this.sendVoiceAtOnce = false,
   });
 
   final AssistantBackend backend;
 
-  /// Voice input: returns what the person said (speech to text), or null.
-  /// When given, a large microphone button is shown.
-  final Future<String?> Function()? onListen;
+  /// The speech engine; null (or one that can do nothing) hides the voice
+  /// buttons.
+  final AssistantVoice? voice;
 
-  /// Called with each new answer, for example to read it aloud.
-  final void Function(String answer)? onAnswer;
+  /// Whether answers are read aloud at the start ("Speak replies").
+  final bool speakReplies;
+
+  /// Told when the person flips "Speak replies", so the app can remember it.
+  final ValueChanged<bool>? onSpeakRepliesChanged;
+
+  /// Send what was heard at once (the driver app) instead of putting it in
+  /// the question box to check first.
+  final bool sendVoiceAtOnce;
 
   /// Questions the person can tap; each one is answered from real data.
   final List<String> suggestions;
@@ -419,6 +447,9 @@ class AbraAssistantPanel extends StatefulWidget {
     String? greeting,
     String? language,
     AssistantPanelText text = const AssistantPanelText(),
+    AssistantVoice? voice,
+    bool speakReplies = false,
+    ValueChanged<bool>? onSpeakRepliesChanged,
   }) {
     final wide = MediaQuery.sizeOf(context).width >= 760;
     Widget panel(BuildContext ctx) => AbraAssistantPanel(
@@ -428,6 +459,9 @@ class AbraAssistantPanel extends StatefulWidget {
       language: language,
       text: text,
       onClose: () => Navigator.of(ctx).pop(),
+      voice: voice,
+      speakReplies: speakReplies,
+      onSpeakRepliesChanged: onSpeakRepliesChanged,
     );
     if (wide) {
       return showDialog<void>(
@@ -475,17 +509,43 @@ class _AbraAssistantPanelState extends State<AbraAssistantPanel> {
     _chat.language = widget.language;
   }
 
+  late bool _speakReplies = widget.speakReplies;
+  bool _handsFree = false;
+  String? _voiceNote;
+
+  bool get _canSpeak => widget.voice?.canSpeak ?? false;
+  bool get _canListen => widget.voice?.canListen ?? false;
+  String get _locale => speechLocaleOf(widget.language);
+
+  /// What is read aloud for one answer: the text, and each proposed change
+  /// with the reminder that it needs the on-screen Confirm.
+  String _spokenText(AssistantLine line) => <String>[
+    line.text,
+    for (final p in line.proposals.where((p) => p.status == 'WAITING'))
+      '${p.description}. ${widget.text.proposalNote}',
+  ].join(' ');
+
+  Future<void> _say(AssistantLine line) async {
+    final voice = widget.voice;
+    if (voice == null || !voice.canSpeak) return;
+    await voice.speak(_spokenText(line), _locale);
+  }
+
   void _onChange() {
     if (!mounted) return;
     final lines = _chat.lines;
-    final onAnswer = widget.onAnswer;
     if (lines.length < _spoken) _spoken = 0;
-    if (onAnswer != null) {
-      for (final line in lines.skip(_spoken)) {
-        if (!line.fromPerson) onAnswer(line.text);
-      }
-    }
+    final fresh = lines.skip(_spoken).where((line) => !line.fromPerson).toList();
     _spoken = lines.length;
+    if (fresh.isNotEmpty && (_speakReplies || _handsFree)) {
+      () async {
+        for (final line in fresh) {
+          await _say(line);
+        }
+        // Hands-free: listen again after the answer, until the person stops it
+        if (_handsFree && mounted) await _listen();
+      }();
+    }
     setState(() {});
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (_scroll.hasClients) _scroll.jumpTo(_scroll.position.maxScrollExtent);
@@ -511,16 +571,55 @@ class _AbraAssistantPanelState extends State<AbraAssistantPanel> {
   bool _listening = false;
 
   Future<void> _listen() async {
-    final listen = widget.onListen;
-    if (listen == null || _listening) return;
-    setState(() => _listening = true);
+    final voice = widget.voice;
+    if (voice == null || !voice.canListen || _listening) return;
+    setState(() {
+      _listening = true;
+      _voiceNote = null;
+    });
+    VoiceHearing hearing;
     try {
-      final heard = await listen();
-      if (heard != null && heard.trim().isNotEmpty) _send(heard);
-    } finally {
-      if (mounted) setState(() => _listening = false);
+      hearing = await voice.listen(_locale);
+    } catch (_) {
+      hearing = VoiceHearing.problem(widget.text.voiceFailed);
+    }
+    if (!mounted) return;
+    setState(() => _listening = false);
+    final heard = hearing.text?.trim() ?? '';
+    if (heard.isEmpty) {
+      setState(() {
+        _voiceNote = hearing.problem ?? widget.text.nothingHeard;
+        _handsFree = false;
+      });
+      return;
+    }
+    // A spoken "confirm" never makes a change: the on-screen button does
+    final waiting = _chat.lines.any((l) => l.proposals.any((p) => p.status == 'WAITING'));
+    if (waiting && soundsLikeConfirm(heard)) {
+      setState(() => _voiceNote = widget.text.tapConfirm);
+      return;
+    }
+    if (widget.sendVoiceAtOnce || _handsFree) {
+      setState(() => _voiceNote = '${widget.text.heard} $heard');
+      _send(heard);
+    } else {
+      // Shown in the question box: the person checks it, edits it, sends or clears it
+      _input.text = heard;
+      setState(() => _voiceNote = '${widget.text.heard} $heard');
     }
   }
+
+  void _toggleHandsFree() {
+    setState(() => _handsFree = !_handsFree);
+    if (_handsFree) {
+      _listen();
+    } else {
+      widget.voice?.stop();
+    }
+  }
+
+  bool get _emergency =>
+      _chat.lines.any((l) => l.fromPerson && looksLikeEmergency(l.text)) || looksLikeEmergency(_input.text);
 
   @override
   Widget build(BuildContext context) {
@@ -551,6 +650,25 @@ class _AbraAssistantPanelState extends State<AbraAssistantPanel> {
                     ],
                   ),
                 ),
+                if (_canSpeak)
+                  Tooltip(
+                    message: text.speakReplies,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        const Icon(Icons.volume_up_outlined, size: 18),
+                        Switch(
+                          key: const Key('assistant-speak-replies'),
+                          value: _speakReplies,
+                          onChanged: (on) {
+                            setState(() => _speakReplies = on);
+                            if (!on) widget.voice?.stop();
+                            widget.onSpeakRepliesChanged?.call(on);
+                          },
+                        ),
+                      ],
+                    ),
+                  ),
                 TextButton.icon(
                   onPressed: lines.isEmpty ? null : _chat.newChat,
                   icon: const Icon(Icons.refresh, size: 18),
@@ -580,6 +698,31 @@ class _AbraAssistantPanelState extends State<AbraAssistantPanel> {
                 ],
               ),
             ),
+          if (_emergency)
+            Container(
+              key: const Key('assistant-emergency'),
+              color: scheme.error,
+              padding: const EdgeInsets.all(AbraSpacing.md),
+              child: Row(
+                children: <Widget>[
+                  Icon(Icons.sos, color: scheme.onError),
+                  const SizedBox(width: AbraSpacing.sm),
+                  Expanded(
+                    child: Text(
+                      text.emergency,
+                      style: TextStyle(color: scheme.onError, fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          if (_voiceNote != null)
+            Container(
+              key: const Key('assistant-voice-note'),
+              color: scheme.secondaryContainer,
+              padding: const EdgeInsets.symmetric(horizontal: AbraSpacing.md, vertical: AbraSpacing.sm),
+              child: Text(_voiceNote!, style: TextStyle(color: scheme.onSecondaryContainer)),
+            ),
           Expanded(
             child: ListView(
               controller: _scroll,
@@ -603,6 +746,16 @@ class _AbraAssistantPanelState extends State<AbraAssistantPanel> {
                   ),
                 for (final line in lines) ...<Widget>[
                   _Bubble(fromPerson: line.fromPerson, text: line.text, isError: line.isError),
+                  if (!line.fromPerson && _canSpeak)
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: IconButton(
+                        tooltip: text.listenAgain,
+                        visualDensity: VisualDensity.compact,
+                        icon: const Icon(Icons.volume_up_outlined, size: 18),
+                        onPressed: () => _say(line),
+                      ),
+                    ),
                   for (final proposal in line.proposals)
                     _ProposalCard(
                       proposal: proposal,
@@ -653,7 +806,23 @@ class _AbraAssistantPanelState extends State<AbraAssistantPanel> {
             padding: const EdgeInsets.all(AbraSpacing.md),
             child: Row(
               children: <Widget>[
-                if (widget.onListen != null) ...<Widget>[
+                if (_canListen) ...<Widget>[
+                  if (_canSpeak) ...<Widget>[
+                    SizedBox(
+                      width: 56,
+                      height: 56,
+                      child: IconButton.outlined(
+                        key: const Key('assistant-hands-free'),
+                        tooltip: text.handsFree,
+                        iconSize: 28,
+                        isSelected: _handsFree,
+                        icon: const Icon(Icons.record_voice_over_outlined),
+                        selectedIcon: const Icon(Icons.record_voice_over),
+                        onPressed: available ? _toggleHandsFree : null,
+                      ),
+                    ),
+                    const SizedBox(width: AbraSpacing.sm),
+                  ],
                   SizedBox(
                     width: 56,
                     height: 56,
@@ -681,6 +850,8 @@ class _AbraAssistantPanelState extends State<AbraAssistantPanel> {
                     textInputAction: TextInputAction.send,
                     decoration: InputDecoration(hintText: text.hint, counterText: ''),
                     onSubmitted: available ? (_) => _send() : null,
+                    // Re-checks the emergency words while typing
+                    onChanged: (_) => setState(() {}),
                   ),
                 ),
                 const SizedBox(width: AbraSpacing.sm),

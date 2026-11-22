@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_core/shared_core.dart';
+import 'package:shared_ui/shared_ui.dart';
 import '../../../app/providers.dart';
 import '../models/ai_models.dart';
 
@@ -18,6 +19,12 @@ final aiAssistantStatusProvider =
     return false;
   }
 });
+
+/// The phone's speech engine for the assistant. None yet: on-device speech
+/// (speech_to_text and flutter_tts) needs the plugins and the microphone
+/// permission (an owner step, see handoff/ai-assistant/REPORT.md). Without an
+/// engine the voice buttons are hidden. Tests put a fake here.
+final customerAssistantVoiceProvider = Provider<AssistantVoice?>((ref) => null);
 
 final aiAssistantMessagesProvider =
     NotifierProvider<AiAssistantNotifier, List<AiChatMessage>>(

@@ -621,7 +621,11 @@ class _AdminShellState extends ConsumerState<AdminShell> {
         IconButton(
           icon: const Icon(Icons.auto_awesome, size: 20),
           tooltip: 'Abra assistant',
-          onPressed: () => openAdminAssistant(context, ref.read(appDependenciesProvider).apiClient),
+          onPressed: () => openAdminAssistant(
+            context,
+            ref.read(appDependenciesProvider).apiClient,
+            voice: ref.read(adminAssistantVoiceProvider),
+          ),
         ),
 
         // Theme Toggle (Dark / Light)
