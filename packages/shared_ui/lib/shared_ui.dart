@@ -4,6 +4,7 @@
 library;
 
 export 'src/abra_assistant.dart';
+export 'src/abra_assistant_stream.dart';
 export 'src/abra_assistant_voice.dart';
 export 'src/abra_brand.dart';
 export 'src/abra_button.dart';
