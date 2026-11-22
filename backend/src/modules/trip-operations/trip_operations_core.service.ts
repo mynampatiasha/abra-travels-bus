@@ -112,7 +112,7 @@ export class TripOperationsCoreService {
     }
 
     this.emitTripStatus(trip, 'BOARDING');
-    this.routeDomainEvent('trip.boarding-started', {
+    await this.routeDomainEvent('trip.boarding-started', {
       tripId: trip._id.toHexString(),
       operatorId: trip.operatorId?.toHexString(),
       busRegistration: trip.bus?.registrationNumber ?? 'Bus',
@@ -225,7 +225,7 @@ export class TripOperationsCoreService {
     }
 
     this.emitTripStatus(trip, 'IN_TRANSIT');
-    this.routeDomainEvent('trip.started', {
+    await this.routeDomainEvent('trip.started', {
       tripId: trip._id.toHexString(),
       operatorId: trip.operatorId?.toHexString(),
       route: trip.route ?? '',
@@ -448,7 +448,7 @@ export class TripOperationsCoreService {
       this.emitTripStatus(updatedTrip, 'ARRIVED');
       // With the outbox the event was recorded in the transaction above: routing it here as well
       // would tell every customer twice (two event ids)
-      if (!(this.transactions && this.outbox)) this.routeDomainEvent('trip.arrived', {
+      if (!(this.transactions && this.outbox)) await this.routeDomainEvent('trip.arrived', {
         tripId: tripObjectId.toHexString(),
         operatorId: updatedTrip.operatorId?.toHexString(),
         route: updatedTrip.route ?? '',
@@ -482,7 +482,7 @@ export class TripOperationsCoreService {
       return;
     }
     await trip.save();
-    this.routeDomainEvent(type, payload);
+    await this.routeDomainEvent(type, payload);
   }
 
   private emitTripStatus(trip: Trip & { _id: Types.ObjectId }, status: string) {
@@ -499,17 +499,50 @@ export class TripOperationsCoreService {
     }
   }
 
-  private routeDomainEvent(eventType: string, payload: Record<string, unknown>) {
+  /**
+   * Hands a trip event to the notification router, with the customers of the trip's live
+   * bookings (`customerIds`, the router's passenger audience); partner bookings are told by
+   * their partner, not here.
+   */
+  private async routeDomainEvent(
+    eventType: string,
+    payload: Record<string, unknown>,
+  ): Promise<void> {
     if (!this.eventRouter) return;
+    const tripId =
+      typeof payload.tripId === 'string' && Types.ObjectId.isValid(payload.tripId)
+        ? payload.tripId
+        : null;
+    // The customers to tell (the router's passenger audience); a failed lookup tells staff only
+    let customerIds: string[] = [];
     try {
-      void this.eventRouter.handle({
-        eventId: new Types.ObjectId().toHexString(),
-        type: eventType,
-        occurredAt: new Date(),
-        payload,
-        aggregateType: 'trip',
-        aggregateId: (payload.tripId as string) ?? '',
-      } as any);
+      if (tripId) {
+        const ids = await this.bookings
+          .distinct('customerId', {
+            tripId: new Types.ObjectId(tripId),
+            status: { $in: ['CONFIRMED', 'PARTIALLY_CANCELLED'] },
+            channel: { $ne: 'PARTNER_API' },
+          })
+          .exec();
+        customerIds = ids.map((id) => String(id));
+      }
+    } catch (err) {
+      this.logger.warn(`Could not find the customers of trip ${tripId ?? '?'}: ${String(err)}`);
+    }
+    try {
+      // Handed over without waiting: delivery never slows the driver's answer
+      void this.eventRouter
+        .handle({
+          eventId: new Types.ObjectId().toHexString(),
+          type: eventType,
+          occurredAt: new Date().toISOString(),
+          payload: { ...payload, customerIds },
+          aggregateType: 'trip',
+          aggregateId: tripId ?? '',
+        })
+        .catch((err: unknown) =>
+          this.logger.warn(`Failed to dispatch router event ${eventType}: ${String(err)}`),
+        );
     } catch (err) {
       this.logger.warn(`Failed to dispatch router event ${eventType}: ${String(err)}`);
     }

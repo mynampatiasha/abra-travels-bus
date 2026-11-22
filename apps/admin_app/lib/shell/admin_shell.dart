@@ -11,6 +11,7 @@ import 'package:shared_theme/shared_theme.dart';
 import 'package:shared_ui/shared_ui.dart';
 
 import '../app/providers.dart';
+import '../features/assistant/assistant_admin.dart';
 import '../l10n/admin_strings.dart';
 import '../routing/admin_route_guard.dart';
 import '../routing/admin_routes.dart';
@@ -332,6 +333,12 @@ abstract final class AdminNavigationRegistry {
           hint: 'Revenue, occupancy and cancellation analytics',
           icon: Icons.bar_chart_outlined,
         ),
+        AdminSection(
+          path: AdminRoutes.assistantInsights,
+          title: 'Assistant insights',
+          hint: 'Questions per app, failures, thumbs and top tools',
+          icon: Icons.auto_awesome_outlined,
+        ),
       ],
     ),
 
@@ -615,6 +622,17 @@ class _AdminShellState extends ConsumerState<AdminShell> {
             ),
           ),
         const SizedBox(width: AbraSpacing.sm),
+
+        // The assistant (backend tools with this staff member's permissions)
+        IconButton(
+          icon: const Icon(Icons.auto_awesome, size: 20),
+          tooltip: 'Abra assistant',
+          onPressed: () => openAdminAssistant(
+            context,
+            ref.read(appDependenciesProvider).apiClient,
+            voice: ref.read(adminAssistantVoiceProvider),
+          ),
+        ),
 
         // Theme Toggle (Dark / Light)
         IconButton(

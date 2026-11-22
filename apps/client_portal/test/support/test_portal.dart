@@ -8,6 +8,7 @@ import 'package:client_portal/routing/portal_router.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_authentication/shared_authentication.dart';
 import 'package:shared_core/shared_core.dart';
@@ -871,6 +872,7 @@ class TestPortal {
   Future<void> pump(
     WidgetTester tester, {
     Size size = const Size(1440, 900),
+    List<Override> overrides = const <Override>[],
   }) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = size;
@@ -879,7 +881,7 @@ class TestPortal {
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [appDependenciesProvider.overrideWithValue(dependencies)],
+        overrides: [appDependenciesProvider.overrideWithValue(dependencies), ...overrides],
         child: const PortalApp(),
       ),
     );

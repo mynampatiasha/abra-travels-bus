@@ -11,6 +11,7 @@ import { objectIdString, pagingShape } from '../../common/pipes/list-query';
 import { createZodDto } from '../../common/pipes/zod-dto.factory';
 import { type AuthenticatedUserActor } from '../../common/request-context/request-actor';
 import { BookingsModule } from '../bookings/bookings.module';
+import { AssistantRegistryModule } from '../chatbot/assistant_registry';
 import { CatalogueSharedModule } from '../catalogue-shared/catalogue_shared_manage';
 import { exportController } from '../catalogue-shared/catalogue_export_manage';
 import { type ExportKind, readable } from '../catalogue-shared/catalogue_export_manage.service';
@@ -22,6 +23,7 @@ import { RbacModule } from '../rbac/rbac.module';
 import { TicketsModule } from '../tickets/tickets.module';
 import { MyTripsCustomerController } from './my_trips_customer';
 import { MyTripsCustomerService } from './my_trips_customer.service';
+import { RefundsAssistantTools } from './refunds_assistant_tools';
 import {
   type AdminRefundRow,
   type RefundSummary,
@@ -274,6 +276,7 @@ export class BookingCancelAdminController {
     RbacModule,
     CatalogueSharedModule,
     TicketsModule,
+    AssistantRegistryModule,
   ],
   controllers: [
     RefundsExportController,
@@ -287,6 +290,7 @@ export class BookingCancelAdminController {
     RefundsCustomerService,
     RefundsAdminService,
     MyTripsCustomerService,
+    RefundsAssistantTools,
   ],
   exports: [RefundsCoreService, RefundsAdminService],
 })

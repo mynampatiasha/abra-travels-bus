@@ -27,3 +27,13 @@ Locale routes such as `/kn/bus-tickets/bengaluru-to-tirupati`, with `hreflang` a
 ## Admin
 
 Languages screen (activate, set default), translation editor with search, missing-translation report per language, CSV import/export — permission `languages.manage`.
+
+
+## Assistant
+
+The assistant answers in the language of the message's script when it is one of the 8 languages
+(Telugu, Kannada, Tamil, Malayalam, Bengali, Devanagari as Hindi, or Marathi when the app or
+profile is Marathi), else the app's language, `Accept-Language`, the profile language, English.
+The model is told the language; the development assistant (no AI key) answers in English. Voice
+uses the speech locales en-IN, hi-IN, te-IN, kn-IN, ta-IN, ml-IN, mr-IN, bn-IN. Words of danger in
+the 8 languages show the SOS line. See ai-assistant.md.

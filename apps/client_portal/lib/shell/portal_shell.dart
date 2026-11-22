@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_theme/shared_theme.dart';
 import '../app/providers.dart';
+import '../features/assistant/assistant_client.dart';
 import '../routing/portal_routes.dart';
 
 const _navGroups = [
@@ -353,12 +354,12 @@ class _PortalShellState extends ConsumerState<PortalShell> {
               ),
             ),
             const SizedBox(width: 6),
-            IconButton(
-              icon: const Icon(Icons.auto_awesome, size: 20, color: AbraColors.blue),
-              tooltip: 'Abra AI Copilot',
-              onPressed: () => _openAiAssistant(context),
-            ),
           ],
+          IconButton(
+            icon: const Icon(Icons.auto_awesome, size: 20, color: AbraColors.blue),
+            tooltip: 'Abra assistant',
+            onPressed: () => _openAiAssistant(context),
+          ),
           IconButton(
             icon: Icon(isDark ? Icons.wb_sunny_outlined : Icons.nightlight_round_outlined, size: 20),
             tooltip: 'Toggle theme',
@@ -607,9 +608,10 @@ class _PortalShellState extends ConsumerState<PortalShell> {
   }
 
   void _openAiAssistant(BuildContext context) {
-    showDialog<void>(
-      context: context,
-      builder: (ctx) => _AiAssistantDialog(),
+    openClientAssistant(
+      context,
+      ref.read(appDependenciesProvider).apiClient,
+      voice: ref.read(clientAssistantVoiceProvider),
     );
   }
 
@@ -745,187 +747,6 @@ class _GlobalSearchDialogState extends State<_GlobalSearchDialog> {
                   : Center(
                       child: Text('No results found for "$_query"',
                           style: const TextStyle(color: AbraColors.textSecondary)),
-                    ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// Abra AI Copilot Dialog
-class _AiAssistantDialog extends StatefulWidget {
-  @override
-  State<_AiAssistantDialog> createState() => _AiAssistantDialogState();
-}
-
-class _AiAssistantDialogState extends State<_AiAssistantDialog> {
-  String _activeAnswer = '';
-  String _activeTitle = '';
-  String? _actionLabel;
-  String? _actionRoute;
-
-  void _triggerPrompt(String title, String answer, {String? actionLabel, String? actionRoute}) {
-    setState(() {
-      _activeTitle = title;
-      _activeAnswer = answer;
-      _actionLabel = actionLabel;
-      _actionRoute = actionRoute;
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Dialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AbraRadius.xl)),
-      child: Container(
-        width: 560,
-        constraints: const BoxConstraints(maxHeight: 560),
-        padding: const EdgeInsets.all(AbraSpacing.xl),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: AbraColors.blue.withValues(alpha: 0.12),
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(Icons.auto_awesome, color: AbraColors.blue, size: 20),
-                ),
-                const SizedBox(width: 10),
-                const Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('Abra AI Copilot', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
-                      Text('Smart fleet analytics & operational guidance', style: TextStyle(color: AbraColors.textSecondary, fontSize: 12)),
-                    ],
-                  ),
-                ),
-                IconButton(
-                  icon: const Icon(Icons.close),
-                  onPressed: () => Navigator.pop(context),
-                ),
-              ],
-            ),
-            const Divider(),
-            const SizedBox(height: 8),
-            const Text('Suggested questions:', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                ActionChip(
-                  avatar: const Icon(Icons.trending_down, size: 16, color: AbraColors.orangeDark),
-                  label: const Text('Which trips have low occupancy?'),
-                  onPressed: () => _triggerPrompt(
-                    'Low Occupancy Trips',
-                    'Occupancy insights are not connected yet - built in Phase 7.',
-                    actionLabel: 'Create Promo Offer',
-                    actionRoute: PortalRoutes.offers,
-                  ),
-                ),
-                ActionChip(
-                  avatar: const Icon(Icons.account_balance_wallet_outlined, size: 16, color: AbraColors.teal),
-                  label: const Text('7-day earnings summary'),
-                  onPressed: () => _triggerPrompt(
-                    '7-Day Earnings Summary',
-                    'Earnings summary is not connected yet - built in Phase 6.',
-                    actionLabel: 'View Detailed Settlements',
-                    actionRoute: PortalRoutes.earnings,
-                  ),
-                ),
-                ActionChip(
-                  avatar: const Icon(Icons.warning_amber_outlined, size: 16, color: AbraColors.danger),
-                  label: const Text('Expiring bus documents'),
-                  onPressed: () => _triggerPrompt(
-                    'Expiring Vehicle Documents',
-                    'Vehicle document tracking is not connected yet - built in Phase 2.',
-                    actionLabel: 'Manage Bus Documents',
-                    actionRoute: PortalRoutes.buses,
-                  ),
-                ),
-                ActionChip(
-                  avatar: const Icon(Icons.badge_outlined, size: 16, color: AbraColors.deepBlue),
-                  label: const Text('Driver duty & compliance'),
-                  onPressed: () => _triggerPrompt(
-                    'Driver Compliance Status',
-                    'Driver compliance logs are not connected yet - built in Phase 9.',
-                    actionLabel: 'View Driver Reports',
-                    actionRoute: PortalRoutes.driverReports,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            Expanded(
-              child: _activeAnswer.isEmpty
-                  ? Center(
-                      child: Container(
-                        padding: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(
-                          color: AbraColors.lightGray,
-                          borderRadius: BorderRadius.circular(AbraRadius.md),
-                        ),
-                        child: const Text(
-                          'Click any prompt chip above to get instant AI-assisted operations intelligence for your fleet.',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(color: AbraColors.textSecondary, fontSize: 13),
-                        ),
-                      ),
-                    )
-                  : Container(
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        color: AbraColors.lightBlue.withValues(alpha: 0.5),
-                        border: Border.all(color: AbraColors.blue.withValues(alpha: 0.3)),
-                        borderRadius: BorderRadius.circular(AbraRadius.lg),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              const Icon(Icons.auto_awesome, size: 16, color: AbraColors.blue),
-                              const SizedBox(width: 6),
-                              Text(_activeTitle, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14, color: AbraColors.deepBlue)),
-                            ],
-                          ),
-                          const SizedBox(height: 8),
-                          Expanded(
-                            child: SingleChildScrollView(
-                              child: Text(
-                                _activeAnswer,
-                                style: const TextStyle(fontSize: 13, height: 1.5, color: AbraColors.textPrimary),
-                              ),
-                            ),
-                          ),
-                          if (_actionLabel != null && _actionRoute != null) ...[
-                            const SizedBox(height: 10),
-                            Align(
-                              alignment: Alignment.centerRight,
-                              child: FilledButton.icon(
-                                icon: const Icon(Icons.arrow_forward, size: 14),
-                                label: Text(_actionLabel!),
-                                style: FilledButton.styleFrom(
-                                  backgroundColor: AbraColors.blue,
-                                  foregroundColor: Colors.white,
-                                ),
-                                onPressed: () {
-                                  Navigator.pop(context);
-                                  context.go(_actionRoute!);
-                                },
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
                     ),
             ),
           ],

@@ -1,5 +1,8 @@
+import 'dart:math';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_core/shared_core.dart';
+import 'package:shared_ui/shared_ui.dart';
 import '../../../app/providers.dart';
 import '../models/ai_models.dart';
 
@@ -17,32 +20,55 @@ final aiAssistantStatusProvider =
   }
 });
 
+/// The phone's speech engine for the assistant. None yet: on-device speech
+/// (speech_to_text and flutter_tts) needs the plugins and the microphone
+/// permission (an owner step, see handoff/ai-assistant/REPORT.md). Without an
+/// engine the voice buttons are hidden. Tests put a fake here.
+final customerAssistantVoiceProvider = Provider<AssistantVoice?>((ref) => null);
+
 final aiAssistantMessagesProvider =
     NotifierProvider<AiAssistantNotifier, List<AiChatMessage>>(
   AiAssistantNotifier.new,
 );
 
+/// A random id for one chat: the backend remembers the last questions and
+/// answers of this chat for 30 minutes (in memory only), so the app sends only
+/// the new question.
+String newAssistantSessionId() {
+  const letters = 'abcdefghijklmnopqrstuvwxyz0123456789';
+  final random = Random.secure();
+  return List<String>.generate(24, (_) => letters[random.nextInt(letters.length)]).join();
+}
+
 class AiAssistantNotifier extends Notifier<List<AiChatMessage>> {
+  String _sessionId = newAssistantSessionId();
+
+  /// The id of the current chat (a new one after [clearHistory]).
+  String get sessionId => _sessionId;
+
   @override
   List<AiChatMessage> build() {
     return <AiChatMessage>[
       AiChatMessage(
         sender: 'ai',
         text:
-            'Hi! Ask me to find a bus, track your bus, check a refund, or cancel seats. I only see your own bookings, and I ask before changing anything.',
+            'Hi! Ask me to find a bus, track your bus, check a refund, or cancel seats. I only see your own bookings, and I ask before changing anything. If you ever feel unsafe, hold the SOS button and call 112.',
         timestamp: DateTime.now(),
         chips: const <String>[
           'Where is my bus?',
           'What is my boarding point?',
           'Refund status',
-          'Show offers',
+          'My bookings',
           'Cancel my booking',
+          'Women safety help',
         ],
       ),
     ];
   }
 
-  Future<void> sendMessage(String query, {String language = 'en'}) async {
+  /// Asks the assistant. [language] is the app's language; when null the
+  /// backend uses the app's Accept-Language header, then the profile language.
+  Future<void> sendMessage(String query, {String? language}) async {
     final trimmed = query.trim();
     if (trimmed.isEmpty) return;
 
@@ -52,28 +78,20 @@ class AiAssistantNotifier extends Notifier<List<AiChatMessage>> {
       timestamp: DateTime.now(),
     );
 
-    final currentMessages = [...state, userMessage];
-    state = currentMessages;
+    state = [...state, userMessage];
 
     final client = ref.read(appDependenciesProvider).apiClient;
 
-    // Build payload for backend: list of { role: 'user' | 'assistant', content: string }
-    final payloadMessages = <Map<String, String>>[];
-    for (final m in currentMessages) {
-      if (m.text.isNotEmpty) {
-        payloadMessages.add({
-          'role': m.sender == 'user' ? 'user' : 'assistant',
-          'content': m.text,
-        });
-      }
-    }
-
     try {
+      // Only the new question: the backend remembers this chat by its session id
       final res = await client.post(
         'assistant/chat',
         body: <String, Object?>{
-          'messages': payloadMessages,
-          'language': language,
+          'messages': <Map<String, String>>[
+            <String, String>{'role': 'user', 'content': trimmed.length > 2000 ? trimmed.substring(0, 2000) : trimmed},
+          ],
+          'sessionId': _sessionId,
+          'language': ?language,
         },
       );
 
@@ -185,7 +203,11 @@ class AiAssistantNotifier extends Notifier<List<AiChatMessage>> {
     } catch (_) {}
   }
 
+  /// Starts a new chat: the backend forgets the old one.
   void clearHistory() {
+    final old = _sessionId;
+    _sessionId = newAssistantSessionId();
     state = build();
+    ref.read(appDependenciesProvider).apiClient.delete('assistant/sessions/$old').ignore();
   }
 }

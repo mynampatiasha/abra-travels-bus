@@ -22,6 +22,20 @@ import { WhatsAppSettingsAdminService } from './services/whatsapp-settings-admin
 export const INTEGRATION_SETTINGS_MODEL = 'IntegrationSettings';
 
 export const INTEGRATION_KEYS = ['razorpay', 'maps', 'sms', 'push', 'assistant'] as const;
+
+/**
+ * AI providers the administrator can choose for the assistant. `development` is the built-in
+ * assistant without an AI service. A new provider is added here and implemented and registered
+ * in chatbot/assistant_providers.ts; every provider other than `development` needs a key and a
+ * model, saved here (never in code).
+ */
+export const ASSISTANT_PROVIDER_KEYS = ['groq', 'development'] as const;
+
+/**
+ * Speech providers on the server for the assistant (chatbot/assistant_speech.ts). Only "none"
+ * today: a provider is added with its own integration and key (an owner decision).
+ */
+export const ASSISTANT_SPEECH_PROVIDER_KEYS = ['none'] as const;
 export type IntegrationKey = (typeof INTEGRATION_KEYS)[number];
 
 export interface StoredSecret {
@@ -212,7 +226,7 @@ export const INTEGRATIONS: Readonly<Record<IntegrationKey, IntegrationDefinition
     description:
       'The assistant in every app. It runs on the backend and answers only from data the person may see.',
     fields: [
-      { name: 'provider', label: 'Provider', env: 'AI_PROVIDER', options: ['groq', 'development'] },
+      { name: 'provider', label: 'Provider', env: 'AI_PROVIDER', options: ASSISTANT_PROVIDER_KEYS },
       {
         name: 'apiKey',
         label: 'API key',
@@ -233,8 +247,27 @@ export const INTEGRATIONS: Readonly<Record<IntegrationKey, IntegrationDefinition
         label: 'The assistant may propose actions (each one still needs a confirmation)',
         boolean: true,
       },
+      {
+        name: 'speechProvider',
+        label: 'Speech on the server (when a phone or browser has none)',
+        options: ASSISTANT_SPEECH_PROVIDER_KEYS,
+      },
+      {
+        name: 'speechApiKey',
+        label: 'Speech service key',
+        secret: true,
+        minLength: 20,
+        maxLength: 256,
+      },
+      {
+        name: 'dailyLimit',
+        label: 'Most questions a day, all apps together (empty: no limit)',
+        pattern: /^[1-9]\d{0,6}$/,
+        patternMessage: 'a whole number such as 5000',
+      },
     ],
-    required: (values) => (values.provider === 'groq' ? missing(values, ['apiKey', 'model']) : []),
+    required: (values) =>
+      values.provider && values.provider !== 'development' ? missing(values, ['apiKey', 'model']) : [],
   },
 };
 

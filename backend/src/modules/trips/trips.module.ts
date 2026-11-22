@@ -11,6 +11,7 @@ import { RbacModule } from '../rbac/rbac.module';
 import { RoutesModule } from '../routes/routes.module';
 import { FilesModule } from '../files/files.module';
 import { CatalogueSharedModule } from '../catalogue-shared/catalogue_shared_manage';
+import { AssistantRegistryModule } from '../chatbot/assistant_registry';
 import { TripDiscoveryController } from './controllers/trip-discovery.controller';
 import { TripManagementController } from './controllers/trip-management.controller';
 import { TripCatalogueRepository } from './repositories/trip-catalogue.repository';
@@ -24,6 +25,7 @@ import { TripCodeBackfill } from './trip_codes';
 import { TripsClientManageService } from './trips_client_manage.service';
 import { TripsAdminController, TripsAdminExportController } from './trips_admin_manage';
 import { TripsAdminManageService } from './trips_admin_manage.service';
+import { TripsAssistantTools } from './trips_assistant_tools';
 
 /**
  * `trips` — Supply domain (documentation/architecture.md §5). Trips: public discovery
@@ -48,6 +50,7 @@ import { TripsAdminManageService } from './trips_admin_manage.service';
     FilesModule,
     CatalogueSharedModule,
     CommissionsModule,
+    AssistantRegistryModule,
   ],
   controllers: [
     TripDiscoveryController,
@@ -65,6 +68,7 @@ import { TripsAdminManageService } from './trips_admin_manage.service';
     TripsClientManageService,
     TripsAdminManageService,
     TripCodeBackfill,
+    TripsAssistantTools,
   ],
   exports: [MongooseModule, TripsClientManageService, TripsAdminManageService, TripDiscoveryService],
 })

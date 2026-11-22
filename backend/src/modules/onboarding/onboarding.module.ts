@@ -41,6 +41,8 @@ import { OnboardingAuditor } from './services/onboarding-auditor';
 import { SubmissionReviewService } from './services/submission-review.service';
 import { SubmissionViewService } from './services/submission-view.service';
 import { SubmissionsService } from './services/submissions.service';
+import { OnboardingAssistantTools } from './onboarding_assistant_tools';
+import { AssistantRegistryModule } from '../chatbot/assistant_registry';
 
 /**
  * `onboarding` — Supply domain (documentation/architecture.md §5). How a bus owner is checked and
@@ -58,6 +60,7 @@ import { SubmissionsService } from './services/submissions.service';
     ]),
     RbacModule,
     AuditLogsModule,
+    AssistantRegistryModule,
     AuthenticationModule,
     UsersModule,
     OperatorsModule,
@@ -80,6 +83,7 @@ import { SubmissionsService } from './services/submissions.service';
     SubmissionViewService,
     SubmissionsService,
     SubmissionReviewService,
+    OnboardingAssistantTools,
     InvitationsService,
     InvitationsManageService,
   ],
