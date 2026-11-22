@@ -118,3 +118,14 @@ Things the e2e relies on that I could not see run, in case one fails:
   `apps/admin_app/lib/features/sales/partners_api.dart`.
 - Docs: `handoff/CONTRACTS.md` (C37), `handoff/BOARD.md`, `documentation/api-architecture.md`,
   `documentation/coverage/bus-import-trip-webhooks.md` (new), rows in `phase8-client-portal.md` and `phase10-partner.md`.
+
+## Checks run by the parent session (MongoDB 7.0 and Flutter available), 22 Nov 2026
+Whole backend e2e on this branch, batches of 8 on a fresh mongod each: 95 suites; every batch passed except
+`partner-trip-webhooks.e2e-spec.ts` (4 tests), which failed on its own seed data: the seeded bookings had no
+`lockId`, a unique index (E11000 on null). Fixed in the test (b7a2f1d); re-run: that suite and bus-import, 2 suites /
+12 tests passed. Unit 112 suites / 1,116 passed; tsc 0.
+
+Flutter: **client_portal did not compile** before b7a2f1d (`bus_import_dialog.dart` used `failureOf` and `ApiSuccess`
+without their imports), so 16 of its test files failed to load. After the fix: client_portal **92 passed**
+(90 + the 2 new bus import tests), analyze 1 issue (the same one as on main). admin_app 311 passed + the same 12
+failures that are on main.
