@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../app/providers.dart';
+import 'package:shared_localization/shared_localization.dart';
 import '../../core/l10n/driver_strings.dart';
 import '../../routing/driver_routes.dart';
 import '../bus_documents/driver_bus_documents_screen.dart';
@@ -928,6 +929,8 @@ class DriverProfileScreen extends ConsumerWidget {
     final profileAsync = ref.watch(driverProfileProvider);
     final driverName = ref.watch(currentDriverProvider);
     final lang = ref.watch(driverLanguageProvider);
+    final l10n = AbraLocalizations.of(context);
+    final languages = ref.watch(driverLocaleConfigProvider).languages;
     final themeMode = ref.watch(driverThemeModeProvider);
     final isDark = themeMode == ThemeMode.dark;
 
@@ -939,7 +942,7 @@ class DriverProfileScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(t('profile', lang), style: const TextStyle(fontWeight: FontWeight.w700)),
+        title: Text(l10n.text(DriverStrings.profile), style: const TextStyle(fontWeight: FontWeight.w700)),
         backgroundColor: const Color(0xFF12304A),
         foregroundColor: Colors.white,
       ),
@@ -996,17 +999,17 @@ class DriverProfileScreen extends ConsumerWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      t('licence', lang),
+                      l10n.text(DriverStrings.licence),
                       style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
                     ),
                     const SizedBox(height: 12),
-                    _kv(t('licence', lang), licenceNo),
+                    _kv(l10n.text(DriverStrings.licence), licenceNo),
                     const SizedBox(height: 8),
-                    _kv(t('valid_till', lang), licExp),
+                    _kv(l10n.text(DriverStrings.validTill), licExp),
                     const SizedBox(height: 8),
-                    _kv(t('company', lang), operatorName),
+                    _kv(l10n.text(DriverStrings.company), operatorName),
                     const SizedBox(height: 8),
-                    _kv(t('phone', lang), phone),
+                    _kv(l10n.text(DriverStrings.phone), phone),
                   ],
                 ),
               ),
@@ -1022,17 +1025,17 @@ class DriverProfileScreen extends ConsumerWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      t('language', lang),
+                      l10n.text(DriverStrings.language),
                       style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
                     ),
                     const SizedBox(height: 12),
-                    Row(
+                    // The 8 languages of every Abra app, each in its own script
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
                       children: [
-                        _langChip(ref, lang, 'en', '🇬🇧  English'),
-                        const SizedBox(width: 8),
-                        _langChip(ref, lang, 'te', '🇮🇳  తెలుగు'),
-                        const SizedBox(width: 8),
-                        _langChip(ref, lang, 'hi', '🇮🇳  हिंदी'),
+                        for (final language in languages)
+                          _langChip(ref, lang, language.tag, language.nativeName),
                       ],
                     ),
                   ],
@@ -1066,7 +1069,7 @@ class DriverProfileScreen extends ConsumerWidget {
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
               ),
               icon: const Icon(Icons.logout_rounded),
-              label: Text(t('sign_out', lang), style: const TextStyle(fontWeight: FontWeight.w700)),
+              label: Text(l10n.text(DriverStrings.signOut), style: const TextStyle(fontWeight: FontWeight.w700)),
               onPressed: () => context.go(DriverRoutes.signIn),
             ),
           ],
@@ -1088,6 +1091,7 @@ class DriverProfileScreen extends ConsumerWidget {
   Widget _langChip(WidgetRef ref, String current, String code, String label) {
     final selected = current == code;
     return GestureDetector(
+      key: ValueKey<String>('driver-language-$code'),
       onTap: () => ref.read(driverLanguageProvider.notifier).set(code),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 200),

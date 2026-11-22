@@ -41,6 +41,12 @@ class AssistantDriverSheet extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final lang = ref.watch(driverLanguageProvider);
     final speech = ref.watch(driverSpeechProvider);
+    // The driver's texts in the chosen language (ARB files and admin-edited
+    // texts), read here so the sheet works wherever it is shown
+    final texts = ref.watch(driverTextsProvider(lang)).value;
+    if (texts == null) {
+      return const SizedBox(height: 200, child: Center(child: CircularProgressIndicator()));
+    }
     return Container(
       height: MediaQuery.of(context).size.height * 0.8,
       clipBehavior: Clip.antiAlias,
@@ -52,13 +58,13 @@ class AssistantDriverSheet extends ConsumerWidget {
       child: AbraAssistantPanel(
         backend: backend ?? driverAssistantBackend(ref.read(driverApiClientProvider)),
         language: lang,
-        greeting: t('ai_greeting', lang),
+        greeting: texts.text(DriverStrings.aiGreeting),
         suggestions: <String>[
-          t('ai_next_stop', lang),
-          t('ai_who_missing', lang),
-          t('ai_how_many_board', lang),
-          t('ai_report_delay', lang),
-          t('ai_trip_summary', lang),
+          texts.text(DriverStrings.aiNextStop),
+          texts.text(DriverStrings.aiWhoMissing),
+          texts.text(DriverStrings.aiHowManyBoard),
+          texts.text(DriverStrings.aiReportDelay),
+          texts.text(DriverStrings.aiTripSummary),
         ],
         text: const AssistantPanelText(title: 'Driver assistant'),
         onClose: () => Navigator.of(context).pop(),

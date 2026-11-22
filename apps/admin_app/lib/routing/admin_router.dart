@@ -44,6 +44,7 @@ import '../features/sales/admin_payments_page.dart';
 import '../features/sales/admin_refunds_page.dart';
 import '../features/sales/admin_settlements_page.dart';
 import '../features/settings/admin_feature_flags_page.dart';
+import '../features/settings/admin_translations_page.dart';
 import '../features/settings/settings_page.dart';
 import '../features/staff/staff_admin_manage_screen.dart';
 import '../features/support/admin_content_page.dart';
@@ -123,6 +124,7 @@ final adminRouterProvider = Provider<GoRouter>((ref) {
     AdminRoutes.staff: const StaffAdminManageScreen(),
     AdminRoutes.featureFlags: const AdminFeatureFlagsPage(),
     AdminRoutes.audit: const AuditAdminManageScreen(),
+    AdminRoutes.translations: const AdminTranslationsPage(),
   };
 
   final router = GoRouter(

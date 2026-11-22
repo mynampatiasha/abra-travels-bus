@@ -204,6 +204,10 @@ export const AUDIT_ACTIONS = [
   'partner-webhook.saved',
   'partner-webhook.removed',
   'partner-webhook.retried',
+  'translation.saved',
+  'translation.removed',
+  'translation.imported',
+  'translation.exported',
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 

@@ -4,12 +4,21 @@
   export:  python3 documentation/_tools/translation_pack.py export documentation/translations/abra-translation-pack.csv
   import:  python3 documentation/_tools/translation_pack.py import <filled.csv> [--dry-run]
   status:  python3 documentation/_tools/translation_pack.py status
+  backend: python3 documentation/_tools/translation_pack.py backend-catalogue
 
-Export writes one row per English message of every app (shared, customer, admin, client portal) and the
-driver app's own table, with one empty column per language (the driver app's existing Telugu and Hindi
-are filled in for review). Import reads a filled pack back and writes the ARB files, refusing a row whose
-{placeholders} differ from the English message or whose language is not one of the 8. Nothing is machine
-translated: the text comes only from the people who fill the pack.
+Export writes one row per English message of every app (shared, customer, admin, client portal, driver)
+with one column per language, filled with the bundled translation where there is one (the driver app's
+Telugu and Hindi, moved unchanged from its old Dart table, are marked for review). Import reads a filled
+pack back and writes the ARB files, refusing a row whose {placeholders} differ from the English message
+or whose language is not one of the 8. Nothing is machine translated: the text comes only from the people
+who fill the pack.
+
+backend-catalogue writes backend/src/modules/translations/bundled-catalogue.generated.ts: the bundled
+English messages and translations of every namespace, which the backend's translation editor needs to
+check placeholders and report missing translations. A backend unit test fails when it is out of date.
+
+Placeholders are the ICU argument names ({name}, {count, plural, ...}); words inside plural branches are
+message text, not placeholders. The backend (translation-placeholders.ts) uses the same rule.
 """
 import csv
 import json
@@ -24,13 +33,65 @@ SOURCES = {
     'customer_app': ROOT / 'apps/customer_app/l10n/customer_{lang}.arb',
     'admin_app': ROOT / 'apps/admin_app/l10n/admin_{lang}.arb',
     'client_portal': ROOT / 'apps/client_portal/l10n/portal_{lang}.arb',
+    'driver_app': ROOT / 'apps/driver_app/l10n/driver_{lang}.arb',
 }
-DRIVER = ROOT / 'apps/driver_app/lib/core/l10n/driver_strings.dart'
-PLACEHOLDER = re.compile(r'\{(\w+)')
+# The namespace of each app in the backend's `translations` collection (GET /translations).
+NAMESPACES = {'shared': 'shared', 'customer_app': 'customer', 'admin_app': 'admin',
+              'client_portal': 'portal', 'driver_app': 'driver'}
+REVIEW_NOTE = {'driver_app': 'te and hi moved unchanged from the old driver table: please review'}
+CATALOGUE = ROOT / 'backend/src/modules/translations/bundled-catalogue.generated.ts'
+ARGUMENT = re.compile(r'\s*(\w+)\s*(?:,\s*(\w+)\s*(?:,(.*))?)?$', re.S)
+
+
+def _closing(text: str, start: int) -> int:
+    depth = 0
+    for i in range(start, len(text)):
+        if text[i] == '{':
+            depth += 1
+        elif text[i] == '}':
+            depth -= 1
+            if depth == 0:
+                return i
+    return -1
+
+
+def _names(text: str, found: set) -> None:
+    i = 0
+    while i < len(text):
+        if text[i] != '{':
+            i += 1
+            continue
+        end = _closing(text, i)
+        if end < 0:
+            found.add('{unclosed')
+            return
+        match = ARGUMENT.match(text[i + 1:end])
+        if not match:
+            found.add('{' + text[i + 1:end])
+        else:
+            found.add(match.group(1))
+            if match.group(2) in ('plural', 'select', 'selectordinal') and match.group(3):
+                branches = match.group(3)
+                j = 0
+                while j < len(branches):
+                    if branches[j] == '{':
+                        close = _closing(branches, j)
+                        if close < 0:
+                            found.add('{unclosed')
+                            break
+                        _names(branches[j + 1:close], found)
+                        j = close + 1
+                    else:
+                        j += 1
+        i = end + 1
 
 
 def placeholders(text: str) -> list[str]:
-    return sorted(set(PLACEHOLDER.findall(text)))
+    """The ICU argument names of a message: `{name}` and `{count, plural, one{# seat} other{# seats}}`
+    give ['name'] and ['count']; arguments inside plural branches count too."""
+    found: set = set()
+    _names(text, found)
+    return sorted(found)
 
 
 def load(path: Path) -> dict:
@@ -39,17 +100,6 @@ def load(path: Path) -> dict:
 
 def messages(d: dict) -> dict:
     return {k: v for k, v in d.items() if not k.startswith('@')}
-
-
-def driver_table() -> dict:
-    """The driver app keeps its strings in Dart: {'key': {'en': ..., 'te': ..., 'hi': ...}}."""
-    text = DRIVER.read_text(encoding='utf-8')
-    table = {}
-    for key, body in re.findall(r"'(\w+)':\s*\{(.*?)\},", text, re.S):
-        values = dict(re.findall(r"'(\w\w)':\s*'((?:[^'\\]|\\.)*)'", body))
-        if 'en' in values:
-            table[key] = values
-    return table
 
 
 def export(target: Path) -> None:
@@ -62,12 +112,10 @@ def export(target: Path) -> None:
             english = messages(load(Path(str(pattern).format(lang='en'))))
             done = {lang: messages(load(Path(str(pattern).format(lang=lang)))) for lang in LANGS}
             for key, text in english.items():
-                writer.writerow([app, key, ' '.join(placeholders(text)), text, *[done[l].get(key, '') for l in LANGS], ''])
+                filled = [done[l].get(key, '') for l in LANGS]
+                note = REVIEW_NOTE.get(app, '') if any(filled) else ''
+                writer.writerow([app, key, ' '.join(placeholders(text)), text, *filled, note])
                 rows += 1
-        for key, values in driver_table().items():
-            writer.writerow(['driver_app', key, '', values['en'], *[values.get(l, '') for l in LANGS],
-                             'te and hi already in the app: please review' if ('te' in values or 'hi' in values) else ''])
-            rows += 1
     print(f'{rows} messages written to {target}')
 
 
@@ -77,8 +125,6 @@ def import_pack(source: Path, dry_run: bool) -> int:
     with source.open(encoding='utf-8') as handle:
         for line, row in enumerate(csv.DictReader(handle), start=2):
             app = row.get('app', '')
-            if app == 'driver_app':
-                continue  # the driver table is Dart code: copy reviewed text into driver_strings.dart by hand
             if app not in SOURCES:
                 problems.append(f'line {line}: unknown app {app!r}')
                 continue
@@ -114,8 +160,32 @@ def status() -> None:
         english = messages(load(Path(str(pattern).format(lang='en'))))
         counts = [len(messages(load(Path(str(pattern).format(lang=l)))).keys() & english.keys()) for l in LANGS]
         print(f'{app:14} {len(english):>5} ' + ' '.join(f'{c:>5}' for c in counts))
-    table = driver_table()
-    print(f"{'driver_app':14} {len(table):>5} " + ' '.join(f'{sum(1 for v in table.values() if l in v):>5}' for l in LANGS))
+
+
+def catalogue_data() -> dict:
+    """{namespace: {'en': {key: text}, 'hi': {...}, ...}} from the bundled ARB files."""
+    data = {}
+    for app, pattern in SOURCES.items():
+        english = messages(load(Path(str(pattern).format(lang='en'))))
+        entry = {'en': dict(sorted(english.items()))}
+        for lang in LANGS:
+            done = messages(load(Path(str(pattern).format(lang=lang))))
+            entry[lang] = {k: done[k] for k in sorted(done) if k in english}
+        data[NAMESPACES[app]] = entry
+    return data
+
+
+def backend_catalogue() -> None:
+    data = catalogue_data()
+    body = json.dumps(data, ensure_ascii=False, indent=2)
+    CATALOGUE.write_text(
+        '/* eslint-disable */\n'
+        '// Generated by documentation/_tools/translation_pack.py backend-catalogue. Do not edit by hand:\n'
+        '// change the ARB files and run the command again (a unit test checks it is up to date).\n'
+        'export const BUNDLED_CATALOGUE: Readonly<Record<string, Readonly<Record<string, Readonly<Record<string, string>>>>>> = '
+        + body + ';\n', encoding='utf-8')
+    total = sum(len(v['en']) for v in data.values())
+    print(f'{total} English messages in {len(data)} namespaces written to {CATALOGUE.relative_to(ROOT)}')
 
 
 if __name__ == '__main__':
@@ -125,6 +195,8 @@ if __name__ == '__main__':
         sys.exit(import_pack(Path(sys.argv[2]), '--dry-run' in sys.argv))
     elif len(sys.argv) >= 2 and sys.argv[1] == 'status':
         status()
+    elif len(sys.argv) >= 2 and sys.argv[1] == 'backend-catalogue':
+        backend_catalogue()
     else:
         print(__doc__)
         sys.exit(2)

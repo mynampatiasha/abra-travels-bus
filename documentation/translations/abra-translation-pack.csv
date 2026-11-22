@@ -10,7 +10,7 @@ shared,commonLoading,,Loading…,,,,,,,,
 shared,commonSignIn,,Sign in,,,,,,,,
 shared,commonSignOut,,Sign out,,,,,,,,
 shared,commonRequestReference,requestId,Reference: {requestId},,,,,,,,
-shared,commonRetryInSeconds,Try count,"{count, plural, one{Try again in # second} other{Try again in # seconds}}",,,,,,,,
+shared,commonRetryInSeconds,count,"{count, plural, one{Try again in # second} other{Try again in # seconds}}",,,,,,,,
 shared,languageFollowDevice,,Use device language,,,,,,,,
 shared,stateEmptyTitle,,Nothing here yet,,,,,,,,
 shared,stateEmptyMessage,,There is nothing to show at the moment.,,,,,,,,
@@ -68,7 +68,7 @@ customer_app,authOtpSent,length phone,We sent a {length}-digit code to {phone}.,
 customer_app,authOtpCodeLabel,,Verification code,,,,,,,,
 customer_app,authOtpVerify,,Verify,,,,,,,,
 customer_app,authOtpResend,,Resend code,,,,,,,,
-customer_app,authOtpResendIn,Resend count,"{count, plural, one{Resend code in # second} other{Resend code in # seconds}}",,,,,,,,
+customer_app,authOtpResendIn,count,"{count, plural, one{Resend code in # second} other{Resend code in # seconds}}",,,,,,,,
 customer_app,authOtpResent,,A new code has been sent.,,,,,,,,
 customer_app,authOtpChangeNumber,,Change number,,,,,,,,
 customer_app,authErrorCodeIncorrect,,That code is incorrect. Please try again.,,,,,,,,
@@ -104,7 +104,7 @@ customer_app,cityPickerPopular,,Popular cities,,,,,,,,
 customer_app,cityPickerTypeToSearch,,Type the name of a city.,,,,,,,,
 customer_app,cityPickerEmptyTitle,,No city found,,,,,,,,
 customer_app,cityPickerEmptyMessage,,Check the spelling or try another name.,,,,,,,,
-customer_app,resultsCount,No count,"{count, plural, =0{No buses} one{# bus} other{# buses}}",,,,,,,,
+customer_app,resultsCount,count,"{count, plural, =0{No buses} one{# bus} other{# buses}}",,,,,,,,
 customer_app,resultsEmptyTitle,,No buses found,,,,,,,,
 customer_app,resultsEmptyMessage,,There are no buses on this route on this date. Try another date.,,,,,,,,
 customer_app,resultsEmptyFilteredMessage,,No buses match your filters.,,,,,,,,
@@ -112,7 +112,7 @@ customer_app,resultsClearFilters,,Clear filters,,,,,,,,
 customer_app,resultsPreviousDay,,Previous day,,,,,,,,
 customer_app,resultsNextDay,,Next day,,,,,,,,
 customer_app,resultsFilter,,Filter,,,,,,,,
-customer_app,resultsFilterActive,Filter count,"{count, plural, one{Filter, # applied} other{Filter, # applied}}",,,,,,,,
+customer_app,resultsFilterActive,count,"{count, plural, one{Filter, # applied} other{Filter, # applied}}",,,,,,,,
 customer_app,resultsSort,,Sort,,,,,,,,
 customer_app,resultsLoadMore,,Show more buses,,,,,,,,
 customer_app,resultsLoadMoreFailed,,More buses could not be loaded.,,,,,,,,
@@ -127,7 +127,7 @@ customer_app,tripFareFrom,fare,From {fare},,,,,,,,
 customer_app,tripSeatsLeft,count,"{count, plural, one{# seat left} other{# seats left}}",,,,,,,,
 customer_app,tripSoldOut,,Sold out,,,,,,,,
 customer_app,tripDuration,hours minutes,{hours}h {minutes}m,,,,,,,,
-customer_app,tripArrivesLater,Arrives count,"{count, plural, one{Arrives next day} other{Arrives # days later}}",,,,,,,,
+customer_app,tripArrivesLater,count,"{count, plural, one{Arrives next day} other{Arrives # days later}}",,,,,,,,
 customer_app,tripAc,,AC,,,,,,,,
 customer_app,tripNonAc,,Non-AC,,,,,,,,
 customer_app,tripCardSemantics,arrival busType departure fare operator seats,"{operator}, {busType}. Departs {departure}, arrives {arrival}. {fare}. {seats}.",,,,,,,,
@@ -464,7 +464,7 @@ customer_app,statusCompleted,,Completed,,,,,,,,
 customer_app,statusCancelled,,Cancelled,,,,,,,,
 customer_app,statusRefundProcessing,,Refund processing,,,,,,,,
 customer_app,statusRefunded,,Refunded,,,,,,,,
-customer_app,tripsCardSeats,Seat Seats count seats,"{count, plural, one{Seat {seats}} other{Seats {seats}}}",,,,,,,,
+customer_app,tripsCardSeats,count seats,"{count, plural, one{Seat {seats}} other{Seats {seats}}}",,,,,,,,
 customer_app,tripsCardTimes,arrival departure operator,{departure} – {arrival} • {operator},,,,,,,,
 customer_app,tripsEmptyUpcomingTitle,,No upcoming trips,,,,,,,,
 customer_app,tripsEmptyUpcomingMessage,,Book a bus and your trip will show up here.,,,,,,,,
@@ -509,8 +509,8 @@ customer_app,cancelReasonBetter,,Found a better option,,,,,,,,
 customer_app,cancelReasonMedical,,Medical emergency,,,,,,,,
 customer_app,cancelReasonOther,,Other,,,,,,,,
 customer_app,cancelBarRefund,,Refund,,,,,,,,
-customer_app,cancelAction,Cancel count,"{count, plural, one{Cancel # seat} other{Cancel # seats}}",,,,,,,,
-customer_app,cancelSheetTitle,Cancel count,"{count, plural, one{Cancel # seat?} other{Cancel # seats?}}",,,,,,,,
+customer_app,cancelAction,count,"{count, plural, one{Cancel # seat} other{Cancel # seats}}",,,,,,,,
+customer_app,cancelSheetTitle,count,"{count, plural, one{Cancel # seat?} other{Cancel # seats?}}",,,,,,,,
 customer_app,cancelSheetBody,route seats,Seats {seats} on {route} will be released. This can’t be undone.,,,,,,,,
 customer_app,cancelSheetRefund,amount,You will get {amount} back in 5 to 7 working days.,,,,,,,,
 customer_app,cancelSheetNoRefund,,No refund applies at this time.,,,,,,,,
@@ -604,7 +604,7 @@ customer_app,sosSafeConfirmNo,,Keep the alert,,,,,,,,
 customer_app,sosFailed,,The alert could not be sent. Call 112 now.,,,,,,,,
 customer_app,shareTitle,,Trip sharing,,,,,,,,
 customer_app,shareSubtitle,,Let family follow your journey,,,,,,,,
-customer_app,shareOnBanner,Sharing count time,"{count, plural, one{Sharing live with # person} other{Sharing live with # people}} until the trip ends ({time})",,,,,,,,
+customer_app,shareOnBanner,count time,"{count, plural, one{Sharing live with # person} other{Sharing live with # people}} until the trip ends ({time})",,,,,,,,
 customer_app,shareOnBannerNobody,time,Sharing live until the trip ends ({time}),,,,,,,,
 customer_app,shareOffBanner,,Sharing is off. Nobody can see your location.,,,,,,,,
 customer_app,shareLinkTitle,,Share link,,,,,,,,
@@ -1114,7 +1114,7 @@ admin_app,settingsClose,,Close,,,,,,,,
 admin_app,settingsNoMatch,,No settings match your search.,,,,,,,,
 admin_app,fieldNotificationTemplate,,Notification template name,,,,,,,,
 admin_app,fieldNotificationLanguage,,Notification template language,,,,,,,,
-admin_app,settingsNotificationHelp,1 2,An approved template with two body values: {{1}} the title and {{2}} the message.,,,,,,,,
+admin_app,settingsNotificationHelp,{{1} {{2},An approved template with two body values: {{1}} the title and {{2}} the message.,,,,,,,,
 admin_app,settingsApprovedTemplates,,Templates approved by Meta,,,,,,,,
 admin_app,settingsTemplateLanguage,name,Language code of {name} (from WhatsApp Manager),,,,,,,,
 admin_app,settingsApprovedTemplatesHelp,,Tick each customer message template Meta has approved under exactly this name. A ticked template is sent as itself; the others go through the notification template above.,,,,,,,,
@@ -1797,70 +1797,70 @@ client_portal,statusApproved,,Approved,,,,,,,,
 client_portal,statusDraft,,Not sent yet,,,,,,,,
 client_portal,statusPending,,Waiting for review,,,,,,,,
 client_portal,statusRejected,,Needs fixing,,,,,,,,
-driver_app,tab_home,,Home,होम,హోమ్,,,,,,te and hi already in the app: please review
-driver_app,tab_trip,,Your Trip,आपकी ट्रिप,మీ ట్రిప్,,,,,,te and hi already in the app: please review
-driver_app,tab_reports,,Reports,रिपोर्ट,రిపోర్ట్లు,,,,,,te and hi already in the app: please review
-driver_app,tab_alerts,,Alerts,सूचनाएँ,అలర్ట్లు,,,,,,te and hi already in the app: please review
-driver_app,tab_profile,,Profile,प्रोफ़ाइल,ప్రొఫైల్,,,,,,te and hi already in the app: please review
-driver_app,hello,,Hello,नमस्ते,నమస్కారం,,,,,,te and hi already in the app: please review
-driver_app,no_trip_today,,No Active Trip Today,आज कोई ट्रिप नहीं,ఈరోజు ట్రిప్ లేదు,,,,,,te and hi already in the app: please review
-driver_app,trips_appear_here,,New trips from your operator will appear here.,ऑपरेटर की नई ट्रिप यहाँ दिखेंगी।,మీ ఆపరేటర్ కొత్త ట్రిప్‌లు ఇక్కడ కనిపిస్తాయి.,,,,,,te and hi already in the app: please review
-driver_app,upcoming_trips,,Upcoming Assigned Trips,आगामी ट्रिप,రానున్న ట్రిప్‌లు,,,,,,te and hi already in the app: please review
-driver_app,open_trip,,Open Trip Details & Passengers,ट्रिप विवरण खोलें,ట్రిప్ వివరాలు తెరవండి,,,,,,te and hi already in the app: please review
-driver_app,start_boarding,,Start Boarding,बोर्डिंग शुरू करें,బోర్డింగ్ ప్రారంభించండి,,,,,,te and hi already in the app: please review
-driver_app,start_trip,,Start Trip (Pre-Trip Check),ट्रिप शुरू करें (चेकलिस्ट),ట్రిప్ ప్రారంభించు (చెక్‌లిస్ట్),,,,,,te and hi already in the app: please review
-driver_app,report_delay,,Report Delay,देरी बताएँ,ఆలస్యం నివేదించు,,,,,,te and hi already in the app: please review
-driver_app,end_trip,,End Trip,ट्रिप समाप्त करें,ట్రిప్ ముగించు,,,,,,te and hi already in the app: please review
-driver_app,resume_trip,,Resume Trip,ट्रिप फिर शुरू करें,ట్రిప్ కొనసాగించు,,,,,,te and hi already in the app: please review
-driver_app,check_in,,Check In,चेक इन,చెక్ ఇన్,,,,,,te and hi already in the app: please review
-driver_app,checked_in,,Checked In,चेक इन हो गया,చెక్ ఇన్ అయింది,,,,,,te and hi already in the app: please review
-driver_app,scan_ticket,,Scan Ticket,टिकट स्कैन,టికెట్ స్కాన్,,,,,,te and hi already in the app: please review
-driver_app,verify_check_in,,Verify & Check In,सत्यापित करें और चेक इन करें,ధృవీకరించి చెక్ ఇన్ చేయండి,,,,,,te and hi already in the app: please review
-driver_app,report_delay_title,,Report Trip Delay,ट्रिप देरी बताएँ,ట్రిప్ ఆలస్యం నివేదించు,,,,,,te and hi already in the app: please review
-driver_app,how_late,,How late are you? (minutes),कितनी देरी? (मिनट),ఎంత ఆలస్యం? (నిమిషాలు),,,,,,te and hi already in the app: please review
-driver_app,delay_reason,,Reason for delay,देरी का कारण,ఆలస్య కారణం,,,,,,te and hi already in the app: please review
-driver_app,confirm_notify,,Confirm & Notify Passengers,पुष्टि करें और यात्रियों को सूचित करें,నిర్ధారించి ప్రయాణికులకు తెలియజేయండి,,,,,,te and hi already in the app: please review
-driver_app,traffic,,Traffic,ट्रैफ़िक,ట్రాఫిక్,,,,,,te and hi already in the app: please review
-driver_app,breakdown,,Breakdown,खराबी,బ్రేక్‌డౌన్,,,,,,te and hi already in the app: please review
-driver_app,weather,,Weather,मौसम,వాతావరణం,,,,,,te and hi already in the app: please review
-driver_app,police_check,,Police Check,पुलिस जाँच,పోలీస్ తనిఖీ,,,,,,te and hi already in the app: please review
-driver_app,passengers,,Passengers,यात्री,ప్రయాణికులు,,,,,,te and hi already in the app: please review
-driver_app,boarding_at,,Boarding at,बोर्डिंग पर,బోర్డింగ్ పాయింట్,,,,,,te and hi already in the app: please review
-driver_app,no_passengers,,No bookings on this trip yet.,इस ट्रिप में अभी कोई बुकिंग नहीं।,ఈ ట్రిప్‌లో ఇంకా బుకింగ్ లేదు.,,,,,,te and hi already in the app: please review
-driver_app,location_active,,Location Sharing  Active,लोकेशन शेयरिंग  चालू,లొకేషన్ షేరింగ్  ఆన్,,,,,,te and hi already in the app: please review
-driver_app,progress_covered,,% covered,% पूरा,% పూర్తైంది,,,,,,te and hi already in the app: please review
-driver_app,next_stop,,Next:,अगला:,తదుపరి:,,,,,,te and hi already in the app: please review
-driver_app,gps_live,,GPS • just now,GPS • अभी,GPS • ఇప్పుడే,,,,,,te and hi already in the app: please review
-driver_app,sos_title,,Emergency SOS,आपातकालीन SOS,అత్యవసర SOS,,,,,,te and hi already in the app: please review
-driver_app,what_happened,,What happened?,क्या हुआ?,ఏమి జరిగింది?,,,,,,te and hi already in the app: please review
-driver_app,send_sos,,Send SOS,SOS भेजें,SOS పంపండి,,,,,,te and hi already in the app: please review
-driver_app,sos_accident,,Accident,दुर्घटना,ప్రమాదం,,,,,,te and hi already in the app: please review
-driver_app,sos_breakdown,,Breakdown,खराबी,బ్రేక్‌డౌన్,,,,,,te and hi already in the app: please review
-driver_app,sos_medical,,Medical Emergency,चिकित्सा आपातकाल,వైద్య అత్యవసరం,,,,,,te and hi already in the app: please review
-driver_app,sos_threat,,Threat or Fight,धमकी या झगड़ा,బెదిరింపు లేదా గొడవ,,,,,,te and hi already in the app: please review
-driver_app,reports_intro,,Your company asks you for these reports. Send them on time.,आपकी कंपनी ये रिपोर्ट माँगती है। समय पर भेजें।,మీ కంపెనీ ఈ రిపోర్ట్‌లు అడుగుతోంది. సకాలంలో పంపండి.,,,,,,te and hi already in the app: please review
-driver_app,to_send,,To Send,भेजने के लिए,పంపవలసినవి,,,,,,te and hi already in the app: please review
-driver_app,report_now,,Report Something Now,अभी रिपोर्ट करें,ఇప్పుడు నివేదించు,,,,,,te and hi already in the app: please review
-driver_app,sent_by_you,,Sent by You,आपने भेजी,మీరు పంపినవి,,,,,,te and hi already in the app: please review
-driver_app,save_draft,,Save Draft,ड्राफ्ट सहेजें,డ్రాఫ్ట్ సేవ్ చేయి,,,,,,te and hi already in the app: please review
-driver_app,send_report,,Send Report,रिपोर्ट भेजें,రిపోర్ట్ పంపండి,,,,,,te and hi already in the app: please review
-driver_app,attach_receipt,,Attach Bill or Receipts,बिल या रसीद लगाएँ,బిల్లు లేదా రసీదు జోడించండి,,,,,,te and hi already in the app: please review
-driver_app,receipt_attached,,Attached,जोड़ा गया,జోడించారు,,,,,,te and hi already in the app: please review
-driver_app,profile,,Driver Profile,ड्राइवर प्रोफ़ाइल,డ్రైవర్ ప్రొఫైల్,,,,,,te and hi already in the app: please review
-driver_app,licence,,Licence No.,लाइसेंस नं.,లైసెన్స్ నం.,,,,,,te and hi already in the app: please review
-driver_app,valid_till,,Valid Till,मान्य तक,చెల్లు వరకు,,,,,,te and hi already in the app: please review
-driver_app,company,,Company,कंपनी,కంపెనీ,,,,,,te and hi already in the app: please review
-driver_app,phone,,Phone,फ़ोन,ఫోన్,,,,,,te and hi already in the app: please review
-driver_app,trips_done,,Trips Done,पूरी ट्रिप,పూర్తయిన ట్రిప్‌లు,,,,,,te and hi already in the app: please review
-driver_app,upcoming,,Upcoming,आगामी,రానున్నవి,,,,,,te and hi already in the app: please review
-driver_app,sign_out,,Sign Out,साइन आउट,సైన్ అవుట్,,,,,,te and hi already in the app: please review
-driver_app,language,,Language,भाषा,భాష,,,,,,te and hi already in the app: please review
-driver_app,notifications_title,,Notifications,सूचनाएँ,నోటిఫికేషన్‌లు,,,,,,te and hi already in the app: please review
-driver_app,mark_all_read,,Mark all read,सब पढ़ा हुआ करें,అన్నీ చదివినట్లు గుర్తించు,,,,,,te and hi already in the app: please review
-driver_app,no_notifications,,No notifications,कोई सूचना नहीं,నోటిఫికేషన్‌లు లేవు,,,,,,te and hi already in the app: please review
-driver_app,ai_greeting,,"Hello! Tap a suggestion or type your question. I can check your next stop, count boarding passengers, find missing check-ins, or report a delay.",नमस्ते! कोई सुझाव चुनें या अपना सवाल टाइप करें।,నమస్కారం! ఒక సూచన నొక్కండి లేదా మీ ప్రశ్న టైప్ చేయండి.,,,,,,te and hi already in the app: please review
-driver_app,ai_next_stop,,Next stop,अगला स्टॉप,తదుపరి స్టాప్,,,,,,te and hi already in the app: please review
-driver_app,ai_who_missing,,Who has not checked in?,किसने चेक इन नहीं किया?,ఎవరు చెక్ ఇన్ కాలేదు?,,,,,,te and hi already in the app: please review
-driver_app,ai_how_many_board,,How many board at next stop?,अगले स्टॉप पर कितने चढ़ेंगे?,తదుపరి స్టాప్‌లో ఎంత మంది ఎక్కుతారు?,,,,,,te and hi already in the app: please review
-driver_app,ai_report_delay,,Report 30 min delay,30 मिनट देरी बताएँ,30 నిమిషాల ఆలస్యం నివేదించు,,,,,,te and hi already in the app: please review
-driver_app,ai_trip_summary,,Trip summary,ट्रिप सारांश,ట్రిప్ సారాంశం,,,,,,te and hi already in the app: please review
+driver_app,driverTabHome,,Home,होम,హోమ్,,,,,,te and hi moved unchanged from the old driver table: please review
+driver_app,driverTabTrip,,Your Trip,आपकी ट्रिप,మీ ట్రిప్,,,,,,te and hi moved unchanged from the old driver table: please review
+driver_app,driverTabReports,,Reports,रिपोर्ट,రిపోర్ట్లు,,,,,,te and hi moved unchanged from the old driver table: please review
+driver_app,driverTabAlerts,,Alerts,सूचनाएँ,అలర్ట్లు,,,,,,te and hi moved unchanged from the old driver table: please review
+driver_app,driverTabProfile,,Profile,प्रोफ़ाइल,ప్రొఫైల్,,,,,,te and hi moved unchanged from the old driver table: please review
+driver_app,driverHello,,Hello,नमस्ते,నమస్కారం,,,,,,te and hi moved unchanged from the old driver table: please review
+driver_app,driverNoTripToday,,No Active Trip Today,आज कोई ट्रिप नहीं,ఈరోజు ట్రిప్ లేదు,,,,,,te and hi moved unchanged from the old driver table: please review
+driver_app,driverTripsAppearHere,,New trips from your operator will appear here.,ऑपरेटर की नई ट्रिप यहाँ दिखेंगी।,మీ ఆపరేటర్ కొత్త ట్రిప్‌లు ఇక్కడ కనిపిస్తాయి.,,,,,,te and hi moved unchanged from the old driver table: please review
+driver_app,driverUpcomingTrips,,Upcoming Assigned Trips,आगामी ट्रिप,రానున్న ట్రిప్‌లు,,,,,,te and hi moved unchanged from the old driver table: please review
+driver_app,driverOpenTrip,,Open Trip Details & Passengers,ट्रिप विवरण खोलें,ట్రిప్ వివరాలు తెరవండి,,,,,,te and hi moved unchanged from the old driver table: please review
+driver_app,driverStartBoarding,,Start Boarding,बोर्डिंग शुरू करें,బోర్డింగ్ ప్రారంభించండి,,,,,,te and hi moved unchanged from the old driver table: please review
+driver_app,driverStartTrip,,Start Trip (Pre-Trip Check),ट्रिप शुरू करें (चेकलिस्ट),ట్రిప్ ప్రారంభించు (చెక్‌లిస్ట్),,,,,,te and hi moved unchanged from the old driver table: please review
+driver_app,driverReportDelay,,Report Delay,देरी बताएँ,ఆలస్యం నివేదించు,,,,,,te and hi moved unchanged from the old driver table: please review
+driver_app,driverEndTrip,,End Trip,ट्रिप समाप्त करें,ట్రిప్ ముగించు,,,,,,te and hi moved unchanged from the old driver table: please review
+driver_app,driverResumeTrip,,Resume Trip,ट्रिप फिर शुरू करें,ట్రిప్ కొనసాగించు,,,,,,te and hi moved unchanged from the old driver table: please review
+driver_app,driverCheckIn,,Check In,चेक इन,చెక్ ఇన్,,,,,,te and hi moved unchanged from the old driver table: please review
+driver_app,driverCheckedIn,,Checked In,चेक इन हो गया,చెక్ ఇన్ అయింది,,,,,,te and hi moved unchanged from the old driver table: please review
+driver_app,driverScanTicket,,Scan Ticket,टिकट स्कैन,టికెట్ స్కాన్,,,,,,te and hi moved unchanged from the old driver table: please review
+driver_app,driverVerifyCheckIn,,Verify & Check In,सत्यापित करें और चेक इन करें,ధృవీకరించి చెక్ ఇన్ చేయండి,,,,,,te and hi moved unchanged from the old driver table: please review
+driver_app,driverReportDelayTitle,,Report Trip Delay,ट्रिप देरी बताएँ,ట్రిప్ ఆలస్యం నివేదించు,,,,,,te and hi moved unchanged from the old driver table: please review
+driver_app,driverHowLate,,How late are you? (minutes),कितनी देरी? (मिनट),ఎంత ఆలస్యం? (నిమిషాలు),,,,,,te and hi moved unchanged from the old driver table: please review
+driver_app,driverDelayReason,,Reason for delay,देरी का कारण,ఆలస్య కారణం,,,,,,te and hi moved unchanged from the old driver table: please review
+driver_app,driverConfirmNotify,,Confirm & Notify Passengers,पुष्टि करें और यात्रियों को सूचित करें,నిర్ధారించి ప్రయాణికులకు తెలియజేయండి,,,,,,te and hi moved unchanged from the old driver table: please review
+driver_app,driverTraffic,,Traffic,ट्रैफ़िक,ట్రాఫిక్,,,,,,te and hi moved unchanged from the old driver table: please review
+driver_app,driverBreakdown,,Breakdown,खराबी,బ్రేక్‌డౌన్,,,,,,te and hi moved unchanged from the old driver table: please review
+driver_app,driverWeather,,Weather,मौसम,వాతావరణం,,,,,,te and hi moved unchanged from the old driver table: please review
+driver_app,driverPoliceCheck,,Police Check,पुलिस जाँच,పోలీస్ తనిఖీ,,,,,,te and hi moved unchanged from the old driver table: please review
+driver_app,driverPassengers,,Passengers,यात्री,ప్రయాణికులు,,,,,,te and hi moved unchanged from the old driver table: please review
+driver_app,driverBoardingAt,,Boarding at,बोर्डिंग पर,బోర్డింగ్ పాయింట్,,,,,,te and hi moved unchanged from the old driver table: please review
+driver_app,driverNoPassengers,,No bookings on this trip yet.,इस ट्रिप में अभी कोई बुकिंग नहीं।,ఈ ట్రిప్‌లో ఇంకా బుకింగ్ లేదు.,,,,,,te and hi moved unchanged from the old driver table: please review
+driver_app,driverLocationActive,,Location Sharing  Active,लोकेशन शेयरिंग  चालू,లొకేషన్ షేరింగ్  ఆన్,,,,,,te and hi moved unchanged from the old driver table: please review
+driver_app,driverProgressCovered,,% covered,% पूरा,% పూర్తైంది,,,,,,te and hi moved unchanged from the old driver table: please review
+driver_app,driverNextStop,,Next:,अगला:,తదుపరి:,,,,,,te and hi moved unchanged from the old driver table: please review
+driver_app,driverGpsLive,,GPS • just now,GPS • अभी,GPS • ఇప్పుడే,,,,,,te and hi moved unchanged from the old driver table: please review
+driver_app,driverSosTitle,,Emergency SOS,आपातकालीन SOS,అత్యవసర SOS,,,,,,te and hi moved unchanged from the old driver table: please review
+driver_app,driverWhatHappened,,What happened?,क्या हुआ?,ఏమి జరిగింది?,,,,,,te and hi moved unchanged from the old driver table: please review
+driver_app,driverSendSos,,Send SOS,SOS भेजें,SOS పంపండి,,,,,,te and hi moved unchanged from the old driver table: please review
+driver_app,driverSosAccident,,Accident,दुर्घटना,ప్రమాదం,,,,,,te and hi moved unchanged from the old driver table: please review
+driver_app,driverSosBreakdown,,Breakdown,खराबी,బ్రేక్‌డౌన్,,,,,,te and hi moved unchanged from the old driver table: please review
+driver_app,driverSosMedical,,Medical Emergency,चिकित्सा आपातकाल,వైద్య అత్యవసరం,,,,,,te and hi moved unchanged from the old driver table: please review
+driver_app,driverSosThreat,,Threat or Fight,धमकी या झगड़ा,బెదిరింపు లేదా గొడవ,,,,,,te and hi moved unchanged from the old driver table: please review
+driver_app,driverReportsIntro,,Your company asks you for these reports. Send them on time.,आपकी कंपनी ये रिपोर्ट माँगती है। समय पर भेजें।,మీ కంపెనీ ఈ రిపోర్ట్‌లు అడుగుతోంది. సకాలంలో పంపండి.,,,,,,te and hi moved unchanged from the old driver table: please review
+driver_app,driverToSend,,To Send,भेजने के लिए,పంపవలసినవి,,,,,,te and hi moved unchanged from the old driver table: please review
+driver_app,driverReportNow,,Report Something Now,अभी रिपोर्ट करें,ఇప్పుడు నివేదించు,,,,,,te and hi moved unchanged from the old driver table: please review
+driver_app,driverSentByYou,,Sent by You,आपने भेजी,మీరు పంపినవి,,,,,,te and hi moved unchanged from the old driver table: please review
+driver_app,driverSaveDraft,,Save Draft,ड्राफ्ट सहेजें,డ్రాఫ్ట్ సేవ్ చేయి,,,,,,te and hi moved unchanged from the old driver table: please review
+driver_app,driverSendReport,,Send Report,रिपोर्ट भेजें,రిపోర్ట్ పంపండి,,,,,,te and hi moved unchanged from the old driver table: please review
+driver_app,driverAttachReceipt,,Attach Bill or Receipts,बिल या रसीद लगाएँ,బిల్లు లేదా రసీదు జోడించండి,,,,,,te and hi moved unchanged from the old driver table: please review
+driver_app,driverReceiptAttached,,Attached,जोड़ा गया,జోడించారు,,,,,,te and hi moved unchanged from the old driver table: please review
+driver_app,driverProfile,,Driver Profile,ड्राइवर प्रोफ़ाइल,డ్రైవర్ ప్రొఫైల్,,,,,,te and hi moved unchanged from the old driver table: please review
+driver_app,driverLicence,,Licence No.,लाइसेंस नं.,లైసెన్స్ నం.,,,,,,te and hi moved unchanged from the old driver table: please review
+driver_app,driverValidTill,,Valid Till,मान्य तक,చెల్లు వరకు,,,,,,te and hi moved unchanged from the old driver table: please review
+driver_app,driverCompany,,Company,कंपनी,కంపెనీ,,,,,,te and hi moved unchanged from the old driver table: please review
+driver_app,driverPhone,,Phone,फ़ोन,ఫోన్,,,,,,te and hi moved unchanged from the old driver table: please review
+driver_app,driverTripsDone,,Trips Done,पूरी ट्रिप,పూర్తయిన ట్రిప్‌లు,,,,,,te and hi moved unchanged from the old driver table: please review
+driver_app,driverUpcoming,,Upcoming,आगामी,రానున్నవి,,,,,,te and hi moved unchanged from the old driver table: please review
+driver_app,driverSignOut,,Sign Out,साइन आउट,సైన్ అవుట్,,,,,,te and hi moved unchanged from the old driver table: please review
+driver_app,driverLanguage,,Language,भाषा,భాష,,,,,,te and hi moved unchanged from the old driver table: please review
+driver_app,driverNotificationsTitle,,Notifications,सूचनाएँ,నోటిఫికేషన్‌లు,,,,,,te and hi moved unchanged from the old driver table: please review
+driver_app,driverMarkAllRead,,Mark all read,सब पढ़ा हुआ करें,అన్నీ చదివినట్లు గుర్తించు,,,,,,te and hi moved unchanged from the old driver table: please review
+driver_app,driverNoNotifications,,No notifications,कोई सूचना नहीं,నోటిఫికేషన్‌లు లేవు,,,,,,te and hi moved unchanged from the old driver table: please review
+driver_app,driverAiGreeting,,"Hello! Tap a suggestion or type your question. I can check your next stop, count boarding passengers, find missing check-ins, or report a delay.",नमस्ते! कोई सुझाव चुनें या अपना सवाल टाइप करें।,నమస్కారం! ఒక సూచన నొక్కండి లేదా మీ ప్రశ్న టైప్ చేయండి.,,,,,,te and hi moved unchanged from the old driver table: please review
+driver_app,driverAiNextStop,,Next stop,अगला स्टॉप,తదుపరి స్టాప్,,,,,,te and hi moved unchanged from the old driver table: please review
+driver_app,driverAiWhoMissing,,Who has not checked in?,किसने चेक इन नहीं किया?,ఎవరు చెక్ ఇన్ కాలేదు?,,,,,,te and hi moved unchanged from the old driver table: please review
+driver_app,driverAiHowManyBoard,,How many board at next stop?,अगले स्टॉप पर कितने चढ़ेंगे?,తదుపరి స్టాప్‌లో ఎంత మంది ఎక్కుతారు?,,,,,,te and hi moved unchanged from the old driver table: please review
+driver_app,driverAiReportDelay,,Report 30 min delay,30 मिनट देरी बताएँ,30 నిమిషాల ఆలస్యం నివేదించు,,,,,,te and hi moved unchanged from the old driver table: please review
+driver_app,driverAiTripSummary,,Trip summary,ट्रिप सारांश,ట్రిప్ సారాంశం,,,,,,te and hi moved unchanged from the old driver table: please review

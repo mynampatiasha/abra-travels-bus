@@ -69,6 +69,7 @@ abstract final class AdminRoutes {
   static const staff = '/staff';
   static const featureFlags = '/feature-flags';
   static const audit = '/audit';
+  static const translations = '/translations';
   static const notifications = '/notifications';
 
   /// One onboarding file of the review queue.
@@ -138,6 +139,7 @@ abstract final class AdminRoutes {
     staff: PermissionKeys.usersPermissionsRead,
     featureFlags: PermissionKeys.settingsRead,
     audit: PermissionKeys.auditRead,
+    translations: PermissionKeys.contentRead,
     notifications: PermissionKeys.notificationsRead,
   };
 
@@ -184,6 +186,7 @@ abstract final class AdminRoutes {
     staff,
     featureFlags,
     audit,
+    translations,
     notifications,
   ];
 }

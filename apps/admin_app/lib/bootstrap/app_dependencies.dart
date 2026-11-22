@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:shared_authentication/shared_authentication.dart';
 import 'package:shared_core/shared_core.dart';
@@ -16,6 +18,7 @@ class AppDependencies {
     required this.preferences,
     required this.localeController,
     required this.translations,
+    this.translationOverrides,
     required this.apiClient,
     required this.sessionManager,
     required this.permissions,
@@ -47,12 +50,30 @@ class AppDependencies {
       clientType: config.clientType,
       logger: logger,
     );
+    // Texts staff changed in the admin app (GET /translations), over the
+    // bundled ones: the cached copy at once, the server's changes at start and
+    // whenever the language changes.
+    final translationOverrides = ServerTranslationOverrides(
+      namespaces: const <String>['admin', 'shared'],
+      fetch: (query) async => (await apiClient.get(
+        'translations',
+        query: query,
+        authenticated: false,
+      )).data,
+      cache: preferences,
+      logger: logger,
+    );
+    void refreshTexts() =>
+        unawaited(translationOverrides.refresh(localeController.locale));
+    refreshTexts();
+    localeController.addListener(refreshTexts);
     return AppDependencies(
       config: config,
       logger: logger,
       preferences: preferences,
       localeController: localeController,
       translations: bundledTranslations,
+      translationOverrides: translationOverrides,
       apiClient: apiClient,
       sessionManager: sessionManager,
       permissions: PermissionsController(PermissionsRepository(apiClient)),
@@ -76,6 +97,10 @@ class AppDependencies {
   final PreferencesStore preferences;
   final LocaleController localeController;
   final TranslationSource translations;
+
+  /// Texts staff changed at runtime, layered over [translations]. Null in
+  /// tests that do not need them.
+  final ServerTranslationOverrides? translationOverrides;
   final ApiClient apiClient;
   final AuthSessionManager sessionManager;
 

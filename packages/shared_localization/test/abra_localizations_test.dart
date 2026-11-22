@@ -113,9 +113,7 @@ void main() {
     test(
       'translated messages keep the placeholders of the English message',
       () {
-        final placeholders = RegExp(r'\{(\w+)');
-        Set<String> names(String message) =>
-            placeholders.allMatches(message).map((m) => m.group(1)!).toSet();
+        Set<String> names(String message) => MessagePlaceholders.of(message);
         final english = arb('en');
         for (final tag in priorityTags.skip(1)) {
           arb(tag).forEach((key, value) {
@@ -124,6 +122,28 @@ void main() {
         }
       },
     );
+
+    test('placeholders are the ICU argument names, not the words of plural branches', () {
+      expect(MessagePlaceholders.of('Reference: {requestId}'), {'requestId'});
+      expect(
+        MessagePlaceholders.of(
+          '{count, plural, one{Try again in # second} other{Try again in # seconds}}',
+        ),
+        {'count'},
+      );
+      // A translated plural keeps the placeholder with other branch words
+      expect(
+        MessagePlaceholders.of('{count, plural, one{# సెకనులో} other{# సెకన్లలో}}'),
+        {'count'},
+      );
+      // An argument inside a branch counts, and a dropped one is noticed
+      expect(
+        MessagePlaceholders.of('{count, plural, one{{name}: # seat} other{{name}: # seats}}'),
+        {'count', 'name'},
+      );
+      expect(MessagePlaceholders.of('# seats'), isEmpty);
+      expect(MessagePlaceholders.of('Broken {name'), {'{unclosed'});
+    });
 
     test(
       'reports how complete each language is (missing keys fall back to English)',

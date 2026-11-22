@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_core/shared_core.dart';
+import 'package:shared_localization/shared_localization.dart';
 import 'package:shared_network/shared_network.dart';
 import 'package:shared_notifications/shared_notifications.dart';
 
@@ -60,7 +61,8 @@ class _CurrentDriverNotifier extends Notifier<String> {
   void set(String name) => state = name;
 }
 
-// Active language
+// Active language: a language tag of AbraLocaleConfig.priorityLanguages
+// (en, hi, te, kn, ta, ml, mr, bn). Kept for the running app, as before.
 final driverLanguageProvider = NotifierProvider<_LangNotifier, String>(
   _LangNotifier.new,
 );
@@ -70,6 +72,63 @@ class _LangNotifier extends Notifier<String> {
   String build() => 'en';
   void set(String lang) => state = lang;
 }
+
+/// The languages the driver can choose: the same 8 as every Abra app.
+final driverLocaleConfigProvider = Provider<AbraLocaleConfig>(
+  (ref) => AbraLocaleConfig(),
+);
+
+/// The driver app's own texts (`l10n/driver_<locale>.arb`) over the shared
+/// ones (`shared_localization/l10n/app_<locale>.arb`).
+const TranslationSource driverBundledTranslations =
+    MergedTranslationSource(<TranslationSource>[
+      AssetTranslationSource(package: null, filePrefix: 'driver_'),
+      AssetTranslationSource(),
+    ]);
+
+final driverTranslationsProvider = Provider<TranslationSource>(
+  (ref) => driverBundledTranslations,
+);
+
+/// Device storage for the cached admin-edited texts. main() puts the real
+/// device store in; tests use memory.
+final driverPreferencesProvider = Provider<PreferencesStore>(
+  (ref) => InMemoryPreferencesStore(),
+);
+
+/// Texts changed by administrators (`GET /translations`, namespaces
+/// `driver` then `shared`), layered over the bundled ones. main() refreshes
+/// them at start and when the language changes.
+final driverTranslationOverridesProvider = Provider<ServerTranslationOverrides>(
+  (ref) {
+    final overrides = ServerTranslationOverrides(
+      namespaces: const <String>['driver', 'shared'],
+      fetch: (query) async => (await ref
+              .read(driverApiClientProvider)
+              .get('translations', query: query, authenticated: false))
+          .data,
+      cache: ref.watch(driverPreferencesProvider),
+    );
+    ref.onDispose(overrides.dispose);
+    return overrides;
+  },
+);
+
+/// The driver's texts for one language tag, outside the widget tree's
+/// localizations (the assistant sheet): bundled files, then admin-edited
+/// texts, then English, exactly as the app itself looks them up.
+final driverTextsProvider = FutureProvider.family<AbraLocalizations, String>((
+  ref,
+  language,
+) async {
+  final config = ref.watch(driverLocaleConfigProvider);
+  final overrides = ref.watch(driverTranslationOverridesProvider);
+  return AbraLocalizationsDelegate(
+    config: config,
+    source: ref.watch(driverTranslationsProvider),
+    overrides: overrides.current,
+  ).load(config.resolve(userSelected: LocaleTags.tryParse(language)));
+});
 
 // Theme mode
 final driverThemeModeProvider = NotifierProvider<_ThemeModeNotifier, ThemeMode>(

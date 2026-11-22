@@ -127,8 +127,9 @@ class _CustomerAppState extends ConsumerState<CustomerApp>
     _attach(router);
     ref.listen(authStateProvider, _onAuthChanged);
 
+    final overrides = dependencies.translationOverrides;
     return ListenableBuilder(
-      listenable: localeController,
+      listenable: Listenable.merge(<Listenable?>[localeController, overrides]),
       builder: (context, _) => MaterialApp.router(
         routerConfig: router,
         debugShowCheckedModeBanner: false,
@@ -139,6 +140,7 @@ class _CustomerAppState extends ConsumerState<CustomerApp>
           AbraLocalizationsDelegate(
             config: localeController.config,
             source: dependencies.translations,
+            overrides: overrides?.current,
             onMissingKey: (key, locale) => dependencies.logger.warning(
               'Missing translation',
               context: <String, Object?>{

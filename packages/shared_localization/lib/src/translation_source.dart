@@ -60,7 +60,12 @@ class AssetTranslationSource implements TranslationSource {
       file,
     ]) {
       try {
-        return parseArb(await bundle.loadString(key));
+        // Read without the bundle's string cache: the texts are read once per
+        // locale anyway, and a cached future from an earlier run of the app in
+        // the same process (widget tests) may never complete again. Decoded
+        // here, not in an isolate as loadString does for files over 50 KB.
+        final data = await bundle.load(key);
+        return parseArb(utf8.decode(Uint8List.sublistView(data)));
       } on FlutterError {
         continue; // No such asset: this locale has no bundled resource.
       }

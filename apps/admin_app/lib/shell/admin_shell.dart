@@ -371,6 +371,12 @@ abstract final class AdminNavigationRegistry {
           hint: 'Sensitive actions, who did them and when',
           icon: Icons.history_outlined,
         ),
+        AdminSection(
+          path: AdminRoutes.translations,
+          title: 'Translations',
+          hint: 'App texts in the 8 languages, missing report, CSV import and export',
+          icon: Icons.translate_outlined,
+        ),
       ],
     ),
   ];

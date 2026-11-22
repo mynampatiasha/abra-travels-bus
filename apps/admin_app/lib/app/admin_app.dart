@@ -30,8 +30,9 @@ class _AdminAppState extends ConsumerState<AdminApp> {
     final localeController = dependencies.localeController;
     final themeMode = ref.watch(themeModeProvider);
 
+    final overrides = dependencies.translationOverrides;
     return ListenableBuilder(
-      listenable: localeController,
+      listenable: Listenable.merge(<Listenable?>[localeController, overrides]),
       builder: (context, _) => MaterialApp.router(
         routerConfig: ref.watch(adminRouterProvider),
         debugShowCheckedModeBanner: false,
@@ -44,6 +45,7 @@ class _AdminAppState extends ConsumerState<AdminApp> {
           AbraLocalizationsDelegate(
             config: localeController.config,
             source: dependencies.translations,
+            overrides: overrides?.current,
           ),
           ...GlobalMaterialLocalizations.delegates,
         ],
