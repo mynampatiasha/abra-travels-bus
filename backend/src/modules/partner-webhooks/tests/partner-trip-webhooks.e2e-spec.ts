@@ -102,6 +102,8 @@ describe('Trip events to partner webhooks e2e (abra_trip_webhooks_test)', () => 
     tripId,
     operatorId,
     status,
+    // bookings.lockId is unique: every booking has its own hold id
+    lockId: `lock-${id.toHexString()}`,
     pnr: `PNR${id.toHexString().slice(-6).toUpperCase()}`,
     amountPaise: 90_000,
     currency: 'INR',
