@@ -10,7 +10,7 @@ import 'event_stream_transport.dart';
 /// each piece of the answer is handed on when it arrives.
 EventStreamTransport platformEventStreamTransport(Dio dio) => (request) async {
   final headers = web.Headers();
-  request.headers.forEach(headers.set);
+  request.headers.forEach((name, value) => headers.set(name, value));
   final web.Response response;
   try {
     response = await web.window

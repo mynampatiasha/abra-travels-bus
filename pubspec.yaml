@@ -22,6 +22,7 @@ workspace:
   - packages/shared_theme
   - packages/shared_localization
   - packages/shared_ui
+  - packages/shared_device_voice
   - packages/shared_notifications
 
 dev_dependencies:

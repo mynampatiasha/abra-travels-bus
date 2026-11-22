@@ -32,11 +32,11 @@ JsonAssistantBackend clientAssistantBackend(ApiClient client) => JsonAssistantBa
       error is AppException && error.failure is ApiFailure ? (error.failure as ApiFailure).message : null,
 );
 
-/// The speech engine of the assistant on this app. None yet: the browser's
-/// speech recognition and synthesis (Web Speech API) still need a binding and
-/// a check in real browsers (see handoff/ai-assistant/REPORT.md); without an
-/// engine the voice buttons are hidden. Tests put a fake here.
-final clientAssistantVoiceProvider = Provider<AssistantVoice?>((ref) => null);
+/// The speech engine of the assistant on this app: the browser's own (Web
+/// Speech API: Chrome and Edge listen and speak, Firefox only speaks); null
+/// outside a browser, and then the voice buttons are hidden. Tests put a fake
+/// here.
+final clientAssistantVoiceProvider = Provider<AssistantVoice?>((ref) => browserAssistantVoice());
 
 /// Where an inbox message opens in the portal: Trips (a trip without a driver) or Bookings.
 String clientInboxTarget(AssistantInboxItem item) =>

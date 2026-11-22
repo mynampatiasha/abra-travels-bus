@@ -2,6 +2,10 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Abra Travels uses the microphone only when you tap the microphone in the assistant, so you can ask your question by speaking. Your voice is not recorded.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Abra Travels turns your spoken question to the assistant into text, which you see and can change before it is sent. The audio is not kept.</string>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>

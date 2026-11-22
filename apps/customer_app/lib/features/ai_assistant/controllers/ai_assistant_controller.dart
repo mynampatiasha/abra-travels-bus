@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_core/shared_core.dart';
+import 'package:shared_device_voice/shared_device_voice.dart';
 import 'package:shared_ui/shared_ui.dart';
 import '../../../app/providers.dart';
 import '../models/ai_models.dart';
@@ -20,9 +21,11 @@ final aiAssistantStatusProvider =
   }
 });
 
-/// The phone's (or browser's) speech engine for the assistant; null hides the
-/// voice buttons. Tests put a fake here.
-final customerAssistantVoiceProvider = Provider<AssistantVoice?>((ref) => null);
+/// The speech engine for the assistant: the phone's own recogniser and voice
+/// (speech_to_text, flutter_tts; the microphone is asked for on the first tap
+/// of the microphone), the browser's on the web; null elsewhere, which hides
+/// the voice buttons. Tests put a fake here.
+final customerAssistantVoiceProvider = Provider<AssistantVoice?>((ref) => deviceAssistantVoice());
 
 /// The assistant API (`/assistant/*`) over the app's client: answers streamed
 /// as they are written (whole-answer fallback), the inbox and the person's
