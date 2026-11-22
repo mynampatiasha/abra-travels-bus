@@ -127,3 +127,11 @@ The whole backend e2e (all 97 suites) was not run here; the 39 touched suites we
 
 57 items: 49 done and tested (5 with a fake only for a speech engine or service), 1 partly,
 6 not done, 1 owner. See `documentation/coverage/ai-assistant.md`.
+
+## Checks run by the parent session (22 Nov 2026, MongoDB 7.0 and Flutter available)
+On 079e454 (fresh checkout): backend tsc 0; unit 117 suites / 1,155 passed; the WHOLE backend e2e, 98 suites /
+1,159 tests passed, in 13 batches of at most 8 suites plus the transaction-layer suite, each on a fresh mongod.
+Flutter: customer_app 289, driver_app 29, client_portal 97, shared_permissions 16, shared_localization 53 all
+passed; admin_app 316 passed + the same 12 failures that are on main. Website vitest 41 passed, build ok.
+admin analyze showed 17 issues (main 16): one directives_ordering in test/assistant_admin_test.dart, fixed in the
+next commit; analyze back to 16.
