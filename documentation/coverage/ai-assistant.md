@@ -28,7 +28,7 @@ Status words: **Done and tested**, **Built, not tested**, **Partly**, **Not done
 | propose_report_delay (minutes, reason) through DriverCoreDriverService.delayTrip; asks the reason; remembers the minutes | Done and tested | staff e2e, development unit test |
 | Delay reaches passengers in the assistant inbox | Done and tested | extras e2e (outbox event routed as the worker does) |
 | Direct trip events reach passengers (bug found: no event router in trip operations, no customerIds) | Done and tested | extras e2e "Boarding started" notification |
-| "Bus running late" notification for outbox trip events | Not done | Outbox events of C37 (another phase) carry no customerIds; request R-assistant-1 |
+| "Bus running late" notification for outbox trip events | Done and tested (follow-up) | R-assistant-1 fixed in the producer (C39): trip-passenger-notices e2e (6 tests; 3 of them fail on main) |
 
 ## 3. Operator (client portal)
 
@@ -62,7 +62,7 @@ Status words: **Done and tested**, **Built, not tested**, **Partly**, **Not done
 | Development assistant answers in the person's language | Not done | It is deterministic English text; the real model follows the language rule. Translations are an owner step (multilingual.md) |
 | Short memory per chat (server memory, 30 min TTL, 12 messages), never stored as text | Done and tested | memory unit tests, customer e2e (memory per person, turn log has no text), forget |
 | Streamed replies (SSE) with whole-reply fallback | Done and tested | Groq stream unit tests, service unit test, customer e2e stream |
-| Apps show text as it arrives | Not done | The apps call POST /assistant/chat (whole answer). The panels can switch to /chat/stream when the HTTP client supports reading a stream on web and mobile |
+| Apps show text as it arrives | Done and tested (follow-up) | ApiClient.postStream (Dio stream; fetch on the web), shared_ui stream tests, a streaming widget test in each of the four apps, web transport test in headless Chromium |
 | Provider interface; groq and development; keys only from Settings | Done and tested | providers unit tests |
 | Customer app sends only the new question with one session id (old code sent the whole chat, which failed after about 10 questions) | Done and tested | customer_assistant_test |
 
@@ -85,7 +85,7 @@ Status words: **Done and tested**, **Built, not tested**, **Partly**, **Not done
 |---|---|---|
 | help_articles from published FAQs, pages, guides with link; never a draft, never invented | Done and tested | extras e2e |
 | Proactive inbox: trip.delayed, booking.cancelled, refund.updated, trips without a driver in 48 h; one per event; in-app only | Done and tested | extras e2e (real events through the router, handled twice) |
-| Inbox shown in the apps | Not done | GET /assistant/inbox exists; the app screens do not list it yet |
+| Inbox shown in the apps | Done and tested (follow-up) | Badge, mark read, tap opens the related screen, Ask: shared_ui tests and a widget test in each of the four apps |
 | WhatsApp assistant | Not done | There is no inbound WhatsApp webhook in the backend, the provider can only send approved templates (no free-text replies), and a webhook needs the Meta app secret and verify token in Settings. Building it means a new public endpoint with signature checks and a provider change; left for its own change with the owner's Meta setup |
 
 ## 8. Voice
@@ -98,8 +98,8 @@ Status words: **Done and tested**, **Built, not tested**, **Partly**, **Not done
 | Spoken "confirm" never confirms | Done and tested | shared_ui voice test |
 | Words of danger in the 8 languages show the SOS line, nothing raised by itself | Done and tested | shared_ui voice test, customer test |
 | Permission or no-recogniser message | Done and tested (with fakes) | shared_ui and portal tests |
-| Real engines: speech_to_text / flutter_tts on phones, Web Speech API on web | Not done / Owner | New plugins and a browser binding need real devices and browsers to check; none here. Without an engine the buttons are hidden |
-| "Speak replies" remembered per person | Partly | The panel reports changes (onSpeakRepliesChanged); the apps do not store it yet |
+| Real engines: speech_to_text / flutter_tts on phones, Web Speech API on web | Done, tested with mocks (follow-up) / Owner check | shared_device_voice tests (mocked platform channels, 10), shared_ui browser tests in headless Chromium with fake Web Speech objects (11); no real phone or browser microphone was available: the owner runs the device script in handoff/assistant-followup/REPORT.md |
+| "Speak replies" remembered per person | Done and tested (follow-up) | GET/PUT /assistant/preferences (assistant-preferences e2e), panel and app tests (portal, customer, driver: default on until the driver chooses) |
 | Server STT/TTS behind a provider interface, off by default, audio not stored | Done and tested (test double) | assistant-speech unit tests, extras e2e 503 |
 
 ## Counts
@@ -110,3 +110,22 @@ not stored per person), 6 not done (development answers in other languages, apps
 stream, inbox screens, WhatsApp, real speech engines, delay notification of outbox trip events),
 1 owner (behaviour with the real model).
 Real speech engines are both "not done" and an owner check on real phones and browsers.
+
+## 9. Follow-up session (22 Nov 2026, handoff/assistant-followup/REPORT.md)
+
+| Item | Status | Proof / reason |
+|---|---|---|
+| trip.delayed, trip.cancelled, trip.arrived carry customerIds (CUSTOMER accounts, no partner ids) | Done and tested | trip_webhook_events unit tests, trip-passenger-notices e2e |
+| One booking.trip-delayed per active customer booking, in the change's transaction; bus_delayed WhatsApp and e-mail once per booking contact | Done and tested | trip-passenger-notices e2e (message log) |
+| Cancelled trip: one app notice per person (no second one per booking), trip_cancelled message once, not to partner travellers | Done and tested | trip-passenger-notices e2e |
+| Partner traveller not notified by Abra; owner told once; partner webhooks unchanged | Done and tested | trip-passenger-notices e2e, partner-trip-webhooks e2e |
+| bus.changed / booking.bus-changed producer | Not done (nothing to produce) | No endpoint changes the bus of a published trip (only DRAFT trips are editable); C39 point 4 |
+| Microphone permission entries (customer app: Android RECORD_AUDIO, iOS NSMicrophone/NSSpeechRecognition) | Done | AndroidManifest.xml, Info.plist |
+| Microphone permission entries (driver app) | Not done | The driver app has no android/ or ios/ folder in the repository (web and windows only); the entries to add are in the report |
+| Real-device and real-browser check in Telugu and Hindi | Owner | Script in the report |
+
+Counts after the follow-up: 65 items: 59 done and tested (9 of them with fakes, mocks or a test
+double standing in only for a speech engine, a browser API or a speech service), 0 partly, 4 not
+done (development answers in other languages, WhatsApp, bus.changed with nothing to produce, the
+driver app's missing android/ios folders), 2 owner (behaviour with the real model; real phones
+and browsers).
