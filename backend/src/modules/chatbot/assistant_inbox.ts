@@ -123,13 +123,20 @@ export class AssistantInboxService implements DomainEventHandler, OnModuleInit {
     switch (event.type) {
       case 'trip.delayed': {
         if (!isValidObjectId(payload.tripId)) return;
-        const customers = await this.connection
-          .collection<{ customerId: Types.ObjectId }>('bookings')
-          .distinct('customerId', {
-            tripId: new Types.ObjectId(text(payload.tripId)),
-            status: { $in: LIVE_BOOKINGS },
-            channel: { $ne: 'PARTNER_API' },
-          });
+        // The outbox event names its passengers (customerIds, CUSTOMER accounts only); an event
+        // without them (handed to the router directly) is looked up here
+        const customers = Array.isArray(payload.customerIds)
+          ? payload.customerIds
+              .map((id) => text(id))
+              .filter((id) => isValidObjectId(id))
+              .map((id) => new Types.ObjectId(id))
+          : await this.connection
+              .collection<{ customerId: Types.ObjectId }>('bookings')
+              .distinct('customerId', {
+                tripId: new Types.ObjectId(text(payload.tripId)),
+                status: { $in: LIVE_BOOKINGS },
+                channel: { $ne: 'PARTNER_API' },
+              });
         const minutes = Number(payload.minutes);
         const reason = text(payload.reason);
         await this.add(
@@ -144,6 +151,8 @@ export class AssistantInboxService implements DomainEventHandler, OnModuleInit {
       }
       case 'booking.cancelled': {
         if (!isValidObjectId(payload.customerId) || payload.cancelledBy === 'PARTNER') return;
+        // A partner booking's buyer is the partner's account, not a traveller
+        if (payload.partnerBooking === true) return;
         const refund = text(payload.refundAmountText);
         await this.add(
           [new Types.ObjectId(text(payload.customerId))],

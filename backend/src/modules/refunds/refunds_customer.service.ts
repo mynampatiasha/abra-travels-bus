@@ -641,6 +641,8 @@ export class RefundsCoreService {
             cancelledSeatIds: seats,
             allCancelled,
             cancelledBy: input.cancelledBy,
+            // The partner tells its own travellers (C37); the router skips them for a cancelled trip
+            ...(before.partnerId || before.channel === 'PARTNER_API' ? { partnerBooking: true } : {}),
             reason,
             refundAmountText: rupeesText(amountPaise),
             ...(refundId ? { refundId: refundId.toHexString() } : {}),
