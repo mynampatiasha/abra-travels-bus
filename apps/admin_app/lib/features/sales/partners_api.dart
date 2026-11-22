@@ -113,4 +113,8 @@ const webhookEvents = <String>[
   'booking.confirmed',
   'booking.cancelled',
   'refund.updated',
+  'trip.delayed',
+  'trip.cancelled',
+  'trip.departed',
+  'trip.arrived',
 ];

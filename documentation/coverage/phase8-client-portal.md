@@ -61,7 +61,7 @@ Branch `claude/phase8-client-portal`: from `claude/phase7b-admin-dashboard-repor
 | 35 | E.4 Buses (`buses`): Page / Add bus | 2765 | - | partly (on the screen, widget-tested with a fake server; not compared with the demo in a browser) |  | |
 | 36 | E.4 Buses (`buses`): Page > dialog / Send for approval | 2766 | POST /catalogue/buses | done and tested | backend/src/modules/buses/buses_admin_manage.ts | buses.e2e-spec.ts |
 | 37 | E.4 Buses (`buses`): Page > dialog / Send for approval | 2766 | PUT /catalogue/buses/:id | done and tested | backend/src/modules/buses/buses_admin_manage.ts | amenities.e2e-spec.ts |
-| 38 | E.4 Buses (`buses`): Page / Import | 2767 | POST /catalogue/buses/import | not done: bus import from a file is not built (crew import exists); buses are added one by one | | |
+| 38 | E.4 Buses (`buses`): Page / Import | 2767 | POST /catalogue/buses/import | built, e2e written but not yet run (bus-import-trip-webhooks): operator import is POST /client/buses/import (template, dry run, confirm), Buses page Import dialog; see documentation/coverage/bus-import-trip-webhooks.md | backend/src/modules/buses/buses_client_import.ts | bus-import.e2e-spec.ts, buses_client_import.spec.ts, client_portal buses_client_test.dart |
 | 39 | E.4 Buses (`buses`): Page / Import | 2767 | GET /catalogue/buses/import-template | done and tested | backend/src/modules/buses/buses_admin_manage.ts | buses.e2e-spec.ts |
 | 40 | E.4 Buses (`buses`): Page / Export CSV | 2768 | GET /catalogue/buses/export | done and tested | backend/src/modules/buses/buses_admin_manage.ts | buses.e2e-spec.ts |
 | 41 | E.4 Buses (`buses`): Page / Table | 2769 | - | partly (on the screen, widget-tested with a fake server; not compared with the demo in a browser) |  | |

@@ -202,7 +202,11 @@ POST /webhooks/sms/:provider/delivery
 
 Headers: `X-Abra-Event-Id`, `X-Abra-Event-Type`, `X-Abra-Timestamp`, `X-Abra-Signature: sha256=HMAC(secret, timestamp + "." + body)`. Partners must reject timestamps older than 5 minutes. Body: `{ id, type, createdAt, data }` where `data` is the partner's own booking (bookingId, pnr, status, tripId, amountPaise, currency, activeSeatIds, cancelledSeatIds, refundId?) — never Abra's internal message texts. One delivery per subscription and event (unique), retried after 1m, 5m, 15m, 1h, 4h, 12h, then `FAILED`; admin can send it again. https only in production, and never to a private-network address.
 
-Events built in Phase 10: `booking.confirmed`, `booking.cancelled`, `refund.updated`. Not built yet (they are not on the outbox today; trip events go straight to the notification router): `trip.updated, trip.delayed, trip.cancelled, bus.changed, seat.locked, seat.released, payment.success, payment.failed, tracking.updated`.
+Events built in Phase 10: `booking.confirmed`, `booking.cancelled`, `refund.updated`.
+
+Trip events (contract C37): `trip.delayed`, `trip.cancelled`, `trip.departed`, `trip.arrived`. They are recorded on the outbox in the transaction of the trip change, with the trip's partner bookings (ids only). A partner that subscribed and has bookings in CONFIRMED, PARTIALLY_CANCELLED or COMPLETED on the trip gets one delivery whose `data` is `{ tripId, status, departureAt, bookingIds, delayMinutes?, expectedArrivalAt?, cancelledAt?, departedAt?, arrivedAt? }`. `bookingIds` holds only that partner's bookings. Nothing about other partners' or customers' bookings is sent, and neither are the operator's or driver's own words (the delay reason).
+
+Not built yet: `bus.changed` (nothing changes the bus of a published trip today), `trip.updated, seat.locked, seat.released, payment.success, payment.failed, tracking.updated`.
 
 ## 4. Real-time (Socket.IO)
 

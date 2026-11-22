@@ -1,7 +1,7 @@
 # REPORT: advanced AI assistant
 
 Cloud session, 21 and 22 November 2026. Branch `claude/advanced-ai-assistant`, cut from `main`
-(cba6aeb), `origin/main` (8c21baf) merged in. One pull request into `main`; not merged (the owner
+(cba6aeb), `origin/main` merged in (8c21baf, then 4eab086). One pull request into `main`; not merged (the owner
 approves every merge). Design: `documentation/ai-assistant.md`. Coverage: `documentation/coverage/ai-assistant.md`.
 
 ## What works now
@@ -49,6 +49,8 @@ approves every merge). Design: `documentation/ai-assistant.md`. Coverage: `docum
 | backend e2e of every touched module and its neighbours (39 suites, before the last trip-operations change, fresh MongoDB 7.0.34 replica set, `*_test` databases, Redis) | 39 suites, 526 tests passed, 0 failed |
 | new assistant e2e: assistant-customer, assistant-staff, assistant-extras (+ the old assistant-chat) | 18 + 14 + 11 (+16) tests passed |
 | re-run on the final code, fresh MongoDB: trip-operations, drivers, chatbot, notifications, realtime | 8 suites, 154 tests passed, 0 failed |
+| after merging origin/main (4eab086): tsc, unit | 0 errors; 117 suites, 1,155 tests passed |
+| after merging origin/main: trip-operations, drivers, chatbot (4), notifications, partner-webhooks, trips, refunds e2e | 10 suites, 158 tests passed, 0 failed |
 
 Flutter (`flutter test`, Flutter 3.50.1, then `git checkout pubspec.lock apps/driver_app/analysis_options.yaml`):
 
@@ -62,9 +64,13 @@ Flutter (`flutter test`, Flutter 3.50.1, then `git checkout pubspec.lock apps/dr
 
 ## Bugs found and fixed (with regression tests)
 
-1. **A delay reported by the driver reached nobody.** `TripOperationsModule` did not import the
+1. **Trip events from the driver app reached nobody.** `TripOperationsModule` did not import the
    event router, so its optional router was always missing, and trip events never carried
-   `customerIds`, the router's passenger audience. Fixed both; e2e checks Ben gets "Bus running late".
+   `customerIds`, the router's passenger audience. Fixed both for the events that go to the router
+   directly; e2e checks Ben gets "Boarding started". After merging main, trip.delayed, cancelled,
+   departed and arrived go through the outbox (C37, another phase) and still carry no customerIds,
+   so customers still get no "Bus running late" notice: request R-assistant-1 in REQUESTS.md. The
+   assistant inbox does tell them (e2e), as it looks the customers up itself.
 2. **Customer app sent the whole chat** (greeting and error lines included) on every question;
    the backend accepts at most 20 messages, so a chat broke after about 10 questions. Now only the
    new question plus the session id. Test: 12 questions, one message each.
@@ -119,5 +125,5 @@ The whole backend e2e (all 97 suites) was not run here; the 39 touched suites we
 
 ## Coverage (R13)
 
-55 items: 48 done and tested (5 with a fake only for a speech engine or service), 1 partly,
-5 not done, 1 owner. See `documentation/coverage/ai-assistant.md`.
+57 items: 49 done and tested (5 with a fake only for a speech engine or service), 1 partly,
+6 not done, 1 owner. See `documentation/coverage/ai-assistant.md`.

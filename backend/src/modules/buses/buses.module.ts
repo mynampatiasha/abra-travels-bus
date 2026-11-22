@@ -19,6 +19,7 @@ import {
   SEAT_LAYOUT_MODEL,
   seatLayoutSchema,
 } from './buses_client_manage';
+import { BusesClientImportController } from './buses_client_import';
 import { BusesClientManageService, SeatLayoutRepository } from './buses_client_manage.service';
 import { BusRepository } from './repositories/bus.repository';
 
@@ -47,6 +48,8 @@ import { BusesService } from './services/buses.service';
     BusesExportController,
     BusesImportController,
     BusesClientExportController,
+    // Before BusesClientController, as the other import and export controllers
+    BusesClientImportController,
     BusesAdminController,
     BusesClientController,
     SeatLayoutsClientController,

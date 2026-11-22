@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import {
   type ClientSession,
@@ -14,6 +14,8 @@ import { escapeRegExp, skipOf } from '../../common/pipes/list-query';
 import { type AuthenticatedUserActor } from '../../common/request-context/request-actor';
 import { AuditedChangeRunner } from '../rbac/services/audited-change.service';
 import { ProofFilesService } from '../files/files_core.service';
+import { OutboxService } from '../../events/outbox.service';
+import { recordTripEvent } from '../partner-webhooks/trip_webhook_events';
 import { TRIP_MODEL, type Trip, type TripPoint, type TripStatus } from './schemas/trip.schema';
 import { SEAT_INVENTORY_MODEL, type SeatInventoryItem } from './schemas/seat-inventory.schema';
 import { assertBusDocumentsValid } from './bus_document_check';
@@ -129,6 +131,8 @@ export class TripsClientManageService {
     @InjectConnection() private readonly connection: Connection,
     private readonly auditedChanges: AuditedChangeRunner,
     private readonly proofFiles: ProofFilesService,
+    /** Trip events (cancelled, delayed) go on the outbox in the transaction of the change. */
+    @Optional() private readonly outbox?: OutboxService,
   ) {}
 
   private toView(t: StoredTripDoc): ClientTripView {
@@ -761,6 +765,22 @@ export class TripsClientManageService {
         trip.cancelledAt = new Date();
         trip.cancellationReason = input.reason.trim();
         await trip.save({ session });
+        if (this.outbox) {
+          await recordTripEvent(
+            this.outbox,
+            this.connection,
+            'trip.cancelled',
+            trip._id,
+            {
+              operatorId: trip.operatorId.toHexString(),
+              route: trip.route ?? '',
+              departureText: trip.departureAt ? trip.departureAt.toISOString() : '',
+              cancelledAt: trip.cancelledAt.toISOString(),
+              status: 'CANCELLED',
+            },
+            session,
+          );
+        }
 
         if (input.proofFileIds && input.proofFileIds.length > 0) {
           await this.proofFiles.attach(
@@ -823,6 +843,25 @@ export class TripsClientManageService {
         trip.delayReason = input.reason.trim();
         trip.arrivalAt = new Date(trip.arrivalAt.getTime() + input.delayMinutes * 60000);
         await trip.save({ session });
+        if (this.outbox) {
+          await recordTripEvent(
+            this.outbox,
+            this.connection,
+            'trip.delayed',
+            trip._id,
+            {
+              operatorId: trip.operatorId.toHexString(),
+              route: trip.route ?? '',
+              departureText: trip.departureAt ? trip.departureAt.toISOString() : '',
+              minutes: input.delayMinutes,
+              delayMinutes: input.delayMinutes,
+              reason: input.reason.trim(),
+              expectedArrivalAt: trip.arrivalAt.toISOString(),
+              status: 'DELAYED',
+            },
+            session,
+          );
+        }
 
         if (input.proofFileIds && input.proofFileIds.length > 0) {
           await this.proofFiles.attach(

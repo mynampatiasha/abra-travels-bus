@@ -107,43 +107,13 @@ describe('Assistant extras e2e (abra_assistant_extras_test)', () => {
   });
 
   describe('proactive inbox', () => {
-    it('tells the passengers once when the driver reports a delay', async () => {
-      const proposal = await ask(driver, 'Report 25 min delay, flat tyre near Kurnool');
-      await w.confirm(driver, proposal.proposals[0]!.id).expect(200);
-      await new Promise((resolve) => setTimeout(resolve, 300)); // the event is routed after the answer
-      const bens = await inbox(ben);
-      const delayed = bens.items.filter((item) => item.kind === 'TRIP_DELAYED');
-      expect(delayed).toHaveLength(1);
-      expect(delayed[0]!.text).toBe(
-        'Your bus Hyderabad to Bengaluru is running about 25 minutes late. Reason from the driver: flat tyre near Kurnool.',
-      );
-      expect(delayed[0]!.suggestion).toBe('Where is my bus?');
-      // Regression: the driver's delay now reaches the passengers' normal notifications too
-      // (the trip operations module had no event router, so nobody was told)
-      const told = await w
-        .db('notifications')
-        .find({ userId: new Types.ObjectId(ben.id), title: 'Bus running late' })
-        .toArray();
-      expect(told).toHaveLength(1);
-      expect((await inbox(anna)).items.some((item) => item.kind === 'TRIP_DELAYED')).toBe(false);
-    });
-
-    it('writes a cancellation and a refund message from the real events, once each', async () => {
-      await w
-        .api()
-        .post(`${API}/customer/bookings/${w.bookingId}/cancel`)
-        .set(...w.as(anna))
-        .send({ seatIds: ['2'], reason: 'Plans changed' })
-        .expect((res) => expect(res.status).toBeLessThan(300));
+    /** Hands each outbox event of these types to the router, as the worker does (twice: a retry). */
+    async function routeOutbox(types: string[]): Promise<number> {
       const router = w.context.app.get(EventRouter);
       const events = await w
         .db('outbox_events')
-        .find({
-          type: { $in: ['booking.cancelled', 'refund.updated'] },
-          aggregateId: { $exists: true },
-        })
+        .find({ type: { $in: types } })
         .toArray();
-      expect(events.length).toBeGreaterThanOrEqual(2);
       for (const event of events) {
         const message = {
           eventId: String(event.eventId),
@@ -153,10 +123,51 @@ describe('Assistant extras e2e (abra_assistant_extras_test)', () => {
           payload: event.payload as Record<string, unknown>,
           occurredAt: new Date(event.occurredAt as Date).toISOString(),
         };
-        // Handled twice (a retried job): still one message each
         await router.handle(message);
         await router.handle(message);
       }
+      return events.length;
+    }
+
+    it('tells the passengers once when the driver reports a delay', async () => {
+      const proposal = await ask(driver, 'Report 25 min delay, flat tyre near Kurnool');
+      await w.confirm(driver, proposal.proposals[0]!.id).expect(200);
+      // The delay is on the outbox (contract C37); the worker routes it
+      expect(await routeOutbox(['trip.delayed'])).toBe(1);
+      const bens = await inbox(ben);
+      const delayed = bens.items.filter((item) => item.kind === 'TRIP_DELAYED');
+      expect(delayed).toHaveLength(1);
+      expect(delayed[0]!.text).toBe(
+        'Your bus Hyderabad to Bengaluru is running about 25 minutes late. Reason from the driver: flat tyre near Kurnool.',
+      );
+      expect(delayed[0]!.suggestion).toBe('Where is my bus?');
+      expect((await inbox(anna)).items.some((item) => item.kind === 'TRIP_DELAYED')).toBe(false);
+    });
+
+    it('trip events sent to the router directly now name the customers, so passengers are told', async () => {
+      // Regression: trip.boarding-started carried no customerIds and the trip operations module
+      // had no router, so passengers were never told boarding started
+      await w
+        .api()
+        .post(`${API}/driver/trips/${w.todayTrip.toHexString()}/board`)
+        .set(...w.as(driver))
+        .expect((res) => expect(res.status).toBeLessThan(300));
+      await new Promise((resolve) => setTimeout(resolve, 500)); // delivery is not awaited
+      const told = await w
+        .db('notifications')
+        .find({ userId: new Types.ObjectId(ben.id), title: 'Boarding started' })
+        .toArray();
+      expect(told).toHaveLength(1);
+    });
+
+    it('writes a cancellation and a refund message from the real events, once each', async () => {
+      await w
+        .api()
+        .post(`${API}/customer/bookings/${w.bookingId}/cancel`)
+        .set(...w.as(anna))
+        .send({ seatIds: ['2'], reason: 'Plans changed' })
+        .expect((res) => expect(res.status).toBeLessThan(300));
+      expect(await routeOutbox(['booking.cancelled', 'refund.updated'])).toBeGreaterThanOrEqual(2);
       const annas = await inbox(anna);
       const cancelled = annas.items.filter((item) => item.kind === 'BOOKING_CANCELLED');
       const refunds = annas.items.filter((item) => item.kind === 'REFUND_UPDATED');

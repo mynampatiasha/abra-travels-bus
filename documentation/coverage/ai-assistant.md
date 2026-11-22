@@ -26,7 +26,9 @@ Status words: **Done and tested**, **Built, not tested**, **Partly**, **Not done
 | boarding_at_next_stop (short names), not_checked_in (real check-in records) | Done and tested | staff e2e |
 | Another driver's trip unreachable | Done and tested | staff e2e |
 | propose_report_delay (minutes, reason) through DriverCoreDriverService.delayTrip; asks the reason; remembers the minutes | Done and tested | staff e2e, development unit test |
-| Delay reaches passengers (bug found: trip operations had no event router, trip events had no customerIds) | Done and tested | extras e2e "tells the passengers once" (notification "Bus running late") |
+| Delay reaches passengers in the assistant inbox | Done and tested | extras e2e (outbox event routed as the worker does) |
+| Direct trip events reach passengers (bug found: no event router in trip operations, no customerIds) | Done and tested | extras e2e "Boarding started" notification |
+| "Bus running late" notification for outbox trip events | Not done | Outbox events of C37 (another phase) carry no customerIds; request R-assistant-1 |
 
 ## 3. Operator (client portal)
 
@@ -102,8 +104,9 @@ Status words: **Done and tested**, **Built, not tested**, **Partly**, **Not done
 
 ## Counts
 
-55 items: 48 done and tested (43 against the real backend or app code, 5 of them with fakes or a
+57 items: 49 done and tested (44 against the real backend or app code, 5 of them with fakes or a
 test double standing in only for a speech engine or speech service), 1 partly ("Speak replies"
-not stored per person), 5 not done (development answers in other languages, apps reading the
-stream, inbox screens, WhatsApp, real speech engines), 1 owner (behaviour with the real model).
+not stored per person), 6 not done (development answers in other languages, apps reading the
+stream, inbox screens, WhatsApp, real speech engines, delay notification of outbox trip events),
+1 owner (behaviour with the real model).
 Real speech engines are both "not done" and an owner check on real phones and browsers.

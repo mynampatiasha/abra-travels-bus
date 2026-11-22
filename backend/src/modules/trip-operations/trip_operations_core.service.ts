@@ -5,6 +5,7 @@ import { ApiException } from '../../common/errors/api-exception';
 import { type AuthenticatedUserActor } from '../../common/request-context/request-actor';
 import { TransactionRunner } from '../../database/transaction-runner.service';
 import { OutboxService } from '../../events/outbox.service';
+import { recordTripEvent, type TripWebhookEvent } from '../partner-webhooks/trip_webhook_events';
 import { BOOKING_MODEL, type BookingRow } from '../bookings/bookings_customer.service';
 import { CheckInCoreService } from '../check-in/check_in_core.service';
 import { ProofFilesService } from '../files/files_core.service';
@@ -150,7 +151,14 @@ export class TripOperationsCoreService {
     const prevStatus = trip.status;
     trip.status = 'DEPARTED';
     trip.departedAt = now;
-    await trip.save();
+    await this.saveWithEvent(trip, { status: 'DEPARTED', departedAt: now }, 'trip.departed', {
+      tripId: trip._id.toHexString(),
+      operatorId: trip.operatorId?.toHexString(),
+      busRegistration: trip.bus?.registrationNumber ?? 'Bus',
+      route: trip.route ?? '',
+      status: 'DEPARTED',
+      departedAt: now.toISOString(),
+    });
 
     if (this.auditedChanges) {
       void this.auditedChanges
@@ -167,14 +175,6 @@ export class TripOperationsCoreService {
     }
 
     this.emitTripStatus(trip, 'DEPARTED');
-    await this.routeDomainEvent('trip.departed', {
-      tripId: trip._id.toHexString(),
-      operatorId: trip.operatorId?.toHexString(),
-      busRegistration: trip.bus?.registrationNumber ?? 'Bus',
-      route: trip.route ?? '',
-      status: 'DEPARTED',
-      departedAt: now.toISOString(),
-    });
 
     return trip as any;
   }
@@ -285,7 +285,21 @@ export class TripOperationsCoreService {
     trip.delayMinutes = input.delayMinutes;
     trip.delayReason = input.reason.trim();
     trip.delayedAt = now;
-    await trip.save();
+    await this.saveWithEvent(
+      trip,
+      { status: 'DELAYED', delayMinutes: input.delayMinutes, delayReason: input.reason.trim(), delayedAt: now },
+      'trip.delayed',
+      {
+        tripId: trip._id.toHexString(),
+        operatorId: trip.operatorId?.toHexString(),
+        route: trip.route ?? '',
+        departureText: trip.departureAt ? new Date(trip.departureAt).toISOString() : '',
+        minutes: input.delayMinutes,
+        delayMinutes: input.delayMinutes,
+        reason: input.reason.trim(),
+        status: 'DELAYED',
+      },
+    );
 
     if (this.auditedChanges) {
       void this.auditedChanges
@@ -302,15 +316,6 @@ export class TripOperationsCoreService {
     }
 
     this.emitTripStatus(trip, 'DELAYED');
-    await this.routeDomainEvent('trip.delayed', {
-      tripId: trip._id.toHexString(),
-      operatorId: trip.operatorId?.toHexString(),
-      route: trip.route ?? '',
-      departureText: trip.departureAt ? new Date(trip.departureAt).toISOString() : '',
-      minutes: input.delayMinutes,
-      reason: input.reason.trim(),
-      status: 'DELAYED',
-    });
 
     return trip as any;
   }
@@ -383,20 +388,19 @@ export class TripOperationsCoreService {
         );
 
         if (this.outbox) {
-          await this.outbox.record(
+          // The worker routes this one event to the notices and the partner webhooks
+          await recordTripEvent(
+            this.outbox,
+            this.trips.db,
+            'trip.arrived',
+            tripObjectId,
             {
-              type: 'trip.arrived',
-              aggregateType: 'trip',
-              aggregateId: tripObjectId.toHexString(),
-              payload: {
-                tripId: tripObjectId.toHexString(),
-                operatorId: doc.operatorId?.toHexString(),
-                busRegistration: doc.bus?.registrationNumber ?? 'Bus',
-                route: doc.route ?? '',
-                departureText: doc.departureAt ? new Date(doc.departureAt).toISOString() : '',
-                arrivedAt: now.toISOString(),
-                status: 'ARRIVED',
-              },
+              operatorId: doc.operatorId?.toHexString(),
+              busRegistration: doc.bus?.registrationNumber ?? 'Bus',
+              route: doc.route ?? '',
+              departureText: doc.departureAt ? new Date(doc.departureAt).toISOString() : '',
+              arrivedAt: now.toISOString(),
+              status: 'ARRIVED',
             },
             session,
           );
@@ -442,7 +446,9 @@ export class TripOperationsCoreService {
 
       await this.checkInService.finalizeManifestResults(tripId);
       this.emitTripStatus(updatedTrip, 'ARRIVED');
-      await this.routeDomainEvent('trip.arrived', {
+      // With the outbox the event was recorded in the transaction above: routing it here as well
+      // would tell every customer twice (two event ids)
+      if (!(this.transactions && this.outbox)) await this.routeDomainEvent('trip.arrived', {
         tripId: tripObjectId.toHexString(),
         operatorId: updatedTrip.operatorId?.toHexString(),
         route: updatedTrip.route ?? '',
@@ -453,6 +459,30 @@ export class TripOperationsCoreService {
     }
 
     return updatedTrip;
+  }
+
+  /**
+   * Writes the change and records its event on the outbox in one transaction, so the event exists
+   * if and only if the change committed; the worker hands it to the event router (once) and to
+   * the partner webhooks. Without the outbox wiring (unit tests) the change is saved and the
+   * router is called directly, as before.
+   */
+  private async saveWithEvent(
+    trip: HydratedDocument<Trip>,
+    set: Record<string, unknown>,
+    type: TripWebhookEvent,
+    payload: Record<string, unknown>,
+  ): Promise<void> {
+    if (this.transactions && this.outbox) {
+      const outbox = this.outbox;
+      await this.transactions.run(async (session) => {
+        await this.trips.updateOne({ _id: trip._id }, { $set: set }, { session }).exec();
+        await recordTripEvent(outbox, this.trips.db, type, trip._id, payload, session);
+      });
+      return;
+    }
+    await trip.save();
+    await this.routeDomainEvent(type, payload);
   }
 
   private emitTripStatus(trip: Trip & { _id: Types.ObjectId }, status: string) {
@@ -474,10 +504,15 @@ export class TripOperationsCoreService {
    * bookings (`customerIds`, the router's passenger audience); partner bookings are told by
    * their partner, not here.
    */
-  private async routeDomainEvent(eventType: string, payload: Record<string, unknown>): Promise<void> {
+  private async routeDomainEvent(
+    eventType: string,
+    payload: Record<string, unknown>,
+  ): Promise<void> {
     if (!this.eventRouter) return;
     const tripId =
-      typeof payload.tripId === 'string' && Types.ObjectId.isValid(payload.tripId) ? payload.tripId : null;
+      typeof payload.tripId === 'string' && Types.ObjectId.isValid(payload.tripId)
+        ? payload.tripId
+        : null;
     // The customers to tell (the router's passenger audience); a failed lookup tells staff only
     let customerIds: string[] = [];
     try {
@@ -505,7 +540,9 @@ export class TripOperationsCoreService {
           aggregateType: 'trip',
           aggregateId: tripId ?? '',
         })
-        .catch((err: unknown) => this.logger.warn(`Failed to dispatch router event ${eventType}: ${String(err)}`));
+        .catch((err: unknown) =>
+          this.logger.warn(`Failed to dispatch router event ${eventType}: ${String(err)}`),
+        );
     } catch (err) {
       this.logger.warn(`Failed to dispatch router event ${eventType}: ${String(err)}`);
     }

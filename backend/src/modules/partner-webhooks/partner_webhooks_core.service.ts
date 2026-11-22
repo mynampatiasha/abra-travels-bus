@@ -17,6 +17,15 @@ import {
   type WebhookSubscriptionView,
   type WebhookTransport,
 } from './partner_webhooks_views';
+import {
+  bookingIdsByPartner,
+  partnerBookingsOf,
+  partnerBookingsOnTrip,
+  type PartnerBookingRef,
+  TRIP_WEBHOOK_EVENTS,
+  type TripFacts,
+  tripWebhookFacts,
+} from './trip_webhook_events';
 
 /*
  * Webhooks out to partners (api-architecture.md "Webhooks out"). When something happens to a
@@ -25,9 +34,16 @@ import {
  * it with X-Abra-Event-Id, X-Abra-Event-Type, X-Abra-Timestamp and
  * X-Abra-Signature: sha256=HMAC(secret, timestamp + "." + body). A failure is tried again after
  * 1 minute, 5 minutes, 15 minutes, 1 hour, 4 hours and 12 hours, then shows as FAILED for admin.
+ * Trip events: one delivery per subscribed partner with live bookings on the trip, listing only
+ * its own booking ids (trip_webhook_events.ts).
  */
 
-export const WEBHOOK_EVENTS = ['booking.confirmed', 'booking.cancelled', 'refund.updated'] as const;
+export const WEBHOOK_EVENTS = [
+  'booking.confirmed',
+  'booking.cancelled',
+  'refund.updated',
+  ...TRIP_WEBHOOK_EVENTS,
+] as const;
 export type WebhookEvent = (typeof WEBHOOK_EVENTS)[number];
 /** Minutes to wait after failed try number n (1-based). After the last one the delivery is FAILED. */
 export const WEBHOOK_RETRY_MINUTES = [1, 5, 15, 60, 240, 720];
@@ -251,6 +267,7 @@ export class PartnerWebhooksCoreService implements OnModuleInit, DomainEventHand
 
   /** The event handler (worker): one delivery per matching subscription of the booking's partner. */
   async handle(event: DomainEventMessage): Promise<void> {
+    if ((TRIP_WEBHOOK_EVENTS as readonly string[]).includes(event.type)) return this.handleTripEvent(event);
     const bookingIdText =
       typeof event.payload.bookingId === 'string' ? event.payload.bookingId : '';
     if (!Types.ObjectId.isValid(bookingIdText)) return;
@@ -278,6 +295,47 @@ export class PartnerWebhooksCoreService implements OnModuleInit, DomainEventHand
         .map((p) => p.seatId),
       ...(typeof event.payload.refundId === 'string' ? { refundId: event.payload.refundId } : {}),
     };
+    await this.queue(event, booking.partnerId, subscriptions, payload);
+  }
+
+  /**
+   * A trip event: one delivery per subscribed partner that has live bookings on the trip. The
+   * partner sees the trip's new state and its own booking ids only.
+   */
+  private async handleTripEvent(event: DomainEventMessage): Promise<void> {
+    const tripIdText = typeof event.payload.tripId === 'string' ? event.payload.tripId : '';
+    if (!Types.ObjectId.isValid(tripIdText)) return;
+    const tripId = new Types.ObjectId(tripIdText);
+    // The bookings read when the change was made; an older event without them reads them now
+    const refs: PartnerBookingRef[] =
+      partnerBookingsOf(event.payload) ?? (await partnerBookingsOnTrip(this.connection, tripId));
+    const byPartner = bookingIdsByPartner(refs);
+    if (byPartner.size === 0) return;
+    const trip = await this.connection
+      .collection<TripFacts>('trips')
+      .findOne({ _id: tripId }, { projection: { status: 1, departureAt: 1 } });
+    const common = tripWebhookFacts(event.type, event.payload, trip);
+    const partnerIds = [...byPartner.keys()].map((id) => new Types.ObjectId(id));
+    const subscriptions = await this.subscriptions()
+      .find({ partnerId: { $in: partnerIds }, status: 'ACTIVE', events: event.type as WebhookEvent })
+      .toArray();
+    for (const partnerId of partnerIds) {
+      const own = subscriptions.filter((subscription) => subscription.partnerId.equals(partnerId));
+      if (own.length === 0) continue;
+      await this.queue(event, partnerId, own, {
+        ...common,
+        bookingIds: byPartner.get(partnerId.toHexString()) ?? [],
+      });
+    }
+  }
+
+  /** One delivery per subscription; an event seen twice is queued once (unique subscription + event). */
+  private async queue(
+    event: DomainEventMessage,
+    partnerId: Types.ObjectId,
+    subscriptions: readonly WebhookSubscriptionRow[],
+    payload: Record<string, unknown>,
+  ): Promise<void> {
     const now = new Date();
     for (const subscription of subscriptions) {
       await this.deliveries().updateOne(
@@ -285,7 +343,7 @@ export class PartnerWebhooksCoreService implements OnModuleInit, DomainEventHand
         {
           $setOnInsert: {
             _id: new Types.ObjectId(),
-            partnerId: booking.partnerId,
+            partnerId,
             eventType: event.type,
             payload,
             attempts: 0,
