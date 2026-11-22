@@ -25,7 +25,9 @@ class ServerSentEvent {
 Stream<ServerSentEvent> parseServerSentEvents(Stream<List<int>> bytes) async* {
   var event = 'message';
   final data = <String>[];
-  await for (final rawLine in bytes.transform(utf8.decoder).transform(const LineSplitter())) {
+  // bind, not transform: a body that is really a Stream<Uint8List> (Dio) would fail transform's
+  // runtime type check
+  await for (final rawLine in const LineSplitter().bind(utf8.decoder.bind(bytes))) {
     final line = rawLine.endsWith('\r') ? rawLine.substring(0, rawLine.length - 1) : rawLine;
     if (line.isEmpty) {
       if (data.isNotEmpty) yield ServerSentEvent(event, data.join('\n'));

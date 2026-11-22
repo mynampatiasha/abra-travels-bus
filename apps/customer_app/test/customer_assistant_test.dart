@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:customer_app/features/ai_assistant/ai_assistant_sheet.dart';
 import 'package:customer_app/features/ai_assistant/controllers/ai_assistant_controller.dart';
+import 'package:customer_app/routing/customer_router.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -182,6 +185,129 @@ void main() {
     await tester.enterText(find.byKey(const Key('assistant-input')), 'someone is harassing me, help me');
     await tester.pump();
     expect(find.byKey(const Key('assistant-emergency')), findsOneWidget);
+  });
+
+  // ----- streamed answers, the inbox, "Speak replies" remembered -----
+
+  testWidgets('the answer is shown while it is written (stream endpoint) and read aloud once, when complete', (tester) async {
+    final voice = _FakeVoice(<VoiceHearing>[]);
+    final app = TestApp(
+      stored: storedSession,
+      extraOverrides: [customerAssistantVoiceProvider.overrideWithValue(voice)],
+      handler: (req) async {
+        if (req.path == 'me') return currentUserResponse;
+        if (req.path.contains('assistant/status')) {
+          return FakeResponse.ok(<String, Object?>{'available': true, 'provider': 'groq'});
+        }
+        if (req.path == 'assistant/preferences') return FakeResponse.ok(<String, Object?>{'speakReplies': true});
+        if (req.path == 'assistant/chat/stream') {
+          return FakeResponse.events(<(String, Object?)>[
+            ('delta', <String, Object?>{'text': 'Your bus is '}),
+            ('delta', <String, Object?>{'text': '20 minutes away.'}),
+            ('done', <String, Object?>{'reply': 'Your bus is 20 minutes away.', 'turnId': 'turn-s', 'proposals': <Object?>[]}),
+          ], gap: const Duration(milliseconds: 300));
+        }
+        return const FakeResponse(404, <String, Object?>{'message': 'Not found'});
+      },
+    );
+    await app.pump(tester);
+    unawaited(AiAssistantSheet.show(tester.element(find.byType(Scaffold).first)));
+    await tester.pumpAndSettle();
+    // The saved "Speak replies" of this customer is on
+    expect(tester.widget<Switch>(find.byKey(const Key('assistant-speak-replies'))).value, isTrue);
+    await tester.enterText(find.byKey(const Key('assistant-input')), 'where is my bus');
+    await tester.tap(find.byIcon(Icons.arrow_upward));
+    for (var i = 0; i < 50 && find.text('Your bus is ').evaluate().isEmpty; i++) {
+      await tester.pump(const Duration(milliseconds: 20));
+    }
+    expect(find.text('Your bus is '), findsOneWidget);
+    expect(voice.spoken, isEmpty);
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+    expect(find.text('Your bus is 20 minutes away.'), findsOneWidget);
+    expect(voice.spoken, <String>['Your bus is 20 minutes away.']);
+  });
+
+  testWidgets('inbox: unread badge; a message about a booking is marked read and opens that booking', (tester) async {
+    final asked = <RecordedRequest>[];
+    final app = TestApp(
+      stored: storedSession,
+      handler: (req) async {
+        asked.add(req);
+        if (req.path == 'me') return currentUserResponse;
+        if (req.path.contains('assistant/status')) {
+          return FakeResponse.ok(<String, Object?>{'available': true, 'provider': 'groq'});
+        }
+        if (req.path == 'assistant/inbox') {
+          return FakeResponse.ok(<String, Object?>{
+            'unread': 2,
+            'items': <Object?>[
+              <String, Object?>{
+                'id': '66f0c0ffee0000000000ab04',
+                'kind': 'BOOKING_CANCELLED',
+                'text': 'Seat 4 of booking ABR123 (Hyderabad to Bengaluru) is cancelled. Refund: Rs 900.',
+                'suggestion': 'Refund status',
+                'bookingId': '66f0c0ffee0000000000ac04',
+                'read': false,
+              },
+              <String, Object?>{
+                'id': '66f0c0ffee0000000000ab05',
+                'kind': 'TRIP_DELAYED',
+                'text': 'Your bus Hyderabad to Bengaluru is running about 40 minutes late.',
+                'tripId': '66f0c0ffee0000000000ac05',
+                'read': false,
+              },
+            ],
+          });
+        }
+        if (req.path.endsWith('/read')) return FakeResponse.ok(<String, Object?>{'read': true});
+        return const FakeResponse(404, <String, Object?>{'message': 'Not found'});
+      },
+    );
+    await app.pump(tester);
+    unawaited(AiAssistantSheet.show(tester.element(find.byType(Scaffold).first)));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Messages (2)'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('assistant-inbox')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('Seat 4 of booking ABR123'));
+    await app.run(tester, Future<void>.delayed(const Duration(milliseconds: 50)));
+    expect(asked.where((r) => r.method == 'POST' && r.path == 'assistant/inbox/66f0c0ffee0000000000ab04/read'), hasLength(1));
+    final container = ProviderScope.containerOf(tester.element(find.byType(MaterialApp)));
+    expect(
+      container.read(customerRouterProvider).routerDelegate.currentConfiguration.uri.path,
+      '/my-trips/66f0c0ffee0000000000ac04',
+    );
+    expect(find.byType(AiAssistantSheet), findsNothing);
+  });
+
+  testWidgets('flipping "Speak replies" saves it for this customer', (tester) async {
+    final puts = <Object?>[];
+    final app = TestApp(
+      stored: storedSession,
+      extraOverrides: [customerAssistantVoiceProvider.overrideWithValue(_FakeVoice(<VoiceHearing>[]))],
+      handler: (req) async {
+        if (req.path == 'me') return currentUserResponse;
+        if (req.path.contains('assistant/status')) {
+          return FakeResponse.ok(<String, Object?>{'available': true, 'provider': 'groq'});
+        }
+        if (req.path == 'assistant/preferences' && req.method == 'PUT') {
+          puts.add(req.body);
+          return FakeResponse.ok(req.body);
+        }
+        if (req.path == 'assistant/preferences') return FakeResponse.ok(<String, Object?>{'speakReplies': null});
+        return const FakeResponse(404, <String, Object?>{'message': 'Not found'});
+      },
+    );
+    await app.pump(tester);
+    unawaited(AiAssistantSheet.show(tester.element(find.byType(Scaffold).first)));
+    await tester.pumpAndSettle();
+    expect(tester.widget<Switch>(find.byKey(const Key('assistant-speak-replies'))).value, isFalse);
+    await tester.tap(find.byKey(const Key('assistant-speak-replies')));
+    await app.run(tester, Future<void>.delayed(const Duration(milliseconds: 50)));
+    expect(puts, <Object?>[
+      <String, Object?>{'speakReplies': true},
+    ]);
   });
 }
 

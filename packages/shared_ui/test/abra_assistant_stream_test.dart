@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -72,6 +73,14 @@ void main() {
       expect(events.map((e) => e.event), <String>['delta', 'delta', 'done']);
       expect((events[0].json! as Map)['text'], 'మీ బస్సు ');
       expect((events[1].json! as Map)['text'], 'ఆలస్యం');
+    });
+
+    test('a body typed Stream<Uint8List> (what Dio hands over) is read too', () async {
+      final typed = Stream<Uint8List>.fromIterable(<Uint8List>[
+        Uint8List.fromList(utf8.encode(sse('done', {'reply': 'ok'}))),
+      ]);
+      final events = await parseServerSentEvents(typed).toList();
+      expect(events.single.event, 'done');
     });
 
     test('a last event without its blank line still counts; data lines are joined', () async {

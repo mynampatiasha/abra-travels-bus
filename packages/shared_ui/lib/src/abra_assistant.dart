@@ -234,11 +234,10 @@ class JsonAssistantBackend
     final text = StringBuffer();
     var received = false;
     final result = Completer<AssistantReply>();
-    late final StreamSubscription<ServerSentEvent> subscription;
+    // The answer is complete at `done` (the server then ends the stream, which is read to its
+    // end so the connection is released normally); anything after it is ignored
     void finish(FutureOr<AssistantReply> Function() outcome) {
       if (result.isCompleted) return;
-      // Not awaited: the answer is complete, whatever the connection does next
-      unawaited(subscription.cancel());
       try {
         final value = outcome();
         result.complete(value);
@@ -247,7 +246,7 @@ class JsonAssistantBackend
       }
     }
 
-    subscription = parseServerSentEvents(body).listen(
+    parseServerSentEvents(body).listen(
       (event) {
         final data = event.json;
         switch (event.event) {

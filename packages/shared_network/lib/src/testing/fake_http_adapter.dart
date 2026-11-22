@@ -3,6 +3,15 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 
+/// The pieces one by one, each after [gap] (a generator: it also ends under a test's fake clock,
+/// where `asyncMap` with delayed futures never does).
+Stream<String> _spaced(List<String> pieces, Duration gap) async* {
+  for (final piece in pieces) {
+    await Future<void>.delayed(gap);
+    yield piece;
+  }
+}
+
 /// A request as seen by [FakeHttpAdapter].
 final class RecordedRequest {
   RecordedRequest(this.options, this.body);
@@ -39,11 +48,7 @@ final class FakeResponse {
       statusCode,
       pieces.join(),
       headers: const <String, String>{'content-type': 'text/event-stream; charset=utf-8'},
-      chunks: gap == null
-          ? null
-          : Stream<String>.fromIterable(pieces).asyncMap(
-              (piece) => Future<String>.delayed(gap, () => piece),
-            ),
+      chunks: gap == null ? null : _spaced(pieces, gap),
     );
   }
 
