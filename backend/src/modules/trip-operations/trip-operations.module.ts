@@ -12,6 +12,7 @@ import { TRIP_MODEL, tripSchema } from '../trips/schemas/trip.schema';
 import { DRIVER_RULE_MODEL, driverRuleSchema } from '../drivers/schemas/driver-rule.schema';
 import { RULE_DEFAULT_MODEL, ruleDefaultSchema } from '../drivers/schemas/rule-default.schema';
 import { TRIP_CHECK_MODEL, tripCheckSchema } from '../drivers/schemas/trip-check.schema';
+import { EventRouterModule } from '../notifications/event_router_core';
 import { TripOperationsCoreService } from './trip_operations_core.service';
 import { TripStartHookService } from './trip_start_hook.service';
 
@@ -31,6 +32,9 @@ import { TripStartHookService } from './trip_start_hook.service';
     FilesModule,
     RealtimeModule,
     forwardRef(() => NotificationsModule),
+    // Routes trip.delayed and the other trip events to passengers and staff (it was not wired,
+    // so the optional router was always missing and nobody was told)
+    forwardRef(() => EventRouterModule),
   ],
   providers: [TripOperationsCoreService, TripStartHookService],
   exports: [TripOperationsCoreService, TripStartHookService],

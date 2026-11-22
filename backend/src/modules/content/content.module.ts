@@ -1,3 +1,5 @@
+import { AssistantRegistryModule } from '../chatbot/assistant_registry';
+import { ContentAssistantTools } from './content_assistant_tools';
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import { RbacModule } from '../rbac/rbac.module';
@@ -28,6 +30,7 @@ import {
  */
 @Module({
   imports: [
+    AssistantRegistryModule,
     MongooseModule.forFeature([
       { name: CONTENT_PAGE_MODEL, schema: contentPageSchema },
       { name: CONTENT_FAQ_MODEL, schema: contentFaqSchema },
@@ -45,7 +48,7 @@ import {
     WebsitePublicController,
     WebsiteEnquiriesAdminController,
   ],
-  providers: [ContentService, WebsitePublicService],
+  providers: [ContentService, WebsitePublicService, ContentAssistantTools],
   exports: [ContentService],
 })
 export class ContentModule {}

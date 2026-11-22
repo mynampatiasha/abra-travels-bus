@@ -1,5 +1,5 @@
 import { Types } from 'mongoose';
-import { answerLanguage, toolResultText } from '../assistant_chat.service';
+import { answerLanguage, languageOfText, toolResultText } from '../assistant_chat.service';
 import { AssistantMemory, MEMORY_MAX_MESSAGES, MEMORY_TTL_MS } from '../assistant_memory';
 
 describe('toolResultText (what the model reads from a tool)', () => {
@@ -77,5 +77,27 @@ describe('AssistantMemory', () => {
     expect(kept.at(-1)?.content).toBe('q19');
     memory.forget('u1', 's1');
     expect(memory.recall('u1', 's1')).toEqual([]);
+  });
+});
+
+describe('languageOfText (the script the person wrote in)', () => {
+  it('knows the scripts of the Indian languages of Appendix K', () => {
+    expect(languageOfText('నా బస్సు ఎక్కడ ఉంది?')).toBe('te');
+    expect(languageOfText('ನನ್ನ ಬಸ್ ಎಲ್ಲಿದೆ?')).toBe('kn');
+    expect(languageOfText('என் பேருந்து எங்கே?')).toBe('ta');
+    expect(languageOfText('എന്റെ ബസ് എവിടെ?')).toBe('ml');
+    expect(languageOfText('আমার বাস কোথায়?')).toBe('bn');
+    expect(languageOfText('मेरी बस कहाँ है?')).toBe('hi');
+    expect(languageOfText('माझी बस कुठे आहे?', ['mr'])).toBe('mr');
+  });
+
+  it('leaves Latin script and mixed text to the settings', () => {
+    expect(languageOfText('where is my bus?')).toBeUndefined();
+    expect(languageOfText('PNR ABR1234567 బస్')).toBeUndefined();
+  });
+
+  it('answers in the language written in, even when the app is set to another', () => {
+    expect(answerLanguage('en', 'en-IN', 'en', 'నా బస్సు ఎక్కడ ఉంది?')).toBe('te');
+    expect(answerLanguage('kn', undefined, 'en', 'where is my bus?')).toBe('kn');
   });
 });

@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { AnnouncementsModule } from '../modules/announcements/announcements.module';
+import { AssistantInboxModule } from '../modules/chatbot/assistant_inbox';
 import { BusDocumentsModule } from '../modules/buses/bus_documents_client_manage';
 import { InventoryModule } from '../modules/inventory/inventory.module';
 import { EventRouterModule } from '../modules/notifications/event_router_core';
@@ -10,6 +11,7 @@ import { OperatorStaffModule } from '../modules/operator-staff/crew_client_manag
 import { PartnerWebhooksModule } from '../modules/partner-webhooks/partner-webhooks.module';
 import { WomenSafetyModule } from '../modules/women-safety/women-safety.module';
 import { AnnouncementSchedulerWorker } from './announcement-scheduler.worker';
+import { AssistantReminderWorker } from './assistant-reminder.worker';
 import { BusDocumentReminderWorker } from './bus-document-reminder.worker';
 import { CrewDocumentReminderWorker } from './crew-document-reminder.worker';
 import { DomainEventDispatchProcessor } from './domain-event-dispatch.processor';
@@ -34,6 +36,7 @@ import { SosEscalationWorker } from './sos-escalation.worker';
     RefundsModule,
     SettlementsModule,
     PartnerWebhooksModule,
+    AssistantInboxModule,
   ],
   providers: [
     DomainEventDispatchProcessor,
@@ -47,6 +50,7 @@ import { SosEscalationWorker } from './sos-escalation.worker';
     RefundWorker,
     PayoutWorker,
     PartnerWebhookWorker,
+    AssistantReminderWorker,
   ],
   exports: [QueueWorkerHost, OutboxRelayWorker],
 })

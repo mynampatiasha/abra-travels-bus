@@ -65,10 +65,15 @@ describe('AssistantChatService with Groq', () => {
           hasWildcard: false,
         }),
     };
-    let hits = 0;
+    // Counts per key, like the real limiter (the person's limit and the app's limit are separate)
+    const hits = new Map<string, number>();
     const rateLimiter = {
       key: (...parts: string[]) => parts.join(':'),
-      hit: () => Promise.resolve({ allowed: ++hits <= 20, count: hits, retryAfterSeconds: 30 }),
+      hit: (key: string, limit: number) => {
+        const count = (hits.get(key) ?? 0) + 1;
+        hits.set(key, count);
+        return Promise.resolve({ allowed: count <= limit, count, retryAfterSeconds: 30 });
+      },
     };
     const registry = new AssistantToolRegistry();
     for (const t of options.tools ?? [tool({ name: 'my_profile' })]) registry.register(t);

@@ -241,6 +241,12 @@ export const INTEGRATIONS: Readonly<Record<IntegrationKey, IntegrationDefinition
         label: 'The assistant may propose actions (each one still needs a confirmation)',
         boolean: true,
       },
+      {
+        name: 'dailyLimit',
+        label: 'Most questions a day, all apps together (empty: no limit)',
+        pattern: /^[1-9]\d{0,6}$/,
+        patternMessage: 'a whole number such as 5000',
+      },
     ],
     required: (values) =>
       values.provider && values.provider !== 'development' ? missing(values, ['apiKey', 'model']) : [],

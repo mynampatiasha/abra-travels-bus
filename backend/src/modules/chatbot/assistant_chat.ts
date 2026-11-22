@@ -40,6 +40,8 @@ import {
   assistantActionSchema,
   assistantTurnSchema,
 } from './assistant_chat.service';
+import { AssistantInboxModule, AssistantInboxService, type InboxItemView } from './assistant_inbox';
+import { AssistantInsightsController, AssistantInsightsService } from './assistant_insights';
 import { AssistantMemory } from './assistant_memory';
 import { AssistantProviderRegistry, GroqChatClient } from './assistant_providers';
 import { AssistantRegistryModule } from './assistant_registry';
@@ -99,7 +101,36 @@ export class FeedbackDto extends createZodDto(z.object({ value: z.enum(['UP', 'D
 @Controller('assistant')
 @AuthenticatedOnly()
 export class AssistantChatController {
-  constructor(private readonly assistant: AssistantChatService) {}
+  constructor(
+    private readonly assistant: AssistantChatService,
+    private readonly inbox: AssistantInboxService,
+  ) {}
+
+  // access: signed-in person, own messages | audit: none
+  @Get('inbox')
+  @ApiOperation({
+    summary: 'Messages the assistant has for me',
+    description:
+      'Proactive help written from events (bus late, seats cancelled, refund moved; for operators ' +
+      'trips without a driver), newest 20, with the number not read. In-app only: push and ' +
+      'WhatsApp stay with the normal notifications.',
+  })
+  inboxList(
+    @CurrentActor() actor: AuthenticatedUserActor,
+  ): Promise<{ unread: number; items: InboxItemView[] }> {
+    return this.inbox.list(actor);
+  }
+
+  // access: signed-in person, own message | audit: none
+  @Post('inbox/:id/read')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Mark one assistant message as read' })
+  inboxRead(
+    @CurrentActor() actor: AuthenticatedUserActor,
+    @Param() params: ActionIdParamDto,
+  ): Promise<{ read: true }> {
+    return this.inbox.markRead(actor, params.id);
+  }
 
   // access: signed-in person | audit: none (a turn is logged without its text) | rate limit: 20 a minute
   @Get('status')
@@ -266,14 +297,16 @@ export class AssistantChatController {
     RateLimitModule,
     AuthenticationModule,
     AssistantRegistryModule,
+    AssistantInboxModule,
   ],
-  controllers: [AssistantChatController],
+  controllers: [AssistantChatController, AssistantInsightsController],
   providers: [
     AssistantBuiltinTools,
     GroqChatClient,
     AssistantProviderRegistry,
     AssistantMemory,
     AssistantChatService,
+    AssistantInsightsService,
   ],
   exports: [AssistantRegistryModule],
 })

@@ -180,6 +180,8 @@ export class EventRouter implements DomainEventHandler, OnModuleInit {
   readonly name = 'event-router';
   private readonly logger = new Logger(EventRouter.name);
   private readonly rules = new Map<string, EventRule>();
+  /** Features that also want to see routed events (the assistant's inbox); they never send. */
+  private readonly observers: DomainEventHandler[] = [];
 
   constructor(
     private readonly registry: DomainEventHandlerRegistry,
@@ -212,6 +214,14 @@ export class EventRouter implements DomainEventHandler, OnModuleInit {
     }
   }
 
+  /**
+   * Lets a feature see each routed event of the given types once, after the notices are sent
+   * (the assistant's inbox). An observer's error is logged and never stops the notices.
+   */
+  observe(observer: DomainEventHandler): void {
+    this.observers.push(observer);
+  }
+
   ruleFor(event: string): EventRule | undefined {
     return this.rules.get(event);
   }
@@ -219,6 +229,19 @@ export class EventRouter implements DomainEventHandler, OnModuleInit {
   async handle(event: DomainEventMessage): Promise<void> {
     const rule = this.rules.get(event.type);
     if (!rule) return;
+    try {
+      await this.route(event, rule);
+    } finally {
+      for (const observer of this.observers) {
+        if (!observer.eventTypes.includes(event.type)) continue;
+        await observer.handle(event).catch((error: unknown) =>
+          this.logger.warn({ eventId: event.eventId, observer: observer.name }, `Observer failed: ${String(error)}`),
+        );
+      }
+    }
+  }
+
+  private async route(event: DomainEventMessage, rule: EventRule): Promise<void> {
     const payload = event.payload;
     let failures = 0;
 

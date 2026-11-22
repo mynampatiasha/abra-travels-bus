@@ -28,6 +28,7 @@ import {
   NO_ARGUMENTS,
   type ToolContext,
   audienceOf,
+  indiaDate,
 } from './assistant_registry';
 
 // ===== 0. SCHEMAS ===================================================================
@@ -314,6 +315,8 @@ const MAX_TOOL_ROUNDS = 4;
 const MAX_TOOL_RESULT_CHARS = 6000;
 const MAX_PROPOSALS_PER_TURN = 3;
 const CHATS_PER_MINUTE = 20;
+/** All people of one app (admin, operator, customer, driver) together, per minute. */
+const CHATS_PER_MINUTE_PER_APP = 600;
 export const WAITING_MINUTES = 15;
 const KEEP_DECIDED_DAYS = 30;
 /** Messages of earlier turns given to the model, at most. */
@@ -367,12 +370,51 @@ export function toolResultText(value: unknown): string {
   return JSON.stringify({ message: 'The answer was too long. Ask about something more specific.' });
 }
 
-/** The language to answer in: the app's, then Accept-Language, then the person's own, then English. */
+const SCRIPTS: ReadonlyArray<{ from: number; to: number; language: string }> = [
+  { from: 0x0c00, to: 0x0c7f, language: 'te' },
+  { from: 0x0c80, to: 0x0cff, language: 'kn' },
+  { from: 0x0b80, to: 0x0bff, language: 'ta' },
+  { from: 0x0d00, to: 0x0d7f, language: 'ml' },
+  { from: 0x0980, to: 0x09ff, language: 'bn' },
+  // Hindi and Marathi share Devanagari: Marathi only when the app or the person uses it
+  { from: 0x0900, to: 0x097f, language: 'hi' },
+];
+
+/**
+ * The language a message is written in, from its script (most of its letters), for the Indian
+ * languages of Appendix K. Undefined for Latin script or a mix: then the settings decide.
+ */
+export function languageOfText(
+  text: string,
+  hints: ReadonlyArray<string | undefined> = [],
+): string | undefined {
+  const counts = new Map<string, number>();
+  let letters = 0;
+  for (const char of text) {
+    const code = char.codePointAt(0) ?? 0;
+    if (/\p{L}/u.test(char)) letters += 1;
+    const script = SCRIPTS.find((s) => code >= s.from && code <= s.to);
+    if (script) counts.set(script.language, (counts.get(script.language) ?? 0) + 1);
+  }
+  const [best] = [...counts.entries()].sort((a, b) => b[1] - a[1]);
+  if (!best || letters === 0 || best[1] / letters < 0.5) return undefined;
+  if (best[0] === 'hi' && hints.some((hint) => hint?.toLowerCase().startsWith('mr'))) return 'mr';
+  return best[0];
+}
+
+/**
+ * The language to answer in: the script the person wrote in (when it is one of the Indian
+ * languages and differs), else the app's, then Accept-Language, then the person's own, then English.
+ */
 export function answerLanguage(
   requested: string | undefined,
   acceptLanguage: string | undefined,
   preferred: string | undefined,
+  message?: string,
 ): string {
+  // The person wrote in another script than the app's language: answer in theirs
+  const written = message ? languageOfText(message, [requested, preferred]) : undefined;
+  if (written) return written;
   for (const candidate of [requested, acceptLanguage, preferred]) {
     const code = candidate
       ?.trim()
@@ -465,11 +507,43 @@ export class AssistantChatService {
       );
     }
 
+    // The whole app (all its people together), so one app cannot use up the AI service
+    const app = await this.rateLimiter.hit(
+      this.rateLimiter.key('assistant', 'app', audience),
+      CHATS_PER_MINUTE_PER_APP,
+      60,
+    );
+    if (!app.allowed) {
+      throw new ApiException(
+        'RATE_LIMITED',
+        'The assistant is very busy right now. Try again in a moment.',
+        { retryAfterSeconds: app.retryAfterSeconds },
+      );
+    }
+    // The daily limit the administrator set (Settings > Integrations > AI assistant)
+    const dailyLimit = Number(effective.values.dailyLimit ?? '');
+    if (Number.isInteger(dailyLimit) && dailyLimit > 0) {
+      const today = new Date(`${indiaDate()}T00:00:00.000+05:30`);
+      const asked = await this.turns.countDocuments({ createdAt: { $gte: today } });
+      if (asked >= dailyLimit) {
+        throw new ApiException(
+          'RATE_LIMITED',
+          "The assistant has answered today's number of questions. It is available again tomorrow.",
+          { dailyLimit },
+        );
+      }
+    }
+
     const [mine, user] = await Promise.all([
       this.permissions.forActor(actor),
       this.users.findById(actor.userId),
     ]);
-    const language = answerLanguage(input.language, input.acceptLanguage, user?.preferredLanguage);
+    const language = answerLanguage(
+      input.language,
+      input.acceptLanguage,
+      user?.preferredLanguage,
+      input.messages.at(-1)?.content,
+    );
     const context: ToolContext = {
       actor,
       permissions: mine.permissions,

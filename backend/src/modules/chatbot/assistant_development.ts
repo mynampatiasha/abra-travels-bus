@@ -228,6 +228,15 @@ const INTENTS: Intent[] = [
     when: (t) => /\b(sales|revenue|gross|commission|bookings today|today'?s bookings)\b/i.test(t),
     run: read('sales_today'),
   },
+  // ----- help articles (everyone)
+  {
+    tool: 'help_articles',
+    when: (t) =>
+      /\b(policy|policies|faq|terms|privacy|luggage|baggage|grievance|how do i|how can i|can i)\b/i.test(
+        t,
+      ),
+    run: read('help_articles', (turn) => ({ question: turn.text })),
+  },
   // ----- customer
   {
     tool: 'cancellation_quote',
@@ -320,4 +329,5 @@ export const DEVELOPMENT_EXAMPLES: Readonly<Record<string, string>> = {
   refunds_waiting: 'refunds waiting',
   kyc_waiting: 'KYC waiting',
   sales_today: "today's sales",
+  help_articles: 'what is the refund policy?',
 };

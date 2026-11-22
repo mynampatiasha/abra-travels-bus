@@ -469,19 +469,39 @@ export class TripOperationsCoreService {
     }
   }
 
+  /**
+   * Hands a trip event to the notification router, with the customers of the trip's live
+   * bookings (`customerIds`, the router's passenger audience); partner bookings are told by
+   * their partner, not here.
+   */
   private routeDomainEvent(eventType: string, payload: Record<string, unknown>) {
     if (!this.eventRouter) return;
-    try {
-      void this.eventRouter.handle({
-        eventId: new Types.ObjectId().toHexString(),
-        type: eventType,
-        occurredAt: new Date(),
-        payload,
-        aggregateType: 'trip',
-        aggregateId: (payload.tripId as string) ?? '',
-      } as any);
-    } catch (err) {
-      this.logger.warn(`Failed to dispatch router event ${eventType}: ${String(err)}`);
-    }
+    const router = this.eventRouter;
+    const tripId = typeof payload.tripId === 'string' && Types.ObjectId.isValid(payload.tripId) ? payload.tripId : null;
+    void (async () => {
+      try {
+        const customerIds = tripId
+          ? (
+              await this.bookings
+                .distinct('customerId', {
+                  tripId: new Types.ObjectId(tripId),
+                  status: { $in: ['CONFIRMED', 'PARTIALLY_CANCELLED'] },
+                  channel: { $ne: 'PARTNER_API' },
+                })
+                .exec()
+            ).map((id) => String(id))
+          : [];
+        await router.handle({
+          eventId: new Types.ObjectId().toHexString(),
+          type: eventType,
+          occurredAt: new Date().toISOString(),
+          payload: { ...payload, customerIds },
+          aggregateType: 'trip',
+          aggregateId: tripId ?? '',
+        });
+      } catch (err) {
+        this.logger.warn(`Failed to dispatch router event ${eventType}: ${String(err)}`);
+      }
+    })();
   }
 }
