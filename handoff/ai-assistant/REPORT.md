@@ -52,15 +52,15 @@ approves every merge). Design: `documentation/ai-assistant.md`. Coverage: `docum
 | after merging origin/main (4eab086): tsc, unit | 0 errors; 117 suites, 1,155 tests passed |
 | after merging origin/main: trip-operations, drivers, chatbot (4), notifications, partner-webhooks, trips, refunds e2e | 10 suites, 158 tests passed, 0 failed |
 
-Flutter (`flutter test`, Flutter 3.50.1, then `git checkout pubspec.lock apps/driver_app/analysis_options.yaml`):
+Flutter (`flutter test`, Flutter 3.50.1, on the tree after merging origin/main 4eab086, then `git checkout pubspec.lock apps/driver_app/analysis_options.yaml`):
 
 | App | Passed | Failed | Notes |
 |---|---|---|---|
 | packages/shared_ui | 52 | 0 | 16 new (panel 8, voice 8) |
 | apps/customer_app | 289 | 0 | 2 new (session, voice) |
 | apps/driver_app | 29 | 0 | 3 new (delay confirm, no engine, voice in Telugu) |
-| apps/client_portal | 95 | 0 | 5 new (panel, assign driver, phone, voice, no engine) |
-| apps/admin_app | 315 | 12 | 5 new (panel 4, insights 1). The 12 failures are exactly the 12 already failing on main (payout_test 10, admin_app_test 1, phase5_admin_safety_test 1); nothing new fails |
+| apps/client_portal | 97 | 0 | 5 new (panel, assign driver, phone, voice, no engine) |
+| apps/admin_app | 316 | 12 | 5 new (panel 4, insights 1). The 12 failures are exactly the 12 already failing on main (payout_test 10, admin_app_test 1, phase5_admin_safety_test 1); nothing new fails |
 
 ## Bugs found and fixed (with regression tests)
 
