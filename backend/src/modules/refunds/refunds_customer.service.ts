@@ -37,8 +37,11 @@ export type RefundStatus = (typeof REFUND_STATUSES)[number];
 /** Who gives up the money: the operator (customer cancellation, trip cancelled) or Abra (admin decision). */
 export const REFUND_BEARERS = ['OPERATOR', 'PLATFORM'] as const;
 export type RefundBearer = (typeof REFUND_BEARERS)[number];
-/** PARTNER: cancelled through the partner API (the refund goes back to the partner wallet). */
-export const CANCELLED_BY = ['CUSTOMER', 'ADMIN', 'TRIP_CANCELLED', 'PARTNER'] as const;
+/**
+ * PARTNER: cancelled through the partner API (the refund goes back to the partner wallet).
+ * OPERATOR: the operator cancelled one booking in the client portal; full refund, operator pays.
+ */
+export const CANCELLED_BY = ['CUSTOMER', 'ADMIN', 'TRIP_CANCELLED', 'PARTNER', 'OPERATOR'] as const;
 export type CancelledBy = (typeof CANCELLED_BY)[number];
 
 /** How many times the worker tries the gateway before the refund shows as Failed. */
@@ -423,6 +426,8 @@ export class RefundsCoreService {
     booking: BookingDoc,
     seatIds: readonly string[] | undefined,
     now = new Date(),
+    /** The operator cancelling: everything comes back (fare, GST and fee), whatever the slab. */
+    full = false,
   ): Promise<CancelQuoteView> {
     const policy = await this.policyOf(booking);
     const departure =
@@ -430,13 +435,14 @@ export class RefundsCoreService {
     const hoursBefore = departure
       ? Math.max(0, (departure.getTime() - now.getTime()) / 3_600_000)
       : 0;
-    const percent = refundPercentFor(policy, hoursBefore);
+    const percent = full ? 100 : refundPercentFor(policy, hoursBefore);
     const money = seatMoney(booking);
     const active = booking.passengers.filter((p) => p.status !== 'CANCELLED');
     const selected = CANCELLABLE.includes(booking.status) ? this.pickSeats(booking, seatIds) : [];
     const sums = refundFor(
       money.filter((m) => selected.includes(m.seatId)),
       percent,
+      full,
     );
     return {
       bookingId: booking._id.toHexString(),
@@ -483,6 +489,8 @@ export class RefundsCoreService {
     const trip = await this.trips().findOne({ _id: before.tripId });
     const departure = before.departureAt ?? trip?.departureAt;
     const tripCancelled = input.cancelledBy === 'TRIP_CANCELLED';
+    // The operator cancelling one booking gives everything back, like a cancelled trip (owner decision)
+    const fullRefund = tripCancelled || input.cancelledBy === 'OPERATOR';
     if (!tripCancelled) {
       if (!departure || departure <= now) {
         throw new ApiException(
@@ -490,7 +498,13 @@ export class RefundsCoreService {
           'The bus has already left, so this booking cannot be cancelled.',
         );
       }
-      if (trip && trip.status !== 'SCHEDULED' && (input.cancelledBy === 'CUSTOMER' || input.cancelledBy === 'PARTNER')) {
+      if (
+        trip &&
+        trip.status !== 'SCHEDULED' &&
+        (input.cancelledBy === 'CUSTOMER' ||
+          input.cancelledBy === 'PARTNER' ||
+          input.cancelledBy === 'OPERATOR')
+      ) {
         throw new ApiException(
           'INVALID_STATE_TRANSITION',
           'This trip has started, so seats cannot be cancelled in the app.',
@@ -508,13 +522,13 @@ export class RefundsCoreService {
     const hoursBefore = departure
       ? Math.max(0, (departure.getTime() - now.getTime()) / 3_600_000)
       : 0;
-    const percent = tripCancelled
+    const percent = fullRefund
       ? 100
       : (input.refundPercent ?? refundPercentFor(policy, hoursBefore));
     const sums = refundFor(
       seatMoney(before).filter((m) => seats.includes(m.seatId)),
       percent,
-      tripCancelled,
+      fullRefund,
     );
     const payment = await this.connection
       .collection<{ _id: Types.ObjectId; amountPaise: number; refundedPaise?: number }>('payments')
@@ -551,7 +565,9 @@ export class RefundsCoreService {
                   ? `Cancelled by customer: ${reason}`
                   : input.cancelledBy === 'PARTNER'
                     ? `Cancelled by partner: ${reason}`
-                    : reason,
+                    : input.cancelledBy === 'OPERATOR'
+                      ? `Cancelled by operator: ${reason}`
+                      : reason,
               refundPercent: percent,
               farePaise: sums.farePaise,
               chargePaise: sums.chargePaise,
@@ -663,7 +679,12 @@ export class RefundsCoreService {
       ? await this.changes.run<BookingDoc>({
           actor,
           client,
-          action: allCancelled ? 'booking.cancelled' : 'booking.seats-cancelled',
+          action:
+            input.cancelledBy === 'OPERATOR'
+              ? 'booking.operator-cancelled'
+              : allCancelled
+                ? 'booking.cancelled'
+                : 'booking.seats-cancelled',
           entityType: 'booking',
           before: {
             status: before.status,
@@ -678,6 +699,8 @@ export class RefundsCoreService {
             cancelledSeats: seats,
             refundPaise: amountPaise,
             refundPercent: percent,
+            cancelledBy: input.cancelledBy,
+            bearer: isAdmin ? 'PLATFORM' : 'OPERATOR',
           }),
           operatorIdOf: (record) => record.operatorId,
         })

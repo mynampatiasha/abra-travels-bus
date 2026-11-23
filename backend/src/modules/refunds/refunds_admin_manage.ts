@@ -29,6 +29,7 @@ import {
   type RefundSummary,
   RefundsAdminService,
 } from './refunds_admin_manage.service';
+import { RefundsClientController, RefundsClientService } from './refunds_client_manage';
 import { RefundsCustomerController } from './refunds_customer';
 import {
   type CancelResultView,
@@ -283,11 +284,13 @@ export class BookingCancelAdminController {
     RefundsAdminController,
     BookingCancelAdminController,
     RefundsCustomerController,
+    RefundsClientController,
     MyTripsCustomerController,
   ],
   providers: [
     RefundsCoreService,
     RefundsCustomerService,
+    RefundsClientService,
     RefundsAdminService,
     MyTripsCustomerService,
     RefundsAssistantTools,

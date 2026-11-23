@@ -1,4 +1,5 @@
 import { Controller, Get } from '@nestjs/common';
+import { visibleTo } from '../access_matrix_admin_manage.service';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { CurrentActor } from '../../../common/decorators/current-actor.decorator';
 import { type AuthenticatedUserActor } from '../../../common/request-context/request-actor';
@@ -70,6 +71,7 @@ export class AuthorizationCatalogController {
       this.effectivePermissions.forActor(actor),
     ]);
     return roles
+      .filter((role) => visibleTo(role, actor))
       .filter(
         (role) =>
           mine.hasWildcard ||

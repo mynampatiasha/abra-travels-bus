@@ -47,6 +47,11 @@ CANCELLED ─▶ REFUND_PENDING ─▶ REFUNDED
 | REFUND_PENDING | REFUNDED | all refunds completed | — |
 | CONFIRMED | COMPLETED | trip ARRIVED | — |
 
+Who cancels (`refunds.cancelledBy`): CUSTOMER, ADMIN, TRIP_CANCELLED (refund worker), PARTNER and
+OPERATOR (the operator cancels one booking in the client portal: before departure, trip still
+SCHEDULED, full refund of fare, GST and fee, bearer OPERATOR; payment-flow.md §5 point 5). The
+transitions are the same for all of them; only RefundsCoreService.cancel writes them (C9).
+
 `PARTIALLY_CANCELLED` and `COMPLETED` are added to the PDF's list because partial cancellation and "booking completed" are required by sections 19 and 121.
 
 ## 4. Payment

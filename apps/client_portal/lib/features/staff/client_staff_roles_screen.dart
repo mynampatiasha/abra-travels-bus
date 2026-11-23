@@ -3,12 +3,14 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_permissions/shared_permissions.dart';
 import 'package:shared_theme/shared_theme.dart';
 
 import '../../app/providers.dart';
 import '../../core/browser_files.dart';
 import '../../core/widgets/portal_section_title.dart';
 import '../../core/widgets/portal_status_chip.dart';
+import 'operator_roles_panel.dart';
 
 // ===== 1. HELPERS & MODEL ===========================================================
 
@@ -141,6 +143,13 @@ class _ClientStaffRolesScreenState
   String _statusFilter = 'ALL';
   bool _isTableView = true;
 
+  /// The roles the invite and edit forms offer: the three system roles, then the company's own.
+  List<({String key, String name})> _roleOptions = const [
+    (key: 'ADMIN', name: 'Manager'),
+    (key: 'SUPPORT', name: 'Booking staff'),
+    (key: 'ACCOUNTS', name: 'Accounts'),
+  ];
+
   bool _isLoadingMatrix = false;
   String? _matrixError;
   List<PortalMatrixRowModel>? _matrixRows;
@@ -151,7 +160,24 @@ class _ClientStaffRolesScreenState
     WidgetsBinding.instance.addPostFrameCallback((_) {
       unawaited(_loadUsers());
       unawaited(_loadMatrix());
+      unawaited(_loadRoleOptions());
     });
+  }
+
+  Future<void> _loadRoleOptions() async {
+    try {
+      final response = await ref.read(appDependenciesProvider).apiClient.get('client/users/roles');
+      final data = response.data;
+      if (data is! List) return;
+      final loaded = <({String key, String name})>[
+        for (final item in data)
+          if (item is Map && '${item['key'] ?? ''}'.isNotEmpty)
+            (key: '${item['key']}', name: '${item['name'] ?? item['key']}'),
+      ];
+      if (mounted && loaded.isNotEmpty) setState(() => _roleOptions = loaded);
+    } on Object {
+      // The three system roles stay offered
+    }
   }
 
   @override
@@ -312,12 +338,21 @@ class _ClientStaffRolesScreenState
                 ),
                 const SizedBox(width: 4),
                 _tabChip('mat', 'Permission matrix'),
+                if (ref.watch(accessProvider).can(PermissionKeys.rolesRead)) ...[
+                  const SizedBox(width: 4),
+                  _tabChip('roles', 'Roles'),
+                ],
               ],
             ),
           ),
           const SizedBox(height: AbraSpacing.lg),
 
-          if (_activeTab == 'list') _buildUsersContent() else _buildMatrixView(),
+          if (_activeTab == 'list')
+            _buildUsersContent()
+          else if (_activeTab == 'roles')
+            OperatorRolesPanel(onChanged: () => unawaited(_loadRoleOptions()))
+          else
+            _buildMatrixView(),
         ],
       ),
     );
@@ -720,19 +755,9 @@ class _ClientStaffRolesScreenState
                 DropdownButtonFormField<String>(
                   initialValue: role,
                   decoration: const InputDecoration(labelText: 'Role'),
-                  items: const [
-                    DropdownMenuItem(
-                      value: 'ADMIN',
-                      child: Text('Manager'),
-                    ),
-                    DropdownMenuItem(
-                      value: 'SUPPORT',
-                      child: Text('Booking staff'),
-                    ),
-                    DropdownMenuItem(
-                      value: 'ACCOUNTS',
-                      child: Text('Accounts'),
-                    ),
+                  items: [
+                    for (final option in _roleOptions)
+                      DropdownMenuItem(value: option.key, child: Text(option.name)),
                   ],
                   onChanged: (v) => setDState(() => role = v ?? role),
                 ),
@@ -882,7 +907,7 @@ class _ClientStaffRolesScreenState
     if (role == 'OPERATOR_MANAGER') role = 'ADMIN';
     if (role == 'BOOKING_STAFF') role = 'SUPPORT';
     if (role == 'ACCOUNT_STAFF') role = 'ACCOUNTS';
-    if (!['ADMIN', 'SUPPORT', 'ACCOUNTS'].contains(role)) {
+    if (!_roleOptions.any((option) => option.key == role)) {
       role = 'SUPPORT';
     }
 
@@ -911,19 +936,9 @@ class _ClientStaffRolesScreenState
                 DropdownButtonFormField<String>(
                   initialValue: role,
                   decoration: const InputDecoration(labelText: 'Role'),
-                  items: const [
-                    DropdownMenuItem(
-                      value: 'ADMIN',
-                      child: Text('Manager'),
-                    ),
-                    DropdownMenuItem(
-                      value: 'SUPPORT',
-                      child: Text('Booking staff'),
-                    ),
-                    DropdownMenuItem(
-                      value: 'ACCOUNTS',
-                      child: Text('Accounts'),
-                    ),
+                  items: [
+                    for (final option in _roleOptions)
+                      DropdownMenuItem(value: option.key, child: Text(option.name)),
                   ],
                   onChanged: (v) => setDState(() => role = v ?? role),
                 ),

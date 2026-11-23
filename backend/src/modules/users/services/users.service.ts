@@ -332,6 +332,14 @@ export class UsersService {
   }
 
   /** Number of accounts holding the role, whatever their status. */
+  replaceRoleForHolders(
+    fromRoleId: Types.ObjectId,
+    toRoleId: Types.ObjectId,
+    session: ClientSession,
+  ): Promise<number> {
+    return this.repository.replaceRoleForHolders(fromRoleId, toRoleId, session);
+  }
+
   countWithRole(roleId: Types.ObjectId, session?: ClientSession): Promise<number> {
     return this.repository.countWithRole(roleId, { session });
   }

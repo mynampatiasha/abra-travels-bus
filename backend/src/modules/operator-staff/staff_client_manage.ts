@@ -119,8 +119,8 @@ export class StaffClientManageController {
     summary: 'List assignable portal roles',
     description: 'Returns available portal roles and their display names.',
   })
-  roles(): Promise<Array<{ key: string; name: string }>> {
-    return this.clientStaffService.roles();
+  roles(@CurrentActor() actor: AuthenticatedUserActor): Promise<Array<{ key: string; name: string }>> {
+    return this.clientStaffService.roles(actor);
   }
 
   @Get('matrix')

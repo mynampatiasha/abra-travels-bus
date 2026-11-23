@@ -19,6 +19,7 @@ import { AuditedChangeRunner } from '../rbac/services/audited-change.service';
 import { STAFF_INVITATION_MODEL, type StaffInvitation } from '../rbac/staff_admin_manage.service';
 import { type AccessLevel, inferLevel, pagesFor } from '../rbac/permissions/access-pages';
 import { SYSTEM_ROLES } from '../rbac/roles/system-roles';
+import { isPortalGrantable } from '../rbac/operator_roles_client_manage.service';
 
 export const CLIENT_ROLE_NAMES: Record<string, string> = {
   SUPER_ADMIN: 'Owner',
@@ -127,15 +128,10 @@ export class StaffClientManageService {
    * the owner role, a driver or conductor (they come from the crew page), or any role with full
    * access. Anything else, platform roles included, is refused (it used to be looked up and given).
    */
-  private async grantableRole(requested: string) {
+  private async grantableRole(requested: string, operatorId: string) {
     const role = await this.roleRepo.findByKey(this.resolveRoleKey(requested));
-    const notGrantable = ['OPERATOR_ADMIN', 'DRIVER', 'CONDUCTOR'];
-    if (
-      !role ||
-      role.userType !== 'OPERATOR_STAFF' ||
-      notGrantable.includes(role.key) ||
-      role.permissionKeys.includes('*')
-    ) {
+    // Also the company's own custom roles (never another company's): isPortalGrantable
+    if (!role || !isPortalGrantable(role, operatorId)) {
       throw new ApiException('VALIDATION_FAILED', 'Choose Manager, Booking staff or Accounts.', {
         location: 'body',
         issues: [
@@ -146,12 +142,21 @@ export class StaffClientManageService {
     return role;
   }
 
-  roles(): Promise<Array<{ key: string; name: string }>> {
-    return Promise.resolve([
+  /** The roles the invite and edit forms offer: the three system roles and the company's own. */
+  async roles(actor?: AuthenticatedUserActor): Promise<Array<{ key: string; name: string; custom?: true }>> {
+    const system: Array<{ key: string; name: string; custom?: true }> = [
       { key: 'ADMIN', name: 'Manager' },
       { key: 'SUPPORT', name: 'Booking staff' },
       { key: 'ACCOUNTS', name: 'Accounts' },
-    ]);
+    ];
+    const operatorId = actor?.userType === 'OPERATOR_STAFF' ? actor.operatorId : undefined;
+    if (!operatorId) return system;
+    const own = (await this.roleRepo.findAll())
+      .filter((role) => !role.isSystemRole && role.operatorId?.toHexString() === operatorId)
+      .filter((role) => isPortalGrantable(role, operatorId))
+      .sort((a, b) => a.name.localeCompare(b.name))
+      .map((role) => ({ key: role.key, name: role.name, custom: true as const }));
+    return [...system, ...own];
   }
 
   async permissionMatrix(): Promise<PortalMatrixView> {
@@ -342,7 +347,7 @@ export class StaffClientManageService {
       throw new ApiException('ALREADY_REGISTERED', `A user with email ${email} already exists`);
     }
 
-    const role = await this.grantableRole(input.role);
+    const role = await this.grantableRole(input.role, operatorId);
 
     const token = randomBytes(32).toString('base64url');
     const tokenHash = hashToken(token);
@@ -452,7 +457,7 @@ export class StaffClientManageService {
 
     let nextRole: { _id: Types.ObjectId; key: string; name: string } | null = null;
     if (input.role) {
-      nextRole = await this.grantableRole(input.role);
+      nextRole = await this.grantableRole(input.role, operatorId);
     }
 
     const beforeState = {

@@ -5,6 +5,8 @@ import { AuditLogsModule } from '../audit-logs/audit-logs.module';
 import { UsersModule } from '../users/users.module';
 import { AccessMatrixAdminManageController } from './access_matrix_admin_manage';
 import { AccessMatrixAdminManageService } from './access_matrix_admin_manage.service';
+import { OperatorRolesClientManageController } from './operator_roles_client_manage';
+import { OperatorRolesClientManageService } from './operator_roles_client_manage.service';
 import { AuthorizationCatalogController } from './controllers/authorization-catalog.controller';
 import { MyPermissionsController } from './controllers/my-permissions.controller';
 import { UserAuthorizationController } from './controllers/user-authorization.controller';
@@ -47,6 +49,7 @@ import { SystemRolesSynchronizer } from './services/system-roles-synchronizer.se
     AuthorizationCatalogController,
     UserAuthorizationController,
     AccessMatrixAdminManageController,
+    OperatorRolesClientManageController,
   ],
   providers: [
     RoleRepository,
@@ -56,6 +59,7 @@ import { SystemRolesSynchronizer } from './services/system-roles-synchronizer.se
     AuthorizationService,
     AuthorizationAdministrationService,
     AccessMatrixAdminManageService,
+    OperatorRolesClientManageService,
     AuditedChangeRunner,
     EndpointAccessDeclarationCheck,
     PermissionGuard,

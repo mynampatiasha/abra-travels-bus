@@ -77,7 +77,16 @@ export class AuthorizationAdministrationService {
     const roleKeys = [...new Set(input.roleKeys)];
     const newRoles = await this.roles.findByKeys(roleKeys);
     const unknown = roleKeys.filter((key) => !newRoles.some((role) => role.key === key));
-    if (unknown.length > 0) throw invalidInput('roleKeys', `unknown role: ${unknown.join(', ')}`);
+    // A company's own role exists only for that company: anybody else is told it is unknown
+    const foreign = newRoles.filter(
+      (role) => role.operatorId && !(target.operatorId && role.operatorId.equals(target.operatorId)),
+    );
+    if (unknown.length > 0 || foreign.length > 0) {
+      throw invalidInput(
+        'roleKeys',
+        `unknown role: ${[...unknown, ...foreign.map((role) => role.key)].join(', ')}`,
+      );
+    }
     assertRolesAssignable(actorPermissions, target.userType, newRoles);
 
     const dataScope = this.scopeAfterRoleChange(target, newRoles);

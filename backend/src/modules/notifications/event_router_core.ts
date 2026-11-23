@@ -377,7 +377,17 @@ export const CORE_EVENT_RULES: readonly EventRule[] = [
         title: 'Booking cancelled',
         body: '{pnr} on {route}. Your refund has started.',
         goTo: '/my-trips',
-        when: (payload) => payload.cancelledBy !== 'TRIP_CANCELLED',
+        when: (payload) =>
+          payload.cancelledBy !== 'TRIP_CANCELLED' && payload.cancelledBy !== 'OPERATOR',
+      },
+      // The operator cancelled this one booking and pays everything back. A partner booking's
+      // traveller is told by the partner (booking.cancelled webhook), so no notice to the partner id
+      {
+        to: [CUSTOMER],
+        title: 'Booking cancelled by the operator',
+        body: '{pnr} on {route} was cancelled by the bus operator. Your full refund of {refundAmountText} has started.',
+        goTo: '/my-trips',
+        when: (payload) => payload.cancelledBy === 'OPERATOR' && payload.partnerBooking !== true,
       },
     ],
     live: [
@@ -393,7 +403,9 @@ export const CORE_EVENT_RULES: readonly EventRule[] = [
         template: 'booking_cancelled',
         channels: ALL_CHANNELS,
         contact: BOOKING_CONTACT,
-        when: (payload) => payload.cancelledBy !== 'TRIP_CANCELLED',
+        when: (payload) =>
+          payload.cancelledBy !== 'TRIP_CANCELLED' &&
+          !(payload.cancelledBy === 'OPERATOR' && payload.partnerBooking === true),
       },
       // The operator cancelled the trip: the refund worker cancels each booking (contract C22).
       // A partner booking's traveller is told by the partner (trip.cancelled webhook, C37)

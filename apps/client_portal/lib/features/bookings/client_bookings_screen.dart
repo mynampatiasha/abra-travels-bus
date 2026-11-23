@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_core/shared_core.dart';
 import 'package:shared_models/shared_models.dart';
 import 'package:shared_network/shared_network.dart';
+import 'package:shared_permissions/shared_permissions.dart';
 import 'package:shared_theme/shared_theme.dart';
 
 import '../../app/providers.dart';
@@ -355,6 +356,9 @@ class _BookingDialog extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final detail = ref.watch(clientBookingDetailProvider(id));
+    final canCancel = ref.watch(accessProvider).can(PermissionKeys.operatorBookingsCancel);
+    final booking = detail.asData?.value;
+    final cancellable = booking != null && _cancellableStatuses.contains('${booking['status']}');
     return AlertDialog(
       title: const Text('Booking'),
       content: SizedBox(
@@ -405,7 +409,181 @@ class _BookingDialog extends ConsumerWidget {
             label: const Text('Call passenger'),
             onPressed: () => openLink('tel:${'${detail.asData!.value['customerPhone']}'.replaceAll(RegExp(r'[^0-9+]'), '')}'),
           ),
+        if (canCancel && cancellable)
+          TextButton.icon(
+            key: const Key('cancel-booking'),
+            style: TextButton.styleFrom(foregroundColor: AbraColors.danger),
+            icon: const Icon(Icons.cancel_outlined, size: 16),
+            label: const Text('Cancel booking'),
+            onPressed: () => showDialog<void>(
+              context: context,
+              builder: (_) => CancelBookingDialog(bookingId: id, booking: booking),
+            ),
+          ),
         TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Close')),
+      ],
+    );
+  }
+}
+
+/// Bookings whose seats the operator can still cancel.
+const _cancellableStatuses = <String>{'CONFIRMED', 'PARTIALLY_CANCELLED'};
+
+/// What the customer gets back for the seats, as the server works it out (always everything paid).
+final operatorCancelQuoteProvider = FutureProvider.autoDispose.family<JsonMap, ({String bookingId, String seats})>((ref, key) async {
+  final client = ref.watch(appDependenciesProvider).apiClient;
+  return (await client.get(
+    'client/bookings/${Uri.encodeComponent(key.bookingId)}/cancel-quote',
+    query: <String, Object?>{if (key.seats.isNotEmpty) 'seats': key.seats},
+  )).decodeObject((json) => json);
+});
+
+/// The operator cancels all or some seats of one customer booking, with a reason. The customer
+/// gets back everything paid for those seats (fare, GST and fee) and the company pays it: the
+/// refund is taken off its next settlement.
+class CancelBookingDialog extends ConsumerStatefulWidget {
+  const CancelBookingDialog({super.key, required this.bookingId, required this.booking});
+
+  final String bookingId;
+  final JsonMap booking;
+
+  @override
+  ConsumerState<CancelBookingDialog> createState() => _CancelBookingDialogState();
+}
+
+class _CancelBookingDialogState extends ConsumerState<CancelBookingDialog> {
+  final _reason = TextEditingController();
+  late final List<JsonMap> _active;
+  late final Set<String> _chosen;
+  bool _saving = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _active = <JsonMap>[
+      if (widget.booking['passengers'] is List)
+        for (final p in widget.booking['passengers'] as List<Object?>)
+          if (p is Map && '${p['status']}' != 'CANCELLED') asJsonMap(p),
+    ];
+    _chosen = <String>{for (final p in _active) '${p['seatId']}'};
+    _reason.addListener(() => setState(() {}));
+  }
+
+  @override
+  void dispose() {
+    _reason.dispose();
+    super.dispose();
+  }
+
+  List<String> get _seats => <String>[
+    for (final p in _active)
+      if (_chosen.contains('${p['seatId']}')) '${p['seatId']}',
+  ];
+
+  bool get _ready => !_saving && _seats.isNotEmpty && _reason.text.trim().length >= 3;
+
+  Future<void> _submit() async {
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    final navigator = Navigator.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final result = (await ref.read(appDependenciesProvider).apiClient.post(
+        'client/bookings/${Uri.encodeComponent(widget.bookingId)}/cancel',
+        body: <String, Object?>{'seatIds': _seats, 'reason': _reason.text.trim()},
+      )).decodeObject((json) => json);
+      final refund = result['refund'];
+      final amount = refund is Map ? (refund['amountPaise'] as num?)?.toInt() ?? 0 : 0;
+      ref
+        ..invalidate(clientBookingDetailProvider(widget.bookingId))
+        ..invalidate(clientBookingsProvider)
+        ..invalidate(clientBookingSummaryProvider);
+      navigator.pop();
+      messenger.showSnackBar(
+        SnackBar(content: Text('Booking cancelled. Refund of ${money(amount)} started; the customer is told.')),
+      );
+    } on AppException catch (e) {
+      setState(() {
+        _saving = false;
+        _error = e.failure is ApiFailure ? (e.failure as ApiFailure).message : 'The booking could not be cancelled. Try again.';
+      });
+    } on Object {
+      setState(() {
+        _saving = false;
+        _error = 'The booking could not be cancelled. Try again.';
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final quote = _seats.isEmpty
+        ? null
+        : ref.watch(operatorCancelQuoteProvider((bookingId: widget.bookingId, seats: _seats.join(','))));
+    final refundPaise = (quote?.asData?.value['refundPaise'] as num?)?.toInt();
+    return AlertDialog(
+      title: Text('Cancel booking ${widget.booking['pnr'] ?? ''}'),
+      content: SizedBox(
+        width: 480,
+        child: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              const Text('Seats to cancel', style: TextStyle(fontWeight: FontWeight.w700)),
+              for (final p in _active)
+                CheckboxListTile(
+                  key: Key('cancel-seat-${p['seatId']}'),
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  controlAffinity: ListTileControlAffinity.leading,
+                  value: _chosen.contains('${p['seatId']}'),
+                  title: Text('Seat ${p['seatId']}: ${p['name'] ?? ''}'),
+                  onChanged: _saving
+                      ? null
+                      : (on) => setState(() => on == true ? _chosen.add('${p['seatId']}') : _chosen.remove('${p['seatId']}')),
+                ),
+              const SizedBox(height: AbraSpacing.sm),
+              TextField(
+                key: const Key('cancel-reason'),
+                controller: _reason,
+                enabled: !_saving,
+                maxLength: 300,
+                decoration: const InputDecoration(
+                  labelText: 'Reason (required, the customer sees it)',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: AbraSpacing.sm),
+              Container(
+                key: const Key('cancel-refund-note'),
+                padding: const EdgeInsets.all(AbraSpacing.md),
+                decoration: BoxDecoration(color: AbraColors.danger.withValues(alpha: 0.06), borderRadius: BorderRadius.circular(8)),
+                child: Text(
+                  refundPaise == null
+                      ? 'The customer gets back everything paid for these seats (fare, GST and fee). Your company pays it: it is taken off your next settlement.'
+                      : 'The customer gets back ${money(refundPaise)} (fare, GST and fee: everything paid for these seats). Your company pays it: it is taken off your next settlement.',
+                ),
+              ),
+              if (_error != null) ...<Widget>[
+                const SizedBox(height: AbraSpacing.sm),
+                Text(_error!, key: const Key('cancel-error'), style: const TextStyle(color: AbraColors.danger)),
+              ],
+            ],
+          ),
+        ),
+      ),
+      actions: <Widget>[
+        TextButton(onPressed: _saving ? null : () => Navigator.of(context).pop(), child: const Text('Keep booking')),
+        FilledButton(
+          key: const Key('confirm-cancel'),
+          style: FilledButton.styleFrom(backgroundColor: AbraColors.danger),
+          onPressed: _ready ? _submit : null,
+          child: Text(_saving ? 'Cancelling...' : 'Cancel and refund in full'),
+        ),
       ],
     );
   }

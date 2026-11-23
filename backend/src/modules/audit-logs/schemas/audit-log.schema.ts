@@ -208,6 +208,11 @@ export const AUDIT_ACTIONS = [
   'translation.removed',
   'translation.imported',
   'translation.exported',
+  'booking.operator-cancelled',
+  'operator-role.created',
+  'operator-role.renamed',
+  'operator-role.changed',
+  'operator-role.deleted',
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 

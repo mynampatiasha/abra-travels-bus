@@ -630,6 +630,22 @@ export const DRIVER_REPORT_PERMISSIONS = definePermissions('driver-reports', {
   },
 });
 
+/**
+ * The operator cancels one customer booking and pays the refund itself (owner decision, 22 Nov
+ * 2026): a full refund (fare, GST and fee), bearer OPERATOR, deducted in its settlement (C24).
+ * Separate from bookings.cancel, which booking counter staff and customers hold.
+ */
+export const OPERATOR_BOOKING_PERMISSIONS = definePermissions('operator-bookings', {
+  cancel: {
+    name: 'Cancel customer bookings (operator pays)',
+    description:
+      'Cancel a customer booking or some of its seats before departure; the customer gets everything back and the refund is deducted in the settlement.',
+    // Platform staff may hold it (the wildcard covers every key) but the endpoint only serves operator accounts
+    grantableTo: PLATFORM_AND_OPERATOR,
+    sensitive: true,
+  },
+});
+
 /** Every permission of the platform. A new module's group is added to this object. */
 export const PERMISSION_CATALOG = {
   ...USER_PERMISSIONS,
@@ -667,6 +683,7 @@ export const PERMISSION_CATALOG = {
   ...REFUND_PERMISSIONS,
   ...DRIVER_RULE_PERMISSIONS,
   ...DRIVER_REPORT_PERMISSIONS,
+  ...OPERATOR_BOOKING_PERMISSIONS,
 } as const;
 
 /** Union of every declared permission key; the only values `@RequirePermission` accepts. */

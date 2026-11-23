@@ -58,7 +58,7 @@ export const SYSTEM_ROLES: readonly RoleDefinition[] = [
     description: 'Runs the platform day to day across all operators.',
     userType: 'STAFF',
     dataScopeType: 'ALL',
-    permissionKeys: PermissionRegistry.keys().filter((key) => !ADMIN_EXCLUDED.includes(key)),
+permissionKeys: PermissionRegistry.keys().filter((key) => !ADMIN_EXCLUDED.includes(key)),
   },
   {
     key: 'SUPPORT',
@@ -104,6 +104,8 @@ export const SYSTEM_ROLES: readonly RoleDefinition[] = [
       'users.permissions.read',
       'users.permissions.manage',
       'roles.read',
+      // Own staff roles of the company (client portal Staff > Roles); the admin access matrix stays Super Admin only
+      'roles.manage',
       'documents.read',
       'documents.upload',
       'documents.view',
@@ -128,6 +130,7 @@ export const SYSTEM_ROLES: readonly RoleDefinition[] = [
       'bookings.create',
       'bookings.update',
       'bookings.cancel',
+      'operator-bookings.cancel',
       'offers.read',
       'offers.request',
       'customers.read',
@@ -174,6 +177,7 @@ export const SYSTEM_ROLES: readonly RoleDefinition[] = [
       'bookings.read',
       'bookings.create',
       'bookings.update',
+      'operator-bookings.cancel',
       'customers.read',
       'reports.read',
       'driver-rules.read',

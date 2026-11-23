@@ -147,6 +147,24 @@ export class UserRepository {
     return result.matchedCount;
   }
 
+  /**
+   * Gives every holder of one role another role instead (a custom role being deleted), and bumps
+   * their permissionVersion so their next token carries the new access. Returns how many moved.
+   */
+  async replaceRoleForHolders(
+    fromRoleId: Types.ObjectId,
+    toRoleId: Types.ObjectId,
+    session: ClientSession,
+  ): Promise<number> {
+    const result = await this.model.updateMany(
+      { roleIds: fromRoleId },
+      { $addToSet: { roleIds: toRoleId }, $inc: { permissionVersion: 1 } },
+      { session },
+    );
+    await this.model.updateMany({ roleIds: fromRoleId }, { $pull: { roleIds: fromRoleId } }, { session });
+    return result.matchedCount;
+  }
+
   /** Stores a new MFA secret awaiting confirmation; refused when MFA is already enabled. */
   async setPendingMfaSecret(id: string, pendingSecretEncrypted: string): Promise<boolean> {
     const result = await this.model.updateOne(

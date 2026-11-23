@@ -70,8 +70,8 @@ The twelve roles of the platform specification, defined in `modules/rbac/roles/s
 | SUPER_ADMIN | STAFF | ALL | `*` — every permission |
 | ADMIN | STAFF | ALL | Everything except `users.delete` and `settings.update` |
 | SUPPORT | STAFF | ALL | Read customers, bookings, trips, buses, operators, notifications |
-| OPERATOR_ADMIN | OPERATOR_STAFF | OWN_OPERATOR | Users (read/create/update, roles, overrides), fleet, trips (including operating them: `trips.operate`, `tracking.send`), fares, bookings, reports, settlements, audit |
-| OPERATOR_MANAGER | OPERATOR_STAFF | OWN_OPERATOR | Buses, trips, fares, bookings (no cancel), customers, reports |
+| OPERATOR_ADMIN | OPERATOR_STAFF | OWN_OPERATOR | Users (read/create/update, roles, overrides), the company's own roles (`roles.read`, `roles.manage`, §3a), fleet, trips (including operating them: `trips.operate`, `tracking.send`), fares, bookings (also `operator-bookings.cancel`: cancel a customer booking, operator pays), reports, settlements, audit |
+| OPERATOR_MANAGER | OPERATOR_STAFF | OWN_OPERATOR | Buses, trips, fares, bookings (no `bookings.cancel`, but `operator-bookings.cancel`), customers, reports |
 | BOOKING_STAFF | OPERATOR_STAFF | OWN_OPERATOR | Bookings (read/create/update/cancel), read customers, trips, buses, fares |
 | ACCOUNT_STAFF | OPERATOR_STAFF | OWN_OPERATOR | Read bookings, fares, settlements, reports |
 | OPERATIONS_STAFF | OPERATOR_STAFF | OWN_OPERATOR | Read/update trips, read buses and bookings |
@@ -83,6 +83,38 @@ The twelve roles of the platform specification, defined in `modules/rbac/roles/s
 - A role only takes effect on the kind of account it was made for.
 - Customer accounts hold the CUSTOMER role implicitly (sign-up stores no role). Every other account has **no permissions** until a role is assigned.
 - A user may hold several roles of the same data scope; their permissions add up.
+
+### 3a. Own staff roles of an operator (custom roles)
+
+Owner decision of 22 Nov 2026 ("Yes, own roles per operator"). An operator administrator manages
+the company's own roles in the client portal (Staff and roles > Roles tab), through
+`/client/roles` (`modules/rbac/operator_roles_client_manage*.ts`).
+
+- A custom role is a `roles` row with `isSystemRole: false`, `userType: OPERATOR_STAFF`,
+  `dataScopeType: OWN_OPERATOR` and `operatorId` = the company (database-architecture.md allows
+  key + operatorId; keys stay globally unique: `OP_<NAME>_<6 letters>`).
+- It is visible and assignable only inside its operator: `GET /client/roles`, the portal user
+  forms (`GET /client/users/roles`, invite and edit), `GET /roles`, `GET /access-matrix` (other
+  operator accounts never see it; platform staff do) and `PUT /users/:id/roles` (another
+  operator's person: "unknown role").
+- **Ceiling.** A custom role may only hold keys that are grantable to OPERATOR_STAFF **and** held
+  by the stored OPERATOR_ADMIN role **and** held by the person editing; never `*`. Page levels
+  that would need more are cut to the ceiling; an extra key outside it is refused with 403
+  `PERMISSION_DENIED`. The ceiling is returned as `grantableKeys`.
+- Levels are edited per portal page (access-pages.ts, audience OPERATOR); keys no page owns
+  (for example `operator-bookings.cancel`) are the role's `extraPermissionKeys`.
+- The system roles (Owner, Manager, Booking staff, Accounts) stay read-only here (403).
+- Deleting a role somebody holds is refused with 409 `RESOURCE_IN_USE` unless
+  `reassignToRoleKey` names another role the portal may give (the holders move in the same
+  transaction). The portal may never give SUPER_ADMIN, OPERATOR_ADMIN, DRIVER, CONDUCTOR,
+  a wildcard role or another operator's role (`isPortalGrantable`).
+- Every change is audited (`operator-role.created`, `operator-role.renamed`,
+  `operator-role.changed`, `operator-role.deleted`, all sensitive, with the operatorId) and an
+  access change or a reassignment bumps `permissionVersion` of the holders, so their next
+  request with the old token answers 401 `PERMISSIONS_CHANGED` and the refreshed token carries
+  the new access.
+- `roles.manage` on OPERATOR_ADMIN only opens `/client/roles`; the admin access matrix
+  (`/access-matrix` changes) stays Super Admin only (wildcard check).
 
 ## 4. User-level overrides
 
@@ -144,6 +176,12 @@ PUT    /users/:userId/permissions/:permissionKey     users.permissions.manage   
 DELETE /users/:userId/permissions/:permissionKey     users.permissions.manage   { reason? }
 PUT    /users/:userId/data-scope                     users.data-scope.manage    { type, operatorIds[], reason }
 GET    /audit-logs                                   audit.read      audit trail inside the caller's scope
+GET    /client/roles                                 roles.read      system roles (read-only) + the company's own roles, ceiling
+POST   /client/roles                                 roles.manage    { name, copyFromRoleKey?, levels?, extraPermissionKeys? }
+PATCH  /client/roles/:roleKey                        roles.manage    { name }
+PUT    /client/roles/:roleKey                        roles.manage    { levels?, extraPermissionKeys?, reason? }
+PUT    /client/roles/:roleKey/pages/:pageId          roles.manage    { level, reason? }
+DELETE /client/roles/:roleKey                        roles.manage    { reason?, reassignToRoleKey? }
 ```
 
 `GET /me/permissions` returns `userId, userType, roles[{key,name}], permissionVersion, dataScope{type,operatorIds}, operatorId, partnerId, permissions[], permissionsByModule{}` — authorization facts only, always about the caller (there is no user id parameter). Clients use it to decide what to show and refetch when `permissionVersion` changes.

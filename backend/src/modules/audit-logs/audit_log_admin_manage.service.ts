@@ -222,6 +222,11 @@ export const AUDIT_ACTION_LABELS: Readonly<Record<AuditAction, string>> = {
   'trip-check.started-with-override': 'Trip started past a failed check',
   'trip-check.completed': 'Completed trip check',
   'driver-report.submitted': 'Driver submitted report',
+  'booking.operator-cancelled': 'Operator cancelled a booking (operator pays the refund)',
+  'operator-role.created': 'Created an operator staff role',
+  'operator-role.renamed': 'Renamed an operator staff role',
+  'operator-role.changed': 'Changed what an operator staff role may do',
+  'operator-role.deleted': 'Deleted an operator staff role',
 };
 
 /**
@@ -271,6 +276,11 @@ export const SENSITIVE_ACTIONS: ReadonlySet<AuditAction> = new Set<AuditAction>(
   'role.created',
   'role.renamed',
   'role.deleted',
+  'booking.operator-cancelled',
+  'operator-role.created',
+  'operator-role.renamed',
+  'operator-role.changed',
+  'operator-role.deleted',
   'settings.integration.changed',
   'settings.whatsapp.changed',
   'settings.email.changed',

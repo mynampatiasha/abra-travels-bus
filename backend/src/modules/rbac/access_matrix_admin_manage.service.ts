@@ -49,6 +49,12 @@ function isLocked(role: StoredRole): boolean {
   return role.key === 'SUPER_ADMIN' || role.permissionKeys.includes('*');
 }
 
+/** Platform staff see every role; anybody else never sees a role of another operator. */
+export function visibleTo(role: StoredRole, actor?: AuthenticatedUserActor): boolean {
+  if (!role.operatorId || !actor || actor.userType === 'STAFF') return true;
+  return !!actor.operatorId && role.operatorId.toHexString() === actor.operatorId;
+}
+
 function userTypeOf(audience: AccessAudience): 'STAFF' | 'OPERATOR_STAFF' {
   return audience === 'ADMIN' ? 'STAFF' : 'OPERATOR_STAFF';
 }
@@ -107,9 +113,12 @@ export class AccessMatrixAdminManageService {
     private readonly effectivePermissions: EffectivePermissionsService,
   ) {}
 
-  async matrix(audience: AccessAudience): Promise<MatrixView> {
+  async matrix(audience: AccessAudience, actor?: AuthenticatedUserActor): Promise<MatrixView> {
     const userType = userTypeOf(audience);
-    const all = (await this.roles.findAll()).filter((role) => role.userType === userType);
+    // An operator's own roles are that operator's business: other operator accounts never see them
+    const all = (await this.roles.findAll()).filter(
+      (role) => role.userType === userType && visibleTo(role, actor),
+    );
     const order = (role: StoredRole) => {
       const i = SYSTEM_ORDER.indexOf(role.key);
       return i >= 0 ? i : SYSTEM_ORDER.length + (role.isSystemRole ? 0 : 1);

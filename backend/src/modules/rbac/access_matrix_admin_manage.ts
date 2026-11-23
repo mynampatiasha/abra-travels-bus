@@ -67,8 +67,11 @@ export class AccessMatrixAdminManageController {
       '`inexactPages`.',
   })
   @ApiResponse({ status: 200, description: 'Levels, pages and roles' })
-  show(@Query() query: MatrixQueryDto): Promise<MatrixView> {
-    return this.matrix.matrix(query.audience);
+  show(
+    @CurrentActor() actor: AuthenticatedUserActor,
+    @Query() query: MatrixQueryDto,
+  ): Promise<MatrixView> {
+    return this.matrix.matrix(query.audience, actor);
   }
 
   // permission: roles.manage (+ Super Admin) | audit: role.access.changed | bumps permissionVersion of holders

@@ -115,6 +115,7 @@ abstract final class PermissionKeys {
   static const settlementsExport = 'settlements.export';
   static const settlementsQuery = 'settlements.query';
   static const settlementsGst = 'settlements.gst';
+  static const operatorBookingsCancel = 'operator-bookings.cancel';
 
   /// Every key above.
   static const Set<String> all = <String>{
@@ -226,5 +227,6 @@ abstract final class PermissionKeys {
     settlementsExport,
     settlementsQuery,
     settlementsGst,
+    operatorBookingsCancel,
   };
 }

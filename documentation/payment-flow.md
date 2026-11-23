@@ -68,6 +68,27 @@ Then it calls `BookingConfirmationService.confirm()`; see [seat-locking.md](seat
 2. `POST /bookings/:id/cancel` (transaction): booking seats `CANCELLED`, inventory seats back to `AVAILABLE` (conditional on `bookingId`), booking `PARTIALLY_CANCELLED`/`CANCELLED`, refund `APPROVED` (auto) or `REQUESTED` (if manual approval is configured), financials adjusted, outbox events.
 3. `refund-processing.worker.ts` calls `gateway.createRefund()`, then polls status → `COMPLETED` → booking `REFUNDED` when all refunds are complete → notifications.
 4. Trip cancelled by operator: 100% refund of every active seat, automatic.
+5. **The operator cancels one customer booking** (owner decision of 22 Nov 2026: "Yes, operator
+   pays"). Client portal Bookings > View > Cancel booking: all seats or the seats chosen, reason
+   required. `GET /client/bookings/:id/cancel-quote?seats=` and `POST /client/bookings/:id/cancel`
+   (`operator-bookings.cancel`, held by OPERATOR_ADMIN and OPERATOR_MANAGER; own operator only,
+   another operator's booking answers 404; only before departure and while the trip is
+   SCHEDULED, else 409). It goes through `RefundsCoreService.cancel` (contract C9) with
+   `cancelledBy: OPERATOR` and `bearer: OPERATOR`: the customer gets **100% of the fare paid for
+   those seats plus their share of GST and fee** (like a cancelled trip), never more than is left
+   of the payment. The refund waits for Abra approval like every other refund; a partner booking's
+   refund goes back to the partner wallet. Audit `booking.operator-cancelled`. Events: one
+   `booking.cancelled` (customer app notice "Booking cancelled by the operator" and the
+   `booking_cancelled` WhatsApp/e-mail, once; a partner booking's traveller is told by the partner
+   through its `booking.cancelled` webhook instead) and `refund.updated`.
+   Example: 2 seats of Rs 1,000, GST 5% Rs 100, fee Rs 49, paid Rs 2,149. One seat cancelled by
+   the operator: Rs 1,000 + half of Rs 149 = Rs 1,074.50 back; the other later: Rs 1,074.50.
+6. **Who bears it in the settlement.** Refunds with bearer OPERATOR and status COMPLETED are
+   deducted from the operator's settlement as the fare that went back (amount minus GST and fee,
+   contract C24), with the commission on that fare given back. In the example: gross Rs 2,000,
+   refunds Rs 1,000, net Rs 1,000 (commission 0). GST and the fee given back are Abra's money and
+   are not deducted from the operator; whether Abra recovers them from the operator is an
+   owner/accountant item (the GST statement maths is unchanged).
 
 ## 6. Commission and settlement
 
