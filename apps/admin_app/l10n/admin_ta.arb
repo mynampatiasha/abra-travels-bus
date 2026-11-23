@@ -319,7 +319,7 @@
   "settingsWhatsAppOtp": "OTP அமைப்புகள்",
   "settingsWhatsAppNotifications": "அறிவிப்பு அமைப்புகள்",
   "settingsPhoneDisplayHelp": "உங்கள் வணிக அனுப்புநர் எண், குறிப்புக்காக. செய்திகள் கீழே உள்ள Phone number ID-ஐப் பயன்படுத்தும்.",
-  "settingsWebhookHelp": "சேமித்த டோக்கனை வைத்திருக்கக் காலியாக விடவும். 8–256 எழுத்துகள், எண்கள், அடிக்கோடுகள் அல்லது இணைப்புக்கோடுகளைத் தேர்ந்தெடுக்கவும். இது webhook அமைப்புக்கானது; இதைச் சேமிப்பதால் உள்வரும் webhook-கள் இயங்காது.",
+  "settingsWebhookHelp": "சேமித்த டோக்கனை அப்படியே வைக்க காலியாக விடவும். 8–256 எழுத்துகள், இலக்கங்கள், அடிக்கோடுகள் அல்லது இணைப்புக்கோடுகளைத் தேர்ந்தெடுக்கவும். webhook https://<your server>/api/v1/webhooks/whatsapp/meta-ஐப் பதிவுசெய்யும்போது Meta இதைத் திருப்பி அனுப்பும். உரிமையாளர் (Super Admin) மட்டுமே இதை மாற்ற முடியும்.",
   "settingsOtpHelp": "Meta-வில் Copy code பட்டனுடன் ஒரு Authentication டெம்ப்ளேட்டை உருவாக்கவும். பரிந்துரைக்கப்படும் பெயர்: abra_travels_login_otp. அதன் அங்கீகரிக்கப்பட்ட பெயரையும் மொழிக் குறியீட்டையும் அப்படியே உள்ளிடவும் (எ.கா. English US-க்கு en_US). காலாவதி உரை இருந்தால் சர்வர் OTP செல்லுபடிக் காலத்துடன் பொருத்தவும்.",
   "fieldPhoneNumberId": "Phone number ID",
   "fieldAccessToken": "Access token",

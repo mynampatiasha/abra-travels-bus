@@ -14,6 +14,7 @@ import {
   type TranslationChanges,
   type TranslationRow,
 } from '../translations.service';
+import { BUNDLED_CATALOGUE } from '../bundled-catalogue.generated';
 
 type Caller = SeededUser & { tokens: Tokens };
 
@@ -21,6 +22,18 @@ const ADMIN_API = '/api/v1/admin/translations';
 const PUBLIC_API = '/api/v1/translations';
 const OWN_COLLECTIONS = ['translations', 'translation_versions'];
 const PACK_HEADER = 'app,key,placeholders,en,hi,te,kn,ta,ml,mr,bn,note';
+
+/** The texts the apps bundle (the ARB files), so expectations follow the files as translations land. */
+const bundledOf = (namespace: string, language: string): Readonly<Record<string, string>> =>
+  BUNDLED_CATALOGUE[namespace]?.[language] ?? {};
+/** English keys a language does not bundle yet. */
+const gapsOf = (namespace: string, language: string) =>
+  Object.keys(bundledOf(namespace, 'en')).filter((key) => !(key in bundledOf(namespace, language)));
+/**
+ * A shared text no launch language bundles yet (added in English only, pending translation).
+ * When it gets translated, pick another key from gapsOf('shared', ...) for these tests.
+ */
+const GAP_KEY = 'assistantDevFullAccess';
 
 /** Texts staff change at runtime: the public changes feed and the admin translation editor. */
 describe('Translations e2e', () => {
@@ -241,10 +254,24 @@ describe('Translations e2e', () => {
 
   describe('searching and the missing report', () => {
     it('lists every message of a language with search and missing-only filters', async () => {
-      const all = await send(superAdmin, 'get', '?language=kn&namespace=driver&pageSize=200').expect(200);
-      expect(all.body.meta.total).toBe(67);
+      const english = Object.keys(bundledOf('shared', 'en'));
+      const gaps = gapsOf('shared', 'kn');
+      expect(gaps).toContain(GAP_KEY);
+      const all = await send(superAdmin, 'get', '?language=kn&namespace=shared&pageSize=200').expect(200);
+      expect(all.body.meta.total).toBe(english.length);
       const rows = dataOf<TranslationRow[]>(all);
-      expect(rows.every((row) => row.missing && row.text === null && row.bundled === null)).toBe(true);
+      expect(rows.map((row) => row.key).sort()).toEqual([...english].sort());
+      // A text is missing exactly when neither the bundled file nor an override has it
+      for (const row of rows) {
+        expect(row.bundled).toBe(bundledOf('shared', 'kn')[row.key] ?? null);
+        expect(row.missing).toBe(row.text === null);
+        expect(row.missing).toBe(gaps.includes(row.key));
+      }
+      const missingKn = dataOf<TranslationRow[]>(
+        await send(superAdmin, 'get', '?language=kn&namespace=shared&missingOnly=true&pageSize=200').expect(200),
+      );
+      expect(missingKn.map((row) => row.key).sort()).toEqual([...gaps].sort());
+      expect(missingKn.every((row) => row.missing && row.text === null && row.bundled === null)).toBe(true);
 
       const search = dataOf<TranslationRow[]>(
         await send(superAdmin, 'get', '?language=te&namespace=driver&search=driver%20profile').expect(200),
@@ -252,7 +279,8 @@ describe('Translations e2e', () => {
       expect(search.map((row) => row.key)).toEqual(['driverProfile']);
       expect(search[0]).toMatchObject({ override: 'డ్రైవర్ వివరాలు', updatedByName: expect.any(String) });
 
-      // Telugu has every driver text: nothing missing there
+      // Telugu bundles every driver text: nothing missing there
+      expect(gapsOf('driver', 'te')).toEqual([]);
       const missingTe = await send(superAdmin, 'get', '?language=te&namespace=driver&missingOnly=true').expect(200);
       expect(missingTe.body.meta.total).toBe(0);
       // English is never missing
@@ -262,8 +290,14 @@ describe('Translations e2e', () => {
 
     it('counts missing texts per app and language, and an edit fills a gap', async () => {
       const before = dataOf<MissingReport>(await send(superAdmin, 'get', '/missing?language=kn').expect(200));
-      const driver = before.namespaces.find((entry) => entry.namespace === 'driver')!;
-      expect(driver).toMatchObject({ total: 67, translated: 0, missing: 67 });
+      for (const entry of before.namespaces) {
+        const total = Object.keys(bundledOf(entry.namespace, 'en')).length;
+        const gaps = gapsOf(entry.namespace, 'kn');
+        expect(entry).toMatchObject({ total, translated: total - gaps.length, missing: gaps.length });
+        expect([...entry.missingKeys].sort()).toEqual([...gaps].sort());
+      }
+      const shared = before.namespaces.find((entry) => entry.namespace === 'shared')!;
+      expect(shared.missingKeys).toContain(GAP_KEY);
       expect(before.namespaces.map((entry) => entry.namespace)).toEqual([
         'shared',
         'customer',
@@ -272,11 +306,14 @@ describe('Translations e2e', () => {
         'driver',
       ]);
 
-      await send(superAdmin, 'put', '/driver/kn/driverProfile', { text: 'ಚಾಲಕರ ವಿವರ' }).expect(200);
+      await send(superAdmin, 'put', `/shared/kn/${GAP_KEY}`, { text: 'ನಿಮಗೆ ಪೂರ್ಣ ಪ್ರವೇಶವಿದೆ.' }).expect(200);
       const after = dataOf<MissingReport>(await send(superAdmin, 'get', '/missing?language=kn').expect(200));
-      const driverAfter = after.namespaces.find((entry) => entry.namespace === 'driver')!;
-      expect(driverAfter).toMatchObject({ translated: 1, missing: 66 });
-      expect(driverAfter.missingKeys).not.toContain('driverProfile');
+      const sharedAfter = after.namespaces.find((entry) => entry.namespace === 'shared')!;
+      expect(sharedAfter).toMatchObject({
+        translated: shared.translated + 1,
+        missing: shared.missing - 1,
+      });
+      expect(sharedAfter.missingKeys).not.toContain(GAP_KEY);
       expect(after.missing).toBe(before.missing - 1);
 
       const telugu = dataOf<MissingReport>(await send(superAdmin, 'get', '/missing?language=te').expect(200));
@@ -285,20 +322,25 @@ describe('Translations e2e', () => {
   });
 
   describe('CSV import and export', () => {
+    const hindi = 'आपके पास पूरी पहुँच है।';
+    const tamil = 'உங்களுக்கு முழு அணுகல் உள்ளது.';
+    const english = bundledOf('shared', 'en')[GAP_KEY];
     const pack = [
       PACK_HEADER,
-      // fine: a Hindi and a Tamil text
-      'driver_app,driverPhone,,Phone,फ़ोन नंबर,,,தொலைபேசி,,,,',
+      // fine: a Hindi and a Tamil text for a message neither language bundles yet
+      `shared,${GAP_KEY},,${english},${hindi},,,${tamil},,,,`,
       // dropped placeholder: refused
       'shared,commonRequestReference,requestId,Reference: {requestId},संदर्भ,,,,,,,',
       // unknown app and unknown key: refused
       'website,driverPhone,,Phone,फ़ोन,,,,,,,',
       'driver_app,driverNoSuchKey,,x,x,,,,,,,',
       // equal to what the app shows already (the bundled Hindi): unchanged
-      'driver_app,driverCompany,,Company,कंपनी,,,,,,,',
+      `driver_app,driverCompany,,Company,${bundledOf('driver', 'hi').driverCompany},,,,,,,`,
     ].join('\n');
 
     it('a dry run reports what would change and stores nothing', async () => {
+      expect(gapsOf('shared', 'hi')).toContain(GAP_KEY);
+      expect(gapsOf('shared', 'ta')).toContain(GAP_KEY);
       const result = dataOf<ImportResult>(await upload(superAdmin, pack, true).expect(200));
       expect(result).toMatchObject({ dryRun: true, changed: 2, unchanged: 1, version: null });
       expect(result.refused.map((r) => [r.line, r.reason.slice(0, 20)])).toHaveLength(3);
@@ -310,8 +352,11 @@ describe('Translations e2e', () => {
       expect(result.refused.find((r) => r.line === 3)!.reason).toContain('{requestId}');
       expect(result.refused.find((r) => r.line === 4)!.reason).toContain('Unknown app');
       expect(result.refused.find((r) => r.line === 5)!.reason).toContain('not an English message');
+      // Only the two languages this pack would write; another test fills the same key in Kannada
       expect(
-        await context.connection.collection('translations').countDocuments({ key: 'driverPhone' }),
+        await context.connection
+          .collection('translations')
+          .countDocuments({ key: GAP_KEY, language: { $in: ['hi', 'ta'] } }),
       ).toBe(0);
       expect(await auditOf('translation.imported')).toHaveLength(0);
     });
@@ -320,17 +365,18 @@ describe('Translations e2e', () => {
       const result = dataOf<ImportResult>(await upload(superAdmin, pack, false).expect(200));
       expect(result).toMatchObject({ dryRun: false, changed: 2, unchanged: 1 });
       expect(result.refused).toHaveLength(3);
-      const hindi = await changes('driver', 'hi', 0);
-      expect(hindi.changes).toEqual([{ key: 'driverPhone', text: 'फ़ोन नंबर', version: result.version }]);
-      expect((await changes('driver', 'ta', 0)).changes).toEqual([
-        { key: 'driverPhone', text: 'தொலைபேசி', version: result.version },
+      expect((await changes('shared', 'hi', 0)).changes).toEqual([
+        { key: GAP_KEY, text: hindi, version: result.version },
+      ]);
+      expect((await changes('shared', 'ta', 0)).changes).toEqual([
+        { key: GAP_KEY, text: tamil, version: result.version },
       ]);
       const [entry] = await auditOf('translation.imported');
       expect(entry!.after).toMatchObject({
         version: result.version,
         refusedRows: 3,
         changes: expect.arrayContaining([
-          { namespace: 'driver', language: 'hi', key: 'driverPhone', before: null, after: 'फ़ोन नंबर' },
+          { namespace: 'shared', language: 'hi', key: GAP_KEY, before: null, after: hindi },
         ]),
       });
 
@@ -353,17 +399,34 @@ describe('Translations e2e', () => {
       const response = await send(superAdmin, 'get', '/export?namespace=driver').expect(200);
       expect(response.headers['content-type']).toContain('text/csv');
       expect(response.headers['content-disposition']).toContain('abra-translations-driver.csv');
-      const text = response.text.replace(/^﻿/, '');
+      const text = response.text.replace(/^\uFEFF/, '');
       const lines = text.trim().split(/\r?\n/);
       expect(lines[0]).toBe('"app","key","placeholders","en","hi","te","kn","ta","ml","mr","bn","note"');
-      expect(lines).toHaveLength(1 + 67);
-      expect(text).toContain('"driver_app","driverPhone","","Phone","फ़ोन नंबर","ఫోన్","","தொலைபேசி"');
-      expect(text).toContain('"driverProfile","","Driver Profile","ड्राइवर प्रोफ़ाइल","డ్రైవర్ వివరాలు","ಚಾಲಕರ ವಿವರ"');
+      expect(lines).toHaveLength(1 + Object.keys(bundledOf('driver', 'en')).length);
+      const driver = (language: string) => bundledOf('driver', language);
+      // A row without overrides shows the bundled texts
+      expect(text).toContain(
+        `"driver_app","driverPhone","","Phone","${driver('hi').driverPhone}","${driver('te').driverPhone}",` +
+          `"${driver('kn').driverPhone}","${driver('ta').driverPhone}"`,
+      );
+      // The Telugu override saved earlier wins over the bundled Telugu
+      expect(text).toContain(
+        `"driverProfile","","Driver Profile","${driver('hi').driverProfile}","డ్రైవర్ వివరాలు","${driver('kn').driverProfile}"`,
+      );
       expect(await auditOf('translation.exported')).toHaveLength(1);
 
       const reimport = dataOf<ImportResult>(await upload(superAdmin, text, true).expect(200));
       expect(reimport.changed).toBe(0);
       expect(reimport.refused).toEqual([]);
+
+      // The shared export has the imported texts and the gap filled in Kannada, and round-trips too
+      const shared = (await send(superAdmin, 'get', '/export?namespace=shared').expect(200)).text.replace(/^\uFEFF/, '');
+      expect(shared.trim().split(/\r?\n/)).toHaveLength(1 + Object.keys(bundledOf('shared', 'en')).length);
+      expect(shared).toContain(`"shared","${GAP_KEY}","","${english}","${hindi}","","ನಿಮಗೆ ಪೂರ್ಣ ಪ್ರವೇಶವಿದೆ.","${tamil}"`);
+      expect(await auditOf('translation.exported')).toHaveLength(2);
+      const sharedReimport = dataOf<ImportResult>(await upload(superAdmin, shared, true).expect(200));
+      expect(sharedReimport.changed).toBe(0);
+      expect(sharedReimport.refused).toEqual([]);
     });
   });
 });

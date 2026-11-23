@@ -1,6 +1,6 @@
 # AI draft translations: hi, te, kn, ta, ml, mr, bn
 
-Branch `claude/ai-draft-translations` (from `claude/phase11-launch-readiness`, PR #6; origin/main merged in up to `dc6710d`, PR #11, #12 and #13).
+Branch `claude/ai-draft-translations` (from `claude/phase11-launch-readiness`, PR #6; origin/main merged in up to `43e90a8`, PR #11, #12, #13 and #16, plus PR #14 (`e34cd16`) via the merge pushed to this branch).
 
 **Every translation in this branch is an AI draft. A native speaker must review each language before launch.** Each ARB file written here starts with `"@@comment": "AI draft translation, pending native-speaker review"`.
 
@@ -179,3 +179,25 @@ python3 documentation/_tools/translation_pack.py status
 - A text changed by staff in the admin Translations editor is a runtime override and does not touch the ARB files. Export from the editor to include those changes in the pack.
 
 **Run `translation_pack.py backend-catalogue` after every import and after every merge that changes ARB files.** The backend test "is identical to the ARB files" fails until it is run.
+
+## Update after merging main `43e90a8` (PR #16)
+
+- **New English-only messages.** PR #16 added 30 English messages: 28 shared assistant texts and 2 admin WhatsApp texts. They are left untranslated in all 7 languages, so the apps show English until they are translated and reviewed. `status` now shows shared 72 en / 44 per language and admin_app 1032 / 1030.
+- **`settingsWebhookHelp` re-drafted.** PR #16 changed this admin message's English. The old translations said the opposite ("saving it does not enable incoming webhooks"), so it was re-drafted in all 7 languages (AI draft, URL kept exactly).
+- **Translations e2e (`backend/src/modules/translations/tests/translations.e2e-spec.ts`).** The tests assumed the 7 languages were empty and that the driver Hindi was the old text. Every assertion keeps its intent, but the expected rows and counts now come from `BUNDLED_CATALOGUE` at test time:
+  - the missing report and the missing-only filter: counts are derived from the bundled files, and the gap that an edit closes is a shared key still missing in every language (`assistantDevFullAccess`);
+  - the import: its "good" row is that same key in Hindi and Tamil;
+  - the export: expects the bundled texts plus the earlier Telugu override, and a second export of `shared` checks the imported and edited texts and round-trips unchanged.
+
+  When `assistantDevFullAccess` gets translated, pick another key from `gapsOf('shared', …)`.
+- **Checks here:**
+
+  | Check | Result |
+  |---|---|
+  | backend `npm test` | 121 suites, 1215 tests passed |
+  | `tsc` | 0 errors |
+  | shared_localization | 62 passed |
+  | customer_app | 292 passed |
+  | admin_app | 329 passed, 12 failed (the same 12 known) |
+
+  The Translations e2e suite was **not run here**: this container has no MongoDB and no Docker daemon, so it is left for a run with MongoDB.

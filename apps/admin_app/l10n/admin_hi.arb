@@ -319,7 +319,7 @@
   "settingsWhatsAppOtp": "OTP सेटिंग्स",
   "settingsWhatsAppNotifications": "सूचना सेटिंग्स",
   "settingsPhoneDisplayHelp": "आपका बिज़नेस सेंडर नंबर, जानकारी के लिए। मैसेज नीचे दिए गए Phone number ID से भेजे जाते हैं।",
-  "settingsWebhookHelp": "सेव किया हुआ टोकन रखने के लिए खाली छोड़ें। 8–256 अक्षर, अंक, अंडरस्कोर या हाइफ़न चुनें। यह webhook सेटअप के लिए रखा गया है; इसे सेव करने से आने वाले webhook चालू नहीं होते।",
+  "settingsWebhookHelp": "सेव किया हुआ टोकन रखने के लिए खाली छोड़ें। 8–256 अक्षर, अंक, अंडरस्कोर या हाइफ़न चुनें। जब आप webhook https://<your server>/api/v1/webhooks/whatsapp/meta रजिस्टर करते हैं, तब Meta इसे वापस भेजता है। इसे सिर्फ़ मालिक (Super Admin) बदल सकते हैं।",
   "settingsOtpHelp": "Meta में Copy code बटन वाला एक Authentication टेम्पलेट बनाएँ। सुझाया गया नाम: abra_travels_login_otp. उसका स्वीकृत नाम और भाषा कोड ठीक वैसा ही डालें (जैसे English US के लिए en_US)। समय-सीमा वाला कोई भी टेक्स्ट सर्वर के OTP की वैधता से मिलाएँ।",
   "fieldPhoneNumberId": "Phone number ID",
   "fieldAccessToken": "Access token",

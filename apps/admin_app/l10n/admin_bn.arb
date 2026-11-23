@@ -319,7 +319,7 @@
   "settingsWhatsAppOtp": "OTP সেটিংস",
   "settingsWhatsAppNotifications": "নোটিফিকেশন সেটিংস",
   "settingsPhoneDisplayHelp": "আপনার ব্যবসার প্রেরক নম্বর, রেফারেন্সের জন্য। মেসেজ নিচের Phone number ID ব্যবহার করে।",
-  "settingsWebhookHelp": "সেভ করা টোকেন রাখতে খালি রাখুন। 8–256টি অক্ষর, সংখ্যা, আন্ডারস্কোর বা হাইফেন বেছে নিন। এটি webhook সেটআপের জন্য রাখা; সেভ করলেও আসা webhook চালু হয় না।",
+  "settingsWebhookHelp": "সেভ করা টোকেন রেখে দিতে ফাঁকা রাখুন। 8–256টি অক্ষর, সংখ্যা, আন্ডারস্কোর বা হাইফেন বেছে নিন। আপনি webhook https://<your server>/api/v1/webhooks/whatsapp/meta রেজিস্টার করলে Meta এটি ফেরত পাঠায়। শুধু মালিক (Super Admin) এটি বদলাতে পারেন।",
   "settingsOtpHelp": "Meta-তে Copy code বোতাম সহ একটি Authentication টেমপ্লেট তৈরি করুন। প্রস্তাবিত নাম: abra_travels_login_otp. এর অনুমোদিত নাম ও ভাষার কোড হুবহু লিখুন (যেমন English US-এর জন্য en_US)। মেয়াদের কোনো লেখা থাকলে তা সার্ভারের OTP-র মেয়াদের সঙ্গে মিলিয়ে নিন।",
   "fieldPhoneNumberId": "Phone number ID",
   "fieldAccessToken": "Access token",

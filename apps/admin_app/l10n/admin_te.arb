@@ -319,7 +319,7 @@
   "settingsWhatsAppOtp": "OTP సెట్టింగ్‌లు",
   "settingsWhatsAppNotifications": "నోటిఫికేషన్ సెట్టింగ్‌లు",
   "settingsPhoneDisplayHelp": "మీ వ్యాపార పంపినవారి నంబర్, సూచన కోసం. మెసేజ్‌లు కింద ఉన్న Phone number ID ద్వారా వెళ్తాయి.",
-  "settingsWebhookHelp": "సేవ్ చేసిన టోకెన్ ఉంచడానికి ఖాళీగా వదలండి. 8–256 అక్షరాలు, అంకెలు, అండర్‌స్కోర్‌లు లేదా హైఫన్‌లు ఎంచుకోండి. ఇది webhook సెటప్ కోసం; దీన్ని సేవ్ చేయడం వల్ల ఇన్‌కమింగ్ webhookలు ఆన్ కావు.",
+  "settingsWebhookHelp": "సేవ్ చేసిన టోకెన్‌ను అలాగే ఉంచడానికి ఖాళీగా వదిలేయండి. 8–256 అక్షరాలు, అంకెలు, అండర్‌స్కోర్‌లు లేదా హైఫన్‌లు ఎంచుకోండి. మీరు webhook https://<your server>/api/v1/webhooks/whatsapp/meta ను నమోదు చేసినప్పుడు Meta దీన్ని తిరిగి పంపుతుంది. దీన్ని యజమాని (Super Admin) మాత్రమే మార్చగలరు.",
   "settingsOtpHelp": "Metaలో Copy code బటన్‌తో Authentication టెంప్లేట్ సృష్టించండి. సూచించిన పేరు: abra_travels_login_otp. దాని ఆమోదించిన పేరు, భాషా కోడ్‌ను ఉన్నది ఉన్నట్లు ఇవ్వండి (ఉదా. English US కోసం en_US). గడువు టెక్స్ట్ ఏదైనా ఉంటే సర్వర్ OTP చెల్లుబాటు సమయంతో సరిపోల్చండి.",
   "fieldPhoneNumberId": "Phone number ID",
   "fieldAccessToken": "Access token",
