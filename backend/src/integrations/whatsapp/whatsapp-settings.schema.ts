@@ -18,8 +18,13 @@ export interface WhatsAppSettings {
   /** WhatsApp Business Account (WABA) id. Informational; not needed to send. */
   businessAccountId?: string | null;
   phoneDisplay?: string | null;
-  /** Reserved for webhook setup; storing it does not enable a receiver. */
+  /** What Meta sends back when the inbound webhook is registered (GET /webhooks/whatsapp/meta). */
   webhookVerifyTokenEncrypted?: string | null;
+  /**
+   * The Meta app secret: every inbound webhook call is signed with it (X-Hub-Signature-256).
+   * Encrypted; without it every inbound call is refused.
+   */
+  appSecretEncrypted?: string | null;
   phoneNumberId?: string | null;
   accessTokenEncrypted?: string | null;
   accessTokenLastFour?: string | null;
@@ -50,6 +55,7 @@ export const whatsAppSettingsSchema = new Schema<WhatsAppSettings>(
     businessAccountId: { type: String, maxlength: 32, default: null },
     phoneDisplay: { type: String, maxlength: 40, default: null },
     webhookVerifyTokenEncrypted: { type: String, default: null },
+    appSecretEncrypted: { type: String, default: null },
     phoneNumberId: { type: String, maxlength: 32, default: null },
     accessTokenEncrypted: { type: String, default: null },
     accessTokenLastFour: { type: String, maxlength: 4, default: null },

@@ -48,15 +48,26 @@ export const MESSAGE_KINDS = [
   'TRIP_REMINDER',
   'FEEDBACK_REQUEST',
   'SUPPORT_REPLY',
+  /** The assistant on WhatsApp: the person's message (INBOUND) and the reply (OUTBOUND). */
+  'ASSISTANT',
 ] as const;
 export type MessageKind = (typeof MESSAGE_KINDS)[number];
 
-/** QUEUED: stored, not tried yet. SENT. SKIPPED: the channel is not set up. FAILED: refused. */
-export const MESSAGE_STATUSES = ['QUEUED', 'SENT', 'SKIPPED', 'FAILED'] as const;
+/**
+ * QUEUED: stored, not tried yet. SENT. SKIPPED: the channel is not set up (or, for a WhatsApp
+ * reply, the 24-hour window was closed). FAILED: refused. RECEIVED: a message the person sent us.
+ */
+export const MESSAGE_STATUSES = ['QUEUED', 'SENT', 'SKIPPED', 'FAILED', 'RECEIVED'] as const;
 export type MessageStatus = (typeof MESSAGE_STATUSES)[number];
+
+/** OUTBOUND: we sent it (every message before the assistant on WhatsApp). INBOUND: the person sent it. */
+export const MESSAGE_DIRECTIONS = ['OUTBOUND', 'INBOUND'] as const;
+export type MessageDirection = (typeof MESSAGE_DIRECTIONS)[number];
 
 export interface Message {
   channel: MessageChannel;
+  /** Absent on rows written before inbound messages existed: those are OUTBOUND. */
+  direction?: MessageDirection;
   kind: MessageKind;
   /** The account the message belongs to; absent for a guest booking. */
   userId?: Types.ObjectId;
@@ -70,6 +81,10 @@ export interface Message {
   /** Values of the template's own WhatsApp `{{1}}, {{2}}, ...`, used once Meta approved it. */
   templateParameters?: string[];
   templateButtonParameter?: string;
+  /** A WhatsApp free-text reply (inside the 24-hour window), not a template. */
+  freeText?: boolean;
+  /** Meta's id of an inbound WhatsApp message. */
+  providerMessageId?: string;
   bookingId?: Types.ObjectId;
   /** The domain event behind the message; with channel and address it makes sending safe to repeat. */
   eventId?: string;
@@ -88,6 +103,7 @@ export interface Message {
 export const messageSchema = new Schema<Message>(
   {
     channel: { type: String, enum: MESSAGE_CHANNELS, required: true },
+    direction: { type: String, enum: MESSAGE_DIRECTIONS },
     kind: { type: String, enum: MESSAGE_KINDS, required: true },
     userId: { type: Schema.Types.ObjectId },
     recipientName: { type: String, required: true, maxlength: 120 },
@@ -97,6 +113,8 @@ export const messageSchema = new Schema<Message>(
     templateKey: { type: String, maxlength: 64 },
     templateParameters: { type: [String], default: undefined },
     templateButtonParameter: { type: String, maxlength: 200 },
+    freeText: { type: Boolean },
+    providerMessageId: { type: String, maxlength: 200 },
     bookingId: { type: Schema.Types.ObjectId },
     eventId: { type: String, maxlength: 120 },
     status: { type: String, enum: MESSAGE_STATUSES, required: true, default: 'QUEUED' },
@@ -123,6 +141,7 @@ export interface MessageView {
   id: string;
   at: string;
   channel: MessageChannel;
+  direction: MessageDirection;
   kind: MessageKind;
   toName: string;
   address: string;
@@ -144,6 +163,7 @@ export function toMessageView(message: StoredMessage): MessageView {
     id: message._id.toHexString(),
     at: message.createdAt.toISOString(),
     channel: message.channel,
+    direction: message.direction ?? 'OUTBOUND',
     kind: message.kind,
     toName: message.recipientName,
     address: message.address,
@@ -184,6 +204,11 @@ export interface SendMessageInput {
   variables?: Readonly<Record<string, string | undefined>> | undefined;
   /** The ticket PDF, sent with the email and as the WhatsApp header. Not stored with the message. */
   attachment?: { filename: string; content: Buffer; contentType: string } | undefined;
+  /**
+   * WhatsApp only: send `body` as a free-text reply instead of a template. Allowed by Meta only
+   * inside the 24-hour customer-care window; the caller (the WhatsApp assistant) checks it.
+   */
+  freeText?: boolean | undefined;
   /** Pre-determined delivery outcome (used e.g. for PUSH logged from notification dispatcher). */
   status?: MessageStatus | undefined;
   detail?: string | null | undefined;
@@ -283,6 +308,7 @@ export class MessageSenderService {
           address: input.address,
           subject: input.subject,
           body: input.body,
+          ...(input.freeText && input.channel === 'WHATSAPP' ? { freeText: true } : {}),
           ...(input.template
             ? {
                 templateKey: input.template.key,
@@ -299,6 +325,35 @@ export class MessageSenderService {
         })
       ).toObject() as StoredMessage);
     return this.attempt(record, { variables: input.variables, attachment: input.attachment });
+  }
+
+  /**
+   * Keeps a copy of a WhatsApp message the person sent us (the assistant on WhatsApp). Nothing
+   * is delivered. `userId` is set only when the number belongs to a verified customer account.
+   */
+  async recordInbound(input: {
+    kind: MessageKind;
+    userId?: Types.ObjectId | undefined;
+    recipientName: string;
+    address: string;
+    subject: string;
+    body: string;
+    providerMessageId: string;
+  }): Promise<MessageView> {
+    const doc = await this.model.create({
+      channel: 'WHATSAPP',
+      direction: 'INBOUND',
+      kind: input.kind,
+      ...(input.userId ? { userId: input.userId } : {}),
+      recipientName: input.recipientName.slice(0, 120),
+      address: input.address,
+      subject: input.subject.slice(0, 200),
+      body: input.body.slice(0, 4000),
+      providerMessageId: input.providerMessageId.slice(0, 200),
+      status: 'RECEIVED',
+      attempts: 0,
+    });
+    return toMessageView(doc.toObject() as StoredMessage);
   }
 
   /** Tries the channel once more for an existing record and stores the outcome. */
@@ -369,6 +424,13 @@ export class MessageSenderService {
       const settings = await this.whatsAppSettings.effective();
       if (!settings.enabled) {
         return { status: 'SKIPPED', detail: 'WhatsApp is turned off.' };
+      }
+      if (record.freeText) {
+        if (!this.whatsApp.sendText) {
+          return { status: 'SKIPPED', detail: 'This WhatsApp provider cannot send replies.' };
+        }
+        await this.whatsApp.sendText({ to: record.address, text: record.body });
+        return { status: 'SENT' };
       }
       // The template's own version once Meta approved it; the general template until then
       if (record.templateKey && settings.approvedTemplateKeys.includes(record.templateKey)) {
@@ -496,6 +558,13 @@ export class MessagesAdminManageService {
     const message = await this.find(id);
     if (message.channel === 'PUSH') {
       throw new ApiException('VALIDATION_FAILED', 'Push notifications cannot be resent.');
+    }
+    // A received message is not ours to send; a free-text reply may be outside Meta's 24-hour window
+    if (message.direction === 'INBOUND' || message.freeText) {
+      throw new ApiException(
+        'VALIDATION_FAILED',
+        'Assistant conversations on WhatsApp cannot be resent.',
+      );
     }
     // The channel is tried first, outside any database transaction; the audit entry follows
     const result = await this.sender.attempt(message);

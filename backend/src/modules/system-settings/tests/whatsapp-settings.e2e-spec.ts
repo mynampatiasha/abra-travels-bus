@@ -97,6 +97,8 @@ describe('System settings e2e: WhatsApp', () => {
       businessAccountId: null,
       phoneDisplay: null,
       webhookVerifyToken: { configured: false },
+      appSecret: { configured: false },
+      inboundReady: false,
       phoneNumberId: null,
       accessToken: { configured: false, source: 'NONE', lastFour: null },
       otpTemplateName: null,
@@ -160,6 +162,40 @@ describe('System settings e2e: WhatsApp', () => {
       expect(context.app.get(FieldEncryptionService).decrypt(stored!.accessTokenEncrypted)).toBe(
         TOKEN,
       );
+    });
+
+    it('the webhook secrets are stored encrypted, never returned and audited as changed only', async () => {
+      const appSecret = 'a1b2c3d4e5f60718293a4b5c6d7e8f90';
+      const verifyToken = 'abra_verify_token_e2e';
+      const reason = `Webhook secrets ${Date.now()}`;
+      const response = await change(superAdmin, {
+        appSecret,
+        webhookVerifyToken: verifyToken,
+        reason,
+      }).expect(200);
+      const view = dataOf<WhatsAppSettingsView>(response);
+      expect(view.appSecret).toEqual({ configured: true });
+      expect(view.webhookVerifyToken).toEqual({ configured: true });
+      expect(view.inboundReady).toBe(true);
+      expect(JSON.stringify(response.body)).not.toContain(appSecret);
+      expect(JSON.stringify(response.body)).not.toContain(verifyToken);
+      const stored = await context.connection
+        .collection<{ appSecretEncrypted: string }>('whatsapp_settings')
+        .findOne({});
+      expect(JSON.stringify(stored)).not.toContain(appSecret);
+      expect(context.app.get(FieldEncryptionService).decrypt(stored!.appSecretEncrypted)).toBe(
+        appSecret,
+      );
+      const entries = dataOf<AuditEntry[]>(
+        await api()
+          .get('/api/v1/audit-logs?pageSize=100')
+          .set(...bearer(superAdmin.tokens))
+          .expect(200),
+      ).filter((entry) => entry.reason === reason);
+      expect(entries).toHaveLength(1);
+      expect(entries[0]?.after).toMatchObject({ appSecretSet: true, appSecretChanged: true });
+      expect(JSON.stringify(entries)).not.toContain(appSecret);
+      expect(JSON.stringify(entries)).not.toContain(verifyToken);
     });
 
     it('a later change keeps the fields that were not sent', async () => {

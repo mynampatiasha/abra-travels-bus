@@ -1,10 +1,13 @@
 import { type MemoryMessage } from './assistant_memory';
+import { type AssistantTextLookup, bundledLookup, bundledVariants } from './assistant_texts';
 
 /*
  * The development assistant: what answers when no AI service is connected (provider
  * "development"). It does not understand language; it recognises a few phrasings, calls the same
  * real tools a model would (with the same permissions and data scope) and reads out their
- * `summary`. It is deterministic, so the end-to-end tests use it. It answers in English.
+ * `summary`. It is deterministic, so the end-to-end tests use it. Its own sentences come from the
+ * translation files in the person's language (`assistantDev…` keys, English where a language has
+ * no text yet); the tools' summaries are data and stay as the tool wrote them.
  */
 
 type Result = Record<string, unknown>;
@@ -18,11 +21,23 @@ export interface DevelopmentTurn {
   has(name: string): boolean;
   /** Runs a tool; returns what the model would read (parsed). */
   call(name: string, args?: Record<string, unknown>): Promise<Result>;
+  /** The fixed sentences in the answer's language; English when omitted. */
+  t?: AssistantTextLookup;
+  /** Where the answer is read: on WhatsApp a change is confirmed by replying a number. */
+  channel?: 'APP' | 'WHATSAPP';
 }
+
+const textsOf = (turn: DevelopmentTurn): AssistantTextLookup => turn.t ?? bundledLookup('en');
 
 const PNR = /\bABR[A-Z0-9]{7}\b/i;
 const TRIP_CODE = /\bTRP-?[A-Z0-9]{3,8}\b/i;
-const ASK_DELAY_REASON = 'Tell me the reason for the delay';
+/** Whether an earlier answer asked for the delay reason (in any language, or as staff changed it). */
+const askedDelayReason = (turn: DevelopmentTurn, answer: string): boolean =>
+  answer.length > 0 &&
+  [
+    ...bundledVariants('assistantDevAskDelayReason'),
+    textsOf(turn)('assistantDevAskDelayReason'),
+  ].some((text) => answer === text);
 
 function pnrOf(text: string, history: readonly MemoryMessage[]): string | undefined {
   const here = PNR.exec(text)?.[0];
@@ -82,10 +97,13 @@ function summaryOf(result: Result, fallback: string): string {
   return fallback;
 }
 
-function proposalReply(result: Result): string {
+function proposalReply(turn: DevelopmentTurn, result: Result): string {
+  const t = textsOf(turn);
   if (typeof result.proposed === 'string')
-    return `I can do this: ${result.proposed}. Please confirm on screen. Nothing changes until you confirm.`;
-  return summaryOf(result, 'That cannot be done right now.');
+    return t(turn.channel === 'WHATSAPP' ? 'assistantWhatsappProposal' : 'assistantDevProposal', {
+      proposal: result.proposed,
+    });
+  return summaryOf(result, t('assistantDevCannotNow'));
 }
 
 /** One phrasing the development assistant recognises, and the tool it asks. */
@@ -98,12 +116,12 @@ interface Intent {
 const read =
   (tool: string, args: (turn: DevelopmentTurn) => Record<string, unknown> = () => ({})) =>
   async (turn: DevelopmentTurn) =>
-    summaryOf(await turn.call(tool, args(turn)), 'I could not find that.');
+    summaryOf(await turn.call(tool, args(turn)), textsOf(turn)('assistantDevNotFound'));
 
 const propose =
   (tool: string, args: (turn: DevelopmentTurn) => Record<string, unknown>) =>
   async (turn: DevelopmentTurn) =>
-    proposalReply(await turn.call(tool, args(turn)));
+    proposalReply(turn, await turn.call(tool, args(turn)));
 
 const lastAssistant = (turn: DevelopmentTurn) =>
   [...turn.history].reverse().find((message) => message.role === 'assistant')?.content ?? '';
@@ -131,7 +149,7 @@ const INTENTS: Intent[] = [
   {
     tool: 'propose_report_delay',
     when: (_t, turn) =>
-      lastAssistant(turn).startsWith(ASK_DELAY_REASON) && lastUserMinutes(turn) !== undefined,
+      askedDelayReason(turn, lastAssistant(turn)) && lastUserMinutes(turn) !== undefined,
     run: propose('propose_report_delay', (turn) => ({
       minutes: lastUserMinutes(turn),
       reason: turn.text.trim(),
@@ -146,10 +164,11 @@ const INTENTS: Intent[] = [
     run: async (turn) => {
       const minutes = minutesOf(turn.text);
       const reason = delayReasonOf(turn.text);
-      if (minutes === undefined) return 'How many minutes late will the bus be?';
-      if (!reason)
-        return `${ASK_DELAY_REASON}, in a few words (for example: traffic jam near the toll gate).`;
+      const t = textsOf(turn);
+      if (minutes === undefined) return t('assistantDevAskDelayMinutes');
+      if (!reason) return t('assistantDevAskDelayReason');
       return proposalReply(
+        turn,
         await turn.call('propose_report_delay', { minutes, reason, proofNote: reason }),
       );
     },
@@ -276,7 +295,7 @@ const INTENTS: Intent[] = [
       const cities = citiesOf(turn.text)!;
       return summaryOf(
         await turn.call('search_trips', { ...cities, date: dateOf(turn.text) ?? 'today' }),
-        'I could not search right now.',
+        textsOf(turn)('assistantDevSearchFailed'),
       );
     },
   },

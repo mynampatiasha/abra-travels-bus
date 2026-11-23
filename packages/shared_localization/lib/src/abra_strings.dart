@@ -1,7 +1,8 @@
 /// Keys of the shared messages (`l10n/app_en.arb` is the reference).
 ///
 /// Naming: `<area><Meaning>` in lower camel case — `common…` for words used
-/// everywhere, `state…` for screen states, `validation…` for form errors.
+/// everywhere, `state…` for screen states, `validation…` for form errors,
+/// `assistant…` for the assistant's server texts.
 /// Each app adds its own keys in its own resource files with its own
 /// prefix. `abra_strings_test.dart` checks that this list and the English
 /// resource contain exactly the same keys.
@@ -63,6 +64,37 @@ abstract final class AbraStrings {
   static const validationNameTooShort = 'validationNameTooShort';
   static const validationNameTooLong = 'validationNameTooLong';
 
+  /// Server texts: the backend's assistant reads these (development answers and the assistant
+  /// on WhatsApp) through the backend catalogue; no app screen shows them.
+  static const assistantDevProposal = 'assistantDevProposal';
+  static const assistantDevNoUnread = 'assistantDevNoUnread';
+  static const assistantDevUnread = 'assistantDevUnread';
+  static const assistantDevFullAccess = 'assistantDevFullAccess';
+  static const assistantDevAccessAreas = 'assistantDevAccessAreas';
+  static const assistantDevAccessNone = 'assistantDevAccessNone';
+  static const assistantDevYouAre = 'assistantDevYouAre';
+  static const assistantDevSignedInUser = 'assistantDevSignedInUser';
+  static const assistantDevHelp = 'assistantDevHelp';
+  static const assistantDevHelpExamples = 'assistantDevHelpExamples';
+  static const assistantDevNoAnswer = 'assistantDevNoAnswer';
+  static const assistantDevAskDelayMinutes = 'assistantDevAskDelayMinutes';
+  static const assistantDevAskDelayReason = 'assistantDevAskDelayReason';
+  static const assistantDevNotFound = 'assistantDevNotFound';
+  static const assistantDevCannotNow = 'assistantDevCannotNow';
+  static const assistantDevSearchFailed = 'assistantDevSearchFailed';
+  static const assistantWhatsappProposal = 'assistantWhatsappProposal';
+  static const assistantWhatsappConfirmPrompt = 'assistantWhatsappConfirmPrompt';
+  static const assistantWhatsappConfirmHint = 'assistantWhatsappConfirmHint';
+  static const assistantWhatsappDeclined = 'assistantWhatsappDeclined';
+  static const assistantWhatsappExpired = 'assistantWhatsappExpired';
+  static const assistantWhatsappNothingWaiting = 'assistantWhatsappNothingWaiting';
+  static const assistantWhatsappOneAtATime = 'assistantWhatsappOneAtATime';
+  static const assistantWhatsappGuestNote = 'assistantWhatsappGuestNote';
+  static const assistantWhatsappVoiceNotSupported = 'assistantWhatsappVoiceNotSupported';
+  static const assistantWhatsappTextOnly = 'assistantWhatsappTextOnly';
+  static const assistantWhatsappLateTitle = 'assistantWhatsappLateTitle';
+  static const assistantWhatsappLateBody = 'assistantWhatsappLateBody';
+
   /// Every key above.
   static const Set<String> all = <String>{
     commonOk,
@@ -109,5 +141,33 @@ abstract final class AbraStrings {
     validationInvalidCode,
     validationNameTooShort,
     validationNameTooLong,
-  };
+      assistantDevProposal,
+    assistantDevNoUnread,
+    assistantDevUnread,
+    assistantDevFullAccess,
+    assistantDevAccessAreas,
+    assistantDevAccessNone,
+    assistantDevYouAre,
+    assistantDevSignedInUser,
+    assistantDevHelp,
+    assistantDevHelpExamples,
+    assistantDevNoAnswer,
+    assistantDevAskDelayMinutes,
+    assistantDevAskDelayReason,
+    assistantDevNotFound,
+    assistantDevCannotNow,
+    assistantDevSearchFailed,
+    assistantWhatsappProposal,
+    assistantWhatsappConfirmPrompt,
+    assistantWhatsappConfirmHint,
+    assistantWhatsappDeclined,
+    assistantWhatsappExpired,
+    assistantWhatsappNothingWaiting,
+    assistantWhatsappOneAtATime,
+    assistantWhatsappGuestNote,
+    assistantWhatsappVoiceNotSupported,
+    assistantWhatsappTextOnly,
+    assistantWhatsappLateTitle,
+    assistantWhatsappLateBody,
+};
 }

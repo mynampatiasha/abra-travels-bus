@@ -129,3 +129,29 @@ double standing in only for a speech engine, a browser API or a speech service),
 done (development answers in other languages, WhatsApp, bus.changed with nothing to produce, the
 driver app's missing android/ios folders), 2 owner (behaviour with the real model; real phones
 and browsers).
+
+## 10. WhatsApp assistant and the development assistant's languages (23 Nov 2026, handoff/whatsapp-assistant/REPORT.md)
+
+| Item | Status | Proof / reason |
+|---|---|---|
+| GET /webhooks/whatsapp/meta answers the challenge only for the saved verify token | Done and tested | whatsapp-webhook.spec (unit); whatsapp-assistant.e2e-spec (written, not run here: no MongoDB) |
+| POST /webhooks/whatsapp/meta: raw body, X-Hub-Signature-256 with the app secret; no secret, no or bad signature, changed body refused | Done and tested | whatsapp-webhook.spec (unit, signed fake calls); e2e written, not run here |
+| Each Meta message id handled once (stored ids) | Done and tested | whatsapp-webhook.spec; e2e written, not run here |
+| App secret and verify token in Settings > Integrations > WhatsApp: encrypted, never returned or logged, audited as changed, owner only | Done and tested (owner check by unit, storage by e2e) | whatsapp-settings.e2e-spec (new case, not run here), admin_app settings_test (field sent, emptied after save) |
+| Verified customer number talks to the customer assistant (own data, actions) | Done and tested | whatsapp-webhook.spec; e2e written, not run here |
+| Unknown or unverified number: search_trips and help_articles only, sign-in note | Done and tested | whatsapp-webhook.spec; e2e written, not run here |
+| Confirm card becomes "Reply 1 to confirm, 2 to cancel"; 1/2 call the same confirm/decline; same expiry; "yes" never confirms | Done and tested | whatsapp-confirm.spec; e2e written, not run here |
+| Free text only inside the 24-hour window, else the general template or nothing | Done and tested | whatsapp-confirm.spec; e2e written, not run here |
+| Same limits (person, app, daily), injection defence, language rules; limit note once a minute | Done and tested | whatsapp-confirm.spec, whatsapp-webhook.spec |
+| Voice notes: "not supported yet", never transcribed | Done and tested | whatsapp-webhook.spec |
+| Inbound and outbound in the messages log; no text in assistant_turns | Done and tested | whatsapp-webhook.spec (recording sender); e2e written, not run here |
+| Meta provider sendText | Done and tested | meta-cloud-whatsapp.provider.spec |
+| A real WhatsApp message sent and received | Owner | Needs the Meta app, a registered webhook and a phone; nothing real was sent here |
+| Development assistant sentences from the translation files, all 8 languages, routing | Done and tested | assistant-texts.spec (routing for hi, te, kn, ta, ml, mr, bn with marked tables; staff overrides; English fallback) |
+| Reviewed text of the assistant keys in the 7 other languages | Not done | No reviewed or AI-draft text exists for these new keys; English is used until someone adds it (no machine translation) |
+
+Counts after this session: 80 items: 72 done and tested (the e2e parts written but not run here,
+see the report), 0 partly, 5 not done (reviewed texts of the assistant keys, bus.changed with
+nothing to produce, the driver app's missing android/ios folders; the two earlier "not done"
+items, development answers in other languages and WhatsApp, are now done), 3 owner (real model,
+real phones and browsers, a real WhatsApp message).

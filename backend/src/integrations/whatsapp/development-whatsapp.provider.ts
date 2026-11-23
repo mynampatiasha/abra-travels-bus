@@ -1,5 +1,9 @@
 import { Logger } from '@nestjs/common';
-import { type WhatsAppProvider, type WhatsAppTemplateMessage } from './whatsapp-provider.interface';
+import {
+  type WhatsAppProvider,
+  type WhatsAppTemplateMessage,
+  type WhatsAppTextMessage,
+} from './whatsapp-provider.interface';
 
 const INBOX_SIZE = 50;
 
@@ -14,6 +18,7 @@ export class DevelopmentWhatsAppProvider implements WhatsAppProvider {
   readonly providerKey = 'development';
   private readonly logger = new Logger('DevelopmentWhatsApp');
   private readonly inbox: WhatsAppTemplateMessage[] = [];
+  private readonly texts: WhatsAppTextMessage[] = [];
 
   constructor(private readonly logMessages: boolean) {}
 
@@ -28,6 +33,23 @@ export class DevelopmentWhatsAppProvider implements WhatsAppProvider {
       );
     }
     return Promise.resolve();
+  }
+
+  sendText(message: WhatsAppTextMessage): Promise<void> {
+    this.texts.push(message);
+    if (this.texts.length > INBOX_SIZE) this.texts.shift();
+    if (this.logMessages) {
+      // The length only: a reply can carry booking details
+      this.logger.log(
+        `DEVELOPMENT WHATSAPP (not sent) to ${message.to}: text of ${message.text.length} characters`,
+      );
+    }
+    return Promise.resolve();
+  }
+
+  /** Free-text replies recorded for a number (nothing was sent). */
+  textsTo(phone: string): WhatsAppTextMessage[] {
+    return this.texts.filter((message) => message.to === phone);
   }
 
   /** Most recent message to a number. */

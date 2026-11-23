@@ -705,6 +705,7 @@ class _WhatsAppFormState extends ConsumerState<_WhatsAppForm>
   final _businessAccountId = TextEditingController();
   final _phoneDisplay = TextEditingController();
   final _webhookVerifyToken = TextEditingController();
+  final _appSecret = TextEditingController();
   final _phoneNumberId = TextEditingController();
   final _templateName = TextEditingController();
   final _templateLanguage = TextEditingController();
@@ -727,6 +728,7 @@ class _WhatsAppFormState extends ConsumerState<_WhatsAppForm>
     _businessAccountId.text = text('businessAccountId') ?? '';
     _phoneDisplay.text = text('phoneDisplay') ?? '';
     _webhookVerifyToken.clear();
+    _appSecret.clear();
     _phoneNumberId.text = text('phoneNumberId') ?? '';
     _templateName.text = text('otpTemplateName') ?? '';
     _templateLanguage.text = text('otpTemplateLanguage') ?? '';
@@ -757,6 +759,7 @@ class _WhatsAppFormState extends ConsumerState<_WhatsAppForm>
       _businessAccountId,
       _phoneDisplay,
       _webhookVerifyToken,
+      _appSecret,
       _phoneNumberId,
       _templateName,
       _templateLanguage,
@@ -786,7 +789,12 @@ class _WhatsAppFormState extends ConsumerState<_WhatsAppForm>
   @override
   Future<_Outcome> save(JsonMap body) async {
     final result = await super.save(body);
-    if (mounted) setState(_webhookVerifyToken.clear);
+    if (mounted) {
+      setState(() {
+        _webhookVerifyToken.clear();
+        _appSecret.clear();
+      });
+    }
     return result;
   }
 
@@ -856,6 +864,20 @@ class _WhatsAppFormState extends ConsumerState<_WhatsAppForm>
             labelText: l10n.text(AdminStrings.fieldWebhookVerifyToken),
             helperText:
                 '${l10n.text(view['webhookVerifyToken'] is Map && (view['webhookVerifyToken'] as Map)['configured'] == true ? AdminStrings.secretSaved : AdminStrings.secretNotSet)} ${l10n.text(AdminStrings.settingsWebhookHelp)}',
+            helperMaxLines: 4,
+          ),
+        ),
+        _gap(),
+        TextField(
+          controller: _appSecret,
+          enabled: editable,
+          obscureText: true,
+          autocorrect: false,
+          enableSuggestions: false,
+          decoration: InputDecoration(
+            labelText: l10n.text(AdminStrings.fieldWhatsAppAppSecret),
+            helperText:
+                '${l10n.text(view['appSecret'] is Map && (view['appSecret'] as Map)['configured'] == true ? AdminStrings.secretSaved : AdminStrings.secretNotSet)} ${l10n.text(AdminStrings.settingsAppSecretHelp)}',
             helperMaxLines: 4,
           ),
         ),
@@ -997,6 +1019,8 @@ class _WhatsAppFormState extends ConsumerState<_WhatsAppForm>
                     'phoneDisplay': orNull(_phoneDisplay),
                     if (_webhookVerifyToken.text.trim().isNotEmpty)
                       'webhookVerifyToken': _webhookVerifyToken.text.trim(),
+                    if (_appSecret.text.trim().isNotEmpty)
+                      'appSecret': _appSecret.text.trim(),
                     'phoneNumberId': orNull(_phoneNumberId),
                     if (secret.text.trim().isNotEmpty)
                       'accessToken': secret.text.trim(),

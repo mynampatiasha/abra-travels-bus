@@ -176,6 +176,10 @@ void main() {
         'abra_webhook_verify_123',
       );
       await tester.enterText(
+        field('Meta app secret'),
+        'metaAppSecret0123456789abcdef',
+      );
+      await tester.enterText(
         field('Access token'),
         'EAAbigSecretTokenValue1234',
       );
@@ -191,6 +195,7 @@ void main() {
         'businessAccountId': '208765432109876',
         'phoneDisplay': '+91 90000 00000',
         'webhookVerifyToken': 'abra_webhook_verify_123',
+        'appSecret': 'metaAppSecret0123456789abcdef',
         'phoneNumberId': '109876543210987',
         'accessToken': 'EAAbigSecretTokenValue1234',
         'otpTemplateName': 'otp_login',
@@ -206,6 +211,8 @@ void main() {
       // the secret field is emptied and only its last four are shown
       expect(typed(tester, 'Access token'), isEmpty);
       expect(typed(tester, 'Webhook verify token'), isEmpty);
+      expect(typed(tester, 'Meta app secret'), isEmpty);
+      expect(find.text('metaAppSecret0123456789abcdef'), findsNothing);
       expect(
         find.text('Saved, ending 1234. Leave empty to keep it.'),
         findsOneWidget,

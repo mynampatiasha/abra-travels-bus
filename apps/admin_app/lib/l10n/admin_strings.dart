@@ -235,6 +235,8 @@ abstract final class AdminStrings {
   static const settingsWhatsAppNotifications = 'settingsWhatsAppNotifications';
   static const settingsPhoneDisplayHelp = 'settingsPhoneDisplayHelp';
   static const settingsWebhookHelp = 'settingsWebhookHelp';
+  static const fieldWhatsAppAppSecret = 'fieldWhatsAppAppSecret';
+  static const settingsAppSecretHelp = 'settingsAppSecretHelp';
   static const settingsOtpHelp = 'settingsOtpHelp';
   static const fieldPhoneNumberId = 'fieldPhoneNumberId';
   static const fieldAccessToken = 'fieldAccessToken';
@@ -1180,6 +1182,8 @@ abstract final class AdminStrings {
     settingsWhatsAppNotifications,
     settingsPhoneDisplayHelp,
     settingsWebhookHelp,
+    fieldWhatsAppAppSecret,
+    settingsAppSecretHelp,
     settingsOtpHelp,
     fieldPhoneNumberId,
     fieldAccessToken,

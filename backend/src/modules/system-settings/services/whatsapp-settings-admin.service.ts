@@ -37,6 +37,10 @@ export interface WhatsAppSettingsView {
   businessAccountId: string | null;
   phoneDisplay: string | null;
   webhookVerifyToken: { configured: boolean };
+  /** The Meta app secret that signs inbound webhooks; never returned, only whether it is set. */
+  appSecret: { configured: boolean };
+  /** Whether inbound messages (the assistant on WhatsApp) can be received: both secrets set. */
+  inboundReady: boolean;
   phoneNumberId: string | null;
   accessToken: { configured: boolean; source: SettingSource; lastFour: string | null };
   otpTemplateName: string | null;
@@ -66,6 +70,7 @@ const CHANGE_FIELDS = [
   'businessAccountId',
   'phoneDisplay',
   'webhookVerifyToken',
+  'appSecret',
   'phoneNumberId',
   'accessToken',
   'otpTemplateName',
@@ -118,7 +123,18 @@ export class WhatsAppSettingsAdminService {
       throw new ApiException('VALIDATION_FAILED', 'Nothing to change.');
     }
 
-    const actorRoleKeys = (await this.effectivePermissions.forActor(actor)).roleKeys;
+    const mine = await this.effectivePermissions.forActor(actor);
+    // The webhook secrets decide who may talk to the platform as Meta: owner actions only
+    if (
+      (change.appSecret !== undefined || change.webhookVerifyToken !== undefined) &&
+      !mine.hasWildcard
+    ) {
+      throw new ApiException(
+        'PERMISSION_DENIED',
+        'Only the owner (Super Admin) can change the WhatsApp webhook secrets.',
+      );
+    }
+    const actorRoleKeys = mine.roleKeys;
     const saved = await this.transactions.run(async (session) => {
       const before = await this.store.stored(session);
       const after = await this.store.save(change, new Types.ObjectId(actor.userId), session);
@@ -135,6 +151,7 @@ export class WhatsAppSettingsAdminService {
             // Says that the token was replaced or removed, never what it is
             ...(change.accessToken !== undefined ? { accessTokenChanged: true } : {}),
             ...(change.webhookVerifyToken !== undefined ? { webhookVerifyTokenChanged: true } : {}),
+            ...(change.appSecret !== undefined ? { appSecretChanged: true } : {}),
           },
           reason,
           client,
@@ -171,6 +188,8 @@ export class WhatsAppSettingsAdminService {
       businessAccountId: stored?.businessAccountId ?? null,
       phoneDisplay: stored?.phoneDisplay ?? null,
       webhookVerifyToken: { configured: Boolean(stored?.webhookVerifyTokenEncrypted) },
+      appSecret: { configured: Boolean(stored?.appSecretEncrypted) },
+      inboundReady: Boolean(stored?.webhookVerifyTokenEncrypted && stored?.appSecretEncrypted),
       phoneNumberId: effective.phoneNumberId ?? null,
       accessToken: {
         configured: effective.accessToken !== undefined,
@@ -199,6 +218,7 @@ export class WhatsAppSettingsAdminService {
       businessAccountId: stored?.businessAccountId ?? null,
       phoneDisplay: stored?.phoneDisplay ?? null,
       webhookVerifyTokenSet: Boolean(stored?.webhookVerifyTokenEncrypted),
+      appSecretSet: Boolean(stored?.appSecretEncrypted),
       phoneNumberId: stored?.phoneNumberId ?? null,
       accessTokenSet: Boolean(stored?.accessTokenEncrypted),
       otpTemplateName: stored?.otpTemplateName ?? null,

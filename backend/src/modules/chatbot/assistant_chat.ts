@@ -44,6 +44,8 @@ import {
 import { AssistantInboxModule, AssistantInboxService, type InboxItemView } from './assistant_inbox';
 import { AssistantInsightsController, AssistantInsightsService } from './assistant_insights';
 import { AssistantMemory } from './assistant_memory';
+import { AssistantTexts } from './assistant_texts';
+import { TranslationsModule } from '../translations/translations.module';
 import {
   ASSISTANT_PREFERENCE_MODEL,
   AssistantPreferencesService,
@@ -387,6 +389,7 @@ export class AssistantChatController {
     AuthenticationModule,
     AssistantRegistryModule,
     AssistantInboxModule,
+    TranslationsModule,
   ],
   controllers: [AssistantChatController, AssistantInsightsController],
   providers: [
@@ -394,11 +397,13 @@ export class AssistantChatController {
     GroqChatClient,
     AssistantProviderRegistry,
     AssistantMemory,
+    AssistantTexts,
     AssistantChatService,
     AssistantInsightsService,
     AssistantSpeechService,
     AssistantPreferencesService,
   ],
-  exports: [AssistantRegistryModule],
+  // The chat service is also the brain of the assistant on WhatsApp (modules/whatsapp)
+  exports: [AssistantRegistryModule, AssistantChatService],
 })
 export class ChatbotModule {}

@@ -132,4 +132,39 @@ describe('MetaCloudWhatsAppProvider', () => {
       'WhatsApp request timed out',
     );
   });
+
+  it('sends a free-text reply as a text message without link previews', async () => {
+    const fetchImpl = jest.fn(() =>
+      Promise.resolve(jsonResponse(200, { messages: [{ id: 'wamid.TEXT' }] })),
+    );
+    await providerWith(fetchImpl).sendText({
+      to: '+919876543210',
+      text: 'Your bus leaves at 21:30.',
+    });
+    const [url, init] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe('https://graph.facebook.com/v23.0/1234567890/messages');
+    expect(JSON.parse(init.body as string)).toEqual({
+      messaging_product: 'whatsapp',
+      recipient_type: 'individual',
+      to: '919876543210',
+      type: 'text',
+      text: { body: 'Your bus leaves at 21:30.', preview_url: false },
+    });
+  });
+
+  it('a refused free-text reply (window closed) names only the status and code', async () => {
+    const fetchImpl = jest.fn(() =>
+      Promise.resolve(
+        jsonResponse(400, {
+          error: { code: 131047, message: 'Re-engagement message +919876543210' },
+        }),
+      ),
+    );
+    const error = await rejection(
+      providerWith(fetchImpl).sendText({ to: '+919876543210', text: 'secret booking text' }),
+    );
+    expect(error.message).toBe('WhatsApp rejected the message (HTTP 400, error 131047)');
+    expect(error.message).not.toContain('9876543210');
+    expect(error.message).not.toContain('secret');
+  });
 });

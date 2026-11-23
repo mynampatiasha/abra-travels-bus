@@ -71,7 +71,14 @@ spoken) contains words of danger in any of the 8 languages; nothing is raised by
 - Language: the script the message is written in (Telugu, Kannada, Tamil, Malayalam, Bengali,
   Devanagari = Hindi, or Marathi when the app or profile is Marathi), else the app's language,
   else `Accept-Language`, else the profile's `preferredLanguage`, else English. The 8 languages
-  of Appendix K. The development assistant answers in English.
+  of Appendix K. The development assistant's own sentences (questions back, the proposal line, the
+  help line, "you have N unread") come from the translation files in the answer's language:
+  `assistant…` keys of `packages/shared_localization/l10n/app_<lang>.arb`, copied into the backend
+  catalogue by `translation_pack.py backend-catalogue`, with the staff overrides of the admin
+  Translations editor over them (`chatbot/assistant_texts.ts`, cached a minute). A language with no
+  text for a key answers in English; nothing is machine translated. Today only English exists for
+  these keys (no reviewed or AI-draft text), so the other seven answer in English until someone adds
+  text in the ARB files or the editor. The tools' summaries are data and stay as the tool wrote them.
 - Memory: with a `sessionId` the server remembers the last 12 messages of that chat for 30 minutes
   after the last one, in the server's memory only (never in the database), keyed by user and
   session, so another person's same id sees nothing. `DELETE /assistant/sessions/:id` forgets it.
@@ -165,3 +172,55 @@ an event exactly when the notifications do (API process for trip events, worker 
    Chrome, Edge, in Telugu and Hindi); create the driver app's android/ios folders with the
    microphone entries when the driver app ships to phones.
 5. Review behaviour with the real model, including attempts to break its rules, in staging.
+6. WhatsApp assistant: in Meta (App settings > Basic) copy the app secret; choose a verify token;
+   save both in Settings > Integrations > WhatsApp as the Super Admin; register the webhook URL
+   `https://<server>/api/v1/webhooks/whatsapp/meta` with that verify token and subscribe the
+   `messages` field; set up the general notification template (for the late-reply note); send a
+   test message from a phone that is verified on a customer account and from one that is not.
+7. Translations: add reviewed text for the `assistant…` keys (shared ARB or the Translations editor)
+   so the development assistant and the WhatsApp sentences answer in the other seven languages.
+
+## 10. The assistant on WhatsApp
+
+Module `backend/src/modules/whatsapp` (webhook and service) on top of the same chat service.
+
+- `GET /webhooks/whatsapp/meta`: Meta's subscription check. With `hub.mode=subscribe` and the verify
+  token saved in Settings, the answer is `hub.challenge` as plain text; anything else is 403.
+- `POST /webhooks/whatsapp/meta`: every call must carry `X-Hub-Signature-256` (HMAC-SHA256 of the
+  exact body with the Meta app secret saved in Settings). No secret saved, no header, a wrong
+  signature or a changed body: 401 and nothing is stored. Each Meta message id is stored once
+  (`whatsapp_inbound_ids`, unique, kept 30 days), so a repeated delivery does nothing. Messages to
+  another phone number id of the same Meta app are ignored. Status receipts are ignored.
+- Settings > Integrations > WhatsApp: "Meta app secret" (new) and "Webhook verify token". Both are
+  stored encrypted, never returned (only "configured"), never logged, audited only as "changed", and
+  only the owner (the Super Admin wildcard) may change them. `inboundReady` says both are set.
+- Sender: the number is matched to an ACTIVE CUSTOMER account whose phone is verified
+  (`phoneVerifiedAt`); that person talks to the customer assistant with their own data, tools,
+  permissions and actions. Anyone else (no account, phone not verified, suspended, staff, driver)
+  gets only `search_trips` and `help_articles` (no actions, no account lookups) and the note "To see
+  or change your bookings, sign in to the Abra Travels app with this mobile number and verify it."
+  Turns of such senders are marked `guest: true` with an id derived from the number (own limits).
+- Changes: a proposal ends with "Reply 1 to confirm, 2 to cancel. This expires in N minutes."
+  (`whatsapp_conversations` keeps the waiting action id and its expiry per number, never text). "1"
+  and "2" call the same `confirm` and `decline` as `POST /assistant/actions/:id/confirm|decline`
+  (permission checked again, claimed once, audit entries, 15-minute expiry); the waiting action is
+  taken off first, so a second "1" does nothing. A word such as "yes", "ok", "haan", "అవును" alone never
+  confirms: the person is told to reply 1. With several proposals only the first is offered.
+- 24-hour window (Meta's customer-care window): a free-text reply is sent only when the person's
+  message (Meta's timestamp) is less than 24 hours old. A message delivered later is not answered
+  and nothing is decided from it (no confirm): the general approved notification template says
+  "We could not answer your WhatsApp message in time. Please send your question again." when one is
+  set up in Settings; without one nothing is sent (the log row is SKIPPED).
+- Same rules as the apps: per-person 20 a minute, per-app 600 a minute, the daily limit, the system
+  prompt (with a WhatsApp line: plain text, only "1" confirms; and for guests: public information
+  only), control characters and line breaks removed from the message, at most 2000 characters,
+  language from the script, then the profile language. A rate-limited number is told once a minute,
+  then nothing (so a flood of messages is not a flood of replies).
+- Voice notes are answered "Voice notes are not supported yet. Please type your question." and are
+  never downloaded or transcribed; other non-text messages get "I can read text messages only."
+- Log: both directions in `messages` (channel WHATSAPP, kind ASSISTANT; the person's message is
+  `direction: INBOUND`, status RECEIVED, with Meta's id; the reply is a free-text OUTBOUND row,
+  `freeText: true`). Assistant conversations are never resent from the admin page. `assistant_turns`
+  gets `channel: WHATSAPP` and still never any text.
+- Provider: `WhatsAppProvider.sendText` (Meta Cloud API `type: text`, no link preview). The
+  development provider records the text and sends nothing; tests use it as the test double.

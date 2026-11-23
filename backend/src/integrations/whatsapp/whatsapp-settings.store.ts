@@ -22,6 +22,9 @@ export interface EffectiveWhatsAppSettings {
   /** Plain token. Lives in memory only; never returned by an API or written to a log. */
   accessToken: string | undefined;
   accessTokenSource: SettingSource;
+  /** Plain webhook secrets, memory only: never returned by an API or written to a log. */
+  webhookVerifyToken: string | undefined;
+  appSecret: string | undefined;
   apiVersion: string | undefined;
   otpTemplateName: string | undefined;
   otpTemplateLanguage: string | undefined;
@@ -38,6 +41,7 @@ export interface WhatsAppSettingsChange {
   businessAccountId?: string | null | undefined;
   phoneDisplay?: string | null | undefined;
   webhookVerifyToken?: string | null | undefined;
+  appSecret?: string | null | undefined;
   phoneNumberId?: string | null | undefined;
   accessToken?: string | null | undefined;
   otpTemplateName?: string | null | undefined;
@@ -80,7 +84,7 @@ export class WhatsAppSettingsStore {
     updatedByUserId: Types.ObjectId,
     session: ClientSession,
   ): Promise<StoredWhatsAppSettings> {
-    const { accessToken, webhookVerifyToken, ...plain } = change;
+    const { accessToken, webhookVerifyToken, appSecret, ...plain } = change;
     const set: Partial<WhatsAppSettings> = { updatedByUserId };
     for (const [field, value] of Object.entries(plain)) {
       if (value !== undefined) Object.assign(set, { [field]: value });
@@ -92,6 +96,9 @@ export class WhatsAppSettingsStore {
     if (webhookVerifyToken !== undefined) {
       set.webhookVerifyTokenEncrypted =
         webhookVerifyToken === null ? null : this.encryption.encrypt(webhookVerifyToken);
+    }
+    if (appSecret !== undefined) {
+      set.appSecretEncrypted = appSecret === null ? null : this.encryption.encrypt(appSecret);
     }
     const saved = await this.model
       .findOneAndUpdate(
@@ -139,6 +146,10 @@ export function resolveWhatsAppSettings(
     phoneNumberId: stored?.phoneNumberId ?? config.get('WHATSAPP_PHONE_NUMBER_ID'),
     accessToken: adminToken ?? environmentToken,
     accessTokenSource: adminToken ? 'ADMIN' : environmentToken ? 'ENVIRONMENT' : 'NONE',
+    webhookVerifyToken: stored?.webhookVerifyTokenEncrypted
+      ? decrypt(stored.webhookVerifyTokenEncrypted)
+      : undefined,
+    appSecret: stored?.appSecretEncrypted ? decrypt(stored.appSecretEncrypted) : undefined,
     apiVersion: config.get('WHATSAPP_GRAPH_API_VERSION'),
     otpTemplateName: stored?.otpTemplateName ?? config.get('WHATSAPP_OTP_TEMPLATE_NAME'),
     otpTemplateLanguage:

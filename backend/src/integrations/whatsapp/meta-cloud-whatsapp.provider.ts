@@ -2,6 +2,7 @@ import {
   WhatsAppDeliveryError,
   type WhatsAppProvider,
   type WhatsAppTemplateMessage,
+  type WhatsAppTextMessage,
 } from './whatsapp-provider.interface';
 
 export interface MetaCloudWhatsAppSettings {
@@ -75,6 +76,33 @@ export class MetaCloudWhatsAppProvider implements WhatsAppProvider {
       });
     }
 
+    await this.postMessage(settings, {
+      type: 'template',
+      to: message.to,
+      template: {
+        name: message.templateName,
+        language: { code: message.languageCode },
+        components,
+      },
+    });
+  }
+
+  /** A free-text reply; only valid inside the 24-hour customer-care window (checked by the caller). */
+  async sendText(message: WhatsAppTextMessage): Promise<void> {
+    const settings =
+      typeof this.settingsSource === 'function' ? await this.settingsSource() : this.settingsSource;
+    await this.postMessage(settings, {
+      type: 'text',
+      to: message.to,
+      text: { body: message.text.slice(0, 4096), preview_url: false },
+    });
+  }
+
+  private async postMessage(
+    settings: MetaCloudWhatsAppSettings,
+    content: { type: 'template' | 'text'; to: string } & Record<string, unknown>,
+  ): Promise<void> {
+    const { to, ...rest } = content;
     let response: Response;
     try {
       response = await this.fetchFn(
@@ -89,13 +117,8 @@ export class MetaCloudWhatsAppProvider implements WhatsAppProvider {
             messaging_product: 'whatsapp',
             recipient_type: 'individual',
             // Cloud API expects the number in international format without '+'
-            to: message.to.replace(/^\+/, ''),
-            type: 'template',
-            template: {
-              name: message.templateName,
-              language: { code: message.languageCode },
-              components,
-            },
+            to: to.replace(/^\+/, ''),
+            ...rest,
           }),
           signal: AbortSignal.timeout(settings.timeoutMs ?? DEFAULT_TIMEOUT_MS),
         },

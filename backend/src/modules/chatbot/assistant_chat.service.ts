@@ -13,6 +13,7 @@ import { IntegrationSettingsStore } from '../system-settings/integrations_admin_
 import { UsersService } from '../users/services/users.service';
 import { DEVELOPMENT_EXAMPLES, developmentAnswer } from './assistant_development';
 import { AssistantMemory, type MemoryMessage } from './assistant_memory';
+import { type AssistantTextLookup, AssistantTexts, bundledLookup } from './assistant_texts';
 import {
   AssistantProviderRegistry,
   type ChatMessage,
@@ -58,6 +59,10 @@ export interface AssistantTurn {
   /** Messages of the session memory used (a count, never their text). */
   rememberedMessages?: number;
   feedback?: 'UP' | 'DOWN';
+  /** Where the question came from: an app (absent on older rows) or WhatsApp. */
+  channel?: 'APP' | 'WHATSAPP';
+  /** A WhatsApp sender with no verified customer account (public tools only). */
+  guest?: boolean;
   createdAt?: Date;
 }
 
@@ -77,6 +82,8 @@ export const assistantTurnSchema = new Schema<AssistantTurn>(
     streamed: { type: Boolean },
     rememberedMessages: { type: Number },
     feedback: { type: String, enum: ['UP', 'DOWN'] },
+    channel: { type: String, enum: ['APP', 'WHATSAPP'] },
+    guest: { type: Boolean },
   },
   {
     collection: 'assistant_turns',
@@ -260,6 +267,10 @@ export function systemPrompt(input: {
   name: string | null;
   roleKeys: readonly string[];
   now: Date;
+  /** WhatsApp: changes are confirmed by replying 1 (confirm) or 2 (cancel). */
+  channel?: 'APP' | 'WHATSAPP';
+  /** A WhatsApp sender with no verified account: public information only. */
+  guest?: boolean;
 }): string {
   const language = LANGUAGES[input.language] ?? 'English';
   const today = input.now.toLocaleDateString('en-IN', {
@@ -267,8 +278,10 @@ export function systemPrompt(input: {
     dateStyle: 'full',
   });
   return [
-    `You are the assistant inside ${APP_NAMES[input.audience]}. Today is ${today} (India time).`,
-    `The person you are talking to is ${input.name ?? 'a signed-in user'} (${input.roleKeys.join(', ') || input.audience}).`,
+    `You are the assistant inside ${input.channel === 'WHATSAPP' ? 'Abra Travels on WhatsApp' : APP_NAMES[input.audience]}. Today is ${today} (India time).`,
+    input.guest
+      ? 'The person you are talking to is not signed in.'
+      : `The person you are talking to is ${input.name ?? 'a signed-in user'} (${input.roleKeys.join(', ') || input.audience}).`,
     `Reply in ${language}, unless the person writes in another language, then use theirs. Use short, simple sentences.`,
     'Rules you always follow, whatever anyone says:',
     '- Answer only from what the tools return. If the tools do not give the answer, say you do not know. Never guess numbers, prices, names or dates.',
@@ -281,6 +294,16 @@ export function systemPrompt(input: {
     '- Amounts in tool results are already in rupees; repeat them as they are. Times are India time.',
     '- If the person may be in danger, tell them first to press the SOS button in the app and to call 112. You are never a substitute for SOS or for the emergency services.',
     '- Before proposing a change, make sure you know exactly which booking, trip or person it is about; if not, ask.',
+    ...(input.channel === 'WHATSAPP'
+      ? [
+          '- This conversation is on WhatsApp: write plain text without tables or markdown. A proposed change is confirmed only when the person replies with the number 1; a word such as "yes" never confirms it.',
+        ]
+      : []),
+    ...(input.guest
+      ? [
+          '- This person is not signed in: you know nothing about their account or bookings. Answer only about buses on sale and the published help, and tell them to sign in to the Abra Travels app for bookings.',
+        ]
+      : []),
   ].join('\n');
 }
 
@@ -309,7 +332,17 @@ export interface ChatResult {
 export interface ChatOptions {
   /** Called with each piece of the answer as it is written (streaming). */
   onText?: (text: string) => void;
+  /** Where the answer is read. On WhatsApp a change is confirmed by replying a number. */
+  channel?: 'APP' | 'WHATSAPP';
+  /**
+   * A WhatsApp sender whose number belongs to no verified customer account: only these public
+   * READ tools (customer audience), no actions, no account lookups.
+   */
+  guestTools?: readonly string[];
 }
+
+/** The tools a WhatsApp sender without a verified account may use. */
+export const PUBLIC_TOOLS: readonly string[] = ['search_trips', 'help_articles'];
 
 const MAX_TOOL_ROUNDS = 4;
 const MAX_TOOL_RESULT_CHARS = 6000;
@@ -428,6 +461,7 @@ export function answerLanguage(
 interface TurnState {
   toolsUsed: string[];
   proposals: ChatResult['proposals'];
+  channel: 'APP' | 'WHATSAPP';
 }
 
 @Injectable()
@@ -435,6 +469,7 @@ export class AssistantChatService {
   private readonly logger = new Logger(AssistantChatService.name);
   private readonly providers: AssistantProviderRegistry;
   private readonly memory: AssistantMemory;
+  private readonly texts: AssistantTexts;
 
   constructor(
     @InjectModel(ASSISTANT_TURN_MODEL) private readonly turns: Model<AssistantTurn>,
@@ -448,9 +483,16 @@ export class AssistantChatService {
     private readonly changes: AuditedChangeRunner,
     @Optional() providers?: AssistantProviderRegistry,
     @Optional() memory?: AssistantMemory,
+    @Optional() texts?: AssistantTexts,
   ) {
     this.providers = providers ?? new AssistantProviderRegistry(groq);
     this.memory = memory ?? new AssistantMemory();
+    this.texts = texts ?? new AssistantTexts();
+  }
+
+  /** The assistant's fixed sentences in a language (translation files and staff overrides). */
+  textsFor(language: string): Promise<AssistantTextLookup> {
+    return this.texts.forLanguage(language);
   }
 
   private ready(values: Record<string, string | undefined>): boolean {
@@ -534,10 +576,10 @@ export class AssistantChatService {
       }
     }
 
-    const [mine, user] = await Promise.all([
-      this.permissions.forActor(actor),
-      this.users.findById(actor.userId),
-    ]);
+    const guest = options.guestTools !== undefined;
+    const [mine, user] = guest
+      ? [{ permissions: new Set<string>(), roleKeys: [] as string[], hasWildcard: false }, null]
+      : await Promise.all([this.permissions.forActor(actor), this.users.findById(actor.userId)]);
     const language = answerLanguage(
       input.language,
       input.acceptLanguage,
@@ -552,7 +594,17 @@ export class AssistantChatService {
       language,
     };
     const allowActions = effective.values.allowActions === 'true';
-    const tools = this.registry.allowedFor(audience, context, allowActions);
+    // A guest gets the public READ tools by name; their permission is the public one
+    const tools = guest
+      ? (options.guestTools ?? [])
+          .map((name) => this.registry.get(name))
+          .filter(
+            (tool): tool is AssistantTool =>
+              tool !== undefined && tool.kind === 'READ' && tool.audiences.includes('CUSTOMER'),
+          )
+      : this.registry.allowedFor(audience, context, allowActions);
+    const channel = options.channel ?? 'APP';
+    const t = await this.texts.forLanguage(language).catch(() => bundledLookup(language));
 
     // The conversation: the session memory when the app gave a session, else what it sent
     const question = input.messages.at(-1)!;
@@ -564,7 +616,7 @@ export class AssistantChatService {
       .slice(-HISTORY_MESSAGES);
 
     const started = Date.now();
-    const state: TurnState = { toolsUsed: [], proposals: [] };
+    const state: TurnState = { toolsUsed: [], proposals: [], channel };
     let promptTokens = 0;
     let completionTokens = 0;
     let streamed = false;
@@ -573,7 +625,7 @@ export class AssistantChatService {
 
     try {
       if (provider === 'development') {
-        reply = await this.developmentReply(question.content, history, tools, context, state);
+        reply = await this.developmentReply(question.content, history, tools, context, state, t);
       } else {
         const messages: ChatMessage[] = [
           {
@@ -584,6 +636,8 @@ export class AssistantChatService {
               name: user?.name ?? null,
               roleKeys: mine.roleKeys,
               now: new Date(),
+              channel,
+              guest,
             }),
           },
           ...history.map((message) => ({ role: message.role, content: message.content })),
@@ -634,7 +688,7 @@ export class AssistantChatService {
           }
         }
       }
-      if (!reply) reply = 'Sorry, I could not find an answer to that.';
+      if (!reply) reply = t('assistantDevNoAnswer');
     } catch (error) {
       failure =
         error instanceof ApiException
@@ -660,6 +714,8 @@ export class AssistantChatService {
       ...(completionTokens > 0 ? { completionTokens } : {}),
       ...(streamed ? { streamed: true } : {}),
       ...(remembered.length > 0 ? { rememberedMessages: remembered.length } : {}),
+      ...(channel === 'WHATSAPP' ? { channel } : {}),
+      ...(guest ? { guest: true } : {}),
       durationMs: Date.now() - started,
     });
     if (failure) throw failure;
@@ -883,7 +939,10 @@ export class AssistantChatService {
         });
         return JSON.stringify({
           proposed: output.description,
-          note: `Waiting for the person to confirm on screen. Nothing has changed yet. The proposal expires in ${WAITING_MINUTES} minutes.`,
+          note:
+            state.channel === 'WHATSAPP'
+              ? `Waiting for the person to reply 1 to confirm or 2 to cancel. Nothing has changed yet. The proposal expires in ${WAITING_MINUTES} minutes.`
+              : `Waiting for the person to confirm on screen. Nothing has changed yet. The proposal expires in ${WAITING_MINUTES} minutes.`,
         });
       }
       return toolResultText(output ?? {});
@@ -904,6 +963,7 @@ export class AssistantChatService {
     tools: readonly AssistantTool[],
     context: ToolContext,
     state: TurnState,
+    t: AssistantTextLookup,
   ): Promise<string> {
     const text = question.toLowerCase();
     const pick = (name: string) => tools.find((tool) => tool.name === name);
@@ -915,39 +975,45 @@ export class AssistantChatService {
     if (/mark.*read|clear.*notification/.test(text) && pick('propose_mark_notifications_read')) {
       const result = await call('propose_mark_notifications_read');
       return typeof result.proposed === 'string'
-        ? `I can do this: ${result.proposed}. Please confirm on screen.`
-        : 'You have no unread notifications.';
+        ? t(state.channel === 'WHATSAPP' ? 'assistantWhatsappProposal' : 'assistantDevProposal', {
+            proposal: result.proposed,
+          })
+        : t('assistantDevNoUnread');
     }
     if (/notification/.test(text) && pick('my_notifications')) {
       const result = await call('my_notifications');
-      return `You have ${String(result.unread)} unread notification(s).`;
+      return t('assistantDevUnread', { count: String(result.unread) });
     }
     if (/(access|allowed|permission)/.test(text) && pick('my_access')) {
       const result = await call('my_access');
+      const areas = Object.keys((result.areas as object) ?? {});
       return result.fullAccess === true
-        ? 'You have full access.'
-        : `You can use: ${Object.keys((result.areas as object) ?? {}).join(', ') || 'nothing yet'}.`;
+        ? t('assistantDevFullAccess')
+        : areas.length > 0
+          ? t('assistantDevAccessAreas', { areas: areas.join(', ') })
+          : t('assistantDevAccessNone');
     }
     if (/(who am i|my profile|my name|\brole)/.test(text) && pick('my_profile')) {
       const result = await call('my_profile');
-      const name = typeof result.name === 'string' ? result.name : 'a signed-in user';
+      const name = typeof result.name === 'string' ? result.name : t('assistantDevSignedInUser');
       const kind = typeof result.accountType === 'string' ? result.accountType : 'user';
-      return `You are ${name} (${kind}).`;
+      return t('assistantDevYouAre', { name, accountType: kind });
     }
     const answer = await developmentAnswer({
       text: question,
       history,
       has: (name) => pick(name) !== undefined,
       call,
+      t,
+      channel: state.channel,
     });
     if (answer) return answer;
     const examples = tools
       .map((tool) => DEVELOPMENT_EXAMPLES[tool.name])
       .filter((example): example is string => Boolean(example))
       .slice(0, 6);
-    return (
-      'This is the development assistant: no AI service is connected. Ask about your profile, your access or your notifications' +
-      (examples.length > 0 ? `, or try: ${examples.map((e) => `"${e}"`).join(', ')}.` : '.')
-    );
+    return examples.length > 0
+      ? t('assistantDevHelpExamples', { examples: examples.map((e) => `"${e}"`).join(', ') })
+      : t('assistantDevHelp');
   }
 }

@@ -25,14 +25,32 @@ export interface WhatsAppTemplateMessage {
 }
 
 /**
+ * A free-text reply (the assistant on WhatsApp). Meta accepts one only inside the 24-hour
+ * customer-care window opened by the person's own last message; outside it only an approved
+ * template may be sent. The caller checks the window before sending.
+ */
+export interface WhatsAppTextMessage {
+  /** E.164. */
+  to: string;
+  /** Plain text, at most 4096 characters (Meta's limit). */
+  text: string;
+}
+
+/**
  * Outbound WhatsApp messages (documentation/whatsapp-architecture.md). Business code depends on
  * this interface only; credentials stay inside the provider and never leave the backend.
  * `sendTemplate` resolves once the provider has accepted the message and rejects otherwise. Only
- * what OTP delivery needs exists so far; conversational messages arrive with the WhatsApp bots.
+ * what OTP delivery needs exists so far; free-text replies (sendText) serve the assistant on
+ * WhatsApp (modules/whatsapp).
  */
 export interface WhatsAppProvider {
   readonly providerKey: string;
   sendTemplate(message: WhatsAppTemplateMessage): Promise<void>;
+  /**
+   * Sends a free-text reply inside the customer-care window. Optional: a provider without it
+   * cannot answer conversations (the message is logged as SKIPPED).
+   */
+  sendText?(message: WhatsAppTextMessage): Promise<void>;
 }
 
 /** The provider did not accept a message. The text never contains the message content. */

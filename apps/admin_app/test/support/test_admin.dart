@@ -808,6 +808,10 @@ class FakeBackend {
           current['webhookVerifyToken'] = <String, Object?>{
             'configured': entry.value != null,
           };
+        case 'appSecret':
+          current['appSecret'] = <String, Object?>{
+            'configured': entry.value != null,
+          };
         default:
           current[entry.key] = entry.value;
       }

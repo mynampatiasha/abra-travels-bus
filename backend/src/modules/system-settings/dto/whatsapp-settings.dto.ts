@@ -32,6 +32,14 @@ export class UpdateWhatsAppSettingsDto extends createZodDto(
       .regex(/^[A-Za-z0-9_-]+$/, 'letters, digits, underscores and hyphens only')
       .nullable()
       .optional(),
+    /** The Meta app secret (App settings > Basic); write-only, owner only. */
+    appSecret: z
+      .string()
+      .min(16, 'is too short to be a Meta app secret')
+      .max(256)
+      .regex(/^[A-Za-z0-9]+$/, 'letters and digits only')
+      .nullable()
+      .optional(),
     phoneNumberId: metaId.nullable().optional(),
     accessToken: z
       .string()
