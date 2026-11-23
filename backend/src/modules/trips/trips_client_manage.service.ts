@@ -1,3 +1,4 @@
+import { indiaInstant } from './services/trip-plan';
 import { Injectable, Optional } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import {
@@ -382,8 +383,10 @@ export class TripsClientManageService {
     const mm = parseInt(mmStr ?? '30', 10);
     const depMinute = hh * 60 + mm;
 
-    const depDate = new Date(
-      `${input.travelDate}T${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}:00`,
+    // The operator types the time in India; stored as that instant, whatever the server's zone
+    const depDate = indiaInstant(
+      input.travelDate,
+      `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`,
     );
     const durationHours = route.hours ?? 8;
     const arrDate = new Date(depDate.getTime() + durationHours * 3600000);
@@ -617,9 +620,22 @@ export class TripsClientManageService {
           const hh = parseInt(hhStr ?? '21', 10);
           const mm = parseInt(mmStr ?? '30', 10);
           trip.departureMinuteOfDay = hh * 60 + mm;
-          const dep = new Date(
-            `${trip.travelDate}T${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}:00`,
+        }
+        if (input.travelDate || input.departureTime) {
+          // A new date or time moves the whole trip, its stops included, in India time
+          const minutes = trip.departureMinuteOfDay;
+          const dep = indiaInstant(
+            trip.travelDate,
+            `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`,
           );
+          const shiftMs = dep.getTime() - trip.departureAt.getTime();
+          const shift = (points: Array<{ time?: Date | null }>) => {
+            for (const point of points) {
+              if (point.time) point.time = new Date(point.time.getTime() + shiftMs);
+            }
+          };
+          shift(trip.boardingPoints ?? []);
+          shift(trip.droppingPoints ?? []);
           trip.departureAt = dep;
           trip.arrivalAt = new Date(dep.getTime() + trip.durationMinutes * 60000);
         }

@@ -320,7 +320,7 @@ export class CommissionAdminController {
     description:
       'Requires commissions.read. The rule that applies (operator, route, bus type, default) and ' +
       'the seven amounts, in paise, from the same function the booking uses. Refused with a ' +
-      'sentence until a default commission and the Payout and fees settings are saved.',
+      'sentence until a default commission is saved; GST and the fee default to the booking ones.',
   })
   calculate(@Body() body: CalculateDto): Promise<CalculationResult> {
     return this.commission.calculate(body);

@@ -327,7 +327,8 @@ class _SeatBody extends StatelessWidget {
                             vertical: AbraSpacing.xxl,
                           ),
                           child: Text(
-                            'Not connected yet - built in Phase 3',
+                            // A trip whose seat map has no seats: nothing can be booked
+                            l10n.text(CustomerStrings.seatSoldOutTitle),
                             style: Theme.of(context).textTheme.bodyMedium
                                 ?.copyWith(color: AbraColors.textSecondary),
                           ),

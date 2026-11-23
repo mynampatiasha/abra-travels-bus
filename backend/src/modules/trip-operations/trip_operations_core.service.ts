@@ -14,6 +14,7 @@ import { AuditedChangeRunner } from '../rbac/services/audited-change.service';
 import { LivePublisher } from '../realtime/live_updates_channel.service';
 import { TRIP_MODEL, type Trip } from '../trips/schemas/trip.schema';
 import { TripStartHookService } from './trip_start_hook.service';
+import { isUserCrewOfTrip } from '../drivers/driver_identity';
 
 export interface DelayTripInput {
   delayMinutes: number;
@@ -64,10 +65,7 @@ export class TripOperationsCoreService {
     }
 
     if (driverId && Types.ObjectId.isValid(driverId)) {
-      const dOid = new Types.ObjectId(driverId);
-      const isDriver = trip.driverId && trip.driverId.equals(dOid);
-      const isConductor = trip.conductorId && trip.conductorId.equals(dOid);
-      if (!isDriver && !isConductor) {
+      if (!(await isUserCrewOfTrip(this.trips.db, trip, driverId))) {
         throw new ApiException('PERMISSION_DENIED', 'You are not assigned to this trip.');
       }
     }

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_localization/shared_localization.dart';
 import 'package:shared_models/shared_models.dart';
+import 'package:shared_network/shared_network.dart';
 import 'package:shared_permissions/shared_permissions.dart';
 import 'package:shared_theme/shared_theme.dart';
 import 'package:shared_ui/shared_ui.dart';
@@ -13,7 +14,7 @@ import '../../l10n/admin_strings.dart';
 import 'settings_repository.dart';
 
 /// Settings and integrations: matches prototypes/admin_demo_model.html (reg('settings')).
-/// 5 tabs: Integrations (default), Company, Booking rules, Security, Message templates.
+/// 3 tabs: Integrations (default), Booking rules and Security (the server's rules, read only).
 /// Anyone with `settings.read` can view; `settings.update` can change and test.
 class SettingsPage extends ConsumerStatefulWidget {
   const SettingsPage({super.key});
@@ -142,7 +143,6 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
   Widget build(BuildContext context) {
     final l10n = AbraLocalizations.of(context);
     final theme = Theme.of(context);
-    final canEdit = ref.watch(accessProvider).can(PermissionKeys.settingsUpdate);
     final needle = _query.trim().toLowerCase();
     final shown = <_Section>[
       for (final section in _sections)
@@ -194,10 +194,8 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           child: Row(
             children: <Widget>[
               _tabButton('int', l10n.text(AdminStrings.settingsTabIntegrations)),
-              _tabButton('gen', l10n.text(AdminStrings.settingsTabCompany)),
               _tabButton('bk', l10n.text(AdminStrings.settingsTabBookingRules)),
               _tabButton('sec', l10n.text(AdminStrings.settingsTabSecurity)),
-              _tabButton('tpl', l10n.text(AdminStrings.settingsTabTemplates)),
             ],
           ),
         ),
@@ -236,14 +234,10 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                   ),
               ],
             ),
-        ] else if (_tab == 'gen')
-          _CompanyTab(canEdit: canEdit)
-        else if (_tab == 'bk')
-          _BookingRulesTab(canEdit: canEdit)
+        ] else if (_tab == 'bk')
+          const _BookingRulesTab()
         else if (_tab == 'sec')
-          _SecurityTab(canEdit: canEdit)
-        else if (_tab == 'tpl')
-          const _TemplatesTab(),
+          const _SecurityTab(),
       ],
     );
   }
@@ -1846,430 +1840,119 @@ Widget _secretHelpBox(BuildContext context, AbraLocalizations l10n) => Container
   ),
 );
 
-// ---------------------------------------------------------------- Company
-class _CompanyTab extends StatefulWidget {
-  const _CompanyTab({required this.canEdit});
-  final bool canEdit;
-  @override
-  State<_CompanyTab> createState() => _CompanyTabState();
-}
+// ---------------------------------------------------------------- Booking and sign-in rules
+/// The rules the server applies to everyone now (`GET /admin/platform-rules`). They are part of
+/// the server's set-up, so this page shows them and does not change them.
+final platformRulesProvider = FutureProvider.autoDispose<JsonMap>((ref) async {
+  final client = ref.watch(appDependenciesProvider).apiClient;
+  return (await client.get('admin/platform-rules')).decodeObject((JsonMap json) => json);
+});
 
-class _CompanyTabState extends State<_CompanyTab> {
-  final _name = TextEditingController();
-  final _email = TextEditingController();
-  final _phone = TextEditingController();
-  final _gstin = TextEditingController();
-  final _address = TextEditingController();
+const _rulesNote = 'Set on the server for everyone. They change only with a new release.';
 
-  @override
-  void dispose() {
-    _name.dispose();
-    _email.dispose();
-    _phone.dispose();
-    _gstin.dispose();
-    _address.dispose();
-    super.dispose();
-  }
+class _RulesCard extends StatelessWidget {
+  const _RulesCard({required this.title, required this.rows});
+
+  final String title;
+  final List<(String, String)> rows;
 
   @override
   Widget build(BuildContext context) {
-    final l10n = AbraLocalizations.of(context);
     final theme = Theme.of(context);
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(AbraSpacing.lg),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 680),
-        child: Container(
-          padding: const EdgeInsets.all(AbraSpacing.xl),
-          decoration: BoxDecoration(
-            color: AbraColors.white,
-            borderRadius: AbraRadius.large,
-            border: Border.all(color: AbraColors.divider),
-            boxShadow: AbraShadows.soft,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Text(l10n.text(AdminStrings.settingsCompanyTitle), style: theme.textTheme.titleLarge),
-              const SizedBox(height: AbraSpacing.xs),
-              Text(
-                'Not connected yet - built in Phase 6',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: Colors.grey.shade600,
-                  fontStyle: FontStyle.italic,
-                ),
-              ),
-              const SizedBox(height: AbraSpacing.lg),
-              TextField(
-                controller: _name,
-                enabled: widget.canEdit,
-                decoration: InputDecoration(labelText: l10n.text(AdminStrings.settingsCompanyName)),
-              ),
-              const SizedBox(height: AbraSpacing.md),
-              TextField(
-                controller: _email,
-                enabled: widget.canEdit,
-                keyboardType: TextInputType.emailAddress,
-                decoration: InputDecoration(
-                  labelText: l10n.text(AdminStrings.settingsCompanyEmail),
-                ),
-              ),
-              const SizedBox(height: AbraSpacing.md),
-              TextField(
-                controller: _phone,
-                enabled: widget.canEdit,
-                decoration: InputDecoration(labelText: l10n.text(AdminStrings.settingsCompanyPhone)),
-              ),
-              const SizedBox(height: AbraSpacing.md),
-              TextField(
-                controller: _gstin,
-                enabled: widget.canEdit,
-                decoration: InputDecoration(labelText: l10n.text(AdminStrings.settingsCompanyGstin)),
-              ),
-              const SizedBox(height: AbraSpacing.md),
-              TextField(
-                controller: _address,
-                enabled: widget.canEdit,
-                maxLines: 2,
-                decoration: InputDecoration(labelText: l10n.text(AdminStrings.settingsCompanyAddress)),
-              ),
-              const SizedBox(height: AbraSpacing.xl),
-              Tooltip(
-                message: 'Not connected yet',
-                child: AbraButton(
-                  label: l10n.text(AdminStrings.formSave),
-                  icon: Icons.check,
-                  onPressed: null,
-                ),
-              ),
-            ],
-          ),
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 680),
+      child: Container(
+        padding: const EdgeInsets.all(AbraSpacing.xl),
+        decoration: BoxDecoration(
+          color: AbraColors.white,
+          borderRadius: AbraRadius.large,
+          border: Border.all(color: AbraColors.divider),
+          boxShadow: AbraShadows.soft,
         ),
-      ),
-    );
-  }
-}
-
-// ---------------------------------------------------------------- Booking rules
-class _BookingRulesTab extends StatefulWidget {
-  const _BookingRulesTab({required this.canEdit});
-  final bool canEdit;
-  @override
-  State<_BookingRulesTab> createState() => _BookingRulesTabState();
-}
-
-class _BookingRulesTabState extends State<_BookingRulesTab> {
-  final _holdSeconds = TextEditingController();
-  final _maxSeats = TextEditingController();
-  final _cutoffMinutes = TextEditingController();
-  final _advanceDays = TextEditingController();
-
-  @override
-  void dispose() {
-    _holdSeconds.dispose();
-    _maxSeats.dispose();
-    _cutoffMinutes.dispose();
-    _advanceDays.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AbraLocalizations.of(context);
-    final theme = Theme.of(context);
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(AbraSpacing.lg),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 680),
-        child: Container(
-          padding: const EdgeInsets.all(AbraSpacing.xl),
-          decoration: BoxDecoration(
-            color: AbraColors.white,
-            borderRadius: AbraRadius.large,
-            border: Border.all(color: AbraColors.divider),
-            boxShadow: AbraShadows.soft,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Text(l10n.text(AdminStrings.settingsBookingTitle), style: theme.textTheme.titleLarge),
-              const SizedBox(height: AbraSpacing.xs),
-              Text(
-                'Not connected yet - built in Phase 6',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: Colors.grey.shade600,
-                  fontStyle: FontStyle.italic,
-                ),
-              ),
-              const SizedBox(height: AbraSpacing.lg),
-              TextField(
-                controller: _holdSeconds,
-                enabled: widget.canEdit,
-                keyboardType: TextInputType.number,
-                decoration: InputDecoration(
-                  labelText: l10n.text(AdminStrings.settingsHoldSeconds),
-                  helperText: l10n.text(AdminStrings.settingsHoldSecondsHint),
-                ),
-              ),
-              const SizedBox(height: AbraSpacing.md),
-              TextField(
-                controller: _maxSeats,
-                enabled: widget.canEdit,
-                keyboardType: TextInputType.number,
-                decoration: InputDecoration(
-                  labelText: l10n.text(AdminStrings.settingsMaxSeats),
-                ),
-              ),
-              const SizedBox(height: AbraSpacing.md),
-              TextField(
-                controller: _cutoffMinutes,
-                enabled: widget.canEdit,
-                keyboardType: TextInputType.number,
-                decoration: InputDecoration(labelText: l10n.text(AdminStrings.settingsCutoffMinutes)),
-              ),
-              const SizedBox(height: AbraSpacing.md),
-              TextField(
-                controller: _advanceDays,
-                enabled: widget.canEdit,
-                keyboardType: TextInputType.number,
-                decoration: InputDecoration(labelText: l10n.text(AdminStrings.settingsAdvanceDays)),
-              ),
-              const SizedBox(height: AbraSpacing.lg),
-              Container(
-                padding: const EdgeInsets.all(AbraSpacing.md),
-                decoration: BoxDecoration(
-                  color: AbraColors.blueContainer,
-                  borderRadius: AbraRadius.medium,
-                  border: Border.all(color: AbraColors.blue.withValues(alpha: 0.3)),
-                ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Text(title, style: theme.textTheme.titleLarge),
+            const SizedBox(height: AbraSpacing.xs),
+            Text(
+              _rulesNote,
+              style: theme.textTheme.bodySmall?.copyWith(color: AbraColors.textSecondary),
+            ),
+            const SizedBox(height: AbraSpacing.lg),
+            for (final (label, value) in rows)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: AbraSpacing.sm),
                 child: Row(
-                  children: [
-                    const Icon(Icons.info_outline, color: AbraColors.blue, size: 20),
-                    const SizedBox(width: AbraSpacing.sm),
-                    Expanded(
-                      child: Text(
-                        l10n.text(AdminStrings.settingsBookingNotice),
-                        style: theme.textTheme.bodySmall?.copyWith(color: AbraColors.blue),
-                      ),
-                    ),
+                  children: <Widget>[
+                    Expanded(child: Text(label)),
+                    Text(value, style: const TextStyle(fontWeight: FontWeight.w700)),
                   ],
                 ),
               ),
-              const SizedBox(height: AbraSpacing.xl),
-              Tooltip(
-                message: 'Not connected yet',
-                child: AbraButton(
-                  label: l10n.text(AdminStrings.formSave),
-                  icon: Icons.check,
-                  onPressed: null,
-                ),
-              ),
-            ],
-          ),
+          ],
         ),
       ),
     );
   }
 }
 
-// ---------------------------------------------------------------- Security
-class _SecurityTab extends StatefulWidget {
-  const _SecurityTab({required this.canEdit});
-  final bool canEdit;
-  @override
-  State<_SecurityTab> createState() => _SecurityTabState();
+int _intOf(JsonMap json, String group, String key) {
+  final section = json[group];
+  return section is Map ? ((section[key] as num?)?.toInt() ?? 0) : 0;
 }
 
-class _SecurityTabState extends State<_SecurityTab> {
-  bool _mfaRequired = false;
-  final _sessionMinutes = TextEditingController();
-  final _passwordDays = TextEditingController();
+class _BookingRulesTab extends ConsumerWidget {
+  const _BookingRulesTab();
 
   @override
-  void dispose() {
-    _sessionMinutes.dispose();
-    _passwordDays.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AbraLocalizations.of(context);
-    final theme = Theme.of(context);
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(AbraSpacing.lg),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 680),
-        child: Container(
-          padding: const EdgeInsets.all(AbraSpacing.xl),
-          decoration: BoxDecoration(
-            color: AbraColors.white,
-            borderRadius: AbraRadius.large,
-            border: Border.all(color: AbraColors.divider),
-            boxShadow: AbraShadows.soft,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Text(l10n.text(AdminStrings.settingsSecurityTitle), style: theme.textTheme.titleLarge),
-              const SizedBox(height: AbraSpacing.xs),
-              Text(
-                'Not connected yet - built in Phase 6',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: Colors.grey.shade600,
-                  fontStyle: FontStyle.italic,
-                ),
-              ),
-              const SizedBox(height: AbraSpacing.lg),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text(l10n.text(AdminStrings.settingsMfaRequired)),
-                value: _mfaRequired,
-                onChanged: widget.canEdit ? (v) => setState(() => _mfaRequired = v) : null,
-              ),
-              const SizedBox(height: AbraSpacing.md),
-              TextField(
-                controller: _sessionMinutes,
-                enabled: widget.canEdit,
-                keyboardType: TextInputType.number,
-                decoration: InputDecoration(labelText: l10n.text(AdminStrings.settingsSessionMinutes)),
-              ),
-              const SizedBox(height: AbraSpacing.md),
-              TextField(
-                controller: _passwordDays,
-                enabled: widget.canEdit,
-                keyboardType: TextInputType.number,
-                decoration: InputDecoration(labelText: l10n.text(AdminStrings.settingsPasswordDays)),
-              ),
-              const SizedBox(height: AbraSpacing.xl),
-              Tooltip(
-                message: 'Not connected yet',
-                child: AbraButton(
-                  label: l10n.text(AdminStrings.formSave),
-                  icon: Icons.check,
-                  onPressed: null,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
+    return AsyncValueView<JsonMap>(
+      value: ref.watch(platformRulesProvider),
+      onRetry: () => ref.invalidate(platformRulesProvider),
+      data: (context, rules) {
+        final hold = _intOf(rules, 'booking', 'seatHoldSeconds');
+        return _RulesCard(
+          title: l10n.text(AdminStrings.settingsBookingTitle),
+          rows: <(String, String)>[
+            (l10n.text(AdminStrings.settingsHoldSeconds), '$hold (${hold ~/ 60} min)'),
+            (l10n.text(AdminStrings.settingsMaxSeats), '${_intOf(rules, 'booking', 'maxSeatsPerBooking')}'),
+            (l10n.text(AdminStrings.settingsAdvanceDays), '${_intOf(rules, 'booking', 'advanceBookingDays')}'),
+          ],
+        );
+      },
     );
   }
 }
 
-// ---------------------------------------------------------------- Message templates
-class _TemplatesTab extends StatelessWidget {
-  const _TemplatesTab();
-
-  static const _templates = <List<String>>[
-    ['Booking confirmed', 'Push, WhatsApp, Email', 'English; others fall back'],
-    ['Trip delayed', 'Push, WhatsApp', 'English'],
-    ['Trip cancelled and refunded', 'Push, WhatsApp, Email', 'English'],
-    ['Refund completed', 'Push, Email', 'English'],
-    ['KYC approved', 'Push, Email, WhatsApp', 'English'],
-    ['KYC rejected', 'Push, Email, WhatsApp', 'English'],
-    ['Sign-in code', 'WhatsApp, SMS', 'English'],
-  ];
-
-  static Future<void> _preview(BuildContext context, String name) async {
-    final l10n = AbraLocalizations.of(context);
-    await showDialog<void>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(l10n.text(AdminStrings.settingsTplPreviewTitle)),
-        content: Container(
-          constraints: const BoxConstraints(maxWidth: 340),
-          padding: const EdgeInsets.all(AbraSpacing.md),
-          decoration: BoxDecoration(
-            color: Colors.grey.shade100,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: AbraColors.divider),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Text(
-                name,
-                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
-              ),
-              const SizedBox(height: AbraSpacing.sm),
-              const Text(
-                'Not connected yet',
-                style: TextStyle(fontSize: 13, color: Colors.black87),
-              ),
-            ],
-          ),
-        ),
-        actions: <Widget>[
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: Text(l10n.text(AdminStrings.commClose)),
-          ),
-        ],
-      ),
-    );
-  }
+class _SecurityTab extends ConsumerWidget {
+  const _SecurityTab();
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AbraLocalizations.of(context);
-    final theme = Theme.of(context);
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(AbraSpacing.lg),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Padding(
-            padding: const EdgeInsets.only(bottom: AbraSpacing.md, left: AbraSpacing.xs),
-            child: Text(
-              'Not connected yet - built in Phase 6',
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: Colors.grey.shade600,
-                fontStyle: FontStyle.italic,
-              ),
+    return AsyncValueView<JsonMap>(
+      value: ref.watch(platformRulesProvider),
+      onRetry: () => ref.invalidate(platformRulesProvider),
+      data: (context, rules) {
+        final security = rules['security'];
+        final mfa = security is Map && security['mfaRequiredForStaff'] == true;
+        int value(String key) => _intOf(rules, 'security', key);
+        return _RulesCard(
+          title: l10n.text(AdminStrings.settingsSecurityTitle),
+          rows: <(String, String)>[
+            (
+              l10n.text(AdminStrings.settingsMfaRequired),
+              l10n.text(mfa ? AdminStrings.formYes : AdminStrings.formNo),
             ),
-          ),
-          Container(
-            decoration: BoxDecoration(
-              color: AbraColors.white,
-              borderRadius: AbraRadius.large,
-              border: Border.all(color: AbraColors.divider),
-              boxShadow: AbraShadows.soft,
-            ),
-            child: DataTable(
-              columns: <DataColumn>[
-                DataColumn(label: Text(l10n.text(AdminStrings.settingsTplColMessage))),
-                DataColumn(label: Text(l10n.text(AdminStrings.settingsTplColChannels))),
-                DataColumn(label: Text(l10n.text(AdminStrings.settingsTplColLanguages))),
-                const DataColumn(label: Text('')),
-              ],
-              rows: <DataRow>[
-                for (final tpl in _templates)
-                  DataRow(
-                    cells: <DataCell>[
-                      DataCell(Text(tpl[0], style: const TextStyle(fontWeight: FontWeight.w600))),
-                      DataCell(Text(tpl[1])),
-                      DataCell(Text(tpl[2])),
-                      DataCell(
-                        OutlinedButton.icon(
-                          icon: const Icon(Icons.visibility_outlined, size: 14),
-                          label: Text(l10n.text(AdminStrings.settingsTplPreview)),
-                          style: OutlinedButton.styleFrom(
-                            visualDensity: VisualDensity.compact,
-                            padding: const EdgeInsets.symmetric(horizontal: 10),
-                          ),
-                          onPressed: () => _preview(context, tpl[0]),
-                        ),
-                      ),
-                    ],
-                  ),
-              ],
-            ),
-          ),
-        ],
-      ),
+            ('Staff sign in again after (days)', '${value('staffSessionDays')}'),
+            ('Customers sign in again after (days)', '${value('customerSessionDays')}'),
+            ('Wrong passwords in a row before a pause', '${value('maxFailedSignIns')}'),
+            ('Pause after wrong passwords (minutes)', '${value('lockoutMinutes')}'),
+            ('Sign-in code valid for (minutes)', '${value('otpValidMinutes')}'),
+          ],
+        );
+      },
     );
   }
 }

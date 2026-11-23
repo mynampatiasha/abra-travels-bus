@@ -12,6 +12,7 @@ import { EventRouter } from '../notifications/event_router_core.service';
 import { AuditedChangeRunner } from '../rbac/services/audited-change.service';
 import { TRIP_MODEL, type Trip } from '../trips/schemas/trip.schema';
 import { TRIP_SHARE_MODEL, type TripShare } from './schemas/trip-share.schema';
+import { routeEndsOf } from '../trips/route_ends';
 
 export interface CreateTripShareInput {
   tripId: string;
@@ -175,13 +176,9 @@ export class TripSharingCoreService {
     const track = await this.tracking.findOne({ tripId: share.tripId }).lean<LiveTracking>().exec();
     const isLive = track ? Math.round((Date.now() - new Date(track.recordedAt).getTime()) / 1000) < 300 : false;
 
-    const routeParts = (trip.route ?? '').split(' to ');
     return {
       active: true,
-      route: {
-        from: routeParts[0]?.trim() ?? '',
-        to: routeParts[1]?.trim() ?? '',
-      },
+      route: await routeEndsOf(this.trips.db, trip),
       status: trip.status,
       busRegistration: trip.bus?.registrationNumber ?? 'Bus',
       latitude: track?.latitude,

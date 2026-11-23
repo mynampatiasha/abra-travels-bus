@@ -9,6 +9,7 @@ import { escapeRegExp, skipOf } from '../../common/pipes/list-query';
 import { type AuthenticatedUserActor } from '../../common/request-context/request-actor';
 import { AuditedChangeRunner } from '../rbac/services/audited-change.service';
 import { UsersService } from '../users/services/users.service';
+import { DEFAULT_FEE_RATES } from '../bookings/booking_pricing';
 
 /*
  * Commission rules (admin): what Abra earns on each booking. A rule belongs to one operator, one
@@ -602,8 +603,8 @@ export class CommissionService {
   /**
    * The rule that applies and the money for a fare. Order: operator, route, bus type, the default.
    * A rule that is inactive, deleted or whose first version has not started is skipped; the version
-   * in force on the day is used. Refuses, with a clear sentence, until a default rule and the
-   * Payout and fees settings exist: nothing is guessed.
+   * in force on the day is used. Refuses, with a clear sentence, until a default rule exists. GST
+   * and the fee come from Payout and fees, or the booking's own defaults until those are saved.
    */
   async calculate(input: CalculateInput): Promise<CalculationResult> {
     if (!Number.isSafeInteger(input.farePerSeatPaise) || input.farePerSeatPaise < 0) {
@@ -613,13 +614,12 @@ export class CommissionService {
       throw fieldError('seats', `Seats must be ${MIN_SEATS} to ${MAX_SEATS}`);
     }
     const day = input.onDay ?? todayIst();
-    const fees = await this.payoutFees();
-    if (!fees) {
-      throw new ApiException(
-        'VALIDATION_FAILED',
-        'Save the Payout and fees settings (GST and convenience fee) before calculating a price.',
-      );
-    }
+    // Until the admin saves Payout and fees, the same GST and fee the booking charges are used,
+    // so the calculator always shows what the customer really pays
+    const fees = (await this.payoutFees()) ?? {
+      gstPct: DEFAULT_FEE_RATES.gstPercent,
+      convenienceFeePaise: DEFAULT_FEE_RATES.convenienceFeePaise,
+    };
     const rule = await this.resolve(input, day);
     const amounts = computePrice({
       farePerSeatPaise: input.farePerSeatPaise,

@@ -8,6 +8,7 @@ import { RateLimiterService } from '../../common/rate-limit/rate-limiter.service
 import { type AuthenticatedUserActor } from '../../common/request-context/request-actor';
 import { OutboxService } from '../../events/outbox.service';
 import { AuditedChangeRunner } from '../rbac/services/audited-change.service';
+import { routeEndsOf } from '../trips/route_ends';
 
 /**
  * Public website (Phase 10, master plan Appendix H): enquiries from the Contact and Partner pages,
@@ -400,7 +401,7 @@ export class WebsitePublicService {
         'live_tracking',
       )
       .findOne({ tripId: trip._id });
-    const [from = '', to = ''] = (trip.route ?? '').split(' to ').map((s) => s.trim());
+    const { from, to } = await routeEndsOf(this.connection, trip);
     const view: PublicTrackView = {
       found: true,
       pnr,

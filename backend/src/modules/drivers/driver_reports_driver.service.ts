@@ -17,6 +17,7 @@ import { DRIVER_RULE_MODEL, type DriverRule } from './schemas/driver-rule.schema
 import { RULE_DEFAULT_MODEL, type RuleDefault } from './schemas/rule-default.schema';
 import { DEFAULT_REPORTS, type ReportType } from './schemas/rule-item.types';
 import { TRIP_CHECK_MODEL, type TripCheck } from './schemas/trip-check.schema';
+import { crewIdsOfUser, crewTripFilter } from './driver_identity';
 
 @Injectable()
 export class DriverReportsDriverService {
@@ -46,7 +47,10 @@ export class DriverReportsDriverService {
 
     let operatorId = driver.operatorId;
     if (!operatorId) {
-      const trip = await this.trips.findOne({ driverId: dOid }).lean<Trip>().exec();
+      const trip = await this.trips
+        .findOne(crewTripFilter(await crewIdsOfUser(this.trips.db, dOid)))
+        .lean<Trip>()
+        .exec();
       if (trip?.operatorId) {
         operatorId = trip.operatorId;
       }
@@ -94,9 +98,10 @@ export class DriverReportsDriverService {
     }> = [];
 
     const pastDays = new Date(now.getTime() - 7 * 86_400_000);
+    const myIds = await crewIdsOfUser(this.trips.db, driver._id);
     const driverTrips = await this.trips
       .find({
-        $or: [{ driverId: driver._id }, { driver: driverName }],
+        $or: [{ driverId: { $in: myIds } }, { driver: driverName }],
         status: { $nin: ['CANCELLED', 'DRAFT'] },
         departureAt: { $gte: pastDays, $lte: now },
       })

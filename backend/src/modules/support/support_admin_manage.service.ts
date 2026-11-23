@@ -577,7 +577,7 @@ export class SupportAdminService implements OnModuleInit, OnModuleDestroy {
             ticketRef: before.shortId,
             customerId: before.customerId.toHexString(),
             subject: before.subject || before.message.split(/\r?\n/)[0]?.slice(0, 80) || '',
-            contactName: customer?.name ?? 'Customer',
+            contactName: customer?.name || customer?.phone || 'Customer',
             ...(customer?.phone ? { contactPhone: customer.phone } : {}),
             ...(customer?.email ? { contactEmail: customer.email } : {}),
           },

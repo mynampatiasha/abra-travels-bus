@@ -306,38 +306,3 @@ class OfferCard extends StatelessWidget {
     return card;
   }
 }
-
-/// A light card that says a home section has no server data yet.
-class HomeNotConnectedCard extends StatelessWidget {
-  const HomeNotConnectedCard({
-    required this.icon,
-    required this.text,
-    super.key,
-  });
-
-  final IconData icon;
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(AbraSpacing.md),
-      decoration: const BoxDecoration(
-        color: AbraColors.lightBlue,
-        borderRadius: AbraRadius.medium,
-      ),
-      child: Row(
-        children: [
-          Icon(icon, color: AbraColors.deepBlue, size: 20),
-          const SizedBox(width: AbraSpacing.sm),
-          Expanded(
-            child: Text(
-              text,
-              style: const TextStyle(fontSize: 13, color: AbraColors.deepBlue),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}

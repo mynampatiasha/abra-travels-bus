@@ -9,6 +9,8 @@ import { skipOf } from '../../common/pipes/list-query';
 import { type AuthenticatedUserActor } from '../../common/request-context/request-actor';
 import { AuditedChangeRunner } from '../rbac/services/audited-change.service';
 import { allocateTripCodes } from '../trips/trip_codes';
+import { indiaInstant } from '../trips/services/trip-plan';
+import { addDays, localDateOf } from '../trips/services/travel-date';
 import {
   activeFareFor,
   busSnapshotOf,
@@ -467,28 +469,28 @@ export class SchedulesClientManageService {
 
     const tripsToInsert: Record<string, unknown>[] = [];
 
+    const hhmm = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+    const firstDay = localDateOf(now);
+
     for (let k = 0; k < 14; k++) {
-      const d = new Date(now.getTime() + k * ONE_DAY);
-      const di = (d.getDay() + 6) % 7;
+      // Days and times are India's, whatever the server's own time zone
+      const ds = addDays(firstDay, k);
+      const di = (new Date(`${ds}T00:00:00.000Z`).getUTCDay() + 6) % 7;
       const dayName = WEEKDAYS[di];
       if (!dayName || !sc.days.includes(dayName)) continue;
-
-      const ds = d.toISOString().slice(0, 10);
       if (ds < sc.from || ds > sc.to) continue;
 
-      d.setHours(h, m, 0, 0);
+      const d = indiaInstant(ds, hhmm);
       if (d.getTime() <= now.getTime()) continue;
 
-      // Check conflict: existing non-cancelled trip for same bus on same day
-      const startOfDay = new Date(d);
-      startOfDay.setHours(0, 0, 0, 0);
-      const endOfDay = new Date(d);
-      endOfDay.setHours(23, 59, 59, 999);
+      // Check conflict: existing non-cancelled trip for same bus on same India day
+      const startOfDay = indiaInstant(ds, '00:00');
+      const endOfDay = new Date(startOfDay.getTime() + ONE_DAY - 1);
 
       const existingTrip = await this.connection.collection('trips').findOne({
         busId: bus._id,
-        departureAt: { $gte: startOfDay, $lte: endOfDay },
         status: { $ne: 'CANCELLED' },
+        $or: [{ travelDate: ds }, { departureAt: { $gte: startOfDay, $lte: endOfDay } }],
       });
 
       if (existingTrip) {

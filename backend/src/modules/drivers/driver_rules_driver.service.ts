@@ -25,6 +25,7 @@ import {
   type TripCheckDocument,
   type TripCheckItemValue,
 } from './schemas/trip-check.schema';
+import { crewIdsOfUser, isUserCrewOfTrip } from './driver_identity';
 
 /** Phase 5 trip statuses, read only. "Before you start": the trip has not left yet. */
 const PRE_TRIP_STATUSES: readonly string[] = ['SCHEDULED', 'BOARDING'];
@@ -98,13 +99,15 @@ export class DriverRulesDriverService {
       if (Types.ObjectId.isValid(driverId)) {
         const crew = await this.connection
           .collection('operator_crew')
-          .findOne({ userId: new Types.ObjectId(driverId) });
+          .findOne({ userId: new Types.ObjectId(driverId), isDeleted: { $ne: true } });
         if (crew) {
           const docs = await this.connection
             .collection('crew_documents')
             .find({ crewId: crew._id, docType: 'DRIVING_LICENCE', isDeleted: { $ne: true } })
             .toArray();
           const dated = docs.filter((d) => d.validTill).map((d) => new Date(d.validTill as Date));
+          // The licence end date the operator typed on the driver's record counts too
+          if (crew.licenseExpiryDate) dated.push(new Date(crew.licenseExpiryDate as Date));
           if (dated.length) {
             const latest = new Date(Math.max(...dated.map((d) => d.getTime())));
             if (latest.getTime() < now.getTime()) {
@@ -157,7 +160,7 @@ export class DriverRulesDriverService {
       if (Types.ObjectId.isValid(driverId)) {
         const lastTrip = await this.trips
           .findOne({
-            driverId: new Types.ObjectId(driverId),
+            driverId: { $in: await crewIdsOfUser(this.connection, driverId) },
             status: 'ARRIVED',
             _id: { $ne: trip._id },
             departureAt: { $lt: trip.departureAt ?? now },
@@ -207,10 +210,24 @@ export class DriverRulesDriverService {
     return { ok: false, msg: 'This automatic check is not set up. Ask your operator or Abra support.' };
   }
 
-  private assertAssigned(trip: Trip, driverId: string): void {
-    const d = Types.ObjectId.isValid(driverId) ? new Types.ObjectId(driverId) : null;
-    const mine = d && ((trip.driverId && trip.driverId.equals(d)) || (trip.conductorId && trip.conductorId.equals(d)));
-    if (!mine) {
+  /** The person's name for reports: their account, their crew record, then the trip's driver. */
+  private async nameOfDriver(userId: string, trip: Trip): Promise<string> {
+    if (Types.ObjectId.isValid(userId)) {
+      const oid = new Types.ObjectId(userId);
+      const user = await this.connection
+        .collection<{ name?: string | null }>('users')
+        .findOne({ _id: oid }, { projection: { name: 1 } });
+      if (user?.name) return user.name;
+      const crew = await this.connection
+        .collection<{ name?: string }>('operator_crew')
+        .findOne({ userId: oid, isDeleted: { $ne: true } } as object, { projection: { name: 1 } });
+      if (crew?.name) return crew.name;
+    }
+    return trip.driverName ?? 'Driver';
+  }
+
+  private async assertAssigned(trip: Trip, driverId: string): Promise<void> {
+    if (!(await isUserCrewOfTrip(this.connection, trip, driverId))) {
       throw new ApiException('PERMISSION_DENIED', 'You are not assigned to this trip.');
     }
   }
@@ -224,7 +241,7 @@ export class DriverRulesDriverService {
       throw new ApiException('RESOURCE_NOT_FOUND', 'Trip not found.');
     }
 
-    this.assertAssigned(trip, driverId);
+    await this.assertAssigned(trip, driverId);
 
     const { pre } = await this.getRulesForOperator(trip.operatorId);
     const applicable = this.filterScopedItems(pre, trip);
@@ -273,7 +290,7 @@ export class DriverRulesDriverService {
       throw new ApiException('RESOURCE_NOT_FOUND', 'Trip not found.');
     }
 
-    this.assertAssigned(trip, driverId);
+    await this.assertAssigned(trip, driverId);
 
     // "Before you start" only makes sense before the bus leaves (Phase 5 statuses, read only)
     if (!PRE_TRIP_STATUSES.includes(trip.status as string)) {
@@ -342,7 +359,7 @@ export class DriverRulesDriverService {
 
     const hasBlockingFail = blockingFails.length > 0;
     const hasOverride = Boolean(dto.override && dto.override.reason && dto.override.reason.trim().length > 0);
-    const driverName = (actor as any).name || actor.userId;
+    const driverName = await this.nameOfDriver(actor.userId, trip);
     const lockedFail = blockingFails.find((i) => i.locked);
 
     if (hasBlockingFail && (!hasOverride || lockedFail)) {
@@ -485,7 +502,7 @@ export class DriverRulesDriverService {
       throw new ApiException('RESOURCE_NOT_FOUND', 'Trip not found.');
     }
 
-    this.assertAssigned(trip, driverId);
+    await this.assertAssigned(trip, driverId);
 
     const { end } = await this.getRulesForOperator(trip.operatorId);
     const applicable = this.filterScopedItems(end, trip);
@@ -519,7 +536,7 @@ export class DriverRulesDriverService {
       throw new ApiException('RESOURCE_NOT_FOUND', 'Trip not found.');
     }
 
-    this.assertAssigned(trip, driverId);
+    await this.assertAssigned(trip, driverId);
 
     // "End of trip" only after the bus has left; once it is saved the record is final
     const status = trip.status as string;
@@ -539,7 +556,7 @@ export class DriverRulesDriverService {
 
     const checkItems: TripCheckItemValue[] = [];
     const warnings: string[] = [];
-    const driverName = (actor as any).name || actor.userId;
+    const driverName = await this.nameOfDriver(actor.userId, trip);
 
     for (const ans of dto.items) {
       const rule = ruleMap.get(ans.id);

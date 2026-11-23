@@ -67,15 +67,6 @@ TicketPoint _ticketPointFromJson(Object? raw) {
   );
 }
 
-/// Not connected yet - built in Phase 3.
-class NotConnectedTicketRepository implements TicketRepository {
-  const NotConnectedTicketRepository();
-
-  @override
-  Future<Ticket> ticket(String bookingId) async =>
-      throw StateError('Not connected yet - built in Phase 3');
-}
-
 final ticketRepositoryProvider = Provider<TicketRepository>(
   (ref) => ApiTicketRepository(ref.watch(appDependenciesProvider).apiClient),
 );

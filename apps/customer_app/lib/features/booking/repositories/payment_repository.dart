@@ -187,25 +187,6 @@ PaymentResult paymentOutcomeOf(
   );
 }
 
-/// Not connected yet - built in Phase 3.
-class NotConnectedPaymentRepository implements PaymentRepository {
-  const NotConnectedPaymentRepository();
-
-  @override
-  Future<String> createShareLink({required String bookingId}) async =>
-      throw StateError('Not connected yet - built in Phase 3');
-
-  @override
-  Future<PaymentResult> pay({
-    required String bookingId,
-    required int amountPaise,
-    required PaymentInstrument instrument,
-  }) async => const PaymentResult.failed(
-    failureCode: 'NOT_CONNECTED',
-    reference: 'REF-PHASE-3',
-  );
-}
-
 final paymentRepositoryProvider = Provider<PaymentRepository>(
   (ref) => ApiPaymentRepository(ref.watch(appDependenciesProvider).apiClient),
 );

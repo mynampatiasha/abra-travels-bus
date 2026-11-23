@@ -122,11 +122,11 @@ export class UserRepository {
   /** Names and kinds of the accounts with these ids, in one query. Nothing else is read. */
   findNames(
     ids: readonly Types.ObjectId[],
-  ): Promise<Array<{ _id: Types.ObjectId; name?: string; userType: User['userType'] }>> {
+  ): Promise<Array<{ _id: Types.ObjectId; name?: string; phone?: string; userType: User['userType'] }>> {
     if (ids.length === 0) return Promise.resolve([]);
     return this.model
-      .find({ _id: { $in: ids } }, { name: 1, userType: 1 })
-      .lean<Array<{ _id: Types.ObjectId; name?: string; userType: User['userType'] }>>()
+      .find({ _id: { $in: ids } }, { name: 1, phone: 1, userType: 1 })
+      .lean<Array<{ _id: Types.ObjectId; name?: string; phone?: string; userType: User['userType'] }>>()
       .exec();
   }
 

@@ -163,44 +163,6 @@ SeatLock seatLockFromJson(JsonMap json) => SeatLock(
   expiresAt: DateTime.parse('${json['expiresAt']}'),
 );
 
-/// Not connected yet - built in Phase 3.
-class NotConnectedBookingRepository implements BookingRepository {
-  const NotConnectedBookingRepository();
-
-  @override
-  Future<SeatLock> lockSeats({
-    required String tripId,
-    required List<String> seatIds,
-    required String boardingPointId,
-    required String droppingPointId,
-  }) async => throw const SeatsUnavailableException();
-
-  @override
-  Future<void> releaseSeats(String lockId) async {}
-
-  @override
-  Future<BookingCreated> createBooking(BookingRequest request) async =>
-      throw StateError('Not connected yet - built in Phase 3');
-
-  @override
-  Future<CouponResult> applyCoupon({
-    required String tripId,
-    required String code,
-    required int basePaise,
-  }) async => CouponResult.invalid(code);
-
-  @override
-  Future<List<String>> suggestedCoupons(String tripId) async =>
-      const <String>[];
-
-  @override
-  Future<FeeRates> feeRates() async => FeeRates.standard;
-
-  @override
-  Future<List<CancellationRule>> cancellationPolicy(String tripId) async =>
-      const <CancellationRule>[];
-}
-
 final bookingRepositoryProvider = Provider<BookingRepository>(
   (ref) => ApiBookingRepository(ref.watch(appDependenciesProvider).apiClient),
 );

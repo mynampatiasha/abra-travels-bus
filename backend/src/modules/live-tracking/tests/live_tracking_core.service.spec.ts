@@ -29,6 +29,8 @@ describe('LiveTrackingCoreService', () => {
     mockTripsModel = {
       findById: jest.fn(),
       find: jest.fn(),
+      // No crew record links the drivers in these tests
+      db: { collection: jest.fn().mockReturnValue({ find: jest.fn().mockReturnValue({ toArray: jest.fn().mockResolvedValue([]) }) }) },
     };
     mockBookingsModel = {
       findOne: jest.fn(),

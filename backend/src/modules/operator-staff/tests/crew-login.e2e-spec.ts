@@ -127,6 +127,31 @@ describe('Driver app login e2e (abra_supply_test)', () => {
     await signIn(phone, dataOf<Credentials>(reset).temporaryPassword).expect(200);
   });
 
+  it('a driver the operator assigns to a trip in the portal sees it in the driver app', async () => {
+    const created = await client(context).post(`${API}/client/trips`).set(...auth(owner))
+      .send({ routeId: network.route.id, busId: network.bus.id, travelDate: '2099-07-01', departureTime: '21:30', startingFarePaise: 60000 })
+      .expect(201);
+    const tripId = dataOf<{ id: string }>(created).id;
+    await client(context).post(`${API}/client/trips/${tripId}/crew`).set(...auth(owner)).send({ driverId }).expect(201);
+
+    const reset = await client(context).post(`${API}/client/crew/${driverId}/login/reset-password`).set(...auth(owner)).expect(200);
+    const login = await signIn(phone, dataOf<Credentials>(reset).temporaryPassword).expect(200);
+    const driver = bearer(dataOf<{ accessToken: string }>(login));
+
+    const trips = await client(context).get(`${API}/driver/trips`).set(...driver).expect(200);
+    expect(dataOf<Array<{ id: string }>>(trips).map((trip) => trip.id)).toContain(tripId);
+    await client(context).get(`${API}/driver/trips/${tripId}`).set(...driver).expect(200);
+    await client(context).get(`${API}/driver/trips/${tripId}/manifest`).set(...driver).expect(200);
+    // The licence end date the operator typed on the driver's record passes the licence check
+    await client(context).put(`${API}/client/crew/${driverId}`).set(...auth(owner))
+      .send({ name: 'Login Driver', role: 'DRIVER', phone, licenseNumber: 'KA0120190012345', licenseExpiryDate: '2099-12-31' })
+      .expect(200);
+    const checklist = await client(context).get(`${API}/driver/trips/${tripId}/checklist`).set(...driver).expect(200);
+    const licence = dataOf<{ items: Array<{ id: string; autoResult?: { ok: boolean } }> }>(checklist).items
+      .find((item) => item.id === 'licence_valid');
+    expect(licence?.autoResult?.ok).toBe(true);
+  });
+
   it('removing the person switches the login off', async () => {
     await client(context).delete(`${API}/client/crew/${driverId}`).set(...auth(owner)).expect(200);
     const reset = await signIn(phone, 'My-own-secret-77');

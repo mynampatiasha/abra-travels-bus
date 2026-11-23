@@ -140,6 +140,18 @@ describe('Coupons e2e (abra_supply_test)', () => {
     expect((await check(anna, other)).reason).toMatch(/company/i);
   });
 
+  it('lets admin test a code as a new customer would see it', async () => {
+    const c = code('TRYME');
+    await make({ code: c, minBookingPaise: 50_000 }).expect(201);
+    const test = (body: object) =>
+      client(context).post(`${API}/admin/coupons/test`).set(...auth(admin)).send(body);
+    expect(dataOf<{ valid: boolean; discountPaise: number }>(await test({ code: c, basePaise: 85_000 }).expect(200)))
+      .toMatchObject({ valid: true, discountPaise: 8_500 });
+    expect(dataOf<{ reason: string }>(await test({ code: c, basePaise: 10_000 }).expect(200)).reason).toMatch(/at least/i);
+    expect(dataOf<{ reason: string }>(await test({ code: 'NOSUCHCODE', basePaise: 85_000 }).expect(200)).reason).toMatch(/not valid/i);
+    await client(context).post(`${API}/admin/coupons/test`).set(...auth(anna)).send({ code: c, basePaise: 85_000 }).expect(403);
+  });
+
   it('takes the discount off the booking, and each customer uses a code once', async () => {
     const c = code('ONCE');
     await make({ code: c, discountType: 'FLAT', value: 10_000 }).expect(201);

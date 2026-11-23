@@ -18,6 +18,9 @@ export interface PopularRouteView {
   name: string;
   origin: string;
   destination: string;
+  /** City ids, so an app can start a search for this pair. */
+  originCityId: string;
+  destinationCityId: string;
   /** Shortest active route of the pair; null when no route has a distance. */
   distanceKm: number | null;
   /** Fastest active route of the pair, in hours (one decimal). */
@@ -109,6 +112,8 @@ export class PopularRoutesService {
         name: `${origin} to ${destination}`,
         origin,
         destination,
+        originCityId: String(r.originCityId),
+        destinationCityId: String(r.destinationCityId),
         distanceKm: null,
         durationHours: null,
         busesThisWeek: 0,

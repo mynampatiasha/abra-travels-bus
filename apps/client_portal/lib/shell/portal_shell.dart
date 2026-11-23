@@ -329,7 +329,9 @@ class _PortalShellState extends ConsumerState<PortalShell> {
                 borderRadius: BorderRadius.circular(99),
               ),
               child: Text(
-                ref.watch(accessProvider).user != null ? 'Operator Staff' : 'Partner',
+                ref.watch(accessProvider).user != null
+                    ? portalRoleLabel(ref.watch(accessProvider).permissions.roleKeys)
+                    : 'Partner',
                 style: const TextStyle(
                   color: AbraColors.deepBlue,
                   fontWeight: FontWeight.w800,
@@ -404,7 +406,7 @@ class _PortalShellState extends ConsumerState<PortalShell> {
     final user = access.user;
     final userName = user?.name ?? 'Partner Staff';
     final userEmail = user?.email ?? '';
-    const userRole = 'Operator Staff';
+    final userRole = portalRoleLabel(access.permissions.roleKeys);
 
     return PopupMenuButton<String>(
       tooltip: 'Account',
@@ -475,9 +477,9 @@ class _PortalShellState extends ConsumerState<PortalShell> {
                   color: AbraColors.skyContainer,
                   borderRadius: BorderRadius.all(Radius.circular(99)),
                 ),
-                child: const Text(
+                child: Text(
                   userRole,
-                  style: TextStyle(
+                  style: const TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w700,
                     color: AbraColors.deepBlue,
@@ -754,4 +756,13 @@ class _GlobalSearchDialogState extends State<_GlobalSearchDialog> {
       ),
     );
   }
+}
+
+/// What the header calls the signed-in person: the owner, or the role their owner gave them.
+String portalRoleLabel(Set<String> roleKeys) {
+  if (roleKeys.contains('OPERATOR_ADMIN')) return 'Owner';
+  if (roleKeys.contains('ADMIN')) return 'Manager';
+  if (roleKeys.contains('ACCOUNTS')) return 'Accounts';
+  if (roleKeys.contains('SUPPORT')) return 'Booking staff';
+  return 'Staff';
 }

@@ -92,11 +92,15 @@ describe('Commission calculator and history e2e', () => {
       expect((await calculate({ operatorId: 'nope' })).status).toBe(400);
     });
 
-    it('refuses until the Payout and fees settings exist', async () => {
+    it('uses the booking GST and fee until the Payout and fees settings exist', async () => {
       await fx.context.connection.collection('payout_settings').deleteMany({});
-      const refused = await calculate();
-      expect(refused.status).toBe(400);
-      expect(JSON.stringify(refused.body)).toMatch(/Payout and fees/);
+      const priced = await calculate();
+      expect(priced.status).toBe(201);
+      // GST 5% and the Rs 49 fee, the same the checkout charges before the settings are saved
+      expect((priced.body as { data: { gstPct: number; amounts: { convenienceFee: number } } }).data).toMatchObject({
+        gstPct: 5,
+        amounts: { convenienceFee: 4900 },
+      });
       await fx.context.connection
         .collection('payout_settings')
         .insertOne({ gstPct: 18, convenienceFee: 4900 });

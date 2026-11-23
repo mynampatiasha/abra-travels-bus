@@ -200,6 +200,8 @@ describe('Public website e2e (Appendix H)', () => {
           name: 'Vijayawada to Guntur',
           origin: 'Vijayawada',
           destination: 'Guntur',
+          originCityId: vijayawada.toHexString(),
+          destinationCityId: guntur.toHexString(),
           distanceKm: 36,
           durationHours: 1,
           busesThisWeek: 2,

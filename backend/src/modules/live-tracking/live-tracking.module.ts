@@ -21,6 +21,7 @@ import { TrackingClientManageController } from './tracking_client_manage';
 import { TrackingCustomerController } from './tracking_customer';
 import { TrackingDriverController } from './tracking_driver';
 import { TrackingPublicController } from './tracking_public';
+import { isUserCrewOfTrip } from '../drivers/driver_identity';
 
 @Module({
   imports: [
@@ -89,9 +90,9 @@ export class LiveTrackingModule implements OnModuleInit {
         }
 
         // 3. The assigned driver or conductor
-        const driverIdStr = trip.driverId ? trip.driverId.toString() : null;
-        const conductorIdStr = trip.conductorId ? trip.conductorId.toString() : null;
-        if (subject.userId === driverIdStr || subject.userId === conductorIdStr) return true;
+        if (await isUserCrewOfTrip(this.connection, trip as { driverId?: Types.ObjectId; conductorId?: Types.ObjectId }, subject.userId)) {
+          return true;
+        }
 
         // 4. Customer with an active confirmed booking on that trip
         if (Types.ObjectId.isValid(subject.userId)) {

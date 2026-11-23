@@ -13,6 +13,8 @@ import {
   type LiveTrackingBreadcrumb,
   type TrackingState,
 } from './schemas/live-tracking.schema';
+import { isUserCrewOfTrip } from '../drivers/driver_identity';
+import { routeEndsOf } from '../trips/route_ends';
 
 export interface LocationInput {
   latitude: number;
@@ -110,10 +112,7 @@ export class LiveTrackingCoreService {
     }
 
     if (driverId && Types.ObjectId.isValid(driverId)) {
-      const dOid = new Types.ObjectId(driverId);
-      const isDriver = trip.driverId && trip.driverId.equals(dOid);
-      const isConductor = trip.conductorId && trip.conductorId.equals(dOid);
-      if (!isDriver && !isConductor) {
+      if (!(await isUserCrewOfTrip(this.trips.db, trip, driverId))) {
         throw new ApiException('PERMISSION_DENIED', 'You are not assigned to this trip.');
       }
     }
@@ -123,9 +122,7 @@ export class LiveTrackingCoreService {
     const heading = input.heading ?? 0;
     const state: TrackingState = speed > 5 ? 'MOVING' : speed > 0 ? 'IDLE' : 'STOPPED';
 
-    const routeParts = (trip.route ?? '').split(' to ');
-    const routeFrom = routeParts[0]?.trim() ?? '';
-    const routeTo = routeParts[1]?.trim() ?? '';
+    const { from: routeFrom, to: routeTo } = await routeEndsOf(this.trips.db, trip);
     const busReg = trip.bus?.registrationNumber ?? 'Bus';
 
     const doc = await this.tracking.findOneAndUpdate(
@@ -205,14 +202,10 @@ export class LiveTrackingCoreService {
       if (!trip) {
         throw new ApiException('RESOURCE_NOT_FOUND', 'Trip not found.');
       }
-      const routeParts = (trip.route ?? '').split(' to ');
       return {
         tripId,
         busRegistration: trip.bus?.registrationNumber ?? 'Bus',
-        route: {
-          from: routeParts[0]?.trim() ?? '',
-          to: routeParts[1]?.trim() ?? '',
-        },
+        route: await routeEndsOf(this.trips.db, trip),
         driverName: trip.driverName,
         latitude: trip.boardingPoints?.[0]?.location?.coordinates?.[1] ?? 17.385,
         longitude: trip.boardingPoints?.[0]?.location?.coordinates?.[0] ?? 78.4867,
@@ -330,14 +323,9 @@ export class LiveTrackingCoreService {
       : 9999;
     const isLive = secondsAgo < 300;
 
-    const routeParts = (trip.route ?? '').split(' to ');
-
     return {
       found: true,
-      route: {
-        from: routeParts[0]?.trim() ?? '',
-        to: routeParts[1]?.trim() ?? '',
-      },
+      route: await routeEndsOf(this.trips.db, trip),
       departureAt: trip.departureAt ? new Date(trip.departureAt).toISOString() : undefined,
       status: trip.status,
       latitude: tracking?.latitude,

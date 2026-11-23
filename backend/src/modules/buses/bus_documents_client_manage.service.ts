@@ -498,8 +498,20 @@ export class BusDocumentsClientManageService {
       },
       describe: (record) => ({ document: record.docName, files: record.files.length }),
     });
-    await this.storage.remove(file.storageKey).catch(() => undefined);
+    await this.removeStored(file.storageKey);
     return busDocumentViewOf(updated);
+  }
+
+  /**
+   * Deletes a stored paper, unless a KYC upload still uses the same object: papers approved in a
+   * bus's KYC become its documents and share the file with the KYC record.
+   */
+  private async removeStored(storageKey: string): Promise<void> {
+    const shared = await this.connection
+      .collection('stored_files')
+      .findOne({ storageKey }, { projection: { _id: 1 } });
+    if (shared) return;
+    await this.storage.remove(storageKey).catch(() => undefined);
   }
 
   async remove(
@@ -526,7 +538,7 @@ export class BusDocumentsClientManageService {
       },
       describe: (record) => ({ document: record.docName }),
     });
-    await Promise.allSettled(doc.files.map((file) => this.storage.remove(file.storageKey)));
+    await Promise.allSettled(doc.files.map((file) => this.removeStored(file.storageKey)));
     return { success: true };
   }
 

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_models/shared_models.dart';
+import 'package:shared_network/shared_network.dart';
 import 'package:shared_theme/shared_theme.dart';
 
 import '../../app/providers.dart';
@@ -438,21 +439,10 @@ class _AdminOffersPageState extends ConsumerState<AdminOffersPage>
         borderRadius: BorderRadius.circular(10),
         border: Border.all(color: borderColor),
       ),
-      child: const Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(Icons.rule, size: 48, color: AbraColors.textDisabled),
-            SizedBox(height: AbraSpacing.md),
-            Text(
-              'Not connected yet - built in Phase 3',
-              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
-            ),
-          ],
-        ),
-      ),
+      child: const _TestCouponTab(),
     );
   }
+
 
   Widget _buildUsageReportTab(Color surfaceColor, Color borderColor, bool isDark) {
     return Container(
@@ -462,21 +452,10 @@ class _AdminOffersPageState extends ConsumerState<AdminOffersPage>
         borderRadius: BorderRadius.circular(10),
         border: Border.all(color: borderColor),
       ),
-      child: const Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(Icons.analytics_outlined, size: 48, color: AbraColors.textDisabled),
-            SizedBox(height: AbraSpacing.md),
-            Text(
-              'Not connected yet - built in Phase 3',
-              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
-            ),
-          ],
-        ),
-      ),
+      child: const _UsageReportTab(),
     );
   }
+
 }
 
 /// The "New offer" form. Sends `POST /admin/coupons` and says what the server refused.
@@ -857,6 +836,188 @@ class _UsageDialog extends ConsumerWidget {
         ),
       ),
       actions: <Widget>[TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Close'))],
+    );
+  }
+}
+
+/// Checks a code before customers do: what a new customer would get on a booking of this amount.
+class _TestCouponTab extends ConsumerStatefulWidget {
+  const _TestCouponTab();
+
+  @override
+  ConsumerState<_TestCouponTab> createState() => _TestCouponTabState();
+}
+
+class _TestCouponTabState extends ConsumerState<_TestCouponTab> {
+  final _code = TextEditingController();
+  final _fare = TextEditingController(text: '1000');
+  bool _checking = false;
+  String? _answer;
+  bool _valid = false;
+
+  @override
+  void dispose() {
+    _code.dispose();
+    _fare.dispose();
+    super.dispose();
+  }
+
+  Future<void> _check() async {
+    final code = _code.text.trim();
+    final rupeesTyped = double.tryParse(_fare.text.trim());
+    if (code.isEmpty || rupeesTyped == null || rupeesTyped < 0) {
+      setState(() {
+        _valid = false;
+        _answer = 'Type a code and the booking amount in rupees.';
+      });
+      return;
+    }
+    setState(() => _checking = true);
+    try {
+      final result = (await ref.read(appDependenciesProvider).apiClient.post(
+        'admin/coupons/test',
+        body: <String, Object?>{'code': code, 'basePaise': (rupeesTyped * 100).round()},
+      )).decodeObject((JsonMap json) => json);
+      final valid = result['valid'] == true;
+      final off = (result['discountPaise'] as num?)?.toInt() ?? 0;
+      setState(() {
+        _valid = valid;
+        _answer = valid
+            ? '${result['code']} works: ${rupees(off)} off a booking of ${rupees((rupeesTyped * 100).round())}.'
+            : '${result['reason'] ?? 'This code does not apply.'}';
+      });
+    } on Object {
+      setState(() {
+        _valid = false;
+        _answer = 'The code could not be checked. Please try again.';
+      });
+    } finally {
+      if (mounted) setState(() => _checking = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SingleChildScrollView(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 520),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            const Text('Test a coupon', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+            const SizedBox(height: AbraSpacing.xs),
+            const Text('See what a new customer would get with this code, before you share it.'),
+            const SizedBox(height: AbraSpacing.lg),
+            TextField(
+              key: const Key('test-coupon-code'),
+              controller: _code,
+              textCapitalization: TextCapitalization.characters,
+              decoration: const InputDecoration(labelText: 'Code'),
+            ),
+            const SizedBox(height: AbraSpacing.md),
+            TextField(
+              key: const Key('test-coupon-fare'),
+              controller: _fare,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              decoration: const InputDecoration(labelText: 'Booking amount (₹)'),
+            ),
+            const SizedBox(height: AbraSpacing.lg),
+            ElevatedButton(
+              key: const Key('test-coupon-check'),
+              onPressed: _checking ? null : _check,
+              child: Text(_checking ? 'Checking...' : 'Check'),
+            ),
+            if (_answer != null) ...<Widget>[
+              const SizedBox(height: AbraSpacing.lg),
+              Row(
+                children: <Widget>[
+                  Icon(
+                    _valid ? Icons.check_circle_outline : Icons.info_outline,
+                    color: _valid ? AbraColors.teal : AbraColors.textSecondary,
+                  ),
+                  const SizedBox(width: AbraSpacing.sm),
+                  Expanded(child: Text(_answer!, key: const Key('test-coupon-answer'))),
+                ],
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// How much each coupon was used, most used first; "Who used" opens the bookings.
+class _UsageReportTab extends ConsumerWidget {
+  const _UsageReportTab();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return ref.watch(adminCouponsProvider).when(
+      loading: () => const Center(child: CircularProgressIndicator()),
+      error: (_, _) => Center(
+        child: TextButton(
+          onPressed: () => ref.invalidate(adminCouponsProvider),
+          child: const Text('The report could not be loaded. Try again'),
+        ),
+      ),
+      data: (all) {
+        if (all.isEmpty) {
+          return const Center(child: Text('No offers yet. Press New offer.'));
+        }
+        final rows = <CouponRecord>[...all]..sort((a, b) => b.usedCount.compareTo(a.usedCount));
+        final totalUses = rows.fold<int>(0, (sum, c) => sum + c.usedCount);
+        return SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text(
+                '${rows.length} offers, used $totalUses times in all',
+                key: const Key('usage-report-total'),
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: AbraSpacing.md),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: DataTable(
+                  columns: const <DataColumn>[
+                    DataColumn(label: Text('Code')),
+                    DataColumn(label: Text('Title')),
+                    DataColumn(label: Text('Uses')),
+                    DataColumn(label: Text('Paid by')),
+                    DataColumn(label: Text('Status')),
+                    DataColumn(label: Text('')),
+                  ],
+                  rows: <DataRow>[
+                    for (final c in rows)
+                      DataRow(
+                        cells: <DataCell>[
+                          DataCell(Text(c.code)),
+                          DataCell(Text(c.title)),
+                          DataCell(Text(c.usageText)),
+                          DataCell(Text(c.funderText)),
+                          DataCell(Text(c.statusAt(DateTime.now()))),
+                          DataCell(
+                            TextButton(
+                              key: Key('usage-report-who-${c.id}'),
+                              onPressed: c.usedCount == 0
+                                  ? null
+                                  : () => showDialog<void>(
+                                      context: context,
+                                      builder: (_) => _UsageDialog(coupon: c),
+                                    ),
+                              child: const Text('Who used'),
+                            ),
+                          ),
+                        ],
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 }

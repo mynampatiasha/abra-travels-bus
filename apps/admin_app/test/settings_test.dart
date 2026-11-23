@@ -472,4 +472,39 @@ void main() {
       expect(app.requestsTo('settings/integrations/email/test-email'), isEmpty);
     });
   });
+
+  group('settings: booking and sign-in rules', () {
+    testWidgets('show the rules the server applies, read only, and no placeholder tabs', (tester) async {
+      await openSettings(
+        tester,
+        Persona.superAdmin,
+        card: null,
+        prepare: (backend) => backend.overrides['GET admin/platform-rules'] = (_) => FakeResponse.ok(<String, Object?>{
+          'booking': <String, Object?>{'seatHoldSeconds': 600, 'maxSeatsPerBooking': 6, 'advanceBookingDays': 90},
+          'security': <String, Object?>{
+            'mfaRequiredForStaff': true,
+            'accessTokenMinutes': 15,
+            'staffSessionDays': 7,
+            'customerSessionDays': 30,
+            'maxFailedSignIns': 5,
+            'lockoutMinutes': 15,
+            'otpValidMinutes': 5,
+          },
+        }),
+      );
+      expect(find.text('Company'), findsNothing);
+      expect(find.text('Message templates'), findsNothing);
+
+      await tapOn(tester, find.text('Booking rules'));
+      expect(find.text('600 (10 min)'), findsOneWidget);
+      expect(find.text('90'), findsOneWidget);
+      expect(find.textContaining('Not connected yet'), findsNothing);
+      expect(find.byType(TextField), findsNothing);
+
+      await tapOn(tester, find.text('Security'));
+      expect(find.text('Yes'), findsOneWidget);
+      expect(find.text('Wrong passwords in a row before a pause'), findsOneWidget);
+      expect(find.textContaining('Not connected yet'), findsNothing);
+    });
+  });
 }

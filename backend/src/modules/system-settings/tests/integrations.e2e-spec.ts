@@ -55,6 +55,17 @@ describe('Integration settings e2e', () => {
     ]);
   });
 
+  it('shows staff the booking and sign-in rules the server applies, and not to operators', async () => {
+    const rules = dataOf<{
+      booking: { seatHoldSeconds: number; maxSeatsPerBooking: number; advanceBookingDays: number };
+      security: { mfaRequiredForStaff: boolean; maxFailedSignIns: number };
+    }>(await api().get('/api/v1/admin/platform-rules').set(...bearer(admin.tokens)).expect(200));
+    expect(rules.booking).toEqual({ seatHoldSeconds: 600, maxSeatsPerBooking: 6, advanceBookingDays: 90 });
+    expect(typeof rules.security.mfaRequiredForStaff).toBe('boolean');
+    expect(rules.security.maxFailedSignIns).toBeGreaterThan(0);
+    await api().get('/api/v1/admin/platform-rules').set(...bearer(operator.tokens)).expect(403);
+  });
+
   it('keeps the fixed WhatsApp and email pages working next to the new :key routes', async () => {
     const whatsapp = dataOf<{ provider: string }>(
       await api()

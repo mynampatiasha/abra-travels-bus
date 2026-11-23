@@ -1,6 +1,7 @@
 import { snapshotTypes, kycProblems } from '../client_kyc';
 import { Injectable } from '@nestjs/common';
-import { Types } from 'mongoose';
+import { InjectConnection } from '@nestjs/mongoose';
+import { type Connection, Types } from 'mongoose';
 import { ApiException } from '../../../common/errors/api-exception';
 import { type ClientRequestInfo } from '../../../common/http/client-request-info';
 import { type AuthenticatedUserActor } from '../../../common/request-context/request-actor';
@@ -11,6 +12,7 @@ import { DocumentTypeRepository } from '../../document-types/repositories/docume
 import { OperatorRepository } from '../../operators/repositories/operator.repository';
 import { type RejectSubmissionDto, type ReviewDocumentDto } from '../dto/onboarding.dto';
 import { type StoredSubmission, SubmissionRepository } from '../repositories/submission.repository';
+import { copyApprovedBusPapers } from './bus-papers-from-kyc';
 import { OnboardingAuditor } from './onboarding-auditor';
 import { approvalProblems, startOfToday } from './submission-rules';
 import { type SubmissionView, SubmissionViewService } from './submission-view.service';
@@ -35,6 +37,7 @@ export class SubmissionReviewService {
     private readonly transactions: TransactionRunner,
     private readonly outbox: OutboxService,
     private readonly auditor: OnboardingAuditor,
+    @InjectConnection() private readonly connection: Connection,
   ) {}
 
   /** Accepts or rejects one document. It can be changed again until the submission is decided. */
@@ -140,6 +143,8 @@ export class SubmissionReviewService {
         session,
       );
       await this.activateSubject(updated, session);
+      // The approved bus papers become the bus's documents: the operator uploads them once
+      await copyApprovedBusPapers(this.connection, updated, session, now);
       await this.auditor.record(
         {
           actor,

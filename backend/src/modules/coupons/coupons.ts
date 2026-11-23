@@ -32,6 +32,14 @@ class ValidateCouponDto extends createZodDto(
   }),
 ) {}
 
+class TestCouponDto extends createZodDto(
+  z.object({
+    code: z.string().trim().min(1).max(40),
+    basePaise: z.number().int().min(0),
+    tripId: z.string().trim().max(40).optional(),
+  }),
+) {}
+
 class CreateCouponDto extends createZodDto(
   z.object({
     code: z.string().trim().min(3).max(20),
@@ -164,6 +172,21 @@ export class CouponsAdminController {
   @ApiOperation({ summary: 'All coupons', description: 'Requires offers.read.' })
   list(): Promise<CouponView[]> {
     return this.coupons.list();
+  }
+
+  @Post('test')
+  @HttpCode(200)
+  @RequirePermission('offers.read')
+  @ZodApiBody(TestCouponDto)
+  @ApiOperation({
+    summary: 'Test a coupon',
+    description:
+      'Requires offers.read. Answers what a new customer would get for this code on a booking of ' +
+      'basePaise (and on this trip, when given): valid with the discount, or the reason in words.',
+  })
+  test(@Body() body: TestCouponDto): Promise<CouponCheck> {
+    // A customer who has never booked: per-customer and first-booking rules pass, as for a new person
+    return this.coupons.check(new Types.ObjectId(), body.tripId ?? '', body.code, body.basePaise);
   }
 
   @Post()

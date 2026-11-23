@@ -9,6 +9,7 @@ import 'package:customer_app/features/booking/repositories/seat_repository.dart'
 import 'package:customer_app/features/discovery/controllers/travel_dates.dart';
 import 'package:customer_app/features/home/home_banners_repository.dart';
 import 'package:customer_app/features/home/widgets/home_offers_slider.dart';
+import 'package:customer_app/features/home/widgets/popular_routes_section.dart';
 import 'package:customer_app/features/my_trips/repositories/trips_repository.dart';
 import 'package:customer_app/features/onboarding/first_launch.dart';
 import 'package:dio/dio.dart';
@@ -114,6 +115,7 @@ class TestApp {
     TranslationSource? translations,
     HomeBannersRepository? banners,
     HomeOffersRepository? homeOffers,
+    PopularRoutesRepository? popularRoutes,
     SeatRepository? seats,
     TripsRepository? trips,
     // The device settings of an earlier run, to start the app again as
@@ -124,6 +126,7 @@ class TestApp {
     NotificationCenter? notifications,
   }) : banners = banners ?? FakeHomeBannersRepository(),
        homeOffers = homeOffers ?? const _NoOffers(),
+       popularRoutes = popularRoutes ?? const FakePopularRoutesRepository(<PopularRoute>[]),
        seats = seats ?? const FakeSeatRepository(),
        trips = trips ?? FakeTripsRepository(),
        preferences = devicePreferences ?? InMemoryPreferencesStore(),
@@ -175,6 +178,9 @@ class TestApp {
 
   /// The offers on Home. None unless a test gives some, so other tests see no offers request.
   final HomeOffersRepository homeOffers;
+
+  /// The popular routes on Home. None unless a test gives some.
+  final PopularRoutesRepository popularRoutes;
   final SeatRepository seats;
   final TripsRepository trips;
   final InMemorySecureStore secureStore;
@@ -196,6 +202,7 @@ class TestApp {
       appDependenciesProvider.overrideWithValue(dependencies),
       homeBannersRepositoryProvider.overrideWithValue(banners),
       homeOffersRepositoryProvider.overrideWithValue(homeOffers),
+      popularRoutesRepositoryProvider.overrideWithValue(popularRoutes),
       seatRepositoryProvider.overrideWithValue(seats),
       tripsRepositoryProvider.overrideWithValue(trips),
       ...extraOverrides,
@@ -271,4 +278,14 @@ class FakeHomeOffersRepository implements HomeOffersRepository {
 
   @override
   Future<List<HomeOffer>> offers() async => _offers;
+}
+
+/// Popular routes for a test of Home.
+class FakePopularRoutesRepository implements PopularRoutesRepository {
+  const FakePopularRoutesRepository(this._routes);
+
+  final List<PopularRoute> _routes;
+
+  @override
+  Future<List<PopularRoute>> popularRoutes() async => _routes;
 }

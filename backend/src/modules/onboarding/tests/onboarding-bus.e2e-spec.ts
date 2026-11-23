@@ -178,9 +178,26 @@ describe('Onboarding e2e: buses', () => {
     });
 
     it('approving the bus makes it active, and then it can be put on sale', async () => {
+      // The real RC type's key, so the approved RC becomes one of the bus's documents
+      await context.connection
+        .collection('onboarding_submissions')
+        .updateOne(
+          { _id: new Types.ObjectId(id) },
+          { $set: { 'documents.$[doc].documentTypeKey': 'BUS_RC' } },
+          { arrayFilters: [{ 'doc.documentTypeId': new Types.ObjectId(rcType.id) }] },
+        );
       await call(plainAdmin, 'post', `/onboarding/submissions/${id}/approve`).expect(200);
       const bus = await call(owner, 'get', `/catalogue/buses/${busId}`).expect(200);
       expect(dataOf<{ status: string }>(bus).status).toBe('ACTIVE');
+
+      // The operator uploads once: the approved RC is on the bus's documents page, with its file;
+      // the photos (not a dated paper) are not
+      const papers = dataOf<Array<{ docType: string; validTill: string; files: unknown[] }>>(
+        await call(owner, 'get', `/client/buses/${busId}/documents`).expect(200),
+      );
+      expect(papers.map((paper) => paper.docType)).toEqual(['RC']);
+      expect(papers[0]?.validTill.slice(0, 10)).toBe(inDays(200));
+      expect(papers[0]?.files).toHaveLength(1);
     });
 
     it('a bus cannot go live before its company is approved', async () => {

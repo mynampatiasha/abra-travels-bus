@@ -192,5 +192,38 @@ void main() {
       await tapOn(tester, find.text('Export CSV'));
       expect(downloads.lastDownloadName, startsWith('coupons-'));
     });
+
+    testWidgets('tests a code on the server and says what it gives', (tester) async {
+      final backend = withCoupons();
+      Object? sent;
+      backend.overrides['POST admin/coupons/test'] = (request) {
+        sent = request.body;
+        return FakeResponse.ok(<String, Object?>{'code': 'WELCOME100', 'valid': true, 'discountPaise': 10000});
+      };
+      final app = TestAdmin.signedIn(backend);
+      await app.pump(tester, size: const Size(1600, 1000));
+      await open(tester, AdminRoutes.offers);
+
+      await tapOn(tester, find.text('Test a coupon'));
+      expect(find.textContaining('Not connected yet'), findsNothing);
+      await tester.enterText(find.byKey(const Key('test-coupon-code')), 'welcome100');
+      await tester.enterText(find.byKey(const Key('test-coupon-fare')), '850');
+      await tapOn(tester, find.byKey(const Key('test-coupon-check')));
+      expect(sent, <String, Object?>{'code': 'welcome100', 'basePaise': 85000});
+      expect(find.text('WELCOME100 works: ₹100 off a booking of ₹850.'), findsOneWidget);
+    });
+
+    testWidgets('the usage report lists every coupon, most used first', (tester) async {
+      final app = TestAdmin.signedIn(withCoupons());
+      await app.pump(tester, size: const Size(1600, 1000));
+      await open(tester, AdminRoutes.offers);
+
+      await tapOn(tester, find.text('Usage report'));
+      expect(find.textContaining('Not connected yet'), findsNothing);
+      expect(find.text('2 offers, used 3 times in all'), findsOneWidget);
+      final who = tester.widget<TextButton>(find.byKey(const Key('usage-report-who-c1')));
+      expect(who.onPressed, isNull);
+      expect(tester.widget<TextButton>(find.byKey(const Key('usage-report-who-c2'))).onPressed, isNotNull);
+    });
   });
 }

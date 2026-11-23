@@ -28,6 +28,8 @@ interface TripItem {
   blockedSeats?: number;
   delayMinutes?: number;
   cancellationReason?: string;
+  departureAt?: string;
+  departureTime?: string;
 }
 
 interface TripList {
@@ -105,6 +107,23 @@ describe('Trips & Seat Inventory Management e2e (abra_supply_test)', () => {
     const trip = dataOf<TripItem>(res);
     expect(trip.status).toBe('DRAFT');
     expect(trip.startingFarePaise).toBe(85000);
+    // The operator types India time: 20:30 on 15 June is 15:00 UTC, on any server
+    expect(trip.departureAt).toBe('2099-06-15T15:00:00.000Z');
+    expect(trip.departureTime).toBe('20:30');
+
+    // Moving the trip to 08:00 moves its stops too, still in India time, keeping their gaps
+    const pointTimes = async () => {
+      const stored = await context.connection
+        .collection('trips')
+        .findOne({ _id: new Types.ObjectId(trip.id) });
+      return (stored?.boardingPoints as Array<{ time: Date }>).map((point) => point.time.getTime());
+    };
+    const before = await pointTimes();
+    const moved = await call(operatorA).put(`/client/trips/${trip.id}`, { departureTime: '08:00' });
+    expect(moved.status).toBe(200);
+    expect(dataOf<TripItem>(moved).departureAt).toBe('2099-06-15T02:30:00.000Z');
+    const shift = Date.parse('2099-06-15T02:30:00.000Z') - Date.parse('2099-06-15T15:00:00.000Z');
+    expect(await pointTimes()).toEqual(before.map((time) => time + shift));
     // People see a short code, never the database id
     expect(trip.code).toMatch(/^TRP-\d{4,}$/);
     expect(trip.code).not.toContain(trip.id);

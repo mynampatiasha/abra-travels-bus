@@ -96,6 +96,9 @@ describe('Support tickets e2e', () => {
         proofs: [],
       });
       expect(ticket.ticketNumber).toMatch(/^TK-\d+$/);
+      // Signed in by phone with no name yet: support sees the number, not just "Customer"
+      const seen = dataOf<{ customerName: string }>(await asStaff(support, 'get', `/tickets/${ticket.id}`).expect(200));
+      expect(seen.customerName).toMatch(/^\+?\d{10,13}$/);
       expect(new Date(ticket.respondBy ?? '').getTime()).toBeGreaterThan(Date.now() + 23 * 3600 * 1000);
     });
 

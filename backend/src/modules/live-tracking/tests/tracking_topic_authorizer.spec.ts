@@ -45,6 +45,10 @@ describe('Tracking topic authorization', () => {
             }),
           };
         }
+        if (name === 'operator_crew') {
+          // No crew record links these users
+          return { find: jest.fn().mockReturnValue({ toArray: jest.fn().mockResolvedValue([]) }) };
+        }
         if (name === 'users') {
           return {
             findOne: jest.fn().mockImplementation((query) => {
@@ -135,7 +139,10 @@ describe('Tracking topic authorization', () => {
     mockConnection.collection = jest.fn().mockImplementation((name: string) => {
       if (name === 'trips') return { findOne: jest.fn().mockResolvedValue(tripDoc) };
       if (name === 'users') return { findOne: jest.fn().mockResolvedValue({ operatorId: new Types.ObjectId() }) };
-      return { findOne: jest.fn().mockResolvedValue(null) };
+      return {
+        findOne: jest.fn().mockResolvedValue(null),
+        find: jest.fn().mockReturnValue({ toArray: jest.fn().mockResolvedValue([]) }),
+      };
     });
     const allowed = await registeredAuthorizer.authorize(otherOpSubject, tripId.toHexString());
     expect(allowed).toBe(false);

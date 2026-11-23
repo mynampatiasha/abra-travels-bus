@@ -5,6 +5,8 @@ import { ApiException } from '../../common/errors/api-exception';
 import { CheckInCoreService, type CheckInInput } from '../check-in/check_in_core.service';
 import { type DelayTripInput, TripOperationsCoreService } from '../trip-operations/trip_operations_core.service';
 import { TRIP_MODEL, type Trip } from '../trips/schemas/trip.schema';
+import { crewIdsOfUser, crewTripFilter, isUserCrewOfTrip } from './driver_identity';
+import { cityNamesOf, routeEnds } from '../trips/route_ends';
 
 export interface DriverTripView {
   id: string;
@@ -52,10 +54,11 @@ export class DriverCoreDriverService {
     private readonly tripOperations: TripOperationsCoreService,
   ) {}
 
-  private mapTripToView(trip: Trip & { _id: Types.ObjectId }): DriverTripView {
-    const routeParts = (trip.route ?? '').split(' to ');
-    const fromCity = routeParts[0]?.trim() ?? '';
-    const toCity = routeParts[1]?.trim() ?? '';
+  private mapTripToView(
+    trip: Trip & { _id: Types.ObjectId },
+    cityNames: ReadonlyMap<string, string> = new Map(),
+  ): DriverTripView {
+    const { from: fromCity, to: toCity } = routeEnds(trip, cityNames);
 
     return {
       id: trip._id.toHexString(),
@@ -102,10 +105,7 @@ export class DriverCoreDriverService {
     if (!Types.ObjectId.isValid(driverId)) {
       return [];
     }
-    const dOid = new Types.ObjectId(driverId);
-    const filter: Record<string, unknown> = {
-      $or: [{ driverId: dOid }, { conductorId: dOid }],
-    };
+    const filter: Record<string, unknown> = crewTripFilter(await crewIdsOfUser(this.trips.db, driverId));
 
     if (status && status.trim() !== '') {
       filter.status = status.trim().toUpperCase();
@@ -117,7 +117,8 @@ export class DriverCoreDriverService {
       .lean<(Trip & { _id: Types.ObjectId })[]>()
       .exec();
 
-    return rows.map((r) => this.mapTripToView(r));
+    const names = await cityNamesOf(this.trips.db, rows);
+    return rows.map((r) => this.mapTripToView(r, names));
   }
 
   async getTripById(tripId: string, driverId: string): Promise<DriverTripView> {
@@ -130,15 +131,12 @@ export class DriverCoreDriverService {
     }
 
     if (driverId && Types.ObjectId.isValid(driverId)) {
-      const dOid = new Types.ObjectId(driverId);
-      const isDriver = trip.driverId && trip.driverId.equals(dOid);
-      const isConductor = trip.conductorId && trip.conductorId.equals(dOid);
-      if (!isDriver && !isConductor) {
+      if (!(await isUserCrewOfTrip(this.trips.db, trip, driverId))) {
         throw new ApiException('PERMISSION_DENIED', 'You are not assigned to this trip.');
       }
     }
 
-    return this.mapTripToView(trip);
+    return this.mapTripToView(trip, await cityNamesOf(this.trips.db, [trip]));
   }
 
   async getManifest(tripId: string, driverId: string) {
@@ -153,27 +151,27 @@ export class DriverCoreDriverService {
 
   async boardTrip(tripId: string, driverId: string) {
     const updated = await this.tripOperations.boardTrip(tripId, driverId);
-    return this.mapTripToView(updated);
+    return this.mapTripToView(updated, await cityNamesOf(this.trips.db, [updated]));
   }
 
   async departTrip(tripId: string, driverId: string) {
     const updated = await this.tripOperations.departTrip(tripId, driverId);
-    return this.mapTripToView(updated);
+    return this.mapTripToView(updated, await cityNamesOf(this.trips.db, [updated]));
   }
 
   async startTrip(tripId: string, driverId: string) {
     const updated = await this.tripOperations.startTrip(tripId, driverId);
-    return this.mapTripToView(updated);
+    return this.mapTripToView(updated, await cityNamesOf(this.trips.db, [updated]));
   }
 
   async endTrip(tripId: string, driverId: string) {
     const updated = await this.tripOperations.endTrip(tripId, driverId);
-    return this.mapTripToView(updated);
+    return this.mapTripToView(updated, await cityNamesOf(this.trips.db, [updated]));
   }
 
   async delayTrip(tripId: string, driverId: string, input: DelayTripInput) {
     const updated = await this.tripOperations.delayTrip(tripId, driverId, input);
-    return this.mapTripToView(updated);
+    return this.mapTripToView(updated, await cityNamesOf(this.trips.db, [updated]));
   }
 
   getDueReports(_driverId: string) {

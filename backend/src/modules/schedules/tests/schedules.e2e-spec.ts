@@ -245,8 +245,12 @@ describe('Schedules Management e2e (abra_supply_test)', () => {
         expect(point.time).toBeInstanceOf(Date);
         expect(point.name).toBeTruthy();
       }
+      // 21:30 means 21:30 in India on the trip's own date, whatever the server's time zone
+      expect(new Date(trip.departureAt).toISOString()).toBe(
+        new Date(`${trip.travelDate}T21:30:00+05:30`).toISOString(),
+      );
       // The price comes from the fare, not a default
-      const weekend = [5, 6].includes((new Date(trip.departureAt).getDay() + 6) % 7);
+      const weekend = [5, 6].includes((new Date(`${trip.travelDate}T00:00:00Z`).getUTCDay() + 6) % 7);
       expect(trip.startingFarePaise).toBe(weekend ? 135000 : 120000);
     }
 

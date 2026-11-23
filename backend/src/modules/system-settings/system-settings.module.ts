@@ -23,6 +23,7 @@ import { EmailSettingsController } from './controllers/email-settings.controller
 import { WhatsAppSettingsController } from './controllers/whatsapp-settings.controller';
 import { EmailSettingsAdminService } from './services/email-settings-admin.service';
 import { WhatsAppSettingsAdminService } from './services/whatsapp-settings-admin.service';
+import { PlatformRulesAdminController } from './platform_rules_admin';
 
 /**
  * `system-settings` — Platform domain (documentation/architecture.md §5). So far: the WhatsApp
@@ -44,6 +45,7 @@ import { WhatsAppSettingsAdminService } from './services/whatsapp-settings-admin
     ]),
   ],
   controllers: [
+    PlatformRulesAdminController,
     WhatsAppSettingsController,
     EmailSettingsController,
     AdminKycConfigurationController,

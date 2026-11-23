@@ -50,7 +50,8 @@ export class SupportCustomerService {
       throw fieldError('message', `Your message can be up to ${MAX_MESSAGE_LENGTH} characters`);
     }
     const [found] = await this.users.findNames([me]);
-    const name = found?.name?.trim() || 'Customer';
+    // A customer who signed in by phone may have no name yet: their number tells support who it is
+    const name = found?.name?.trim() || found?.phone || 'Customer';
 
     for (let attempt = 0; attempt < 4; attempt += 1) {
       const last = await this.tickets.findOne().sort({ seq: -1 }).lean<StoredTicket>().exec();
@@ -127,7 +128,7 @@ export class SupportCustomerService {
     const now = new Date();
     await this.transactions.run(async (session) => {
       await this.replies.create(
-        [{ ticketId: ticket._id, authorType: 'CUSTOMER', authorId: ticket.customerId, authorName: found?.name?.trim() || 'Customer', body }],
+        [{ ticketId: ticket._id, authorType: 'CUSTOMER', authorId: ticket.customerId, authorName: found?.name?.trim() || found?.phone || 'Customer', body }],
         { session },
       );
       await this.tickets
