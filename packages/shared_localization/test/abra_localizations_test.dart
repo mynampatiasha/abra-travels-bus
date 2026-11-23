@@ -273,8 +273,11 @@ void main() {
       expect(l10n.missingKeys, isEmpty);
     });
 
+    // The launch languages ship AI draft translations (documentation/multilingual.md);
+    // fallback to English for untranslated keys is covered by the partial
+    // translations test below.
     testWidgets(
-      'a priority language without translations falls back to English for every key',
+      'a priority language has a value for every key and uses its bundled text',
       (tester) async {
         final missing = <String>[];
         final delegate = AbraLocalizationsDelegate(
@@ -289,9 +292,9 @@ void main() {
         }
         expect(
           l10n!.text(AbraStrings.stateNetworkTitle),
-          'No internet connection',
+          isNot('No internet connection'),
         );
-        expect(l10n.isTranslated(AbraStrings.stateNetworkTitle), isFalse);
+        expect(l10n.isTranslated(AbraStrings.stateNetworkTitle), isTrue);
         expect(missing, isEmpty);
       },
     );

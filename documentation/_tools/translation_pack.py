@@ -2,7 +2,7 @@
 """Translation pack for the 8 launch languages (master plan Appendix K, documentation/multilingual.md).
 
   export:  python3 documentation/_tools/translation_pack.py export documentation/translations/abra-translation-pack.csv
-  import:  python3 documentation/_tools/translation_pack.py import <filled.csv> [--dry-run]
+  import:  python3 documentation/_tools/translation_pack.py import <filled.csv> [--dry-run] [--comment=TEXT]
   status:  python3 documentation/_tools/translation_pack.py status
   backend: python3 documentation/_tools/translation_pack.py backend-catalogue
 
@@ -10,8 +10,10 @@ Export writes one row per English message of every app (shared, customer, admin,
 with one column per language, filled with the bundled translation where there is one (the driver app's
 Telugu and Hindi, moved unchanged from its old Dart table, are marked for review). Import reads a filled
 pack back and writes the ARB files, refusing a row whose {placeholders} differ from the English message
-or whose language is not one of the 8. Nothing is machine translated: the text comes only from the people
-who fill the pack.
+or whose language is not one of the 8. --comment=TEXT sets "@@comment" at the top of every ARB file it
+writes: the launch languages ship AI draft translations marked "AI draft translation, pending
+native-speaker review" until a native reviewer re-imports their language with their own comment
+(documentation/multilingual.md).
 
 backend-catalogue writes backend/src/modules/translations/bundled-catalogue.generated.ts: the bundled
 English messages and translations of every namespace, which the backend's translation editor needs to
@@ -119,7 +121,7 @@ def export(target: Path) -> None:
     print(f'{rows} messages written to {target}')
 
 
-def import_pack(source: Path, dry_run: bool) -> int:
+def import_pack(source: Path, dry_run: bool, comment: str = '') -> int:
     problems = []
     changes: dict[tuple[str, str], dict] = {}
     with source.open(encoding='utf-8') as handle:
@@ -137,6 +139,10 @@ def import_pack(source: Path, dry_run: bool) -> int:
                 text = (row.get(lang) or '').strip()
                 if not text:
                     continue
+                # keep the leading/trailing spaces of messages joined to other text (' and ')
+                lead = english[key][:len(english[key]) - len(english[key].lstrip())]
+                trail = english[key][len(english[key].rstrip()):]
+                text = lead + text + trail
                 if placeholders(text) != placeholders(english[key]):
                     problems.append(f'line {line}: {app}.{key} [{lang}] must keep the placeholders {placeholders(english[key])}')
                     continue
@@ -148,6 +154,11 @@ def import_pack(source: Path, dry_run: bool) -> int:
         current = load(path) or {'@@locale': lang}
         current.pop('@@comment', None)
         current.update(new)
+        # @@locale and @@comment stay at the top so a re-import gives a small diff
+        head = {'@@locale': current.pop('@@locale', lang)}
+        if comment:
+            head['@@comment'] = comment
+        current = {**head, **current}
         print(f'{app} {lang}: {len(new)} messages' + (' (dry run)' if dry_run else ''))
         if not dry_run:
             path.write_text(json.dumps(current, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
@@ -192,7 +203,8 @@ if __name__ == '__main__':
     if len(sys.argv) >= 3 and sys.argv[1] == 'export':
         export(Path(sys.argv[2]))
     elif len(sys.argv) >= 3 and sys.argv[1] == 'import':
-        sys.exit(import_pack(Path(sys.argv[2]), '--dry-run' in sys.argv))
+        note = next((a.split('=', 1)[1] for a in sys.argv if a.startswith('--comment=')), '')
+        sys.exit(import_pack(Path(sys.argv[2]), '--dry-run' in sys.argv, note))
     elif len(sys.argv) >= 2 and sys.argv[1] == 'status':
         status()
     elif len(sys.argv) >= 2 and sys.argv[1] == 'backend-catalogue':

@@ -97,19 +97,18 @@ void main() {
       }
     });
 
-    test('Telugu and Hindi keep the text the app had; the other 5 have none yet', () {
-      expect(driverArb('te').length, 67);
-      expect(driverArb('hi').length, 67);
+    // The launch languages ship AI draft translations (documentation/multilingual.md).
+    test('Telugu and Hindi keep the text the app had; all 7 are AI drafts of every text', () {
       expect(driverArb('te')[DriverStrings.profile], 'డ్రైవర్ ప్రొఫైల్');
       expect(driverArb('te')[DriverStrings.signOut], 'సైన్ అవుట్');
       expect(driverArb('hi')[DriverStrings.profile], 'ड्राइवर प्रोफ़ाइल');
       expect(driverArb('hi')[DriverStrings.language], 'भाषा');
-      for (final tag in ['kn', 'ta', 'ml', 'mr', 'bn']) {
+      for (final tag in launchLanguages.skip(1)) {
         final content = File('l10n/driver_$tag.arb').readAsStringSync();
-        expect(driverArb(tag), isEmpty, reason: tag);
+        expect(driverArb(tag).length, 67, reason: tag);
         expect(
           content,
-          contains('No reviewed translations yet. Missing keys are shown in English.'),
+          contains('AI draft translation, pending native-speaker review'),
           reason: tag,
         );
       }
@@ -166,11 +165,11 @@ void main() {
       expect(find.text('Driver Profile'), findsNothing);
     });
 
-    testWidgets('a language with no translation yet (Kannada) shows English', (tester) async {
+    testWidgets('Kannada shows its bundled text', (tester) async {
       final container = await openProfile(tester, language: 'kn');
       expect(container.read(driverLanguageProvider), 'kn');
-      expect(find.text('Driver Profile'), findsOneWidget);
-      expect(find.text('Sign Out'), findsOneWidget);
+      expect(find.text(driverArb('kn')[DriverStrings.profile]!), findsOneWidget);
+      expect(find.text('Driver Profile'), findsNothing);
     });
 
     testWidgets('a key missing in Telugu falls back to English', (tester) async {
