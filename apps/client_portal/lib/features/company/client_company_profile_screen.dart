@@ -11,11 +11,13 @@ import '../../app/providers.dart';
 import '../../core/async_value_view.dart';
 import '../../core/failure_text.dart';
 import '../auth/sign_in_screen.dart' show showClientLoginMethods;
+import '../kyc/kyc_client_manage_screen.dart' show ClientKycVerificationScreen;
 
-/// The client portal Company profile page (demo page `company`): what customers
-/// and Abra see about the company, and the bank account payouts go to
-/// (`client/company`). Abra verifies the bank account; the payout mode is set by
-/// Abra and only shown here.
+/// The client portal "My profile" page: everything about the owner's own account in
+/// one place. Profile holds what customers and Abra see about the company and the bank
+/// account payouts go to (`client/company`; Abra verifies the bank account and sets the
+/// payout mode). KYC and documents holds the approval and the submitted papers, Settings
+/// holds the optional login methods, and Terms and conditions what was accepted.
 
 final companyProvider = FutureProvider.autoDispose<JsonMap>(
   (ref) async =>
@@ -36,9 +38,74 @@ final _ifscPattern = RegExp(r'^[A-Za-z]{4}0[A-Za-z0-9]{6}$');
 String? _required(String? value) =>
     (value ?? '').trim().isEmpty ? 'Required' : null;
 
-/// Single screen for "Company profile" with the demo layout and real backend calls.
-class ClientCompanyProfileScreen extends ConsumerWidget {
+enum _ProfileSection {
+  profile('Profile'),
+  kyc('KYC and documents'),
+  settings('Settings'),
+  terms('Terms and conditions');
+
+  const _ProfileSection(this.label);
+  final String label;
+}
+
+/// "My profile": a title, a row of sections, and the chosen section below.
+class ClientCompanyProfileScreen extends StatefulWidget {
   const ClientCompanyProfileScreen({super.key});
+
+  @override
+  State<ClientCompanyProfileScreen> createState() => _ClientCompanyProfileScreenState();
+}
+
+class _ClientCompanyProfileScreenState extends State<ClientCompanyProfileScreen> {
+  var _section = _ProfileSection.profile;
+
+  @override
+  Widget build(BuildContext context) {
+    final isPhone = AbraBreakpoint.of(context) == AbraBreakpoint.phone;
+    final gutter = isPhone ? AbraSpacing.md : AbraSpacing.lg;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        Padding(
+          padding: EdgeInsets.fromLTRB(gutter, gutter, gutter, 0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text(
+                'My profile',
+                style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800),
+              ),
+              const SizedBox(height: AbraSpacing.sm),
+              Wrap(
+                spacing: AbraSpacing.sm,
+                runSpacing: AbraSpacing.sm,
+                children: <Widget>[
+                  for (final section in _ProfileSection.values)
+                    ChoiceChip(
+                      label: Text(section.label),
+                      selected: _section == section,
+                      onSelected: (_) => setState(() => _section = section),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: switch (_section) {
+            _ProfileSection.profile => const _ProfileSectionView(),
+            _ProfileSection.kyc => const ClientKycVerificationScreen(showLoginMethods: false),
+            _ProfileSection.settings => const _SettingsSection(),
+            _ProfileSection.terms => const _TermsSection(),
+          },
+        ),
+      ],
+    );
+  }
+}
+
+class _ProfileSectionView extends ConsumerWidget {
+  const _ProfileSectionView();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) => AsyncValueView<JsonMap>(
@@ -46,6 +113,71 @@ class ClientCompanyProfileScreen extends ConsumerWidget {
     onRetry: () => ref.invalidate(companyProvider),
     data: (context, company) => _CompanyProfileBody(company: company),
   );
+}
+
+/// Settings: the optional ways to sign in. Nothing here is asked for at first sign-in.
+class _SettingsSection extends StatelessWidget {
+  const _SettingsSection();
+
+  @override
+  Widget build(BuildContext context) {
+    final isPhone = AbraBreakpoint.of(context) == AbraBreakpoint.phone;
+    return ListView(
+      padding: EdgeInsets.all(isPhone ? AbraSpacing.md : AbraSpacing.lg),
+      children: <Widget>[
+        _Section(
+          title: 'Login methods',
+          children: <Widget>[
+            Text(
+              'You can already sign in with the way you first used. If you want, also add your phone number, '
+              'link Google or Apple, or set a password so you can sign in with your email and password. '
+              'All of them open this same account, and your approval stays with it.',
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: AbraColors.textSecondary),
+            ),
+            const SizedBox(height: AbraSpacing.md),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: AbraButton(
+                label: 'Manage login methods',
+                icon: Icons.key_outlined,
+                onPressed: () => showClientLoginMethods(context),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+/// Terms and conditions: the owner accepts them when signing in. The full text is not
+/// shown until Abra supplies it, so this says only what is true.
+class _TermsSection extends StatelessWidget {
+  const _TermsSection();
+
+  @override
+  Widget build(BuildContext context) {
+    final isPhone = AbraBreakpoint.of(context) == AbraBreakpoint.phone;
+    return ListView(
+      padding: EdgeInsets.all(isPhone ? AbraSpacing.md : AbraSpacing.lg),
+      children: <Widget>[
+        _Section(
+          title: 'Terms and conditions',
+          children: <Widget>[
+            Text(
+              'You accepted the terms and privacy policy when you signed in to this account.',
+              style: Theme.of(context).textTheme.bodyMedium,
+            ),
+            const SizedBox(height: AbraSpacing.sm),
+            Text(
+              'The full text will appear here once Abra publishes it.',
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(color: AbraColors.textSecondary),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
 }
 
 class _CompanyProfileBody extends ConsumerWidget {
@@ -65,24 +197,6 @@ class _CompanyProfileBody extends ConsumerWidget {
     return ListView(
       padding: EdgeInsets.all(isPhone ? AbraSpacing.md : AbraSpacing.lg),
       children: <Widget>[
-        Row(
-          children: <Widget>[
-            Expanded(
-              child: Text(
-                'Company profile',
-                style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-            ),
-            TextButton.icon(
-              onPressed: () => showClientLoginMethods(context),
-              icon: const Icon(Icons.key_outlined, size: 18),
-              label: const Text('Login methods'),
-            ),
-          ],
-        ),
-        const SizedBox(height: AbraSpacing.xs),
         Text(
           'Details customers and Abra see.',
           style: Theme.of(context).textTheme.bodyMedium?.copyWith(
@@ -268,7 +382,7 @@ class _ProfileCardState extends ConsumerState<_ProfileCard>
                     _field(
                       'Email *',
                       _email,
-                      keyboard: TextInputType.emailAddress,
+                      keyboard: TextInputType.text,
                       validator: (value) =>
                           _emailPattern.hasMatch((value ?? '').trim())
                           ? null

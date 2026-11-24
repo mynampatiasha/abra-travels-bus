@@ -12,6 +12,7 @@ import 'package:shared_ui/shared_ui.dart';
 import '../../app/providers.dart';
 import '../../core/failure_text.dart';
 import '../../l10n/portal_strings.dart';
+import 'forgot_password_dialog.dart';
 import 'sign_in_controller.dart';
 
 /// Shown while the stored session is checked; offers a retry when the
@@ -79,6 +80,14 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
     if (mounted) _password.clear();
   }
 
+  Future<void> _forgotPassword(BuildContext context) async {
+    final changed = await showClientForgotPassword(context);
+    if (changed != true || !context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Password changed. Sign in with your email and the new password.')),
+    );
+  }
+
   Future<void> _submitCode() async {
     final value = _code.text.trim();
     if (value.isEmpty) return;
@@ -143,7 +152,9 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
             TextField(
               controller: _email,
               enabled: !state.isBusy,
-              keyboardType: TextInputType.emailAddress,
+              // Plain text, not emailAddress: the field takes an email or a phone number, and a browser
+              // type="email" input cannot report its cursor, so the caret stuck at the start of the text.
+              keyboardType: TextInputType.text,
               autofillHints: const <String>[AutofillHints.username],
               textInputAction: TextInputAction.next,
               decoration: InputDecoration(
@@ -179,7 +190,14 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
               ),
               onSubmitted: (_) => _submitPassword(),
             ),
-            const SizedBox(height: AbraSpacing.xl),
+            Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: TextButton(
+                onPressed: state.isBusy ? null : () => _forgotPassword(context),
+                child: const Text('Forgot password?'),
+              ),
+            ),
+            const SizedBox(height: AbraSpacing.lg),
             CheckboxListTile(
               contentPadding: EdgeInsets.zero,
               title: const Text('I agree to the terms and privacy policy'),
@@ -709,6 +727,15 @@ class _ClientLoginMethodsState extends ConsumerState<_ClientLoginMethods> {
     }
   }
 
+  /// A reset signs the account out everywhere, this device included, so the owner signs in again.
+  Future<void> _forgotCurrentPassword() async {
+    final changed = await showClientForgotPassword(context);
+    if (changed != true || !mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Password changed. You are signed out; sign in with the new password.')),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final seconds = (_resendAt?.difference(DateTime.now()).inSeconds ?? 0)
@@ -827,6 +854,14 @@ class _ClientLoginMethodsState extends ConsumerState<_ClientLoginMethods> {
                     obscureText: true,
                     decoration: const InputDecoration(
                       labelText: 'Current password',
+                    ),
+                  ),
+                if (_methods?['hasPassword'] == true)
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: TextButton(
+                      onPressed: _busy ? null : _forgotCurrentPassword,
+                      child: const Text('Forgot your current password? Use a WhatsApp code'),
                     ),
                   ),
                 const SizedBox(height: 12),

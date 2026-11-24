@@ -31,7 +31,10 @@ const _checkEvery = 20;
 /// Introduction, questions, conditional document checklist and review status in
 /// one feature file. The server owns the checklist and the approval decision.
 class ClientKycVerificationScreen extends ConsumerStatefulWidget {
-  const ClientKycVerificationScreen({super.key});
+  const ClientKycVerificationScreen({super.key, this.showLoginMethods = true});
+
+  /// False when the screen sits inside My profile, where Settings already has Login methods.
+  final bool showLoginMethods;
   @override
   ConsumerState<ClientKycVerificationScreen> createState() =>
       _ClientKycVerificationScreenState();
@@ -116,17 +119,18 @@ class _ClientKycVerificationScreenState extends ConsumerState<ClientKycVerificat
         children: [
           // Before, during and after KYC the owner can set a password and link a phone or Google
           // here; the company approval stays with this one account.
-          Align(
-            alignment: Alignment.centerRight,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(AbraSpacing.lg, AbraSpacing.sm, AbraSpacing.lg, 0),
-              child: TextButton.icon(
-                onPressed: () => showClientLoginMethods(context),
-                icon: const Icon(Icons.key_outlined, size: 18),
-                label: const Text('Login methods'),
+          if (widget.showLoginMethods)
+            Align(
+              alignment: Alignment.centerRight,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(AbraSpacing.lg, AbraSpacing.sm, AbraSpacing.lg, 0),
+                child: TextButton.icon(
+                  onPressed: () => showClientLoginMethods(context),
+                  icon: const Icon(Icons.key_outlined, size: 18),
+                  label: const Text('Login methods'),
+                ),
               ),
             ),
-          ),
           Expanded(child: _content(context)),
         ],
       );

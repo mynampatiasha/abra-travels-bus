@@ -43,7 +43,9 @@ export class PasswordManagementService {
         (await this.hasher.verify(input.currentPassword, user.passwordHash));
       if (!correct) {
         await this.throttle.recordFailure('password', throttleKey);
-        throw new ApiException('INVALID_CREDENTIALS', 'The current password is incorrect.');
+        // Not INVALID_CREDENTIALS (401): the apps treat a 401 on a signed-in request as an ended session
+        // and sign the person out, when they only mistyped the current password.
+        throw new ApiException('VALIDATION_FAILED', 'The current password is incorrect.');
       }
       await this.throttle.recordSuccess('password', throttleKey);
     }

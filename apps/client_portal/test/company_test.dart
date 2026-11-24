@@ -30,7 +30,7 @@ void main() {
       await app.pump(tester);
       await open(tester, PortalRoutes.company);
 
-      expect(find.text('Company profile'), findsOneWidget);
+      expect(find.text('My profile'), findsOneWidget);
       expect(find.text('Details customers and Abra see.'), findsOneWidget);
       expect(find.text('Company'), findsOneWidget);
       expect(find.text('Bank account for payouts'), findsOneWidget);
@@ -143,6 +143,52 @@ void main() {
 
       expect(find.text('Failed'), findsOneWidget);
       expect(find.textContaining('Holder name does not match'), findsOneWidget);
+    });
+
+    testWidgets('My profile has Profile, KYC and documents, Settings and Terms and conditions', (tester) async {
+      final app = TestPortal.signedIn(FakeBackend(Persona.owner));
+      await app.pump(tester);
+      await open(tester, PortalRoutes.company);
+
+      for (final label in <String>['Profile', 'KYC and documents', 'Settings', 'Terms and conditions']) {
+        expect(find.widgetWithText(ChoiceChip, label), findsOneWidget, reason: label);
+      }
+      expect(find.text('Login methods'), findsNothing);
+    });
+
+    testWidgets('Settings offers Login methods as an option, never forced', (tester) async {
+      final app = TestPortal.signedIn(FakeBackend(Persona.owner));
+      await app.pump(tester);
+      await open(tester, PortalRoutes.company);
+
+      await tapOn(tester, find.widgetWithText(ChoiceChip, 'Settings'));
+      expect(find.textContaining('If you want, also add your phone number'), findsOneWidget);
+      await tapOn(tester, find.widgetWithText(AbraButton, 'Manage login methods'));
+      expect(find.text('Login methods'), findsNWidgets(2));
+      expect(app.requestsTo('client/kyc/login-methods', 'GET'), isNotEmpty);
+    });
+
+    testWidgets('Terms and conditions says only what is true, with no made-up text', (tester) async {
+      final app = TestPortal.signedIn(FakeBackend(Persona.owner));
+      await app.pump(tester);
+      await open(tester, PortalRoutes.company);
+
+      await tapOn(tester, find.widgetWithText(ChoiceChip, 'Terms and conditions'));
+      expect(
+        find.text('You accepted the terms and privacy policy when you signed in to this account.'),
+        findsOneWidget,
+      );
+      expect(find.text('The full text will appear here once Abra publishes it.'), findsOneWidget);
+    });
+
+    testWidgets('KYC and documents opens the approval and papers inside My profile', (tester) async {
+      final app = TestPortal.signedIn(FakeBackend(Persona.owner));
+      await app.pump(tester);
+      await open(tester, PortalRoutes.company);
+
+      await tapOn(tester, find.widgetWithText(ChoiceChip, 'KYC and documents'));
+      expect(app.requestsTo('client/kyc', 'GET'), isNotEmpty);
+      expect(find.text('Login methods'), findsNothing);
     });
 
     testWidgets('a person who can only view it gets no Save buttons', (

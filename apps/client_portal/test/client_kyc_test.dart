@@ -211,5 +211,92 @@ void main() {
       final linked = app.requestsTo('client/kyc/login-methods/phone', 'POST').single.body! as Map;
       expect(linked, <String, Object?>{'phone': '+919123456789', 'code': '123456'});
     });
+
+    testWidgets('a wrong current password is shown as a message and keeps the owner signed in', (tester) async {
+      final backend = withMethods(hasPassword: true);
+      backend.overrides['POST me/password'] = (req) => FakeResponse.error(400, 'VALIDATION_FAILED');
+      final app = TestPortal.signedIn(backend);
+      await app.pump(tester);
+      await tester.tap(find.text('Login methods'));
+      await settle(tester);
+      await tester.enterText(find.widgetWithText(TextField, 'Current password'), 'not-my-password-1');
+      await tester.enterText(find.widgetWithText(TextField, 'New password'), 'New-owner-password-2026');
+      await tester.ensureVisible(find.text('Save password'));
+      await tester.tap(find.text('Save password'));
+      await settle(tester);
+      expect(app.requestsTo('me/password', 'POST'), hasLength(1));
+      expect(locationOf(tester), '/kyc');
+      expect(find.text('Login methods'), findsWidgets);
+    });
+  });
+
+  group('forgot password', () {
+    FakeBackend withReset() {
+      final backend = FakeBackend(Persona.owner);
+      backend.overrides['POST auth/otp/send'] = (req) =>
+          FakeResponse.ok(<String, Object?>{'codeLength': 6, 'resendAfterSeconds': 30});
+      backend.overrides['POST auth/password/reset'] = (req) => FakeResponse.ok(null);
+      return backend;
+    }
+
+    testWidgets('a WhatsApp code from the sign-in page sets a new password', (tester) async {
+      final app = TestPortal(withReset());
+      await app.pump(tester);
+      await tester.tap(find.text('Forgot password?'));
+      await settle(tester);
+      await tester.enterText(find.widgetWithText(TextField, 'Phone number'), '9876543210');
+      await tester.tap(find.text('Send code'));
+      await settle(tester);
+      expect(app.requestsTo('auth/otp/send', 'POST').single.body, <String, Object?>{
+        'phone': '+919876543210',
+        'purpose': 'PASSWORD_RESET',
+      });
+      expect(find.textContaining('If this number is linked to an account'), findsOneWidget);
+      await tester.enterText(find.widgetWithText(TextField, 'Verification code'), '123456');
+      await tester.enterText(find.widgetWithText(TextField, 'New password'), 'Fresh-owner-password-2026');
+      await tester.tap(find.text('Set new password'));
+      await settle(tester);
+      expect(app.requestsTo('auth/password/reset', 'POST').single.body, <String, Object?>{
+        'phone': '+919876543210',
+        'code': '123456',
+        'newPassword': 'Fresh-owner-password-2026',
+      });
+      expect(find.text('Password changed. Sign in with your email and the new password.'), findsOneWidget);
+    });
+
+    testWidgets('a short new password is refused before asking the server', (tester) async {
+      final app = TestPortal(withReset());
+      await app.pump(tester);
+      await tester.tap(find.text('Forgot password?'));
+      await settle(tester);
+      await tester.enterText(find.widgetWithText(TextField, 'Phone number'), '9876543210');
+      await tester.tap(find.text('Send code'));
+      await settle(tester);
+      await tester.enterText(find.widgetWithText(TextField, 'Verification code'), '123456');
+      await tester.enterText(find.widgetWithText(TextField, 'New password'), 'short');
+      await tester.tap(find.text('Set new password'));
+      await settle(tester);
+      expect(find.text('Use at least 10 characters for the new password.'), findsOneWidget);
+      expect(app.requestsTo('auth/password/reset', 'POST'), isEmpty);
+    });
+
+    testWidgets('Login methods offers the same WhatsApp code when the current password is forgotten', (tester) async {
+      final backend = pendingClient();
+      backend.overrides['GET client/kyc/login-methods'] = (req) => FakeResponse.ok(<String, Object?>{
+        'phone': '+919876543210',
+        'email': 'asha@example.com',
+        'hasPassword': true,
+        'socialLinked': true,
+      });
+      final app = TestPortal.signedIn(backend);
+      await app.pump(tester);
+      await tester.tap(find.text('Login methods'));
+      await settle(tester);
+      final link = find.text('Forgot your current password? Use a WhatsApp code');
+      await tester.ensureVisible(link);
+      await tester.tap(link);
+      await settle(tester);
+      expect(find.text('Forgot password'), findsOneWidget);
+    });
   });
 }
