@@ -133,12 +133,13 @@ class OnboardingRepository {
     authenticated: false,
   )).decodeObject((json) => json);
 
-  Future<void> acceptInvitation({
+  /// Creates the account; returns its sign-in email.
+  Future<String> acceptInvitation({
     required String token,
     required String password,
     String? name,
   }) async {
-    await _client.post(
+    final response = await _client.post(
       'onboarding/invitations/accept',
       body: <String, Object?>{
         'token': token,
@@ -147,5 +148,7 @@ class OnboardingRepository {
       },
       authenticated: false,
     );
+    final data = response.data;
+    return data is Map ? '${data['email'] ?? ''}' : '';
   }
 }

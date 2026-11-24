@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:shared_authentication/shared_authentication.dart';
 import 'package:shared_core/shared_core.dart';
+import 'package:shared_models/shared_models.dart';
 import '../../app/providers.dart';
 import '../../routing/driver_routes.dart';
 
@@ -102,84 +104,10 @@ class _AuthAccessDriverScreenState extends ConsumerState<AuthAccessDriverScreen>
       });
       return;
     }
-
-    setState(() {
-      _isLoading = true;
-      _errorMessage = null;
-    });
-
-    final phone = _cleanPhone();
-    final client = ref.read(driverApiClientProvider);
-    final tokenSource = ref.read(driverTokenSourceProvider);
-
-    try {
-      final res = await client.post(
-        'auth/otp/verify',
-        body: <String, Object?>{
-          'phone': phone,
-          'code': otp,
-          'device': <String, Object?>{
-            'clientType': 'MOBILE',
-            'deviceName': 'Driver Mobile App',
-          },
-        },
-        authenticated: false,
-      );
-
-      final data = res.data is Map ? res.data as Map : <String, Object?>{};
-      final accessToken = data['accessToken'] as String?;
-      tokenSource.token = accessToken;
-
-      // Verify user account role with /me
-      final meRes = await client.get('me');
-      final meData = meRes.data is Map ? meRes.data as Map : <String, Object?>{};
-      final userType = meData['userType'] as String? ??
-          (data['user'] is Map ? (data['user'] as Map)['userType'] as String? : null);
-
-      if (userType != 'DRIVER') {
-        tokenSource.token = null;
-        if (!mounted) return;
-        setState(() {
-          _isLoading = false;
-          _errorMessage = 'This app is for registered Abra drivers only.';
-        });
-        return;
-      }
-
-      final driverName = meData['name'] as String? ??
-          (data['user'] is Map ? (data['user'] as Map)['name'] as String? : null) ??
-          'Driver ($phone)';
-
-      ref.read(currentDriverProvider.notifier).set(driverName);
-
-      if (!mounted) return;
-      setState(() => _isLoading = false);
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Signed in successfully as $driverName'),
-          backgroundColor: const Color(0xFF10B981),
-        ),
-      );
-      context.go(DriverRoutes.home);
-    } on AppException catch (e) {
-      tokenSource.token = null;
-      if (!mounted) return;
-      final msg = e.failure is ApiFailure
-          ? (e.failure as ApiFailure).message
-          : 'Verification failed. Please check the code and try again.';
-      setState(() {
-        _isLoading = false;
-        _errorMessage = msg;
-      });
-    } catch (_) {
-      tokenSource.token = null;
-      if (!mounted) return;
-      setState(() {
-        _isLoading = false;
-        _errorMessage = 'Verification failed. Please check the code and try again.';
-      });
-    }
+    await _signIn(
+      (session) => session.signInWithOtp(phone: _cleanPhone(), code: otp),
+      failedText: 'Verification failed. Please check the code and try again.',
+    );
   }
 
   Future<void> _signInWithPassword() async {
@@ -193,37 +121,43 @@ class _AuthAccessDriverScreenState extends ConsumerState<AuthAccessDriverScreen>
       setState(() => _errorMessage = 'Please enter your password');
       return;
     }
+    await _signIn(
+      (session) => session.signInWithPassword(identifier: _cleanPhone(), password: password),
+      failedText: 'Sign-in failed. Please check your number and password.',
+      password: password,
+    );
+  }
+
+  /// Signs in through the app's session (kept in the keystore on a phone,
+  /// in the app's own HttpOnly cookie in a browser), checks that this is a
+  /// driver account and, after a temporary password, asks for the driver's
+  /// own. Only then does the app open.
+  Future<void> _signIn(
+    Future<SignInResult> Function(AuthSessionManager session) signIn, {
+    required String failedText,
+    String? password,
+  }) async {
     setState(() {
       _isLoading = true;
       _errorMessage = null;
     });
-
-    final phone = _cleanPhone();
-    final client = ref.read(driverApiClientProvider);
-    final tokenSource = ref.read(driverTokenSourceProvider);
-
+    final auth = ref.read(driverAuthStateProvider.notifier);
+    final session = ref.read(driverSessionProvider);
+    auth.holdOnSignIn = true;
     try {
-      final res = await client.post(
-        'auth/login',
-        body: <String, Object?>{
-          'identifier': phone,
-          'password': password,
-          'device': <String, Object?>{'clientType': 'MOBILE', 'deviceName': 'Driver Mobile App'},
-        },
-        authenticated: false,
-      );
-      final data = res.data is Map ? res.data as Map : <String, Object?>{};
-      tokenSource.token = data['accessToken'] as String?;
-      if (tokenSource.token == null) {
-        throw StateError('No access token in the sign-in answer');
+      final result = await signIn(session);
+      if (result is! AuthenticatedSession) {
+        // Two-step verification is not offered to driver accounts
+        await session.signOut();
+        if (!mounted) return;
+        setState(() {
+          _isLoading = false;
+          _errorMessage = failedText;
+        });
+        return;
       }
-
-      // The account must be a driver account
-      final meRes = await client.get('me');
-      final meData = meRes.data is Map ? meRes.data as Map : <String, Object?>{};
-      final user = meData['user'] is Map ? meData['user'] as Map : <String, Object?>{};
-      if (user['userType'] != 'DRIVER') {
-        tokenSource.token = null;
+      if (result.user.userType != UserType.driver) {
+        await session.signOut();
         if (!mounted) return;
         setState(() {
           _isLoading = false;
@@ -233,42 +167,49 @@ class _AuthAccessDriverScreenState extends ConsumerState<AuthAccessDriverScreen>
       }
 
       // A password the operator gave: the driver chooses their own before going on
-      if (user['mustChangePassword'] == true) {
-        if (!mounted) return;
-        final changed = await _askNewPassword(currentPassword: password);
-        if (!changed) {
-          tokenSource.token = null;
+      if (password != null) {
+        final me = await ref.read(driverApiClientProvider).get('me');
+        final meData = me.data is Map ? me.data as Map : <String, Object?>{};
+        final user = meData['user'] is Map ? meData['user'] as Map : <String, Object?>{};
+        if (user['mustChangePassword'] == true) {
           if (!mounted) return;
-          setState(() {
-            _isLoading = false;
-            _errorMessage = 'Please choose your own password to continue.';
-          });
-          return;
+          final changed = await _askNewPassword(currentPassword: password);
+          if (!changed) {
+            await session.signOut();
+            if (!mounted) return;
+            setState(() {
+              _isLoading = false;
+              _errorMessage = 'Please choose your own password to continue.';
+            });
+            return;
+          }
         }
       }
 
-      final driverName = (user['name'] as String?) ?? 'Driver ($phone)';
-      ref.read(currentDriverProvider.notifier).set(driverName);
       if (!mounted) return;
       setState(() => _isLoading = false);
-      context.go(DriverRoutes.home);
+      auth.holdOnSignIn = false;
+      final from = GoRouterState.of(context).uri.queryParameters['from'];
+      context.go(from != null && from.startsWith('/') ? from : DriverRoutes.home);
     } on AppException catch (e) {
-      tokenSource.token = null;
+      if (session.state is AuthSignedIn) await session.signOut();
       if (!mounted) return;
       final failure = e.failure;
       setState(() {
         _isLoading = false;
         _errorMessage = failure is ApiFailure && failure.message.isNotEmpty
             ? failure.message
-            : 'Sign-in failed. Please check your number and password.';
+            : failedText;
       });
     } catch (_) {
-      tokenSource.token = null;
+      if (session.state is AuthSignedIn) await session.signOut();
       if (!mounted) return;
       setState(() {
         _isLoading = false;
-        _errorMessage = 'Sign-in failed. Please try again.';
+        _errorMessage = failedText;
       });
+    } finally {
+      auth.holdOnSignIn = false;
     }
   }
 

@@ -1070,7 +1070,8 @@ class DriverProfileScreen extends ConsumerWidget {
               ),
               icon: const Icon(Icons.logout_rounded),
               label: Text(l10n.text(DriverStrings.signOut), style: const TextStyle(fontWeight: FontWeight.w700)),
-              onPressed: () => context.go(DriverRoutes.signIn),
+              // Ends the session on the server and on this device; the app returns to sign-in
+              onPressed: () => ref.read(driverAuthStateProvider.notifier).signOut(),
             ),
           ],
         ),

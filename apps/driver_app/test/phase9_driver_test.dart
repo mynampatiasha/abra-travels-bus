@@ -5,6 +5,8 @@ import 'package:driver_app/features/driver_rules/driver_rules_driver_screen.dart
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'support/signed_in_driver.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_core/shared_core.dart';
 import 'package:shared_network/shared_network.dart';
@@ -41,7 +43,7 @@ String _path(RecordedRequest r) => r.path.replaceFirst(RegExp(r'^/'), '');
   );
   return (
     adapter,
-    ProviderScope(overrides: [driverApiClientProvider.overrideWithValue(client)], child: MaterialApp.router(routerConfig: router)),
+    ProviderScope(overrides: [driverApiClientProvider.overrideWithValue(client), signedInDriverOverride], child: MaterialApp.router(routerConfig: router)),
   );
 }
 

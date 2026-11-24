@@ -5,6 +5,7 @@ import {
   clearRefreshTokenCookie,
   deliverRefreshToken,
   readCookie,
+  refreshCookieName,
   REFRESH_TOKEN_COOKIE,
   refreshTokenFrom,
 } from '../refresh-token-cookie';
@@ -105,6 +106,65 @@ describe('refresh-token cookie', () => {
       secure: true,
       sameSite: 'strict',
       path: '/api/v1/auth',
+    });
+  });
+
+  describe('one cookie per app', () => {
+    function responseFor(headers: Record<string, string>) {
+      const res = response();
+      (res.asResponse as unknown as { req: Request }).req = request(headers);
+      return res;
+    }
+
+    it('names the cookie after the X-Abra-App header; unknown or missing keeps the shared name', () => {
+      expect(refreshCookieName(request({ 'x-abra-app': 'admin' }))).toBe(
+        'abra_refresh_token_admin',
+      );
+      expect(refreshCookieName(request({ 'x-abra-app': 'Operator' }))).toBe(
+        'abra_refresh_token_operator',
+      );
+      expect(refreshCookieName(request({ 'x-abra-app': 'evil; path=/' }))).toBe(
+        REFRESH_TOKEN_COOKIE,
+      );
+      expect(refreshCookieName(request({}))).toBe(REFRESH_TOKEN_COOKIE);
+      expect(refreshCookieName(undefined)).toBe(REFRESH_TOKEN_COOKIE);
+    });
+
+    it("sets and clears only the calling app's cookie, with the same hardening", () => {
+      const res = responseFor({ 'x-abra-app': 'driver' });
+      deliverRefreshToken(res.asResponse, configOf({ NODE_ENV: 'production' }), RESULT, 'WEB');
+      expect(res.cookie).toHaveBeenCalledWith(
+        'abra_refresh_token_driver',
+        RESULT.refreshToken,
+        expect.objectContaining({ httpOnly: true, secure: true, sameSite: 'strict' }),
+      );
+      expect(res.clearCookie).not.toHaveBeenCalled();
+      clearRefreshTokenCookie(res.asResponse, configOf({ NODE_ENV: 'production' }));
+      expect(res.clearCookie).toHaveBeenCalledWith(
+        'abra_refresh_token_driver',
+        expect.objectContaining({ path: '/api/v1/auth' }),
+      );
+    });
+
+    it('removes the shared cookie of an older build when an app signs in under its own name', () => {
+      const res = responseFor({ 'x-abra-app': 'admin', cookie: `${REFRESH_TOKEN_COOKIE}=old` });
+      deliverRefreshToken(res.asResponse, configOf({ NODE_ENV: 'production' }), RESULT, 'WEB');
+      expect(res.clearCookie).toHaveBeenCalledWith(REFRESH_TOKEN_COOKIE, expect.anything());
+    });
+
+    it("reads only the calling app's cookie", () => {
+      const cookie =
+        'abra_refresh_token_admin=admin-token; abra_refresh_token_operator=owner-token';
+      const web = { cookie, 'x-abra-client': 'web' };
+      expect(refreshTokenFrom(request({ ...web, 'x-abra-app': 'operator' }), undefined)).toBe(
+        'owner-token',
+      );
+      expect(refreshTokenFrom(request({ ...web, 'x-abra-app': 'admin' }), undefined)).toBe(
+        'admin-token',
+      );
+      expect(refreshTokenFrom(request({ ...web, 'x-abra-app': 'customer' }), undefined)).toBe(
+        undefined,
+      );
     });
   });
 });

@@ -14,6 +14,9 @@ abstract final class PortalRouteGuard {
     String? from,
   }) {
     final isInvitation = path.startsWith(PortalRoutes.acceptInvite);
+    // An invitation link always opens, whoever is signed in on this browser:
+    // accepting it signs into the new account.
+    if (isInvitation) return null;
     switch (access.level) {
       case AccessLevel.signedOut:
         return path == PortalRoutes.signIn || isInvitation
