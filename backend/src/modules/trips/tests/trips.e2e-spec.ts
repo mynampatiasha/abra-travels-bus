@@ -63,7 +63,8 @@ describe('Trips & Seat Inventory Management e2e (abra_supply_test)', () => {
     seedAndSignIn(context, { roleKeys: [roleKey], ...(operatorId ? { operatorId: new Types.ObjectId(operatorId) } : {}) });
 
   beforeAll(async () => {
-    context = await createAuthTestApp({ MONGODB_URI: 'mongodb://localhost:27017/abra_supply_test?directConnection=true' });
+    jest.setTimeout(60_000);
+    context = await createAuthTestApp();
     await clearCatalogue(context);
     superAdmin = await signIn('SUPER_ADMIN');
     network = await buildNetwork(catalogueApi(context, superAdmin), `${runId}trips`);
@@ -92,7 +93,10 @@ describe('Trips & Seat Inventory Management e2e (abra_supply_test)', () => {
 
   afterAll(async () => {
     // close() also deletes this run's queue keys; a failed start leaves nothing to close
-    await context?.close();
+    if (context) {
+      await clearCatalogue(context);
+      await context.close();
+    }
   }, 60_000);
 
   it('allows an operator to create a draft trip and list it', async () => {
