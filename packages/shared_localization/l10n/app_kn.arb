@@ -44,5 +44,13 @@
   "validationPasswordContainsIdentifier": "ನಿಮ್ಮ ಪಾಸ್‌ವರ್ಡ್‌ನಲ್ಲಿ ನಿಮ್ಮ ಇಮೇಲ್ ವಿಳಾಸ ಅಥವಾ ಫೋನ್ ಸಂಖ್ಯೆ ಇರಬಾರದು.",
   "validationInvalidCode": "ನಿಮಗೆ ಬಂದ ಕೋಡ್ ಅನ್ನು ಹಾಗೆಯೇ ನಮೂದಿಸಿ.",
   "validationNameTooShort": "ನಿಮ್ಮ ಪೂರ್ಣ ಹೆಸರನ್ನು ನಮೂದಿಸಿ.",
-  "validationNameTooLong": "ಈ ಹೆಸರು ತುಂಬಾ ಉದ್ದವಾಗಿದೆ."
+  "validationNameTooLong": "ಈ ಹೆಸರು ತುಂಬಾ ಉದ್ದವಾಗಿದೆ.",
+  "introTakeTour": "ಟೂರ್ ನೋಡಿ",
+  "introSkip": "ಬಿಟ್ಟುಬಿಡಿ",
+  "introNext": "ಮುಂದೆ",
+  "introStepOf": "ಹಂತ {current} / {total}",
+  "introWelcomeBackName": "ಮತ್ತೆ ಸ್ವಾಗತ, {name}",
+  "introWelcomeBack": "ಮತ್ತೆ ಸ್ವಾಗತ",
+  "introYourDay": "ಈಗಿನ ಸ್ಥಿತಿ ಹೀಗಿದೆ",
+  "introTourLabel": "ನೀವು ಏನು ಮಾಡಬಹುದು"
 }

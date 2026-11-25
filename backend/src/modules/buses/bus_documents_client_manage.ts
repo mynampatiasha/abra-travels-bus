@@ -22,6 +22,7 @@ import { type Request, type Response } from 'express';
 import { memoryStorage } from 'multer';
 import { z } from 'zod';
 import { CurrentActor } from '../../common/decorators/current-actor.decorator';
+import { ApiException } from '../../common/errors/api-exception';
 import { AppConfigService } from '../../config/app-config.service';
 import { clientRequestInfo } from '../../common/http/client-request-info';
 import { objectIdString } from '../../common/pipes/list-query';
@@ -46,6 +47,7 @@ import {
   type DriverBusView,
 } from './bus_documents_client_manage.service';
 
+import { BusesClientManageService, type ClientSeatLayoutView } from './buses_client_manage.service';
 // ===== 1. WHAT THE SCREENS SEND =====
 
 const emptyToUndefined = (value: unknown): unknown => (value === '' ? undefined : value);
@@ -215,6 +217,66 @@ export class BusDocumentsClientController {
     @Res({ passthrough: true }) response: Response,
   ): Promise<StreamableFile> {
     return streamOf(this.service.openFile(actor, params.busId, params.docId, params.fileId), query.disposition, response);
+  }
+}
+
+// ===== ABRA STAFF: A BUS'S REAL DOCUMENTS AND SAVED SEAT MAP (ADMIN APP) =====
+
+/**
+ * Every operator's buses: Abra staff only. An operator holds buses.read too (for its OWN buses on
+ * /client/buses), and holding the key must never open another operator's documents.
+ */
+function staffOnly(actor: AuthenticatedUserActor): void {
+  if (actor.userType !== 'STAFF') {
+    throw new ApiException('PERMISSION_DENIED', "Only Abra staff can read any bus's documents and seat map.");
+  }
+}
+
+@ApiTags('catalogue')
+@Controller('catalogue/buses')
+export class BusDetailsAdminController {
+  constructor(
+    private readonly documents: BusDocumentsClientManageService,
+    private readonly buses: BusesClientManageService,
+  ) {}
+
+  @Get(':busId/documents')
+  @RequirePermission('buses.read')
+  @ApiOperation({ summary: "A bus's documents as its operator uploaded them: type, validity, status, files" })
+  documentsOf(
+    @CurrentActor() actor: AuthenticatedUserActor,
+    @Param() params: BusDocBusParamDto,
+  ): Promise<BusDocumentView[]> {
+    staffOnly(actor);
+    return this.documents.listForStaff(params.busId);
+  }
+
+  @Get(':busId/documents/:docId/files/:fileId')
+  @RequirePermission('buses.read')
+  @ApiOperation({ summary: 'View or download one file of a bus document' })
+  fileOf(
+    @CurrentActor() actor: AuthenticatedUserActor,
+    @Param() params: BusDocFileParamDto,
+    @Query() query: BusDocContentQueryDto,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<StreamableFile> {
+    staffOnly(actor);
+    return streamOf(
+      this.documents.openFileForStaff(params.busId, params.docId, params.fileId),
+      query.disposition,
+      response,
+    );
+  }
+
+  @Get(':busId/layout')
+  @RequirePermission('buses.read')
+  @ApiOperation({ summary: 'The seat map the operator saved for a bus (saved: false when none yet)' })
+  layoutOf(
+    @CurrentActor() actor: AuthenticatedUserActor,
+    @Param() params: BusDocBusParamDto,
+  ): Promise<ClientSeatLayoutView & { saved: boolean }> {
+    staffOnly(actor);
+    return this.buses.getLayoutForBusAsStaff(params.busId);
   }
 }
 

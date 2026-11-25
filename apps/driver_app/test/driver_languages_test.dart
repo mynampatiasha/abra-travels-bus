@@ -89,7 +89,7 @@ void main() {
     test('every key of DriverStrings is in driver_en.arb and nothing else', () {
       final english = driverArb('en').keys.toSet();
       expect(english, DriverStrings.all);
-      expect(english.length, 67);
+      expect(english.length, 106);
       expect(english.intersection(AbraStrings.all), isEmpty);
     });
 
@@ -107,7 +107,7 @@ void main() {
       expect(driverArb('hi')[DriverStrings.language], 'भाषा');
       for (final tag in launchLanguages.skip(1)) {
         final content = File('l10n/driver_$tag.arb').readAsStringSync();
-        expect(driverArb(tag).length, 67, reason: tag);
+        expect(driverArb(tag).length, DriverStrings.all.length, reason: tag);
         expect(
           content,
           contains('AI draft translation, pending native-speaker review'),

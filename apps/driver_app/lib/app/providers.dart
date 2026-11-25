@@ -11,6 +11,7 @@ import 'package:shared_localization/shared_localization.dart';
 import 'package:shared_network/shared_network.dart';
 import 'package:shared_notifications/shared_notifications.dart';
 import 'package:shared_storage/shared_storage.dart';
+import 'package:shared_ui/shared_ui.dart';
 
 /// The driver app's configuration. In a browser the refresh token is an
 /// HttpOnly cookie of its own (the web flow, like the other Abra web apps);
@@ -81,6 +82,10 @@ class DriverAuthController extends Notifier<AuthState> {
   /// True while the sign-in screen finishes a sign-in (driver check, own
   /// password): the app opens only after that.
   bool holdOnSignIn = false;
+
+  /// Set by the sign-in screen when the driver has just signed in (not when a
+  /// stored sign-in is restored on start): the "welcome back" screen shows then.
+  bool justSignedIn = false;
 
   @override
   AuthState build() {
@@ -176,6 +181,13 @@ class _CurrentDriverNotifier extends Notifier<String> {
 
   void set(String name) => state = name;
 }
+
+/// The "welcome back" screen shown right after the driver signs in.
+final driverWelcomeBackProvider = Provider<AbraWelcomeBackController>((ref) {
+  final controller = AbraWelcomeBackController();
+  ref.onDispose(controller.dispose);
+  return controller;
+});
 
 // Active language: a language tag of AbraLocaleConfig.priorityLanguages
 // (en, hi, te, kn, ta, ml, mr, bn), kept on the device.

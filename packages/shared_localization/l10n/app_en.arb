@@ -118,5 +118,21 @@
   "assistantWhatsappLateTitle": "Abra Travels assistant",
   "@assistantWhatsappLateTitle": {"description": "Title of the approved template sent when the 24-hour reply window has closed."},
   "assistantWhatsappLateBody": "We could not answer your WhatsApp message in time. Please send your question again.",
-  "@assistantWhatsappLateBody": {"description": "Server text: the assistant (development answers and WhatsApp)."}
+  "@assistantWhatsappLateBody": {"description": "Server text: the assistant (development answers and WhatsApp)."},
+  "introTakeTour": "Take the tour",
+  "@introTakeTour": {"description": "Main button of the welcome page: opens the short tour of the app."},
+  "introSkip": "Skip",
+  "@introSkip": {"description": "Leaves the tour of the app."},
+  "introNext": "Next",
+  "@introNext": {"description": "Goes to the next step of the tour."},
+  "introStepOf": "Step {current} of {total}",
+  "@introStepOf": {"description": "Shown above each step of the tour and read by screen readers.", "placeholders": {"current": {"type": "int"}, "total": {"type": "int"}}},
+  "introWelcomeBackName": "Welcome back, {name}",
+  "@introWelcomeBackName": {"description": "Short screen shown right after signing in.", "placeholders": {"name": {"type": "String"}}},
+  "introWelcomeBack": "Welcome back",
+  "@introWelcomeBack": {"description": "Short screen shown right after signing in, when the name is not known."},
+  "introYourDay": "Here is where things stand",
+  "@introYourDay": {"description": "Line above the person's own numbers on the welcome back screen."},
+  "introTourLabel": "What you can do",
+  "@introTourLabel": {"description": "Heading of the list of tour steps on the welcome page."}
 }

@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:dio/dio.dart';
 import 'package:driver_app/app/driver_app.dart';
 import 'package:driver_app/app/providers.dart';
@@ -15,6 +13,7 @@ import 'package:shared_network/shared_network.dart';
 import 'package:shared_notifications/shared_notifications.dart';
 
 import 'driver_languages_test.dart' show filesOnDisk;
+import 'support/fake_live.dart';
 import 'support/signed_in_driver.dart';
 
 Map<String, Object?> _session(String accessToken, {String refreshToken = 'refresh-2'}) =>
@@ -61,32 +60,12 @@ FakeHttpAdapter _backend({bool cookieSignedIn = false}) => FakeHttpAdapter((requ
     case 'driver/profile':
       return FakeResponse.ok(<String, Object?>{'phone': '+91 90000 00000'});
     case 'notifications':
-      return FakeResponse.ok(<Object?>[], meta: <String, Object?>{'unreadCount': 0});
+      return FakeResponse.ok(<Object?>[], meta: <String, Object?>{'page': 1, 'pageSize': 20, 'total': 0});
+    case 'notifications/unread-count':
+      return FakeResponse.ok(<String, Object?>{'count': 0});
   }
   return FakeResponse.error(404, 'RESOURCE_NOT_FOUND');
 });
-
-/// The live channel, driven by the test instead of a socket.
-class FakeLive implements LiveNotificationSource, LiveConnectionStatus {
-  final controller = StreamController<NotificationItem>.broadcast();
-  var connected = 0;
-  var up = true;
-
-  @override
-  Stream<NotificationItem> connect(Future<String?> Function() accessToken) {
-    connected++;
-    return controller.stream;
-  }
-
-  @override
-  Future<void> disconnect() async => connected = 0;
-
-  @override
-  bool get isLive => up;
-
-  @override
-  void reconnectNow() {}
-}
 
 /// The real app with the real session, API client and router; only the
 /// network and the device store are fakes.
@@ -124,6 +103,14 @@ Future<ProviderContainer> _start(
   return ProviderScope.containerOf(tester.element(find.byType(DriverApp)));
 }
 
+/// From the welcome page (a driver who opens the app signed out) to sign-in.
+Future<void> _openSignIn(WidgetTester tester) async {
+  expect(find.text('Take the tour'), findsOneWidget);
+  await tester.tap(find.text('Sign in').last);
+  await tester.pumpAndSettle();
+  expect(find.text('Driver Login'), findsOneWidget);
+}
+
 String _location(ProviderContainer container) =>
     container.read(driverRouterProvider).routerDelegate.currentConfiguration.uri.path;
 
@@ -132,11 +119,11 @@ void main() {
     testWidgets('phone: signing in keeps the refresh token in the keystore', (tester) async {
       final store = InMemorySecureStore();
       final container = await _start(tester, backend: _backend(), store: store);
-      expect(find.text('Driver Login'), findsOneWidget);
+      await _openSignIn(tester);
 
       await tester.enterText(find.byType(TextField).at(0), '9000000000');
       await tester.enterText(find.byType(TextField).at(1), 'a long password');
-      await tester.tap(find.text('Sign in'));
+      await tester.tap(find.widgetWithText(ElevatedButton, 'Sign in'));
       await tester.pumpAndSettle();
 
       expect(_location(container), DriverRoutes.home);
@@ -160,10 +147,10 @@ void main() {
       expect(backend.requests.any((r) => r.path.endsWith('auth/refresh')), isTrue);
     });
 
-    testWidgets('phone: nothing stored opens the sign-in page without calling the server', (tester) async {
+    testWidgets('phone: nothing stored opens the welcome page without calling the server', (tester) async {
       final backend = _backend();
       await _start(tester, backend: backend, store: InMemorySecureStore());
-      expect(find.text('Driver Login'), findsOneWidget);
+      expect(find.text('Take the tour'), findsOneWidget);
       expect(backend.requests, isEmpty);
     });
 
@@ -187,10 +174,10 @@ void main() {
       final store = InMemorySecureStore();
       final backend = _backend();
       final container = await _start(tester, backend: backend, store: store, clientType: ClientType.web);
-      expect(find.text('Driver Login'), findsOneWidget);
+      await _openSignIn(tester);
       await tester.enterText(find.byType(TextField).at(0), '9000000000');
       await tester.enterText(find.byType(TextField).at(1), 'a long password');
-      await tester.tap(find.text('Sign in'));
+      await tester.tap(find.widgetWithText(ElevatedButton, 'Sign in'));
       await tester.pumpAndSettle();
       final login = backend.requests.firstWhere((r) => r.path.endsWith('auth/login'));
       expect((login.body as Map)['device'], containsPair('clientType', 'WEB'));
@@ -198,9 +185,10 @@ void main() {
       expect(_location(container), DriverRoutes.home);
     });
 
-    testWidgets('browser: no cookie of the driver app means the sign-in page', (tester) async {
+    testWidgets('browser: no cookie of the driver app means signed out (welcome, then sign-in)', (tester) async {
       await _start(tester, backend: _backend(), store: InMemorySecureStore(), clientType: ClientType.web);
-      expect(find.text('Driver Login'), findsOneWidget);
+      expect(find.text('Take the tour'), findsOneWidget);
+      await _openSignIn(tester);
     });
 
     testWidgets('signing out ends the session and clears the keystore', (tester) async {

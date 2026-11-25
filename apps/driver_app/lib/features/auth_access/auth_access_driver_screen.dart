@@ -144,6 +144,7 @@ class _AuthAccessDriverScreenState extends ConsumerState<AuthAccessDriverScreen>
     final auth = ref.read(driverAuthStateProvider.notifier);
     final session = ref.read(driverSessionProvider);
     auth.holdOnSignIn = true;
+    auth.justSignedIn = true;
     try {
       final result = await signIn(session);
       if (result is! AuthenticatedSession) {
@@ -210,6 +211,7 @@ class _AuthAccessDriverScreenState extends ConsumerState<AuthAccessDriverScreen>
       });
     } finally {
       auth.holdOnSignIn = false;
+      if (ref.read(driverAuthStateProvider) is! AuthSignedIn) auth.justSignedIn = false;
     }
   }
 

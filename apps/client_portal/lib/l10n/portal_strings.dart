@@ -115,6 +115,45 @@ abstract final class PortalStrings {
   static const statusPending = 'statusPending';
   static const statusRejected = 'statusRejected';
 
+  static const welcomeCaption = 'welcomeCaption';
+  static const welcomeHeroLine1 = 'welcomeHeroLine1';
+  static const welcomeHeroLine2 = 'welcomeHeroLine2';
+  static const welcomeHeroLine3 = 'welcomeHeroLine3';
+  static const welcomeHeroSupporting = 'welcomeHeroSupporting';
+  static const welcomeKycTitle = 'welcomeKycTitle';
+  static const welcomeKycTagline = 'welcomeKycTagline';
+  static const welcomeKycBody = 'welcomeKycBody';
+  static const welcomeKycPoint1 = 'welcomeKycPoint1';
+  static const welcomeKycPoint2 = 'welcomeKycPoint2';
+  static const welcomeKycPoint3 = 'welcomeKycPoint3';
+  static const welcomeFleetTitle = 'welcomeFleetTitle';
+  static const welcomeFleetTagline = 'welcomeFleetTagline';
+  static const welcomeFleetBody = 'welcomeFleetBody';
+  static const welcomeFleetPoint1 = 'welcomeFleetPoint1';
+  static const welcomeFleetPoint2 = 'welcomeFleetPoint2';
+  static const welcomeFleetPoint3 = 'welcomeFleetPoint3';
+  static const welcomeTripsTitle = 'welcomeTripsTitle';
+  static const welcomeTripsTagline = 'welcomeTripsTagline';
+  static const welcomeTripsBody = 'welcomeTripsBody';
+  static const welcomeTripsPoint1 = 'welcomeTripsPoint1';
+  static const welcomeTripsPoint2 = 'welcomeTripsPoint2';
+  static const welcomeTripsPoint3 = 'welcomeTripsPoint3';
+  static const welcomeCrewTitle = 'welcomeCrewTitle';
+  static const welcomeCrewTagline = 'welcomeCrewTagline';
+  static const welcomeCrewBody = 'welcomeCrewBody';
+  static const welcomeCrewPoint1 = 'welcomeCrewPoint1';
+  static const welcomeCrewPoint2 = 'welcomeCrewPoint2';
+  static const welcomeCrewPoint3 = 'welcomeCrewPoint3';
+  static const welcomeEarningsTitle = 'welcomeEarningsTitle';
+  static const welcomeEarningsTagline = 'welcomeEarningsTagline';
+  static const welcomeEarningsBody = 'welcomeEarningsBody';
+  static const welcomeEarningsPoint1 = 'welcomeEarningsPoint1';
+  static const welcomeEarningsPoint2 = 'welcomeEarningsPoint2';
+  static const welcomeEarningsPoint3 = 'welcomeEarningsPoint3';
+  static const welcomeStatBookingsToday = 'welcomeStatBookingsToday';
+  static const welcomeStatUpcomingTrips = 'welcomeStatUpcomingTrips';
+  static const welcomeStatActiveBuses = 'welcomeStatActiveBuses';
+
   static const Set<String> all = <String>{
     accessMfaSetupMessage,
     accessMfaSetupTitle,
@@ -227,5 +266,43 @@ abstract final class PortalStrings {
     statusDraft,
     statusPending,
     statusRejected,
-  };
+      welcomeCaption,
+    welcomeHeroLine1,
+    welcomeHeroLine2,
+    welcomeHeroLine3,
+    welcomeHeroSupporting,
+    welcomeKycTitle,
+    welcomeKycTagline,
+    welcomeKycBody,
+    welcomeKycPoint1,
+    welcomeKycPoint2,
+    welcomeKycPoint3,
+    welcomeFleetTitle,
+    welcomeFleetTagline,
+    welcomeFleetBody,
+    welcomeFleetPoint1,
+    welcomeFleetPoint2,
+    welcomeFleetPoint3,
+    welcomeTripsTitle,
+    welcomeTripsTagline,
+    welcomeTripsBody,
+    welcomeTripsPoint1,
+    welcomeTripsPoint2,
+    welcomeTripsPoint3,
+    welcomeCrewTitle,
+    welcomeCrewTagline,
+    welcomeCrewBody,
+    welcomeCrewPoint1,
+    welcomeCrewPoint2,
+    welcomeCrewPoint3,
+    welcomeEarningsTitle,
+    welcomeEarningsTagline,
+    welcomeEarningsBody,
+    welcomeEarningsPoint1,
+    welcomeEarningsPoint2,
+    welcomeEarningsPoint3,
+    welcomeStatBookingsToday,
+    welcomeStatUpcomingTrips,
+    welcomeStatActiveBuses,
+};
 }

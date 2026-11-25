@@ -44,5 +44,13 @@
   "validationPasswordContainsIdentifier": "আপনার পাসওয়ার্ডে আপনার ইমেল ঠিকানা বা ফোন নম্বর থাকা চলবে না।",
   "validationInvalidCode": "যে কোড পেয়েছেন ঠিক সেভাবেই লিখুন।",
   "validationNameTooShort": "আপনার পুরো নাম লিখুন।",
-  "validationNameTooLong": "এই নামটি খুব লম্বা।"
+  "validationNameTooLong": "এই নামটি খুব লম্বা।",
+  "introTakeTour": "ট্যুর দেখুন",
+  "introSkip": "এড়িয়ে যান",
+  "introNext": "পরবর্তী",
+  "introStepOf": "ধাপ {current} / {total}",
+  "introWelcomeBackName": "আবার স্বাগতম, {name}",
+  "introWelcomeBack": "আবার স্বাগতম",
+  "introYourDay": "এখনকার অবস্থা এই",
+  "introTourLabel": "আপনি যা করতে পারেন"
 }

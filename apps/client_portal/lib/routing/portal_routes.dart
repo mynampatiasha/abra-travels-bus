@@ -2,6 +2,7 @@ import 'package:shared_permissions/shared_permissions.dart';
 
 abstract final class PortalRoutes {
   static const splash = '/splash';
+  static const welcome = '/welcome';
   static const signIn = '/sign-in';
   static const acceptInvite = '/accept-invite';
   static const home = '/';

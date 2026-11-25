@@ -1,14 +1,19 @@
+import 'dart:async';
+
 import 'package:customer_app/app/providers.dart';
 import 'package:customer_app/routing/customer_router.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_network/shared_network.dart';
+import 'package:shared_ui/shared_ui.dart';
+
 import 'support/test_app.dart';
 
 void main() {
   testWidgets(
-    'welcome closes after two seconds and preserves the current route',
+    'welcome back shows over the current screen, closes by itself and '
+    'keeps the current route',
     (tester) async {
       final app = TestApp(handler: (_) async => signInResponse);
       await app.pump(tester);
@@ -18,20 +23,20 @@ void main() {
       final router = container.read(customerRouterProvider);
       router.go('/my-trips');
       await tester.pumpAndSettle();
-      expect(find.text('Welcome to Abra Travels!'), findsNothing);
-      await app.run(
-        tester,
+      expect(find.text('Welcome back, Asha'), findsNothing);
+      unawaited(
         container
             .read(sessionManagerProvider)
             .signInWithOtp(phone: '+919876543210', code: '123456'),
       );
-      await tester.pump();
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 400));
-      expect(find.text('Welcome to Abra Travels!'), findsOneWidget);
+      for (var i = 0; i < 20; i++) {
+        await tester.pump(const Duration(milliseconds: 20));
+      }
+      expect(find.text('Welcome back, Asha'), findsOneWidget);
       expect(router.routerDelegate.currentConfiguration.uri.path, '/my-trips');
-      await tester.pump(const Duration(milliseconds: 1700));
-      expect(find.text('Welcome to Abra Travels!'), findsNothing);
+      await tester.pump(AbraWelcomeBackSplash.defaultDuration);
+      await tester.pumpAndSettle();
+      expect(find.text('Welcome back, Asha'), findsNothing);
       expect(router.routerDelegate.currentConfiguration.uri.path, '/my-trips');
       expect(tester.takeException(), isNull);
     },

@@ -542,6 +542,42 @@ export class BusDocumentsClientManageService {
     return { success: true };
   }
 
+  // ----- Abra staff (admin app) -----
+
+  /** The documents of any bus, for Abra staff with `buses.read`: what the operator uploaded. */
+  async listForStaff(busId: string): Promise<BusDocumentView[]> {
+    const bus = await this.anyBus(busId);
+    const found = await this.documents
+      .find({ busId: bus._id, isDeleted: { $ne: true } })
+      .sort({ validTill: 1 })
+      .lean<StoredBusDocument[]>()
+      .exec();
+    return found.map((doc) => busDocumentViewOf(doc));
+  }
+
+  async openFileForStaff(
+    busId: string,
+    docId: string,
+    fileId: string,
+  ): Promise<{ file: BusDocFile; content: Readable }> {
+    const bus = await this.anyBus(busId);
+    const doc = Types.ObjectId.isValid(docId)
+      ? await this.documents.findOne({ _id: docId, busId: bus._id, isDeleted: { $ne: true } }).exec()
+      : null;
+    if (!doc) throw new ApiException('RESOURCE_NOT_FOUND', 'Document not found');
+    return this.fileOf(doc, fileId);
+  }
+
+  private async anyBus(busId: string): Promise<{ _id: Types.ObjectId }> {
+    const found = Types.ObjectId.isValid(busId)
+      ? await this.connection
+          .collection<{ _id: Types.ObjectId }>('buses')
+          .findOne({ _id: new Types.ObjectId(busId), isDeleted: { $ne: true } }, { projection: { _id: 1 } })
+      : null;
+    if (!found) throw new ApiException('RESOURCE_NOT_FOUND', 'Bus not found');
+    return found;
+  }
+
   async openFile(
     actor: AuthenticatedUserActor,
     busId: string,

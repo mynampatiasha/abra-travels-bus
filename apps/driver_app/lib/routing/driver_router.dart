@@ -9,6 +9,7 @@ import '../features/driver_core/driver_core_driver_screen.dart';
 import '../features/driver_reports/driver_reports_driver_screen.dart';
 import '../features/driver_rules/driver_rules_driver_screen.dart';
 import '../features/notifications/notifications_driver_screen.dart';
+import '../features/welcome/driver_welcome_screen.dart';
 import '../shell/driver_shell.dart';
 import 'driver_routes.dart';
 
@@ -16,6 +17,10 @@ final driverRouterProvider = Provider<GoRouter>((ref) {
   // The router is built once; it only re-checks its redirect when the
   // sign-in changes (never rebuilt, so screens keep their state).
   final authChanges = ValueNotifier<int>(0);
+  // The welcome page is for a driver who opens the app signed out; after a
+  // session in this visit (signing out, a rejected session), sign-in opens
+  // directly.
+  var hadSession = false;
   ref.listen<AuthState>(
     driverAuthStateProvider,
     (_, _) => authChanges.value++,
@@ -29,7 +34,9 @@ final driverRouterProvider = Provider<GoRouter>((ref) {
       final auth = ref.read(driverAuthStateProvider);
       final location = state.matchedLocation;
       final atSignIn = location == DriverRoutes.signIn;
+      final atWelcome = location == DriverRoutes.welcome;
       final atStart = location == DriverRoutes.starting;
+      if (auth is AuthSignedIn) hadSession = true;
       // Where to go once signed in: the page that was asked for
       String target() {
         final from = state.uri.queryParameters['from'];
@@ -38,7 +45,7 @@ final driverRouterProvider = Provider<GoRouter>((ref) {
 
       // Remembers the page that was asked for across the start and sign-in pages
       String withFrom(String path) {
-        final from = atSignIn || atStart
+        final from = atSignIn || atStart || atWelcome
             ? state.uri.queryParameters['from']
             : state.uri.toString();
         return Uri(
@@ -51,14 +58,20 @@ final driverRouterProvider = Provider<GoRouter>((ref) {
 
       return switch (auth) {
         AuthUnknown() => atStart ? null : withFrom(DriverRoutes.starting),
-        AuthSignedOut() => atSignIn ? null : withFrom(DriverRoutes.signIn),
+        AuthSignedOut() => atSignIn || atWelcome
+            ? null
+            : withFrom(hadSession ? DriverRoutes.signIn : DriverRoutes.welcome),
         AuthSignedIn() =>
-          atStart || (atSignIn && !ref.read(driverAuthStateProvider.notifier).holdOnSignIn)
+          atStart || atWelcome || (atSignIn && !ref.read(driverAuthStateProvider.notifier).holdOnSignIn)
               ? target()
               : null,
       };
     },
     routes: <RouteBase>[
+      GoRoute(
+        path: DriverRoutes.welcome,
+        builder: (context, state) => const DriverWelcomeScreen(),
+      ),
       GoRoute(
         path: DriverRoutes.starting,
         builder: (context, state) => const DriverStartingScreen(),
