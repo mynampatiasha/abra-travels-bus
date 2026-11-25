@@ -1,7 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:shared_authentication/shared_authentication.dart';
+import 'package:shared_notifications/shared_notifications.dart';
 import 'package:shared_theme/shared_theme.dart';
 import '../app/providers.dart';
 import '../features/assistant/assistant_client.dart';
@@ -79,7 +83,22 @@ class PortalShell extends ConsumerStatefulWidget {
 class _PortalShellState extends ConsumerState<PortalShell> {
   final _scaffoldKey = GlobalKey<ScaffoldState>();
 
-  int get _notifCount => 0;
+  int get _notifCount => ref.watch(notificationCenterProvider).unreadCount;
+
+  @override
+  void initState() {
+    super.initState();
+    // Live notifications for as long as someone is signed in (the shell is
+    // only shown then): the socket, with a short refresh as a backup.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      unawaited(
+        ref
+            .read(notificationCenterProvider)
+            .start(ref.read(sessionManagerProvider).accessToken),
+      );
+    });
+  }
 
   String get _activeSection {
     final p = widget.currentPath;
@@ -367,32 +386,10 @@ class _PortalShellState extends ConsumerState<PortalShell> {
             tooltip: 'Toggle theme',
             onPressed: () => ref.read(themeModeProvider.notifier).toggle(),
           ),
-          Stack(
-            children: [
-              IconButton(
-                icon: const Icon(Icons.notifications_outlined, size: 22),
-                tooltip: 'Notifications',
-                onPressed: () => _showNotificationsPopup(context),
-              ),
-              if (_notifCount > 0)
-                Positioned(
-                  top: 6,
-                  right: 6,
-                  child: Container(
-                    padding: const EdgeInsets.all(3),
-                    decoration: const BoxDecoration(
-                      color: AbraColors.danger,
-                      shape: BoxShape.circle,
-                    ),
-                    constraints: const BoxConstraints(minWidth: 16, minHeight: 16),
-                    child: Text(
-                      '$_notifCount',
-                      style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800),
-                      textAlign: TextAlign.center,
-                    ),
-                  ),
-                ),
-            ],
+          // The real notifications: the count and the list update live
+          NotificationBell(
+            center: ref.watch(notificationCenterProvider),
+            onOpen: _openNotification,
           ),
           const SizedBox(width: 4),
           _buildAccountMenu(context),
@@ -441,6 +438,8 @@ class _PortalShellState extends ConsumerState<PortalShell> {
         } else if (value == 'kyc') {
           context.go(PortalRoutes.kycVerification);
         } else if (value == 'logout') {
+          // While the session is still valid, so this device leaves the push list
+          await ref.read(notificationCenterProvider).stop();
           await ref.read(sessionManagerProvider).signOut();
           if (context.mounted) {
             context.go(PortalRoutes.signIn);
@@ -542,63 +541,13 @@ class _PortalShellState extends ConsumerState<PortalShell> {
     );
   }
 
-  void _showNotificationsPopup(BuildContext context) {
-    showDialog<void>(
-      context: context,
-      barrierColor: Colors.transparent,
-      builder: (ctx) => Stack(
-        children: [
-          Positioned(
-            top: 60,
-            right: 20,
-            child: Material(
-              elevation: 8,
-              borderRadius: BorderRadius.circular(AbraRadius.lg),
-              child: Container(
-                width: 360,
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(AbraRadius.lg),
-                  border: Border.all(color: AbraColors.border),
-                  boxShadow: AbraShadows.raised,
-                ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.all(AbraSpacing.md),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          const Text('Notifications', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
-                          TextButton(
-                            onPressed: () {
-                              Navigator.pop(ctx);
-                              context.go(PortalRoutes.notifications);
-                            },
-                            child: const Text('See all', style: TextStyle(fontSize: 12)),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const Divider(height: 1, color: AbraColors.divider),
-                    const Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 16, vertical: 24),
-                      child: Center(
-                        child: Text(
-                          'No new notifications',
-                          style: TextStyle(color: AbraColors.textSecondary, fontSize: 13),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
+  /// A notification chosen in the bell's list: marked read, then its page
+  /// (or the notifications page when it names none).
+  void _openNotification(NotificationItem item) {
+    unawaited(ref.read(notificationCenterProvider).markRead(item));
+    final route = item.route;
+    context.go(
+      route != null && route.startsWith('/') ? route : PortalRoutes.notifications,
     );
   }
 
@@ -619,6 +568,12 @@ class _PortalShellState extends ConsumerState<PortalShell> {
 
   @override
   Widget build(BuildContext context) {
+    // The session ended (expired, or signed out elsewhere): the live channel stops too
+    ref.listen<AuthState>(authStateProvider, (_, next) {
+      if (next is AuthSignedOut) {
+        unawaited(ref.read(notificationCenterProvider).stop());
+      }
+    });
     final width = MediaQuery.sizeOf(context).width;
     final isMobile = width < 760;
     final isDark = ref.watch(themeModeProvider) == ThemeMode.dark;

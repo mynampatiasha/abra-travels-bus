@@ -16,9 +16,23 @@ class NotificationCenter extends ChangeNotifier with WidgetsBindingObserver {
     required NotificationsRepository repository,
     required LiveNotificationSource live,
     DevicePush? push,
+    this.fallbackInterval = const Duration(seconds: 15),
+    this.safetyInterval = const Duration(seconds: 60),
   }) : _repository = repository,
        _live = live,
        _push = push;
+
+  /// While the live channel is down, the list is fetched this often (and the
+  /// channel is asked to reconnect), so nothing waits for the socket.
+  final Duration fallbackInterval;
+
+  /// Even with the live channel up, the list is checked this often: a
+  /// connection that died without notice (sleep, a changed network) cannot
+  /// hold notifications back for long.
+  final Duration safetyInterval;
+
+  Timer? _fallback;
+  DateTime _lastFetch = DateTime.fromMillisecondsSinceEpoch(0);
 
   final NotificationsRepository _repository;
   final LiveNotificationSource _live;
@@ -95,7 +109,30 @@ class NotificationCenter extends ChangeNotifier with WidgetsBindingObserver {
       onError: (Object _) {},
     );
     unawaited(_startPush());
+    _fallback = Timer.periodic(fallbackInterval, (_) => unawaited(_onFallbackTick()));
     await refresh();
+  }
+
+  /// Whether the live channel says it is connected (unknown channels count as down).
+  bool get isLive => switch (_live) {
+    final LiveConnectionStatus status => status.isLive,
+    _ => false,
+  };
+
+  Future<void> _onFallbackTick() async {
+    if (!_started) return;
+    final live = isLive;
+    if (!live) {
+      if (_live case final LiveConnectionStatus status) status.reconnectNow();
+    }
+    final due = !live || DateTime.now().difference(_lastFetch) >= safetyInterval;
+    if (!due) return;
+    // The first load failed (offline at start): try it again
+    if (!_loadedOnce) {
+      await refresh();
+    } else {
+      await catchUp();
+    }
   }
 
   /// Registers this device only when the person has already allowed it; the
@@ -112,7 +149,10 @@ class NotificationCenter extends ChangeNotifier with WidgetsBindingObserver {
   /// Back in the foreground: the app may have been asleep for a while.
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) unawaited(catchUp());
+    if (state != AppLifecycleState.resumed) return;
+    // The socket may have died while asleep: reconnect now, not at the next retry
+    if (_live case final LiveConnectionStatus status) status.reconnectNow();
+    unawaited(catchUp());
   }
 
   /// Fetches what the server stored while this app was not listening
@@ -121,6 +161,7 @@ class NotificationCenter extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> catchUp() async {
     if (!_started || !_loadedOnce || _catchingUp) return;
     _catchingUp = true;
+    _lastFetch = DateTime.now();
     try {
       final page = await _repository.list();
       final count = await _repository.unreadCount();
@@ -151,6 +192,8 @@ class NotificationCenter extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> stop() async {
     if (!_started) return;
     _started = false;
+    _fallback?.cancel();
+    _fallback = null;
     WidgetsBinding.instance.removeObserver(this);
     final live = _liveSubscription;
     final tokens = _tokenSubscription;
@@ -216,6 +259,7 @@ class NotificationCenter extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> refresh() async {
     _loading = true;
     _error = null;
+    _lastFetch = DateTime.now();
     notifyListeners();
     try {
       final page = await _repository.list();
@@ -271,6 +315,7 @@ class NotificationCenter extends ChangeNotifier with WidgetsBindingObserver {
   @override
   void dispose() {
     if (_started) WidgetsBinding.instance.removeObserver(this);
+    _fallback?.cancel();
     unawaited(_liveSubscription?.cancel());
     unawaited(_tokenSubscription?.cancel());
     unawaited(_connectionSubscription?.cancel());
