@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_localization/shared_localization.dart';
 import 'package:shared_network/shared_network.dart';
 import 'package:shared_theme/shared_theme.dart';
+import 'package:shared_ui/shared_ui.dart';
 import '../../app/providers.dart';
 import '../../core/failure_text.dart';
 import '../../core/widgets/portal_kpi_card.dart';
@@ -888,7 +889,10 @@ class _ClientBusesViewState extends ConsumerState<_ClientBusesView> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text('${bus.name} (${bus.registrationNumber})'),
-        content: Column(
+        content: SingleChildScrollView(
+          child: SizedBox(
+            width: 520,
+            child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -905,7 +909,23 @@ class _ClientBusesViewState extends ConsumerState<_ClientBusesView> {
               const SizedBox(height: 6),
               Text('Note: ${bus.statusReason}'),
             ],
+            const SizedBox(height: AbraSpacing.lg),
+            // The bus's real documents, with their validity (missing ones too)
+            Text(
+              AbraLocalizations.of(ctx).text(AbraStrings.busDocsTitle),
+              style: Theme.of(ctx).textTheme.titleMedium,
+            ),
+            const SizedBox(height: AbraSpacing.sm),
+            Consumer(
+              builder: (context, ref, _) => ref.watch(busDocumentJsonProvider(bus.id)).when(
+                    data: (documents) => AbraBusDocumentList(documents: documents),
+                    loading: () => const LinearProgressIndicator(),
+                    error: (error, _) => Text(failureText(AbraLocalizations.of(context), error)),
+                  ),
+            ),
           ],
+            ),
+          ),
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close')),
