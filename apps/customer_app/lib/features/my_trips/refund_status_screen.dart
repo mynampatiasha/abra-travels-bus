@@ -49,7 +49,7 @@ class RefundStatusScreen extends ConsumerWidget {
         value: value,
         onRetry: () => ref.invalidate(bookingProvider(bookingId)),
         data: (context, booking) => booking.refund == null
-            ? const SizedBox.shrink()
+            ? _NoRefundView(booking: booking)
             : _Refund(booking: booking, refund: booking.refund!),
       ),
     );
@@ -158,9 +158,11 @@ class _Refund extends ConsumerWidget {
                           ),
                         ),
                         Text(
-                          l10n.text(CustomerStrings.refundTo, <String, Object?>{
-                            'method': refund.methodLabel,
-                          }),
+                          refund.amountPaise == 0
+                              ? 'No refund payable under cancellation rules (0% slab)'
+                              : l10n.text(CustomerStrings.refundTo, <String, Object?>{
+                                  'method': refund.methodLabel,
+                                }),
                           style: textTheme.bodySmall?.copyWith(
                             color: AbraColors.white.withValues(alpha: 0.9),
                           ),
@@ -243,6 +245,73 @@ class _Refund extends ConsumerWidget {
                         icon: const Icon(Icons.content_copy_rounded),
                       ),
                   ],
+                ),
+              ),
+              const SizedBox(height: AbraSpacing.sm),
+              TextButton.icon(
+                onPressed: () => context.go(AppRoutes.support),
+                icon: const Icon(Icons.help_outline_rounded),
+                label: Text(l10n.text(CustomerStrings.refundHelp)),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Shown when a booking has been cancelled but the refund record is being prepared
+/// or when cancelled under 0% non-refundable rules.
+class _NoRefundView extends ConsumerWidget {
+  const _NoRefundView({required this.booking});
+
+  final Booking booking;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AbraLocalizations.of(context);
+    final textTheme = Theme.of(context).textTheme;
+
+    return RefreshIndicator(
+      onRefresh: () => ref.refresh(bookingProvider(booking.id).future),
+      child: Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 640),
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: AbraResponsive.pagePadding(context),
+            children: <Widget>[
+              AbraCard(
+                child: Padding(
+                  padding: const EdgeInsets.all(AbraSpacing.lg),
+                  child: Column(
+                    children: <Widget>[
+                      const Icon(
+                        Icons.hourglass_empty_rounded,
+                        size: 48,
+                        color: AbraColors.navy,
+                      ),
+                      const SizedBox(height: AbraSpacing.md),
+                      Text(
+                        l10n.text(CustomerStrings.refundTitle),
+                        style: textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
+                      ),
+                      const SizedBox(height: AbraSpacing.sm),
+                      Text(
+                        'Your cancellation request is being processed. If you recently cancelled, refund details will appear here shortly.\n\nNote: For cancellations under 0% refund rules, no refund is payable according to the cancellation policy.',
+                        textAlign: TextAlign.center,
+                        style: textTheme.bodyMedium?.copyWith(color: AbraColors.textSecondary),
+                      ),
+                      const SizedBox(height: AbraSpacing.lg),
+                      FilledButton.icon(
+                        onPressed: () => ref.refresh(bookingProvider(booking.id).future),
+                        icon: const Icon(Icons.refresh_rounded),
+                        label: const Text('Check status'),
+                      ),
+                    ],
+                  ),
                 ),
               ),
               const SizedBox(height: AbraSpacing.sm),

@@ -1,5 +1,6 @@
 import { Icon } from './icon';
 import { buildTripBookingUrl } from '../lib/booking-app-links';
+import { formatIndiaTime } from '../lib/format-india-time';
 import type { TripSummaryView } from '../lib/types';
 
 interface RouteScheduleSummaryProps {
@@ -15,18 +16,7 @@ export function RouteScheduleSummary({ trips }: RouteScheduleSummaryProps) {
     );
   }
 
-  const formatTime = (iso: string) => {
-    try {
-      return new Date(iso).toLocaleTimeString('en-IN', {
-        timeZone: 'Asia/Kolkata',
-        hour: '2-digit',
-        minute: '2-digit',
-        hour12: true,
-      });
-    } catch {
-      return iso;
-    }
-  };
+  const formatTime = (iso: string) => formatIndiaTime(iso);
 
   return (
     <div className="col">

@@ -10,6 +10,7 @@ import {
 } from 'mongoose';
 import { type StoredDocument } from '../../database/scoped-repository.base';
 import { ApiException } from '../../common/errors/api-exception';
+import { formatIndiaDayTime } from '../../common/format/india-time';
 import { type ClientRequestInfo } from '../../common/http/client-request-info';
 import { escapeRegExp, skipOf } from '../../common/pipes/list-query';
 import { type AuthenticatedUserActor } from '../../common/request-context/request-actor';
@@ -108,7 +109,16 @@ export interface ClientTripQueryInput {
 }
 
 export interface TripManifestView {
-  trip: { id: string; code: string; route: string; departureAt: string };
+  trip: {
+    id: string;
+    code: string;
+    route: string;
+    departureAt: string;
+    bus?: string;
+    busType?: string;
+    driver?: string;
+  };
+  totalSeats?: number;
   passengers: Array<{
     seat: string;
     name: string;
@@ -790,7 +800,7 @@ export class TripsClientManageService {
             {
               operatorId: trip.operatorId.toHexString(),
               route: trip.route ?? '',
-              departureText: trip.departureAt ? trip.departureAt.toISOString() : '',
+              departureText: trip.departureAt ? formatIndiaDayTime(trip.departureAt) : '',
               cancelledAt: trip.cancelledAt.toISOString(),
               status: 'CANCELLED',
             },
@@ -868,7 +878,7 @@ export class TripsClientManageService {
             {
               operatorId: trip.operatorId.toHexString(),
               route: trip.route ?? '',
-              departureText: trip.departureAt ? trip.departureAt.toISOString() : '',
+              departureText: trip.departureAt ? formatIndiaDayTime(trip.departureAt) : '',
               minutes: input.delayMinutes,
               delayMinutes: input.delayMinutes,
               reason: input.reason.trim(),
@@ -1033,7 +1043,11 @@ export class TripsClientManageService {
         code: trip.code ?? '',
         route: trip.route ?? '',
         departureAt: trip.departureAt ?? '',
+        bus: trip.bus ?? '',
+        busType: trip.busType ?? '',
+        driver: trip.driver ?? '',
       },
+      totalSeats: trip.totalSeats,
       passengers,
       message:
         passengers.length === 0
@@ -1096,12 +1110,21 @@ export class TripsClientManageService {
           { session },
         );
 
-        const [avail, blk] = await Promise.all([
-          this.seatModel.countDocuments({ tripId: trip._id, status: 'AVAILABLE' }).session(session),
-          this.seatModel.countDocuments({ tripId: trip._id, status: 'BLOCKED' }).session(session),
-        ]);
-        trip.seatCounts.available = avail;
-        trip.seatCounts.blocked = blk;
+        const rows = await this.seatModel
+          .find({ tripId: trip._id })
+          .select({ status: 1, lock: 1 })
+          .session(session)
+          .lean()
+          .exec();
+        const now = new Date();
+        const counts = { total: rows.length, available: 0, locked: 0, booked: 0, blocked: 0 };
+        for (const row of rows) {
+          if (row.status === 'BOOKED') counts.booked++;
+          else if (row.status === 'BLOCKED') counts.blocked++;
+          else if (row.status === 'LOCKED' && (row as any).lock && (row as any).lock.expiresAt > now) counts.locked++;
+          else counts.available++;
+        }
+        trip.seatCounts = counts;
         await trip.save({ session });
         return trip;
       },
@@ -1155,12 +1178,21 @@ export class TripsClientManageService {
           { session },
         );
 
-        const [avail, blk] = await Promise.all([
-          this.seatModel.countDocuments({ tripId: trip._id, status: 'AVAILABLE' }).session(session),
-          this.seatModel.countDocuments({ tripId: trip._id, status: 'BLOCKED' }).session(session),
-        ]);
-        trip.seatCounts.available = avail;
-        trip.seatCounts.blocked = blk;
+        const rows = await this.seatModel
+          .find({ tripId: trip._id })
+          .select({ status: 1, lock: 1 })
+          .session(session)
+          .lean()
+          .exec();
+        const now = new Date();
+        const counts = { total: rows.length, available: 0, locked: 0, booked: 0, blocked: 0 };
+        for (const row of rows) {
+          if (row.status === 'BOOKED') counts.booked++;
+          else if (row.status === 'BLOCKED') counts.blocked++;
+          else if (row.status === 'LOCKED' && (row as any).lock && (row as any).lock.expiresAt > now) counts.locked++;
+          else counts.available++;
+        }
+        trip.seatCounts = counts;
         await trip.save({ session });
         return trip;
       },

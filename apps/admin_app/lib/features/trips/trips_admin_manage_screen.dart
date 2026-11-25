@@ -439,7 +439,10 @@ class _AdminTripsPageState extends ConsumerState<AdminTripsPage> {
     final status = (t['status'] as String?) ?? 'DRAFT';
     final bus = t['bus'] as JsonMap?;
     final busLabel = bus != null ? (bus['name'] as String? ?? 'Bus') : 'Bus';
-    final departure = '${t['travelDate']} ${t['departureTime']}';
+    final rawDepart = t['departureAt'] as String?;
+    final departure = (rawDepart != null && rawDepart.isNotEmpty)
+        ? formatIndiaYmdHm(rawDepart)
+        : '${t['travelDate']} ${t['departureTime']}';
     final farePaise = (t['startingFarePaise'] as num?)?.toInt() ?? 0;
     final fareStr = l10n.formatters.currencyFromMinor(farePaise);
 
@@ -1294,7 +1297,10 @@ class _AdminInventoryPageState extends ConsumerState<AdminInventoryPage> {
     final status = (t['status'] as String?) ?? 'SCHEDULED';
     final bus = t['bus'] as JsonMap?;
     final busLabel = bus != null ? (bus['name'] as String? ?? 'Bus') : 'Bus';
-    final departure = '${t['travelDate']} ${t['departureTime']}';
+    final rawDepart = t['departureAt'] as String?;
+    final departure = (rawDepart != null && rawDepart.isNotEmpty)
+        ? formatIndiaYmdHm(rawDepart)
+        : '${t['travelDate']} ${t['departureTime']}';
 
     final sc = t['seatCounts'] as JsonMap?;
     final total = (sc?['total'] as num?)?.toInt() ?? 0;

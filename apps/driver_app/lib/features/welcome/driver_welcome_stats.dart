@@ -24,7 +24,7 @@ Future<List<AbraWelcomeStat>> driverWelcomeStats(
     return const <AbraWelcomeStat>[];
   }
 
-  final now = clock();
+  final now = toIndiaTime(clock());
   final startOfToday = DateTime(now.year, now.month, now.day);
   final startOfTomorrow = DateTime(now.year, now.month, now.day + 1);
   var today = 0;
@@ -32,13 +32,14 @@ Future<List<AbraWelcomeStat>> driverWelcomeStats(
   int? passengers;
   for (final trip in trips) {
     if (trip is! Map) continue;
-    final departure = DateTime.tryParse('${trip['departureAt'] ?? ''}')
-        ?.toLocal();
+    final departure = parseIndiaTime(
+      trip['departureAt'] ?? trip['scheduledDeparture'] ?? trip['departureTime'],
+    );
     if (departure == null) continue;
     if (!departure.isBefore(startOfToday) &&
         departure.isBefore(startOfTomorrow)) {
       today++;
-      final booked = trip['bookedSeats'];
+      final booked = trip['bookedSeats'] ?? trip['bookedSeatsCount'];
       if (booked is num) passengers = (passengers ?? 0) + booked.toInt();
     } else if (!departure.isBefore(startOfTomorrow)) {
       upcoming++;

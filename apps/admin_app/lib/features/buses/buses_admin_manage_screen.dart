@@ -1701,22 +1701,53 @@ class _BusDetailsDialogState extends ConsumerState<_BusDetailsDialog> {
       border = AbraColors.orange;
     }
 
+    final isSleeper = type == 'SLEEPER';
+    final width = isSleeper ? 44.0 : 38.0;
+    final height = isSleeper ? 68.0 : 38.0;
+
     return Container(
-      width: 38,
-      height: 38,
+      width: width,
+      height: height,
       decoration: BoxDecoration(
         color: bg,
         borderRadius: BorderRadius.circular(AbraRadius.sm),
         border: Border.all(color: border, width: 1.5),
       ),
-      alignment: Alignment.center,
-      child: Text(
-        num,
-        style: TextStyle(
-          fontWeight: FontWeight.w800,
-          fontSize: 11,
-          color: border,
-        ),
+      child: Stack(
+        children: [
+          if (isSleeper)
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              child: Container(
+                height: 12,
+                decoration: BoxDecoration(
+                  color: border.withValues(alpha: 0.2),
+                  borderRadius: const BorderRadius.only(
+                    topLeft: Radius.circular(3),
+                    topRight: Radius.circular(3),
+                  ),
+                  border: Border(bottom: BorderSide(color: border.withValues(alpha: 0.4))),
+                ),
+                alignment: Alignment.center,
+                child: const Text('BERTH', style: TextStyle(fontSize: 6, fontWeight: FontWeight.w700, letterSpacing: 0.5)),
+              ),
+            ),
+          Center(
+            child: Padding(
+              padding: EdgeInsets.only(top: isSleeper ? 8 : 0),
+              child: Text(
+                num,
+                style: TextStyle(
+                  fontWeight: FontWeight.w800,
+                  fontSize: 11,
+                  color: border,
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

@@ -13,6 +13,7 @@ export 'src/abra_formatters.dart';
 export 'src/abra_locale_config.dart';
 export 'src/abra_localizations.dart';
 export 'src/abra_strings.dart';
+export 'src/india_time.dart';
 export 'src/locale_controller.dart';
 export 'src/locale_tags.dart';
 export 'src/message_formatter.dart';

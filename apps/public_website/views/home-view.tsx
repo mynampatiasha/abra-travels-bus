@@ -8,6 +8,7 @@ import { PopularRouteGrid } from '../components/popular-route-grid';
 import { StructuredDataScript } from '../components/structured-data-script';
 import { buildOrganizationJsonLd, buildWebSiteJsonLd } from '../lib/seo-metadata-builder';
 import { getBookingAppBaseUrl } from '../lib/booking-app-links';
+import { formatIndiaDate } from '../lib/format-india-time';
 
 interface HomeViewProps {
   locale?: string;
@@ -27,18 +28,7 @@ export async function HomeView({ locale = 'en' }: HomeViewProps) {
   const orgJsonLd = buildOrganizationJsonLd(contact.phone);
   const webSiteJsonLd = buildWebSiteJsonLd();
 
-  const formatDate = (iso: string) => {
-    try {
-      return new Date(iso).toLocaleDateString('en-IN', {
-        timeZone: 'Asia/Kolkata',
-        day: 'numeric',
-        month: 'short',
-        year: 'numeric',
-      });
-    } catch {
-      return iso;
-    }
-  };
+  const formatDate = (iso: string) => formatIndiaDate(iso);
 
   return (
     <>

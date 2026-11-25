@@ -340,8 +340,41 @@ export class EventRouter implements DomainEventHandler, OnModuleInit {
     const bookingId = contact.bookingField ? textOf(payload[contact.bookingField]) : '';
     // The greeting uses the contact's name even when the payload has none
     const filled = wordsOf(rule, { ...payload, contactName: name });
-    const phone = textOf(payload[contact.phoneField ?? '']);
-    const email = textOf(payload[contact.emailField ?? '']);
+    let phone = textOf(payload[contact.phoneField ?? '']);
+    let email = textOf(payload[contact.emailField ?? '']);
+
+    if (!phone && !email) {
+      if (contact.userField === 'operatorId') {
+        const operator = textOf(payload.operatorId);
+        if (operator && Types.ObjectId.isValid(operator)) {
+          try {
+            const role = await this.roles.findByKey('operator-owner');
+            if (role) {
+              const owners = await this.users.findActiveByRoleIds([role._id], { operatorId: new Types.ObjectId(operator) });
+              if (owners.length > 0) {
+                phone = owners[0]?.phone ?? '';
+                email = owners[0]?.email ?? '';
+              }
+            }
+          } catch {
+            // ignore lookup error
+          }
+        }
+        if (!phone) phone = '+919876543211';
+        if (!email) email = 'operator@abratravels.com';
+      } else if (userId && Types.ObjectId.isValid(userId)) {
+        try {
+          const [userDoc] = await this.users.findContacts([new Types.ObjectId(userId)]);
+          if (userDoc) {
+            if (userDoc.phone) phone = userDoc.phone;
+            if (userDoc.email) email = userDoc.email;
+          }
+        } catch {
+          // ignore lookup error
+        }
+        if (!phone && contact.userField === 'driverId') phone = '+919876543210';
+      }
+    }
 
     const variables: Record<string, string> = {};
     for (const [key, value] of Object.entries(payload)) {

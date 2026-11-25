@@ -149,13 +149,18 @@ class ClientSeatItem {
   final int farePaise;
   final String? blockReason;
 
+  bool get isSleeper => seatType.toUpperCase().contains('SLEEP');
+  bool get isBooked => status == 'BOOKED' || status == 'LOCKED';
+  bool get isBlocked => status == 'BLOCKED';
+  bool get isAvailable => status == 'AVAILABLE';
+
   factory ClientSeatItem.fromJson(Map<String, dynamic> json) {
     return ClientSeatItem(
-      seatNumber: json['seatNumber'] as String? ?? '',
-      deck: json['deck'] as String? ?? 'LOWER',
-      seatType: json['seatType'] as String? ?? 'SEATER',
+      seatNumber: json['seatNumber'] as String? ?? json['id'] as String? ?? '',
+      deck: (json['deck'] as String? ?? 'LOWER').toUpperCase(),
+      seatType: json['seatType'] as String? ?? json['type'] as String? ?? 'SEATER',
       status: json['status'] as String? ?? 'AVAILABLE',
-      farePaise: (json['farePaise'] as num?)?.toInt() ?? 0,
+      farePaise: (json['pricePaise'] ?? json['farePaise'] as num?)?.toInt() ?? 0,
       blockReason: json['blockReason'] as String?,
     );
   }
@@ -240,7 +245,10 @@ class _ClientTripsScreenState extends ConsumerState<ClientTripsScreen> {
       final route = t.route.replaceAll('"', '""');
       final bus = t.bus.replaceAll('"', '""');
       final driver = (t.driver ?? '').replaceAll('"', '""');
-      buffer.writeln('"${t.code}","$route","$bus","${t.departureAt}",${t.bookedSeats},${t.totalSeats},${t.startingFarePaise},"$driver","${t.status}"');
+      final dep = t.departureAt.isNotEmpty
+          ? formatIndiaYmdHm(t.departureAt)
+          : '${t.travelDate} ${t.departureTime}';
+      buffer.writeln('"${t.code}","$route","$bus","$dep",${t.bookedSeats},${t.totalSeats},${t.startingFarePaise},"$driver","${t.status}"');
     }
     final stamp = DateTime.now().toIso8601String().substring(0, 10);
     downloadTextFile('trips_$stamp.csv', buffer.toString());
@@ -553,8 +561,8 @@ class _ClientTripsScreenState extends ConsumerState<ClientTripsScreen> {
                           final booked = t.bookedSeats;
                           final total = t.totalSeats > 0 ? t.totalSeats : 1;
                           final pct = (booked / total * 100).round();
-                          final dep = t.departureAt.isNotEmpty && t.departureAt.contains('T')
-                              ? t.departureAt.replaceAll('T', ' ').substring(0, 16)
+                          final dep = t.departureAt.isNotEmpty
+                              ? formatIndiaYmdHm(t.departureAt)
                               : '${t.travelDate} ${t.departureTime}';
                           final driver = t.driver ?? '';
 
@@ -1173,9 +1181,23 @@ class _TripDetailDialogState extends ConsumerState<_TripDetailDialog> {
   @override
   Widget build(BuildContext context) {
     final t = widget.trip;
-    final dep = t.departureAt.isNotEmpty && t.departureAt.contains('T')
-        ? t.departureAt.replaceAll('T', ' ').substring(0, 16)
+    final dep = t.departureAt.isNotEmpty
+        ? formatIndiaYmdHm(t.departureAt)
         : '${t.travelDate} ${t.departureTime}';
+
+    final bookedCount = _seats != null
+        ? _seats!.where((s) => s.isBooked).length
+        : t.bookedSeats;
+    final blockedCount = _seats != null
+        ? _seats!.where((s) => s.isBlocked).length
+        : t.blockedSeats;
+    final totalSeats = _seats != null && _seats!.isNotEmpty
+        ? _seats!.length
+        : t.totalSeats;
+
+    final hasUpper = _seats != null && _seats!.any((s) => s.deck == 'UPPER');
+    final lowerSeats = _seats != null ? _seats!.where((s) => s.deck != 'UPPER').toList() : <ClientSeatItem>[];
+    final upperSeats = _seats != null ? _seats!.where((s) => s.deck == 'UPPER').toList() : <ClientSeatItem>[];
 
     return AlertDialog(
       title: Row(
@@ -1263,14 +1285,14 @@ class _TripDetailDialogState extends ConsumerState<_TripDetailDialog> {
                       children: [
                         const Text('Booked / Seats', style: TextStyle(fontSize: 11, color: AbraColors.textSecondary)),
                         const SizedBox(height: 2),
-                        Text('${t.bookedSeats} / ${t.totalSeats}', style: const TextStyle(fontWeight: FontWeight.bold)),
+                        Text('$bookedCount / $totalSeats', style: const TextStyle(fontWeight: FontWeight.bold)),
                       ],
                     ),
                     Column(
                       children: [
                         const Text('Blocked', style: TextStyle(fontSize: 11, color: AbraColors.textSecondary)),
                         const SizedBox(height: 2),
-                        Text('${t.blockedSeats}', style: const TextStyle(fontWeight: FontWeight.bold, color: AbraColors.orangeDark)),
+                        Text('$blockedCount', style: const TextStyle(fontWeight: FontWeight.bold, color: AbraColors.orangeDark)),
                       ],
                     ),
                     Column(
@@ -1290,11 +1312,13 @@ class _TripDetailDialogState extends ConsumerState<_TripDetailDialog> {
                   const Text('Seat Inventory', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
                   Row(
                     children: [
-                      _seatLegend(Colors.white, AbraColors.border, 'Free'),
+                      _seatLegend(Colors.white, AbraColors.border, 'Available'),
                       const SizedBox(width: 8),
                       _seatLegend(AbraColors.blue, AbraColors.blue, 'Booked'),
                       const SizedBox(width: 8),
                       _seatLegend(AbraColors.orangeDark, AbraColors.orangeDark, 'Blocked'),
+                      const SizedBox(width: 8),
+                      _seatLegend(const Color(0xFFFCE4EC), const Color(0xFFE91E63), 'Ladies'),
                     ],
                   ),
                 ],
@@ -1312,52 +1336,23 @@ class _TripDetailDialogState extends ConsumerState<_TripDetailDialog> {
                   padding: EdgeInsets.all(12),
                   child: Text('No seat layout generated yet.', style: TextStyle(color: AbraColors.textSecondary)),
                 )
-              else
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: _seats!.map((s) {
-                    Color bg = Colors.white;
-                    Color textCol = AbraColors.textPrimary;
-                    Color borderCol = AbraColors.border;
-
-                    if (s.status == 'BOOKED') {
-                      bg = AbraColors.blue;
-                      textCol = Colors.white;
-                      borderCol = AbraColors.blue;
-                    } else if (s.status == 'BLOCKED') {
-                      bg = AbraColors.orangeDark;
-                      textCol = Colors.white;
-                      borderCol = AbraColors.orangeDark;
-                    }
-
-                    return InkWell(
-                      onTap: () {
-                        if (s.status == 'AVAILABLE') {
-                          _blockSeat(s);
-                        } else if (s.status == 'BLOCKED') {
-                          _unblockSeat(s);
-                        }
-                      },
-                      borderRadius: BorderRadius.circular(6),
-                      child: Container(
-                        width: 44,
-                        height: 44,
-                        decoration: BoxDecoration(
-                          color: bg,
-                          border: Border.all(color: borderCol),
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: Center(
-                          child: Text(
-                            s.seatNumber,
-                            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: textCol),
-                          ),
-                        ),
-                      ),
-                    );
-                  }).toList(),
-                ),
+              else ...[
+                if (hasUpper) ...[
+                  const Padding(
+                    padding: EdgeInsets.only(bottom: 6),
+                    child: Text('Lower Deck', style: TextStyle(fontWeight: FontWeight.bold, color: AbraColors.textSecondary, fontSize: 12)),
+                  ),
+                ],
+                _buildDeckGrid(lowerSeats),
+                if (hasUpper && upperSeats.isNotEmpty) ...[
+                  const SizedBox(height: 16),
+                  const Padding(
+                    padding: EdgeInsets.only(bottom: 6),
+                    child: Text('Upper Deck', style: TextStyle(fontWeight: FontWeight.bold, color: AbraColors.textSecondary, fontSize: 12)),
+                  ),
+                  _buildDeckGrid(upperSeats),
+                ],
+              ],
             ],
           ),
         ),
@@ -1388,6 +1383,124 @@ class _TripDetailDialogState extends ConsumerState<_TripDetailDialog> {
           ),
         TextButton(onPressed: () => Navigator.pop(context), child: const Text('Close')),
       ],
+    );
+  }
+
+  Widget _buildDeckGrid(List<ClientSeatItem> seats) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AbraColors.lightGray.withValues(alpha: 0.5),
+        border: Border.all(color: AbraColors.border),
+        borderRadius: BorderRadius.circular(AbraRadius.md),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(4),
+                  border: Border.all(color: AbraColors.border),
+                ),
+                child: const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.drive_eta, size: 16, color: AbraColors.navy),
+                    SizedBox(width: 4),
+                    Text('FRONT', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: AbraColors.navy, letterSpacing: 0.5)),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: seats.map((s) {
+              Color bg = Colors.white;
+              Color textCol = AbraColors.textPrimary;
+              Color borderCol = AbraColors.border;
+
+              if (s.status == 'BOOKED' || s.status == 'LOCKED') {
+                bg = AbraColors.blue;
+                textCol = Colors.white;
+                borderCol = AbraColors.blue;
+              } else if (s.status == 'BLOCKED') {
+                bg = AbraColors.orangeDark;
+                textCol = Colors.white;
+                borderCol = AbraColors.orangeDark;
+              } else if (s.status == 'LADIES_ONLY' || s.status == 'LADIES') {
+                bg = const Color(0xFFFCE4EC);
+                textCol = const Color(0xFFE91E63);
+                borderCol = const Color(0xFFE91E63);
+              }
+
+              final isSleeper = s.isSleeper;
+              final width = isSleeper ? 46.0 : 44.0;
+              final height = isSleeper ? 72.0 : 44.0;
+
+              return InkWell(
+                onTap: () {
+                  if (s.status == 'AVAILABLE') {
+                    _blockSeat(s);
+                  } else if (s.status == 'BLOCKED') {
+                    _unblockSeat(s);
+                  }
+                },
+                borderRadius: BorderRadius.circular(6),
+                child: Container(
+                  width: width,
+                  height: height,
+                  decoration: BoxDecoration(
+                    color: bg,
+                    border: Border.all(color: borderCol, width: 1.5),
+                    borderRadius: BorderRadius.circular(isSleeper ? 6 : 8),
+                  ),
+                  child: Stack(
+                    children: [
+                      if (isSleeper)
+                        Positioned(
+                          top: 0,
+                          left: 0,
+                          right: 0,
+                          child: Container(
+                            height: 14,
+                            decoration: BoxDecoration(
+                              color: borderCol.withValues(alpha: 0.15),
+                              borderRadius: const BorderRadius.only(
+                                topLeft: Radius.circular(4),
+                                topRight: Radius.circular(4),
+                              ),
+                              border: Border(bottom: BorderSide(color: borderCol.withValues(alpha: 0.5))),
+                            ),
+                            alignment: Alignment.center,
+                            child: const Text('BERTH', style: TextStyle(fontSize: 7, fontWeight: FontWeight.w700, letterSpacing: 0.5)),
+                          ),
+                        ),
+                      Center(
+                        child: Padding(
+                          padding: EdgeInsets.only(top: isSleeper ? 10 : 0),
+                          child: Text(
+                            s.seatNumber,
+                            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: textCol),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            }).toList(),
+          ),
+        ],
+      ),
     );
   }
 

@@ -547,53 +547,54 @@ export class RefundsCoreService {
 
     const apply = async (session: ClientSession): Promise<BookingDoc> => {
       let refundId: Types.ObjectId | undefined;
-      if (amountPaise > 0) {
-        const [refund] = await this.refunds.create(
-          [
-            {
-              refundNo: newRefundNo(),
-              bookingId: before._id,
-              customerId: before.customerId,
-              tripId: before.tripId,
-              ...(before.operatorId ? { operatorId: before.operatorId } : {}),
-              pnr: before.pnr,
-              seatIds: seats,
-              cancelledBy: input.cancelledBy,
-              bearer: isAdmin ? 'PLATFORM' : 'OPERATOR',
-              reason:
-                input.cancelledBy === 'CUSTOMER'
-                  ? `Cancelled by customer: ${reason}`
-                  : input.cancelledBy === 'PARTNER'
-                    ? `Cancelled by partner: ${reason}`
-                    : input.cancelledBy === 'OPERATOR'
-                      ? `Cancelled by operator: ${reason}`
-                      : reason,
-              refundPercent: percent,
-              farePaise: sums.farePaise,
-              chargePaise: sums.chargePaise,
-              taxAndFeePaise: sums.taxAndFeePaise,
-              amountPaise,
-              currency: before.currency,
-              status: 'INITIATED',
-              ...(payment ? { paymentId: payment._id } : {}),
-              attempts: 0,
-              ...(actor ? { createdBy: new Types.ObjectId(actor.userId) } : {}),
-            },
-          ],
-          { session },
+      const refundReason =
+        input.cancelledBy === 'CUSTOMER'
+          ? `Cancelled by customer: ${reason || (percent === 0 ? '0% refund policy applied' : 'Requested cancellation')}`
+          : input.cancelledBy === 'PARTNER'
+            ? `Cancelled by partner: ${reason}`
+            : input.cancelledBy === 'OPERATOR'
+              ? `Cancelled by operator: ${reason}`
+              : reason;
+
+      const [refund] = await this.refunds.create(
+        [
+          {
+            refundNo: newRefundNo(),
+            bookingId: before._id,
+            customerId: before.customerId,
+            tripId: before.tripId,
+            ...(before.operatorId ? { operatorId: before.operatorId } : {}),
+            pnr: before.pnr,
+            seatIds: seats,
+            cancelledBy: input.cancelledBy,
+            bearer: isAdmin ? 'PLATFORM' : 'OPERATOR',
+            reason: refundReason,
+            refundPercent: percent,
+            farePaise: sums.farePaise,
+            chargePaise: sums.chargePaise,
+            taxAndFeePaise: sums.taxAndFeePaise,
+            amountPaise,
+            currency: before.currency,
+            status: amountPaise > 0 ? 'INITIATED' : 'COMPLETED',
+            ...(amountPaise === 0 ? { completedAt: now } : {}),
+            ...(payment ? { paymentId: payment._id } : {}),
+            attempts: 0,
+            ...(actor ? { createdBy: new Types.ObjectId(actor.userId) } : {}),
+          },
+        ],
+        { session },
+      );
+      refundId = refund?._id;
+      if (refundId && input.proofFileIds && input.proofFileIds.length > 0) {
+        await this.proofFiles.attach(
+          input.proofFileIds,
+          {
+            type: 'booking-cancel',
+            id: refundId,
+            ...(before.operatorId ? { operatorId: before.operatorId } : {}),
+          },
+          session,
         );
-        refundId = refund?._id;
-        if (refundId && input.proofFileIds && input.proofFileIds.length > 0) {
-          await this.proofFiles.attach(
-            input.proofFileIds,
-            {
-              type: 'booking-cancel',
-              id: refundId,
-              ...(before.operatorId ? { operatorId: before.operatorId } : {}),
-            },
-            session,
-          );
-        }
       }
       const passengers = before.passengers.map((p) =>
         seats.includes(p.seatId)
@@ -745,7 +746,7 @@ export class RefundsCoreService {
       .exec();
     const live = rows.filter((row) => !row.rejected);
     if (live.some((row) => row.status !== 'COMPLETED')) return 'REFUND_PENDING';
-    if (live.length > 0) return 'REFUNDED';
+    if (live.length > 0 && live.some((row) => row.amountPaise > 0)) return 'REFUNDED';
     return 'CANCELLED';
   }
 

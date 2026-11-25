@@ -292,12 +292,21 @@ export class TripsAdminManageService {
           { session },
         );
 
-        const [avail, blk] = await Promise.all([
-          this.seatModel.countDocuments({ tripId: trip._id, status: 'AVAILABLE' }).session(session),
-          this.seatModel.countDocuments({ tripId: trip._id, status: 'BLOCKED' }).session(session),
-        ]);
-        trip.seatCounts.available = avail;
-        trip.seatCounts.blocked = blk;
+        const rows = await this.seatModel
+          .find({ tripId: trip._id })
+          .select({ status: 1, lock: 1 })
+          .session(session)
+          .lean()
+          .exec();
+        const now = new Date();
+        const counts = { total: rows.length, available: 0, locked: 0, booked: 0, blocked: 0 };
+        for (const row of rows) {
+          if (row.status === 'BOOKED') counts.booked++;
+          else if (row.status === 'BLOCKED') counts.blocked++;
+          else if (row.status === 'LOCKED' && (row as any).lock && (row as any).lock.expiresAt > now) counts.locked++;
+          else counts.available++;
+        }
+        trip.seatCounts = counts;
         await trip.save({ session });
         return trip;
       },
@@ -346,12 +355,21 @@ export class TripsAdminManageService {
           { session },
         );
 
-        const [avail, blk] = await Promise.all([
-          this.seatModel.countDocuments({ tripId: trip._id, status: 'AVAILABLE' }).session(session),
-          this.seatModel.countDocuments({ tripId: trip._id, status: 'BLOCKED' }).session(session),
-        ]);
-        trip.seatCounts.available = avail;
-        trip.seatCounts.blocked = blk;
+        const rows = await this.seatModel
+          .find({ tripId: trip._id })
+          .select({ status: 1, lock: 1 })
+          .session(session)
+          .lean()
+          .exec();
+        const now = new Date();
+        const counts = { total: rows.length, available: 0, locked: 0, booked: 0, blocked: 0 };
+        for (const row of rows) {
+          if (row.status === 'BOOKED') counts.booked++;
+          else if (row.status === 'BLOCKED') counts.blocked++;
+          else if (row.status === 'LOCKED' && (row as any).lock && (row as any).lock.expiresAt > now) counts.locked++;
+          else counts.available++;
+        }
+        trip.seatCounts = counts;
         await trip.save({ session });
         return trip;
       },

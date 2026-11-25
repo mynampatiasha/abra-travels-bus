@@ -17,21 +17,33 @@ final driverTripsProvider = FutureProvider.autoDispose<List<Map<String, dynamic>
     final list = res.data is List ? (res.data as List) : [];
     return list.map((item) {
       final map = item as Map<String, dynamic>;
-      final origin = map['origin'] is Map ? (map['origin'] as Map)['name'] ?? 'Origin' : 'Origin';
-      final dest = map['destination'] is Map ? (map['destination'] as Map)['name'] ?? 'Destination' : 'Destination';
-      final routeName = map['routeName'] ?? '$origin → $dest';
+      final origin = map['origin'] is Map
+          ? (map['origin'] as Map)['name'] ?? 'Origin'
+          : (map['route'] is Map ? (map['route'] as Map)['from'] ?? 'Origin' : 'Origin');
+      final dest = map['destination'] is Map
+          ? (map['destination'] as Map)['name'] ?? 'Destination'
+          : (map['route'] is Map ? (map['route'] as Map)['to'] ?? 'Destination' : 'Destination');
+      final routeName = map['routeName'] ?? (map['route'] is String ? map['route'] : '$origin → $dest');
+      final bus = map['busRegistration'] ??
+          (map['bus'] is Map
+              ? (map['bus'] as Map)['registrationNumber'] ?? (map['bus'] as Map)['plateNumber']
+              : null) ??
+          (map['bus'] is String ? map['bus'] : 'Bus');
+      final rawDepart = map['departureAt'] ?? map['scheduledDeparture'] ?? map['departureTime'] ?? '';
+      final depart = formatIndiaDayTime(rawDepart);
       return {
         'id': map['_id'] ?? map['id'] ?? '',
         'route': routeName,
-        'bus': map['busRegistration'] ?? map['bus'] ?? 'Bus',
+        'bus': bus,
         'status': map['status'] ?? 'SCHEDULED',
-        'depart': map['departureTime'] ?? map['scheduledDeparture'] ?? '',
+        'depart': depart,
+        'departureAt': rawDepart,
         'code': map['tripCode'] ?? map['code'] ?? map['id'] ?? '',
         'delay': map['delayMinutes'] ?? 0,
         'delayReason': map['delayReason'] ?? '',
-        'checkedInCount': map['checkedInSeats']?.length ?? 0,
-        'totalSeats': map['seatCount'] ?? 40,
-        'bookedSeatsCount': map['bookedSeatsCount'] ?? 0,
+        'checkedInCount': map['checkedInSeats']?.length ?? map['checkedInCount'] ?? 0,
+        'totalSeats': map['totalSeats'] ?? map['seatCount'] ?? 40,
+        'bookedSeatsCount': map['bookedSeats'] ?? map['bookedSeatsCount'] ?? 0,
       };
     }).toList();
   } catch (_) {
