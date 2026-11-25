@@ -1313,11 +1313,9 @@ void main() {
       );
       await open(tester, '/trip/66f0c0ffee0000000000abcd');
 
-      bool isSelected(String name) => tester
-          .getSemantics(find.text(name).first)
-          .getSemanticsData()
-          .flagsCollection
-          .contains(SemanticsFlag.isSelected);
+      bool isSelected(String name) => containsSemantics(
+            isSelected: true,
+          ).matches(tester.getSemantics(find.text(name).first), <dynamic, dynamic>{});
       await tester.scrollUntilVisible(
         find.text('Second Stage'),
         120,
