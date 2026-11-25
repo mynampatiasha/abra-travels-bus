@@ -91,7 +91,6 @@ final driverRouterProvider = Provider<GoRouter>((ref) {
         path: DriverRoutes.welcome,
         builder: (context, state) => const DriverWelcomeScreen(),
       ),
-      ),
       GoRoute(
         path: DriverRoutes.signIn,
         builder: (context, state) => const AuthAccessDriverScreen(),

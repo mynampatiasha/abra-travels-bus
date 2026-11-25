@@ -11,9 +11,9 @@ import {
 } from '../modules/buses/bus_documents_client_manage.service';
 import { EventRouter, type EventRule } from '../modules/notifications/event_router_core.service';
 
-/** First check shortly after the worker starts, then every few hours. A check is cheap and idempotent. */
+/** First check shortly after the worker starts, then hourly. A check is cheap and idempotent. */
 const FIRST_CHECK_DELAY_MS = 45_000;
-const CHECK_EVERY_MS = 6 * 60 * 60 * 1000;
+const CHECK_EVERY_MS = 60 * 60 * 1000;
 
 const text = (value: unknown): string => (typeof value === 'string' ? value : '');
 

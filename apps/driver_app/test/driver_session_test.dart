@@ -10,6 +10,7 @@ import 'package:shared_authentication/shared_authentication.dart';
 import 'package:shared_core/shared_core.dart';
 import 'package:shared_localization/shared_localization.dart';
 import 'package:shared_network/shared_network.dart';
+import 'package:shared_notifications/shared_notifications.dart';
 
 import 'driver_languages_test.dart' show filesOnDisk;
 import 'support/signed_in_driver.dart';
@@ -88,11 +89,16 @@ Future<ProviderContainer> _start(
       driverDioProvider.overrideWithValue(Dio()..httpClientAdapter = backend),
       driverSecureStoreProvider.overrideWithValue(store),
       driverTranslationsProvider.overrideWithValue(filesOnDisk()),
+      driverLiveNotificationSourceProvider.overrideWithValue(const SilentLiveNotificationSource()),
     ],
   );
   addTearDown(container.dispose);
   await tester.pumpWidget(UncontrolledProviderScope(container: container, child: const DriverApp()));
   await tester.pumpAndSettle();
+  if (find.text('Take the tour').evaluate().isNotEmpty) {
+    await tester.tap(find.text('Sign in'));
+    await tester.pumpAndSettle();
+  }
   return container;
 }
 

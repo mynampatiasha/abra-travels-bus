@@ -60,23 +60,23 @@ const day = (offset: number): string => new Date(Date.now() + offset * 86_400_00
 
 describe('reminder rules (unit)', () => {
   it('cleans the days the owner chooses', () => {
-    expect(cleanRemindDays(undefined)).toEqual([30, 15, 7, 1]);
+    expect(cleanRemindDays(undefined)).toEqual([15, 13, 11, 9, 7, 5, 3, 1]);
     expect(cleanRemindDays([5, 20, 5])).toEqual([20, 5]);
     expect(() => cleanRemindDays([])).toThrow();
     expect(() => cleanRemindDays([0])).toThrow();
     expect(() => cleanRemindDays([400])).toThrow();
-    expect(() => cleanRemindDays([1, 2, 3, 4, 5, 6, 7])).toThrow();
+    expect(() => cleanRemindDays([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11])).toThrow();
   });
 
   it('picks the smallest reminder day the document has reached, then expiry day, then expired', () => {
-    expect(reminderStageOf(40, [30, 15, 7, 1])).toBeNull();
-    expect(reminderStageOf(30, [30, 15, 7, 1])).toBe('30');
-    expect(reminderStageOf(20, [30, 15, 7, 1])).toBe('30');
-    expect(reminderStageOf(15, [30, 15, 7, 1])).toBe('15');
-    expect(reminderStageOf(3, [30, 15, 7, 1])).toBe('7');
-    expect(reminderStageOf(1, [30, 15, 7, 1])).toBe('1');
-    expect(reminderStageOf(0, [30, 15, 7, 1])).toBe('DAY0');
-    expect(reminderStageOf(-2, [30, 15, 7, 1])).toBe('EXPIRED');
+    expect(reminderStageOf(40, [15, 13, 11, 9, 7, 5, 3, 1])).toBeNull();
+    expect(reminderStageOf(16, [15, 13, 11, 9, 7, 5, 3, 1])).toBeNull();
+    expect(reminderStageOf(15, [15, 13, 11, 9, 7, 5, 3, 1])).toBe('15');
+    expect(reminderStageOf(14, [15, 13, 11, 9, 7, 5, 3, 1])).toBeNull();
+    expect(reminderStageOf(13, [15, 13, 11, 9, 7, 5, 3, 1])).toBe('13');
+    expect(reminderStageOf(1, [15, 13, 11, 9, 7, 5, 3, 1])).toBe('1');
+    expect(reminderStageOf(0, [15, 13, 11, 9, 7, 5, 3, 1])).toBe('DAY0');
+    expect(reminderStageOf(-2, [15, 13, 11, 9, 7, 5, 3, 1])).toBe('EXPIRED');
   });
 
   it('calls a document expiring inside the widest reminder window', () => {
@@ -354,7 +354,7 @@ describe('Bus documents e2e (abra_supply_test)', () => {
       .expect(200);
     await service.scanExpiries(new Date());
     const renewed = (await outbox()).filter((event) => (event.payload as { documentName: string }).documentName === 'Fitness certificate');
-    expect(renewed.map((event) => (event.payload as { stage: string }).stage).sort()).toEqual(['20', '5', 'DAY0']);
+    expect(renewed.map((event) => (event.payload as { stage: string }).stage).sort()).toEqual(['15', '5', 'DAY0']);
   });
 
   it('delivers the reminder as a notification to the driver and to the owner', async () => {

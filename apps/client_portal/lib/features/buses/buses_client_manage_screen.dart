@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_localization/shared_localization.dart';
+import 'package:shared_models/shared_models.dart';
 import 'package:shared_network/shared_network.dart';
 import 'package:shared_theme/shared_theme.dart';
 import '../../app/providers.dart';
@@ -886,31 +887,215 @@ class _ClientBusesViewState extends ConsumerState<_ClientBusesView> {
   void _showBusDetail(BuildContext context, ClientBusItem bus) {
     showDialog<void>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text('${bus.name} (${bus.registrationNumber})'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Type: ${bus.displayName}'),
-            const SizedBox(height: 6),
-            Text('Capacity: ${bus.seatCapacity} seats'),
-            const SizedBox(height: 6),
-            Text('Layout Style: ${bus.seatLayoutType}'),
-            const SizedBox(height: 6),
-            Text('Status: ${bus.status}'),
-            const SizedBox(height: 6),
-            Text('Insurance Valid Until: ${bus.insuranceExpiryDate != null ? bus.insuranceExpiryDate!.split('T').first : '—'}'),
-            if (bus.statusReason != null) ...[
-              const SizedBox(height: 6),
-              Text('Note: ${bus.statusReason}'),
-            ],
-          ],
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close')),
+      builder: (ctx) => _ClientBusDetailDialog(bus: bus),
+    );
+  }
+}
+
+class _ClientBusDetailDialog extends ConsumerStatefulWidget {
+  const _ClientBusDetailDialog({required this.bus});
+
+  final ClientBusItem bus;
+
+  @override
+  ConsumerState<_ClientBusDetailDialog> createState() => _ClientBusDetailDialogState();
+}
+
+class _ClientBusDetailDialogState extends ConsumerState<_ClientBusDetailDialog> {
+  List<JsonMap>? _documents;
+  bool _loading = true;
+
+  static const Map<String, String> _requiredDocTypes = {
+    'RC': 'Registration Certificate (RC)',
+    'INSURANCE': 'Insurance Certificate',
+    'PERMIT': 'Stage Carriage Permit',
+    'FITNESS': 'Fitness Certificate',
+  };
+
+  @override
+  void initState() {
+    super.initState();
+    _fetchDocuments();
+  }
+
+  Future<void> _fetchDocuments() async {
+    try {
+      final client = ref.read(appDependenciesProvider).apiClient;
+      final res = await client.get('client/buses/${widget.bus.id}/documents');
+      if (mounted) {
+        setState(() {
+          _documents = res.decodeList<JsonMap>((JsonMap j) => j);
+          _loading = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() => _loading = false);
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bus = widget.bus;
+    final theme = Theme.of(context);
+    final insurance = bus.insuranceExpiryDate != null ? bus.insuranceExpiryDate!.split('T').first : '—';
+
+    return AlertDialog(
+      title: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Expanded(
+            child: Text(
+              '${bus.name} (${bus.registrationNumber})',
+              style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+            ),
+          ),
+          IconButton(
+            icon: const Icon(Icons.close),
+            onPressed: () => Navigator.pop(context),
+          ),
         ],
       ),
+      content: SizedBox(
+        width: 550,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(AbraSpacing.md),
+                decoration: BoxDecoration(
+                  color: AbraColors.lightGray,
+                  borderRadius: BorderRadius.circular(AbraRadius.md),
+                ),
+                child: Column(
+                  children: [
+                    _row(theme, 'Type', bus.displayName),
+                    const Divider(height: 12),
+                    _row(theme, 'Capacity', '${bus.seatCapacity} seats'),
+                    const Divider(height: 12),
+                    _row(theme, 'Layout Style', bus.seatLayoutType),
+                    const Divider(height: 12),
+                    _row(theme, 'Status', bus.status),
+                    const Divider(height: 12),
+                    _row(theme, 'Insurance Valid Until', insurance),
+                    if (bus.statusReason != null) ...[
+                      const Divider(height: 12),
+                      _row(theme, 'Note', bus.statusReason!),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(height: AbraSpacing.lg),
+              Text(
+                'Compliance & Documents',
+                style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800, color: AbraColors.navy),
+              ),
+              const SizedBox(height: AbraSpacing.xs),
+              _buildComplianceDocuments(theme),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Close')),
+      ],
+    );
+  }
+
+  Widget _row(ThemeData theme, String label, String value) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Text(label, style: theme.textTheme.bodyMedium?.copyWith(color: AbraColors.textSecondary, fontWeight: FontWeight.w500)),
+        Text(value, style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w700, color: AbraColors.navy)),
+      ],
+    );
+  }
+
+  Widget _buildComplianceDocuments(ThemeData theme) {
+    if (_loading) {
+      return const Center(child: Padding(padding: EdgeInsets.all(16.0), child: CircularProgressIndicator()));
+    }
+
+    final docs = _documents ?? [];
+    final docTypePresent = <String>{};
+    for (final d in docs) {
+      final t = '${d['docType'] ?? ''}';
+      if (t.isNotEmpty) docTypePresent.add(t);
+    }
+
+    final items = <Widget>[];
+
+    for (final doc in docs) {
+      final name = '${doc['docName'] ?? doc['docType'] ?? 'Document'}';
+      final status = '${doc['status'] ?? 'VALID'}';
+      final validTill = doc['validTill'] != null ? '${doc['validTill']}'.split('T').first : '—';
+      final filesCount = (doc['files'] as List?)?.length ?? 0;
+      final daysLeft = (doc['daysLeft'] as num?)?.toInt() ?? 0;
+
+      final (String subtitle, Color color, IconData icon) = switch (status) {
+        'EXPIRED' => (
+          'Expired on $validTill • $filesCount file(s)',
+          AbraColors.danger,
+          Icons.cancel_outlined,
+        ),
+        'EXPIRING' => (
+          'Expires on $validTill ($daysLeft days left) • $filesCount file(s)',
+          AbraColors.orange,
+          Icons.warning_amber_rounded,
+        ),
+        _ => (
+          'Valid until $validTill • $filesCount file(s)',
+          AbraColors.teal,
+          Icons.check_circle_outline,
+        ),
+      };
+
+      if (items.isNotEmpty) items.add(const Divider(height: 12));
+      items.add(_docRow(theme, name, subtitle, icon, color));
+    }
+
+    for (final entry in _requiredDocTypes.entries) {
+      if (!docTypePresent.contains(entry.key)) {
+        if (items.isNotEmpty) items.add(const Divider(height: 12));
+        items.add(_docRow(
+          theme,
+          entry.value,
+          'Missing — Not on file',
+          Icons.error_outline,
+          AbraColors.danger,
+        ));
+      }
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(AbraSpacing.sm),
+      decoration: BoxDecoration(
+        border: Border.all(color: AbraColors.border),
+        borderRadius: BorderRadius.circular(AbraRadius.md),
+      ),
+      child: Column(children: items),
+    );
+  }
+
+  Widget _docRow(ThemeData theme, String title, String subtitle, IconData icon, Color color) {
+    return Row(
+      children: [
+        Icon(icon, color: color, size: 20),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w700)),
+              Text(subtitle, style: theme.textTheme.bodySmall?.copyWith(color: AbraColors.textSecondary)),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

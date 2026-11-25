@@ -35,6 +35,18 @@ class _FakeLive implements LiveNotificationSource, ReconnectingLiveSource {
   Future<void> disconnect() async => disconnected = true;
 }
 
+/// A live channel whose connection the test switches on and off.
+class _SwitchableLive extends _FakeLive implements LiveConnectionStatus {
+  var up = true;
+  var reconnectRequests = 0;
+
+  @override
+  bool get isLive => up;
+
+  @override
+  void reconnectNow() => reconnectRequests++;
+}
+
 class _FakePush implements DevicePush {
   _FakePush({
     this.token = 'device-token-aaaaaaaaaaaaaaaaaaaa',
@@ -233,6 +245,82 @@ void main() {
         expect(center.pushEnabled, isTrue);
       },
     );
+
+    group('backup refresh', () {
+      const tick = Duration(milliseconds: 40);
+
+      test('while the live channel is down the list is fetched on a short timer '
+          'and the channel is asked to reconnect', () async {
+        final switchable = _SwitchableLive()..up = false;
+        final backup = NotificationCenter(
+          repository: repository,
+          live: switchable,
+          fallbackInterval: tick,
+          safetyInterval: const Duration(hours: 1),
+        );
+        addTearDown(backup.dispose);
+        await backup.start(() async => 'token');
+        expect(backup.unreadCount, 2);
+
+        // Created on the server while the socket was down
+        repository.stored.insert(0, _item('9'));
+        repository.unread = 3;
+        final arrived = backup.arrivals.first;
+        await Future<void>.delayed(tick * 3);
+        expect((await arrived).id, '9');
+        expect(backup.items.first.id, '9');
+        expect(backup.unreadCount, 3);
+        expect(switchable.reconnectRequests, greaterThan(0));
+        await backup.stop();
+      });
+
+      test('with the channel up it relies on the channel, with a slower safety check', () async {
+        final switchable = _SwitchableLive();
+        final calm = NotificationCenter(
+          repository: repository,
+          live: switchable,
+          fallbackInterval: tick,
+          safetyInterval: tick * 6,
+        );
+        addTearDown(calm.dispose);
+        await calm.start(() async => 'token');
+        repository.stored.insert(0, _item('8'));
+        repository.unread = 3;
+        await Future<void>.delayed(tick * 3);
+        // Not yet: the channel is up and the safety check is not due
+        expect(calm.unreadCount, 2);
+        expect(switchable.reconnectRequests, 0);
+        await Future<void>.delayed(tick * 6);
+        expect(calm.unreadCount, 3);
+        expect(calm.items.first.id, '8');
+        await calm.stop();
+      });
+
+      test('stops with the session: no more fetching after sign-out', () async {
+        final switchable = _SwitchableLive()..up = false;
+        final stopped = NotificationCenter(
+          repository: repository,
+          live: switchable,
+          fallbackInterval: tick,
+        );
+        addTearDown(stopped.dispose);
+        await stopped.start(() async => 'token');
+        await stopped.stop();
+        final before = switchable.reconnectRequests;
+        repository.stored.insert(0, _item('7'));
+        await Future<void>.delayed(tick * 3);
+        expect(stopped.items, isEmpty);
+        expect(switchable.reconnectRequests, before);
+      });
+
+      test('the socket source reports itself down until the server says ready', () {
+        final socket = SocketLiveNotificationSource('http://localhost:1');
+        expect(socket.isLive, isFalse);
+        // Not connected yet: asking to reconnect is harmless
+        socket.reconnectNow();
+        expect(socket.isLive, isFalse);
+      });
+    });
 
     test(
       'a live arrival goes to the top, counts as unread and is announced',

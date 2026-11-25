@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { Types } from 'mongoose';
 import {
   type AuthTestContext,
@@ -7,6 +8,8 @@ import {
   dataOf,
   type Tokens,
 } from '../../authentication/tests/auth-e2e.harness';
+import { EventRouter } from '../../notifications/event_router_core.service';
+import { CREW_DOCUMENT_EVENT_RULES } from '../../../workers/crew-document-reminder.worker';
 import { seedAndSignIn } from '../../rbac/tests/rbac-e2e.harness';
 import {
   buildNetwork,
@@ -164,7 +167,106 @@ describe('Crew documents e2e (abra_supply_test)', () => {
     const reminders = context.app.get<import('mongoose').Connection>(
       (await import('@nestjs/mongoose')).getConnectionToken(),
     ).collection('crew_expiry_reminders');
-    expect(await reminders.countDocuments({ key: new RegExp(`^DOC:${docId}:${day(5)}:7$`) })).toBe(1);
+    expect(await reminders.countDocuments({ key: new RegExp(`^DOC:${docId}:${day(5)}:5$`) })).toBe(1);
+  });
+
+  it('expiry reminders follow owner rule with fake clock: 16 none, 15 yes, 14 no, 13 yes, stops on update, owner and driver both receive', async () => {
+    // Renew earlier document so it does not trigger an EXPIRED reminder in 2027
+    await client(context)
+      .patch(`${API}/client/crew/${driverId}/documents/${docId}`)
+      .set(...auth(operatorA))
+      .send({ validTill: '2030-01-01' })
+      .expect(200);
+
+    // 1. Create a driver app login so the driver has a user in `users` collection
+    const loginRes = await client(context)
+      .post(`${API}/client/crew/${driverId}/login`)
+      .set(...auth(operatorA))
+      .expect(201);
+    expect(dataOf<{ username: string }>(loginRes).username).toBeDefined();
+
+    const crewDoc = await client(context)
+      .post(`${API}/client/crew/${driverId}/documents`)
+      .set(...auth(operatorA))
+      .field('docType', 'MEDICAL_FITNESS')
+      .field('docName', 'Medical certificate')
+      .field('validTill', '2027-02-15')
+      .attach('files', PDF, 'med.pdf')
+      .expect(201);
+    const medId = dataOf<DocView>(crewDoc).id;
+
+    // Day 16 before expiry: 2027-01-30 -> 16 days left -> NONE
+    const day16 = new Date('2027-01-30T10:00:00Z');
+    const r16 = await service.scanExpiries(day16);
+    expect(r16.sent).toBe(0);
+
+    // Day 15 before expiry: 2027-01-31 -> 15 days left -> YES (stage 15)
+    const day15 = new Date('2027-01-31T10:00:00Z');
+    const r15 = await service.scanExpiries(day15);
+    expect(r15.sent).toBeGreaterThanOrEqual(1);
+
+    // Idempotent: same day again -> 0
+    expect((await service.scanExpiries(day15)).sent).toBe(0);
+
+    // Day 14 before expiry: 2027-02-01 -> 14 days left -> NO
+    const day14 = new Date('2027-02-01T10:00:00Z');
+    const r14 = await service.scanExpiries(day14);
+    expect(r14.sent).toBe(0);
+
+    // Day 13 before expiry: 2027-02-02 -> 13 days left -> YES (stage 13)
+    const day13 = new Date('2027-02-02T10:00:00Z');
+    const r13 = await service.scanExpiries(day13);
+    expect(r13.sent).toBeGreaterThanOrEqual(1);
+
+    // Update document date: stops reminders
+    await client(context)
+      .patch(`${API}/client/crew/${driverId}/documents/${medId}`)
+      .set(...auth(operatorA))
+      .send({ validTill: '2028-02-15' })
+      .expect(200);
+
+    // Same day 13 on clock -> 0 (stopped because new validTill is far in the future)
+    const rStopped = await service.scanExpiries(day13);
+    expect(rStopped.sent).toBe(0);
+
+    // Check outbox for stage 15: owner and driver both receive
+    const outboxRecords = await context.connection
+      .collection('outbox_events')
+      .find({ 'payload.documentName': 'Medical certificate' })
+      .toArray();
+    expect(outboxRecords.length).toBeGreaterThanOrEqual(1);
+    const event = outboxRecords[0]!;
+    const payload = event.payload as {
+      driverId: string;
+      operatorId: string;
+      crewId: string;
+      documentName: string;
+    };
+    expect(payload.driverId).toBeTruthy();
+    expect(payload.driverId).not.toBe(payload.crewId);
+
+    // Route event and verify notifications are created for both owner and driver
+    const router = context.app.get(EventRouter);
+    router.addRules(CREW_DOCUMENT_EVENT_RULES);
+    const eventId = randomUUID();
+    await router.handle({
+      eventId,
+      type: 'crew.document-expiring',
+      aggregateType: 'crew',
+      aggregateId: payload.crewId,
+      occurredAt: new Date().toISOString(),
+      payload: event.payload as Record<string, unknown>,
+    });
+
+    const notices = await context.connection.collection('notifications').find({ eventId }).toArray();
+    const driverNotice = notices.find((n) => String(n.userId) === payload.driverId);
+    expect(driverNotice).toBeDefined();
+    expect(String(driverNotice!.title)).toMatch(/Document expiring soon/);
+    expect(String(driverNotice!.body)).toContain('Medical certificate');
+    expect(String(driverNotice!.body)).toContain('Please give a renewed copy to your operator');
+
+    const ownerNotices = notices.filter((n) => String(n.userId) !== payload.driverId);
+    expect(ownerNotices.length).toBeGreaterThanOrEqual(1);
   });
 
   it('imports people from CSV and reports rejected rows', async () => {

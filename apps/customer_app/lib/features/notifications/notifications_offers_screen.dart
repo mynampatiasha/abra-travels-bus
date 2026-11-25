@@ -337,10 +337,15 @@ class _NotificationTile extends ConsumerWidget {
                               : FontWeight.w800,
                         ),
                       ),
-                      Text(item.body, style: textTheme.bodySmall),
+                      Text(item.body, style: textTheme.bodyMedium),
                       Padding(
                         padding: const EdgeInsets.only(top: 2),
-                        child: Text(time, style: textTheme.bodySmall),
+                        child: Text(
+                          time,
+                          style: textTheme.bodySmall?.copyWith(
+                            color: AbraColors.textSecondary,
+                          ),
+                        ),
                       ),
                     ],
                   ),

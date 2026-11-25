@@ -99,6 +99,17 @@ class DriverAuthController extends Notifier<AuthState> {
       return;
     }
     state = next;
+    _notificationsFor(next);
+  }
+
+  /// Live notifications run exactly while a driver is signed in.
+  void _notificationsFor(AuthState auth) {
+    final center = ref.read(driverNotificationCenterProvider);
+    if (auth is AuthSignedIn) {
+      unawaited(center.start(ref.read(driverSessionProvider).accessToken));
+    } else if (auth is AuthSignedOut) {
+      unawaited(center.stop());
+    }
   }
 
   /// Checks the stored session (start-up, or "Try again" without a connection).
@@ -122,6 +133,7 @@ class DriverAuthController extends Notifier<AuthState> {
     }
     state = current;
     ref.notifyListeners();
+    _notificationsFor(current);
   }
 
   Future<void> signOut() => ref.read(driverSessionProvider).signOut();
@@ -130,6 +142,25 @@ class DriverAuthController extends Notifier<AuthState> {
 final driverNotificationsRepositoryProvider =
     Provider<NotificationsRepository>((ref) {
   return NotificationsRepository(ref.watch(driverApiClientProvider));
+});
+
+/// The live channel to the server (Socket.IO). Tests put a fake in.
+final driverLiveNotificationSourceProvider = Provider<LiveNotificationSource>(
+  (ref) => SocketLiveNotificationSource(
+    ref.watch(driverAppConfigProvider).apiBaseUrl.origin,
+  ),
+);
+
+/// The driver's notifications, live: the badge and the open list update as
+/// soon as the server creates one, with a short automatic refresh while the
+/// live channel is down. Runs while the driver is signed in.
+final driverNotificationCenterProvider = Provider<NotificationCenter>((ref) {
+  final center = NotificationCenter(
+    repository: ref.watch(driverNotificationsRepositoryProvider),
+    live: ref.watch(driverLiveNotificationSourceProvider),
+  );
+  ref.onDispose(center.dispose);
+  return center;
 });
 
 // Active driver name: the signed-in account's name
