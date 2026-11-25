@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dio/dio.dart';
 import 'package:driver_app/app/driver_app.dart';
 import 'package:driver_app/app/providers.dart';
@@ -10,6 +12,7 @@ import 'package:shared_authentication/shared_authentication.dart';
 import 'package:shared_core/shared_core.dart';
 import 'package:shared_localization/shared_localization.dart';
 import 'package:shared_network/shared_network.dart';
+import 'package:shared_notifications/shared_notifications.dart';
 
 import 'driver_languages_test.dart' show filesOnDisk;
 import 'support/signed_in_driver.dart';
@@ -63,6 +66,28 @@ FakeHttpAdapter _backend({bool cookieSignedIn = false}) => FakeHttpAdapter((requ
   return FakeResponse.error(404, 'RESOURCE_NOT_FOUND');
 });
 
+/// The live channel, driven by the test instead of a socket.
+class FakeLive implements LiveNotificationSource, LiveConnectionStatus {
+  final controller = StreamController<NotificationItem>.broadcast();
+  var connected = 0;
+  var up = true;
+
+  @override
+  Stream<NotificationItem> connect(Future<String?> Function() accessToken) {
+    connected++;
+    return controller.stream;
+  }
+
+  @override
+  Future<void> disconnect() async => connected = 0;
+
+  @override
+  bool get isLive => up;
+
+  @override
+  void reconnectNow() {}
+}
+
 /// The real app with the real session, API client and router; only the
 /// network and the device store are fakes.
 Future<ProviderContainer> _start(
@@ -70,11 +95,14 @@ Future<ProviderContainer> _start(
   required FakeHttpAdapter backend,
   required SecureStore store,
   ClientType clientType = ClientType.mobile,
+  FakeLive? live,
 }) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = const Size(800, 1600);
   addTearDown(tester.view.reset);
-  final container = ProviderContainer(
+  // The widget tree owns the container: it is disposed with the tree, which
+  // also stops the notification center's backup timer.
+  await tester.pumpWidget(ProviderScope(
     retry: (_, _) => null,
     overrides: [
       driverAppConfigProvider.overrideWithValue(
@@ -87,13 +115,13 @@ Future<ProviderContainer> _start(
       ),
       driverDioProvider.overrideWithValue(Dio()..httpClientAdapter = backend),
       driverSecureStoreProvider.overrideWithValue(store),
+      driverLiveNotificationSourceProvider.overrideWithValue(live ?? FakeLive()),
       driverTranslationsProvider.overrideWithValue(filesOnDisk()),
     ],
-  );
-  addTearDown(container.dispose);
-  await tester.pumpWidget(UncontrolledProviderScope(container: container, child: const DriverApp()));
+    child: const DriverApp(),
+  ));
   await tester.pumpAndSettle();
-  return container;
+  return ProviderScope.containerOf(tester.element(find.byType(DriverApp)));
 }
 
 String _location(ProviderContainer container) =>
@@ -248,6 +276,55 @@ void main() {
       );
       addTearDown(again.dispose);
       expect(again.read(driverLanguageProvider), 'kn');
+    });
+  });
+
+  group('live notifications', () {
+    NotificationItem item(String id) => NotificationItem(
+      id: id,
+      type: 'trip.assigned',
+      title: 'New trip assigned',
+      body: 'Hyderabad to Bengaluru, 21:30',
+      data: const <String, String>{},
+      read: false,
+      createdAt: DateTime.now(),
+    );
+
+    testWidgets('start with the sign-in; a new one shows on the badge and in the open list at once', (tester) async {
+      final store = InMemorySecureStore();
+      await AuthTokenStore(store).save(accessToken: 'access-1', refreshToken: 'refresh-1', sessionId: 's');
+      final live = FakeLive();
+      final container = await _start(tester, backend: _backend(), store: store, live: live);
+      expect(live.connected, 1);
+      container.read(driverRouterProvider).go(DriverRoutes.alerts);
+      await tester.pumpAndSettle();
+      expect(find.text('No notifications'), findsOneWidget);
+
+      live.controller.add(item('n1'));
+      await tester.pump();
+      // No reload, no reopening: the list and the badge already show it
+      expect(find.text('New trip assigned'), findsOneWidget);
+      expect(find.text('1'), findsWidgets);
+
+      // On another tab the badge follows too
+      container.read(driverRouterProvider).go(DriverRoutes.home);
+      await tester.pumpAndSettle();
+      live.controller.add(item('n2'));
+      await tester.pump();
+      expect(find.text('2'), findsWidgets);
+      await container.read(driverNotificationCenterProvider).stop();
+    });
+
+    testWidgets('signing out stops the live channel', (tester) async {
+      final store = InMemorySecureStore();
+      await AuthTokenStore(store).save(accessToken: 'access-1', refreshToken: 'refresh-1', sessionId: 's');
+      final live = FakeLive();
+      final container = await _start(tester, backend: _backend(), store: store, live: live);
+      expect(live.connected, 1);
+      await container.read(driverAuthStateProvider.notifier).signOut();
+      await tester.pumpAndSettle();
+      expect(live.connected, 0);
+      expect(find.text('Driver Login'), findsOneWidget);
     });
   });
 }

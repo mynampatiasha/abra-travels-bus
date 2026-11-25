@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../features/assistant/assistant_driver_screen.dart';
 import '../features/driver_core/driver_core_driver_screen.dart';
-import '../features/notifications/notifications_driver_screen.dart';
+import '../app/providers.dart';
 import '../features/sos/sos_driver_screen.dart';
 import '../routing/driver_routes.dart';
 
@@ -27,14 +27,27 @@ class DriverShell extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final notifs = ref.watch(driverNotificationsProvider);
-    final unreadNotifs = notifs.value?.where((n) => !n.read).length ?? 0;
+    // Live: the badge changes as soon as a notification is created
+    final center = ref.watch(driverNotificationCenterProvider);
     final currentTrip = ref.watch(driverCurrentTripProvider);
     final hasActiveTrip = currentTrip != null &&
         ['BOARDING', 'IN_TRANSIT', 'DELAYED'].contains(currentTrip['status']);
 
     final index = _currentIndex(currentPath);
 
+    return ListenableBuilder(
+      listenable: center,
+      builder: (context, _) => _scaffold(context, index, center.unreadCount, currentTrip, hasActiveTrip),
+    );
+  }
+
+  Widget _scaffold(
+    BuildContext context,
+    int index,
+    int unreadNotifs,
+    Map<String, dynamic>? currentTrip,
+    bool hasActiveTrip,
+  ) {
     return Scaffold(
       body: Stack(
         children: [
@@ -53,7 +66,7 @@ class DriverShell extends ConsumerWidget {
                   elevation: 8,
                   shape: const CircleBorder(),
                   onPressed: () {
-                    SosDriverSheet.show(context, currentTrip['id'] as String);
+                    SosDriverSheet.show(context, currentTrip!['id'] as String);
                   },
                   child: const Text(
                     'SOS',
