@@ -198,6 +198,10 @@ class FakeBackend {
   bool mfaEnrollmentRequired = false;
   String validPassword = 'correct-horse-battery';
   final Map<String, List<JsonMap>> records = <String, List<JsonMap>>{};
+
+  /// What `GET catalogue/buses/:id/layout` and `/documents` answer, by bus id.
+  final Map<String, JsonMap> busLayouts = <String, JsonMap>{};
+  final Map<String, List<JsonMap>> busDocuments = <String, List<JsonMap>>{};
   JsonMap kycConfiguration = <String, Object?>{
     'schemaVersion': 1,
     'version': 0,
@@ -921,6 +925,18 @@ class FakeBackend {
     final body = request.body == null
         ? <String, Object?>{}
         : asJsonMap(request.body! as Map);
+
+    if (resource == 'buses' && parts.length == 3 && method == 'GET') {
+      if (parts[2] == 'layout') {
+        final layout = busLayouts[parts[1]];
+        return layout == null
+            ? FakeResponse.error(404, 'RESOURCE_NOT_FOUND')
+            : FakeResponse.ok(layout);
+      }
+      if (parts[2] == 'documents') {
+        return FakeResponse.ok(busDocuments[parts[1]] ?? const <JsonMap>[]);
+      }
+    }
 
     if (resource == 'messages' &&
         !persona.permissions.contains('messages.read')) {

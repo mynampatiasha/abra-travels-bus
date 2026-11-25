@@ -289,6 +289,8 @@ void main() {
       expect(find.text('No notifications'), findsOneWidget);
 
       live.controller.add(item('n1'));
+      // The event reaches the center, then one frame draws it: no reload, no timer
+      await tester.pump();
       await tester.pump();
       // No reload, no reopening: the list and the badge already show it
       expect(find.text('New trip assigned'), findsOneWidget);
@@ -299,8 +301,8 @@ void main() {
       await tester.pumpAndSettle();
       live.controller.add(item('n2'));
       await tester.pump();
+      await tester.pump();
       expect(find.text('2'), findsWidgets);
-      await container.read(driverNotificationCenterProvider).stop();
     });
 
     testWidgets('signing out stops the live channel', (tester) async {
@@ -309,8 +311,10 @@ void main() {
       final live = FakeLive();
       final container = await _start(tester, backend: _backend(), store: store, live: live);
       expect(live.connected, 1);
-      await container.read(driverAuthStateProvider.notifier).signOut();
+      // Under the test clock: start it, then let the frames run it to the end
+      final signingOut = container.read(driverAuthStateProvider.notifier).signOut();
       await tester.pumpAndSettle();
+      await signingOut;
       expect(live.connected, 0);
       expect(find.text('Driver Login'), findsOneWidget);
     });

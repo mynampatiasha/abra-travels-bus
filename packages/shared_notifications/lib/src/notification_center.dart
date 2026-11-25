@@ -16,15 +16,19 @@ class NotificationCenter extends ChangeNotifier with WidgetsBindingObserver {
     required NotificationsRepository repository,
     required LiveNotificationSource live,
     DevicePush? push,
-    this.fallbackInterval = const Duration(seconds: 15),
+    this.fallbackInterval,
     this.safetyInterval = const Duration(seconds: 60),
   }) : _repository = repository,
        _live = live,
        _push = push;
 
+  /// The short backup refresh the apps use ([recommendedFallback]).
+  static const recommendedFallback = Duration(seconds: 15);
+
   /// While the live channel is down, the list is fetched this often (and the
-  /// channel is asked to reconnect), so nothing waits for the socket.
-  final Duration fallbackInterval;
+  /// channel is asked to reconnect), so nothing waits for the socket. Null
+  /// turns the backup timer off (screen tests); every app turns it on.
+  final Duration? fallbackInterval;
 
   /// Even with the live channel up, the list is checked this often: a
   /// connection that died without notice (sleep, a changed network) cannot
@@ -109,7 +113,10 @@ class NotificationCenter extends ChangeNotifier with WidgetsBindingObserver {
       onError: (Object _) {},
     );
     unawaited(_startPush());
-    _fallback = Timer.periodic(fallbackInterval, (_) => unawaited(_onFallbackTick()));
+    final every = fallbackInterval;
+    if (every != null) {
+      _fallback = Timer.periodic(every, (_) => unawaited(_onFallbackTick()));
+    }
     await refresh();
   }
 

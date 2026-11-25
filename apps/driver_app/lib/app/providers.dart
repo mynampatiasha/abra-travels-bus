@@ -155,6 +155,12 @@ final driverLiveNotificationSourceProvider = Provider<LiveNotificationSource>(
   ),
 );
 
+/// How often the list is fetched while the live channel is down (null in
+/// screen tests, which drive the channel themselves).
+final driverNotificationFallbackProvider = Provider<Duration?>(
+  (ref) => NotificationCenter.recommendedFallback,
+);
+
 /// The driver's notifications, live: the badge and the open list update as
 /// soon as the server creates one, with a short automatic refresh while the
 /// live channel is down. Runs while the driver is signed in.
@@ -162,6 +168,7 @@ final driverNotificationCenterProvider = Provider<NotificationCenter>((ref) {
   final center = NotificationCenter(
     repository: ref.watch(driverNotificationsRepositoryProvider),
     live: ref.watch(driverLiveNotificationSourceProvider),
+    fallbackInterval: ref.watch(driverNotificationFallbackProvider),
   );
   ref.onDispose(center.dispose);
   return center;

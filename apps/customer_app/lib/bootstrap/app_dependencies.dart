@@ -79,6 +79,8 @@ class AppDependencies {
       sessionManager: sessionManager,
       notifications: NotificationCenter(
         repository: NotificationsRepository(apiClient),
+        // A short automatic refresh whenever the live connection is down
+        fallbackInterval: NotificationCenter.recommendedFallback,
         live: SocketLiveNotificationSource(config.apiBaseUrl.origin),
         // Push for a closed app: Android and iOS read the Firebase file added
         // at build time. Without it push stays off and the app still works.
