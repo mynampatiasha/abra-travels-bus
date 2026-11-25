@@ -6,20 +6,39 @@ import '../features/driver_core/driver_core_driver_screen.dart';
 import '../features/driver_reports/driver_reports_driver_screen.dart';
 import '../features/driver_rules/driver_rules_driver_screen.dart';
 import '../features/notifications/notifications_driver_screen.dart';
+import '../features/welcome/driver_welcome_screen.dart';
 import '../shell/driver_shell.dart';
 import 'driver_routes.dart';
 
 final driverRouterProvider = Provider<GoRouter>((ref) {
+  // The welcome page is for a driver who opens the app signed out; after a
+  // session in this visit (signing out, a rejected session), sign-in opens
+  // directly.
+  var hadSession = false;
   return GoRouter(
     initialLocation: DriverRoutes.home,
-    // Nobody reaches a screen of the driver app without signing in first
+    // Nobody reaches a screen of the driver app without signing in first:
+    // a driver who is not signed in starts on the welcome page, whose
+    // buttons lead to sign-in.
     redirect: (context, state) {
       final signedIn = ref.read(driverTokenSourceProvider).token != null;
-      final atSignIn = state.matchedLocation == DriverRoutes.signIn;
-      if (!signedIn && !atSignIn) return DriverRoutes.signIn;
+      final location = state.matchedLocation;
+      final signedOutPage =
+          location == DriverRoutes.signIn || location == DriverRoutes.welcome;
+      if (signedIn) hadSession = true;
+      if (!signedIn && !signedOutPage) {
+        return hadSession ? DriverRoutes.signIn : DriverRoutes.welcome;
+      }
+      if (signedIn && location == DriverRoutes.welcome) {
+        return DriverRoutes.home;
+      }
       return null;
     },
     routes: <RouteBase>[
+      GoRoute(
+        path: DriverRoutes.welcome,
+        builder: (context, state) => const DriverWelcomeScreen(),
+      ),
       GoRoute(
         path: DriverRoutes.signIn,
         builder: (context, state) => const AuthAccessDriverScreen(),

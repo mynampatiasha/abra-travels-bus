@@ -13,6 +13,11 @@ abstract final class AppRoutes {
   /// [language] as the last step of the first launch: shows "Continue".
   static const languageFirstLaunch = '/language?onboarding=1';
 
+  /// [languageFirstLaunch], continuing to sign-in instead of Home ("Sign
+  /// in" on the welcome page).
+  static const languageFirstLaunchThenSignIn =
+      '/language?onboarding=1&next=login';
+
   // Tabs of the shell.
   static const home = '/home';
   static const myTrips = '/my-trips';

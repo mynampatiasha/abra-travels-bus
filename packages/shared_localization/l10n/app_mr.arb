@@ -44,5 +44,13 @@
   "validationPasswordContainsIdentifier": "तुमच्या पासवर्डमध्ये तुमचा ईमेल पत्ता किंवा फोन नंबर नसावा.",
   "validationInvalidCode": "तुम्हाला मिळालेला कोड जसाच्या तसा टाका.",
   "validationNameTooShort": "तुमचे पूर्ण नाव टाका.",
-  "validationNameTooLong": "हे नाव खूप मोठे आहे."
+  "validationNameTooLong": "हे नाव खूप मोठे आहे.",
+  "introTakeTour": "टूर पाहा",
+  "introSkip": "वगळा",
+  "introNext": "पुढे",
+  "introStepOf": "पायरी {current} / {total}",
+  "introWelcomeBackName": "पुन्हा स्वागत आहे, {name}",
+  "introWelcomeBack": "पुन्हा स्वागत आहे",
+  "introYourDay": "सध्याची स्थिती अशी आहे",
+  "introTourLabel": "तुम्ही काय करू शकता"
 }

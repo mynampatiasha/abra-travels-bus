@@ -17,7 +17,8 @@ import 'app_routes.dart';
 /// - holds a location that needs an account on the splash screen while the
 ///   stored session is still being checked (public locations open at once:
 ///   the check continues in the background);
-/// - keeps a signed-in user off the sign-in page.
+/// - keeps a signed-in user off the sign-in page and the welcome (first
+///   launch tour): a session found at start-up opens the app directly.
 ///
 /// This decides what is *shown*. It is not a security boundary: the
 /// backend authorizes every request on its own.
@@ -38,7 +39,8 @@ abstract final class RouteGuard {
       if (!splashDone) return null;
       final target = _startTarget(
         location,
-        hasSeenOnboarding: hasSeenOnboarding,
+        // Someone already signed in never sees the welcome.
+        hasSeenOnboarding: hasSeenOnboarding || auth is AuthSignedIn,
         pendingReturn: pendingReturn,
       );
       final targetPath = Uri.parse(target).path;
@@ -57,6 +59,8 @@ abstract final class RouteGuard {
       AuthSignedIn() =>
         AppRoutes.signedOutOnly.contains(path)
             ? returnTo(location) ?? AppRoutes.home
+            : path == AppRoutes.onboarding
+            ? AppRoutes.home
             : null,
     };
   }

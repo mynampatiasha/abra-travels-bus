@@ -3,6 +3,8 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_localization/shared_localization.dart';
 import 'package:shared_theme/shared_theme.dart';
+import 'package:shared_ui/shared_ui.dart';
+import '../features/welcome/driver_welcome_stats.dart';
 import '../routing/driver_router.dart';
 import 'providers.dart';
 
@@ -17,6 +19,18 @@ class DriverApp extends ConsumerWidget {
     final language = ref.watch(driverLanguageProvider);
     final translations = ref.watch(driverTranslationsProvider);
     final overrides = ref.watch(driverTranslationOverridesProvider);
+    final welcomeBack = ref.watch(driverWelcomeBackProvider);
+
+    // The driver has just signed in (the name is set by sign-in): "Welcome
+    // back" with today's numbers, then the app.
+    ref.listen<String>(currentDriverProvider, (previous, next) {
+      if ((previous ?? '').isNotEmpty || next.isEmpty) return;
+      final client = ref.read(driverApiClientProvider);
+      welcomeBack.show(
+        name: next,
+        loadStats: (l10n) => driverWelcomeStats(client, l10n),
+      );
+    });
 
     return ListenableBuilder(
       listenable: overrides,
@@ -36,6 +50,10 @@ class DriverApp extends ConsumerWidget {
           ),
           ...GlobalMaterialLocalizations.delegates,
         ],
+        builder: (context, child) => AbraWelcomeBackHost(
+          controller: welcomeBack,
+          child: child ?? const SizedBox.shrink(),
+        ),
       ),
     );
   }

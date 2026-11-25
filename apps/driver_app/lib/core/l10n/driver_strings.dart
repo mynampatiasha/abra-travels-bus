@@ -74,6 +74,47 @@ abstract final class DriverStrings {
   static const aiReportDelay = 'driverAiReportDelay';
   static const aiTripSummary = 'driverAiTripSummary';
 
+  static const welcomeCaption = 'driverWelcomeCaption';
+  static const welcomeHeroLine1 = 'driverWelcomeHeroLine1';
+  static const welcomeHeroLine2 = 'driverWelcomeHeroLine2';
+  static const welcomeHeroLine3 = 'driverWelcomeHeroLine3';
+  static const welcomeHeroSupporting = 'driverWelcomeHeroSupporting';
+  static const welcomeTripsTitle = 'driverWelcomeTripsTitle';
+  static const welcomeTripsTagline = 'driverWelcomeTripsTagline';
+  static const welcomeTripsBody = 'driverWelcomeTripsBody';
+  static const welcomeTripsPoint1 = 'driverWelcomeTripsPoint1';
+  static const welcomeTripsPoint2 = 'driverWelcomeTripsPoint2';
+  static const welcomeTripsPoint3 = 'driverWelcomeTripsPoint3';
+  static const welcomePassengersTitle = 'driverWelcomePassengersTitle';
+  static const welcomePassengersTagline = 'driverWelcomePassengersTagline';
+  static const welcomePassengersBody = 'driverWelcomePassengersBody';
+  static const welcomePassengersPoint1 = 'driverWelcomePassengersPoint1';
+  static const welcomePassengersPoint2 = 'driverWelcomePassengersPoint2';
+  static const welcomePassengersPoint3 = 'driverWelcomePassengersPoint3';
+  static const welcomeChecklistTitle = 'driverWelcomeChecklistTitle';
+  static const welcomeChecklistTagline = 'driverWelcomeChecklistTagline';
+  static const welcomeChecklistBody = 'driverWelcomeChecklistBody';
+  static const welcomeChecklistPoint1 = 'driverWelcomeChecklistPoint1';
+  static const welcomeChecklistPoint2 = 'driverWelcomeChecklistPoint2';
+  static const welcomeChecklistPoint3 = 'driverWelcomeChecklistPoint3';
+  static const welcomeLiveTitle = 'driverWelcomeLiveTitle';
+  static const welcomeLiveTagline = 'driverWelcomeLiveTagline';
+  static const welcomeLiveBody = 'driverWelcomeLiveBody';
+  static const welcomeLivePoint1 = 'driverWelcomeLivePoint1';
+  static const welcomeLivePoint2 = 'driverWelcomeLivePoint2';
+  static const welcomeLivePoint3 = 'driverWelcomeLivePoint3';
+  static const welcomeSosTitle = 'driverWelcomeSosTitle';
+  static const welcomeSosTagline = 'driverWelcomeSosTagline';
+  static const welcomeSosBody = 'driverWelcomeSosBody';
+  static const welcomeSosPoint1 = 'driverWelcomeSosPoint1';
+  static const welcomeSosPoint2 = 'driverWelcomeSosPoint2';
+  static const welcomeSosPoint3 = 'driverWelcomeSosPoint3';
+  static const welcomeStatTripsToday = 'driverWelcomeStatTripsToday';
+  static const welcomeStatPassengersToday = 'driverWelcomeStatPassengersToday';
+  static const welcomeStatUpcoming = 'driverWelcomeStatUpcoming';
+
+  static const welcomeBrandName = 'driverWelcomeBrandName';
+
   static const Set<String> all = <String>{
     tabHome,
     tabTrip,
@@ -142,5 +183,44 @@ abstract final class DriverStrings {
     aiHowManyBoard,
     aiReportDelay,
     aiTripSummary,
-  };
+      welcomeCaption,
+    welcomeHeroLine1,
+    welcomeHeroLine2,
+    welcomeHeroLine3,
+    welcomeHeroSupporting,
+    welcomeTripsTitle,
+    welcomeTripsTagline,
+    welcomeTripsBody,
+    welcomeTripsPoint1,
+    welcomeTripsPoint2,
+    welcomeTripsPoint3,
+    welcomePassengersTitle,
+    welcomePassengersTagline,
+    welcomePassengersBody,
+    welcomePassengersPoint1,
+    welcomePassengersPoint2,
+    welcomePassengersPoint3,
+    welcomeChecklistTitle,
+    welcomeChecklistTagline,
+    welcomeChecklistBody,
+    welcomeChecklistPoint1,
+    welcomeChecklistPoint2,
+    welcomeChecklistPoint3,
+    welcomeLiveTitle,
+    welcomeLiveTagline,
+    welcomeLiveBody,
+    welcomeLivePoint1,
+    welcomeLivePoint2,
+    welcomeLivePoint3,
+    welcomeSosTitle,
+    welcomeSosTagline,
+    welcomeSosBody,
+    welcomeSosPoint1,
+    welcomeSosPoint2,
+    welcomeSosPoint3,
+    welcomeStatTripsToday,
+    welcomeStatPassengersToday,
+    welcomeStatUpcoming,
+    welcomeBrandName,
+};
 }
