@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
+
 import 'package:shared_authentication/shared_authentication.dart';
 import 'package:shared_core/shared_core.dart';
 import 'package:shared_localization/shared_localization.dart';
@@ -41,8 +43,11 @@ class AppDependencies {
     final sessionManager = AuthSessionManager(
       api: AuthApi(apiClient, clientType: config.clientType),
       client: apiClient,
-      // Tokens live in the platform keystore only.
-      tokenStore: AuthTokenStore(KeystoreSecureStore()),
+      // Phones: tokens in the platform keystore. Browsers: the access token in
+      // memory only; the refresh token is the app's HttpOnly cookie.
+      tokenStore: AuthTokenStore(
+        kIsWeb ? InMemorySecureStore() : KeystoreSecureStore(),
+      ),
       clientType: config.clientType,
       logger: logger,
     );

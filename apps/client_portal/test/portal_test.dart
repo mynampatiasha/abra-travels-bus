@@ -107,8 +107,42 @@ void main() {
         field('Repeat the password'),
         'a long enough phrase',
       );
+      app.backend.validPassword = 'a long enough phrase';
       await tapOn(tester, find.widgetWithText(AbraButton, 'Create my account'));
       expect(app.requestsTo('onboarding/invitations/accept'), hasLength(1));
+      // Signed straight into the new account with the password just chosen
+      final login = app.requestsTo('auth/login').single;
+      expect((login.body! as Map)['identifier'], 'anita@alpha.test');
+      expect(locationOf(tester), PortalRoutes.dashboard);
+    });
+
+    testWidgets('someone else signed in on this browser is signed out first', (
+      tester,
+    ) async {
+      final app = TestPortal(FakeBackend(Persona.owner));
+      await app.pump(tester);
+      await signIn(tester);
+      expect(locationOf(tester), PortalRoutes.dashboard);
+      await open(tester, '/accept-invite?token=good-token');
+      expect(find.text('Welcome to Abra Travels'), findsOneWidget);
+      await tester.enterText(field('Choose a password'), 'a long enough phrase');
+      await tester.enterText(field('Repeat the password'), 'a long enough phrase');
+      app.backend.validPassword = 'a long enough phrase';
+      await tapOn(tester, find.widgetWithText(AbraButton, 'Create my account'));
+      expect(app.requestsTo('auth/logout'), hasLength(1));
+      expect(app.requestsTo('auth/login'), hasLength(2));
+      expect(locationOf(tester), PortalRoutes.dashboard);
+    });
+
+    testWidgets('when the automatic sign-in fails the owner is asked to sign in', (
+      tester,
+    ) async {
+      final app = TestPortal(FakeBackend(Persona.owner));
+      await app.pump(tester);
+      await open(tester, '/accept-invite?token=good-token');
+      await tester.enterText(field('Choose a password'), 'a long enough phrase');
+      await tester.enterText(field('Repeat the password'), 'a long enough phrase');
+      await tapOn(tester, find.widgetWithText(AbraButton, 'Create my account'));
       expect(
         find.text('Your account is ready. Sign in to continue.'),
         findsOneWidget,

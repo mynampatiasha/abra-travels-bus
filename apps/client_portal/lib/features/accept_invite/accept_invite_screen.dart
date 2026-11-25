@@ -1,18 +1,21 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:shared_authentication/shared_authentication.dart';
 import 'package:shared_localization/shared_localization.dart';
 import 'package:shared_models/shared_models.dart';
 import 'package:shared_theme/shared_theme.dart';
 import 'package:shared_ui/shared_ui.dart';
 
+import '../../app/providers.dart';
 import '../../core/failure_text.dart';
 import '../../l10n/portal_strings.dart';
 import '../../routing/portal_routes.dart';
 import '../onboarding/onboarding_repository.dart';
 
 /// Where the link in the invitation email leads: the owner sees which company
-/// it is for, chooses a password, and the account is created. Then they sign in.
+/// it is for, chooses a password, and the account is created. They are then
+/// signed straight into their new account.
 class AcceptInviteScreen extends ConsumerStatefulWidget {
   const AcceptInviteScreen({required this.token, super.key});
 
@@ -89,19 +92,41 @@ class _AcceptInviteScreenState extends ConsumerState<AcceptInviteScreen> {
       _error = null;
     });
     try {
-      await ref
+      final email = await ref
           .read(onboardingRepositoryProvider)
           .acceptInvitation(
             token: widget.token!,
             password: _password.text,
             name: _name.text.trim().isEmpty ? null : _name.text.trim(),
           );
+      if (!mounted) return;
+      if (await _signInToNewAccount(email)) return;
       if (mounted) setState(() => _done = true);
     } on Object catch (error) {
       if (mounted) setState(() => _error = failureText(_l10n, error));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  /// Signs the owner straight into the account just created: any other
+  /// sign-in of this portal is ended first. False when that did not work (for
+  /// example two-step verification); the owner then signs in as usual.
+  Future<bool> _signInToNewAccount(String email) async {
+    if (email.isEmpty) return false;
+    final session = ref.read(sessionManagerProvider);
+    try {
+      if (session.state is AuthSignedIn) await session.signOut();
+      final result = await session.signInWithPassword(
+        identifier: email,
+        password: _password.text,
+      );
+      if (result is! AuthenticatedSession) return false;
+    } on Object {
+      return false;
+    }
+    if (mounted) context.go(PortalRoutes.dashboard);
+    return true;
   }
 
   @override

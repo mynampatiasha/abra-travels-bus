@@ -1,6 +1,9 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:shared_authentication/shared_authentication.dart';
 import '../app/providers.dart';
+import '../features/auth_access/driver_starting_screen.dart';
 import '../features/auth_access/auth_access_driver_screen.dart';
 import '../features/driver_core/driver_core_driver_screen.dart';
 import '../features/driver_reports/driver_reports_driver_screen.dart';
@@ -15,29 +18,79 @@ final driverRouterProvider = Provider<GoRouter>((ref) {
   // session in this visit (signing out, a rejected session), sign-in opens
   // directly.
   var hadSession = false;
-  return GoRouter(
+  // The router is built once; it only re-checks its redirect when the
+  // sign-in changes (never rebuilt, so screens keep their state).
+  final authChanges = ValueNotifier<int>(0);
+  ref.listen<AuthState>(
+    driverAuthStateProvider,
+    (_, next) {
+      if (next is AuthSignedIn) {
+        hadSession = true;
+      }
+      authChanges.value++;
+    },
+  );
+  ref.onDispose(authChanges.dispose);
+  final router = GoRouter(
     initialLocation: DriverRoutes.home,
-    // Nobody reaches a screen of the driver app without signing in first:
-    // a driver who is not signed in starts on the welcome page, whose
-    // buttons lead to sign-in.
+    refreshListenable: authChanges,
+    // Nobody reaches a screen of the driver app without signing in first
     redirect: (context, state) {
-      final signedIn = ref.read(driverTokenSourceProvider).token != null;
+      final auth = ref.read(driverAuthStateProvider);
       final location = state.matchedLocation;
-      final signedOutPage =
-          location == DriverRoutes.signIn || location == DriverRoutes.welcome;
-      if (signedIn) hadSession = true;
-      if (!signedIn && !signedOutPage) {
-        return hadSession ? DriverRoutes.signIn : DriverRoutes.welcome;
+      final atSignIn = location == DriverRoutes.signIn;
+      final atWelcome = location == DriverRoutes.welcome;
+      final atStart = location == DriverRoutes.starting;
+
+      if (auth is AuthSignedIn) {
+        hadSession = true;
       }
-      if (signedIn && location == DriverRoutes.welcome) {
-        return DriverRoutes.home;
+
+      // Where to go once signed in: the page that was asked for
+      String target() {
+        final from = state.uri.queryParameters['from'];
+        return from != null && from.startsWith('/') && from != DriverRoutes.welcome
+            ? from
+            : DriverRoutes.home;
       }
-      return null;
+
+      // Remembers the page that was asked for across the start, welcome and sign-in pages
+      String withFrom(String path) {
+        final from = atSignIn || atStart || atWelcome
+            ? state.uri.queryParameters['from']
+            : state.uri.toString();
+        return Uri(
+          path: path,
+          queryParameters: from == null ||
+                  from == DriverRoutes.home ||
+                  from == DriverRoutes.welcome
+              ? null
+              : <String, String>{'from': from},
+        ).toString();
+      }
+
+      return switch (auth) {
+        AuthUnknown() => atStart ? null : withFrom(DriverRoutes.starting),
+        AuthSignedOut() => hadSession
+            ? (atSignIn ? null : withFrom(DriverRoutes.signIn))
+            : (atWelcome || atSignIn ? null : withFrom(DriverRoutes.welcome)),
+        AuthSignedIn() => atStart ||
+                atWelcome ||
+                (atSignIn &&
+                    !ref.read(driverAuthStateProvider.notifier).holdOnSignIn)
+            ? target()
+            : null,
+      };
     },
     routes: <RouteBase>[
       GoRoute(
+        path: DriverRoutes.starting,
+        builder: (context, state) => const DriverStartingScreen(),
+      ),
+      GoRoute(
         path: DriverRoutes.welcome,
         builder: (context, state) => const DriverWelcomeScreen(),
+      ),
       ),
       GoRoute(
         path: DriverRoutes.signIn,
@@ -85,4 +138,6 @@ final driverRouterProvider = Provider<GoRouter>((ref) {
       ),
     ],
   );
+  ref.onDispose(router.dispose);
+  return router;
 });
