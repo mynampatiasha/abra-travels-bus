@@ -3,8 +3,6 @@
 /// Messages shared by every app are in `AbraStrings` (shared_localization).
 /// A test keeps this list identical to `customer_en.arb`.
 abstract final class CustomerStrings {
-  static const authWelcomeTitle = 'authWelcomeTitle';
-  static const authWelcomeMessage = 'authWelcomeMessage';
   static const appName = 'appName';
   static const navHome = 'navHome';
   static const navMyTrips = 'navMyTrips';
@@ -166,27 +164,6 @@ abstract final class CustomerStrings {
   static const homePopularRoutesTitle = 'homePopularRoutesTitle';
   static const splashTagline = 'splashTagline';
   static const loginBrandTagline = 'loginBrandTagline';
-
-  static const welcomeGetStarted = 'welcomeGetStarted';
-  static const welcomeSkip = 'welcomeSkip';
-  static const welcomeHeading = 'welcomeHeading';
-  static const welcomeTagline = 'welcomeTagline';
-  static const welcomeImageLabel = 'welcomeImageLabel';
-  static const onboardingNext = 'onboardingNext';
-  static const onboardingBack = 'onboardingBack';
-  static const onboardingDone = 'onboardingDone';
-  static const onboardingComingSoon = 'onboardingComingSoon';
-  static const onboardingStep = 'onboardingStep';
-  static const onboardingDiscoverTitle = 'onboardingDiscoverTitle';
-  static const onboardingDiscoverBody = 'onboardingDiscoverBody';
-  static const onboardingSearchTitle = 'onboardingSearchTitle';
-  static const onboardingSearchBody = 'onboardingSearchBody';
-  static const onboardingBookTitle = 'onboardingBookTitle';
-  static const onboardingBookBody = 'onboardingBookBody';
-  static const onboardingTrackTitle = 'onboardingTrackTitle';
-  static const onboardingTrackBody = 'onboardingTrackBody';
-  static const onboardingSafetyTitle = 'onboardingSafetyTitle';
-  static const onboardingSafetyBody = 'onboardingSafetyBody';
   static const authTermsNote = 'authTermsNote';
 
   static const homeBannerPosition = 'homeBannerPosition';
@@ -631,9 +608,45 @@ abstract final class CustomerStrings {
   static const offersCarouselPage = 'offersCarouselPage';
   static const offersCopyCodeSemantics = 'offersCopyCodeSemantics';
 
+  static const welcomeHeroLine1 = 'welcomeHeroLine1';
+  static const welcomeHeroLine2 = 'welcomeHeroLine2';
+  static const welcomeHeroLine3 = 'welcomeHeroLine3';
+  static const welcomeHeroSupporting = 'welcomeHeroSupporting';
+  static const welcomeBrowse = 'welcomeBrowse';
+  static const welcomeSearchTitle = 'welcomeSearchTitle';
+  static const welcomeSearchTagline = 'welcomeSearchTagline';
+  static const welcomeSearchBody = 'welcomeSearchBody';
+  static const welcomeSearchPoint1 = 'welcomeSearchPoint1';
+  static const welcomeSearchPoint2 = 'welcomeSearchPoint2';
+  static const welcomeSearchPoint3 = 'welcomeSearchPoint3';
+  static const welcomeSeatTitle = 'welcomeSeatTitle';
+  static const welcomeSeatTagline = 'welcomeSeatTagline';
+  static const welcomeSeatBody = 'welcomeSeatBody';
+  static const welcomeSeatPoint1 = 'welcomeSeatPoint1';
+  static const welcomeSeatPoint2 = 'welcomeSeatPoint2';
+  static const welcomeSeatPoint3 = 'welcomeSeatPoint3';
+  static const welcomePayTitle = 'welcomePayTitle';
+  static const welcomePayTagline = 'welcomePayTagline';
+  static const welcomePayBody = 'welcomePayBody';
+  static const welcomePayPoint1 = 'welcomePayPoint1';
+  static const welcomePayPoint2 = 'welcomePayPoint2';
+  static const welcomePayPoint3 = 'welcomePayPoint3';
+  static const welcomeTrackTitle = 'welcomeTrackTitle';
+  static const welcomeTrackTagline = 'welcomeTrackTagline';
+  static const welcomeTrackBody = 'welcomeTrackBody';
+  static const welcomeTrackPoint1 = 'welcomeTrackPoint1';
+  static const welcomeTrackPoint2 = 'welcomeTrackPoint2';
+  static const welcomeTrackPoint3 = 'welcomeTrackPoint3';
+  static const welcomeSafetyTitle = 'welcomeSafetyTitle';
+  static const welcomeSafetyTagline = 'welcomeSafetyTagline';
+  static const welcomeSafetyBody = 'welcomeSafetyBody';
+  static const welcomeSafetyPoint1 = 'welcomeSafetyPoint1';
+  static const welcomeSafetyPoint2 = 'welcomeSafetyPoint2';
+  static const welcomeSafetyPoint3 = 'welcomeSafetyPoint3';
+  static const welcomeStatUpcoming = 'welcomeStatUpcoming';
+  static const welcomeStatCompleted = 'welcomeStatCompleted';
+
   static const Set<String> all = <String>{
-    authWelcomeTitle,
-    authWelcomeMessage,
     appName,
     navHome,
     navMyTrips,
@@ -788,26 +801,6 @@ abstract final class CustomerStrings {
     homeTrustPoints,
     splashTagline,
     loginBrandTagline,
-    welcomeGetStarted,
-    welcomeSkip,
-    welcomeHeading,
-    welcomeTagline,
-    welcomeImageLabel,
-    onboardingNext,
-    onboardingBack,
-    onboardingDone,
-    onboardingComingSoon,
-    onboardingStep,
-    onboardingDiscoverTitle,
-    onboardingDiscoverBody,
-    onboardingSearchTitle,
-    onboardingSearchBody,
-    onboardingBookTitle,
-    onboardingBookBody,
-    onboardingTrackTitle,
-    onboardingTrackBody,
-    onboardingSafetyTitle,
-    onboardingSafetyBody,
     authTermsNote,
     homeBannerPosition,
     homeBannerOfferTitle,
@@ -1245,5 +1238,42 @@ abstract final class CustomerStrings {
     homeOfferCopied,
     homeOfferValidTill,
     homePopularRoutesTitle,
+    welcomeHeroLine1,
+    welcomeHeroLine2,
+    welcomeHeroLine3,
+    welcomeHeroSupporting,
+    welcomeBrowse,
+    welcomeSearchTitle,
+    welcomeSearchTagline,
+    welcomeSearchBody,
+    welcomeSearchPoint1,
+    welcomeSearchPoint2,
+    welcomeSearchPoint3,
+    welcomeSeatTitle,
+    welcomeSeatTagline,
+    welcomeSeatBody,
+    welcomeSeatPoint1,
+    welcomeSeatPoint2,
+    welcomeSeatPoint3,
+    welcomePayTitle,
+    welcomePayTagline,
+    welcomePayBody,
+    welcomePayPoint1,
+    welcomePayPoint2,
+    welcomePayPoint3,
+    welcomeTrackTitle,
+    welcomeTrackTagline,
+    welcomeTrackBody,
+    welcomeTrackPoint1,
+    welcomeTrackPoint2,
+    welcomeTrackPoint3,
+    welcomeSafetyTitle,
+    welcomeSafetyTagline,
+    welcomeSafetyBody,
+    welcomeSafetyPoint1,
+    welcomeSafetyPoint2,
+    welcomeSafetyPoint3,
+    welcomeStatUpcoming,
+    welcomeStatCompleted,
   };
 }

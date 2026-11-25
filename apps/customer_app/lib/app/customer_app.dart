@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -7,9 +5,11 @@ import 'package:go_router/go_router.dart';
 import 'package:shared_authentication/shared_authentication.dart';
 import 'package:shared_localization/shared_localization.dart';
 import 'package:shared_theme/shared_theme.dart';
+import 'package:shared_ui/shared_ui.dart';
 
 import '../features/authentication/gate/session_events.dart';
 import '../features/authentication/gate/sign_in_intent.dart';
+import '../features/onboarding/welcome_back_stats.dart';
 import '../l10n/customer_strings.dart';
 import '../routing/app_routes.dart';
 import '../routing/customer_router.dart';
@@ -30,8 +30,9 @@ class CustomerApp extends ConsumerStatefulWidget {
 class _CustomerAppState extends ConsumerState<CustomerApp>
     with WidgetsBindingObserver {
   GoRouter? _router;
-  OverlayEntry? _welcome;
-  Timer? _welcomeTimer;
+
+  /// The "welcome back" screen shown right after signing in.
+  final AbraWelcomeBackController _welcomeBack = AbraWelcomeBackController();
 
   /// An action that waited for sign-in when the app was last closed.
   SignInIntent? _toResume;
@@ -47,8 +48,7 @@ class _CustomerAppState extends ConsumerState<CustomerApp>
 
   @override
   void dispose() {
-    _welcomeTimer?.cancel();
-    _welcome?.remove();
+    _welcomeBack.dispose();
     WidgetsBinding.instance.removeObserver(this);
     _router?.routerDelegate.removeListener(_onLocationChanged);
     super.dispose();
@@ -85,21 +85,14 @@ class _CustomerAppState extends ConsumerState<CustomerApp>
   }
 
   void _onAuthChanged(AuthState? previous, AuthState next) {
+    // Signing in now (not a session restored at start-up): "Welcome
+    // back" with the customer's own numbers, then the app.
     if (previous is AuthSignedOut && next is AuthSignedIn) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted || ref.read(authStateProvider) is! AuthSignedIn) return;
-        final navigator = _router?.routerDelegate.navigatorKey.currentState;
-        final overlay = navigator?.overlay;
-        if (overlay == null) return;
-        _welcomeTimer?.cancel();
-        _welcome?.remove();
-        _welcome = OverlayEntry(builder: (_) => const _SignInWelcome());
-        overlay.insert(_welcome!);
-        _welcomeTimer = Timer(const Duration(seconds: 2), () {
-          _welcome?.remove();
-          _welcome = null;
-        });
-      });
+      final client = ref.read(appDependenciesProvider).apiClient;
+      _welcomeBack.show(
+        name: next.user.name,
+        loadStats: (l10n) => customerWelcomeStats(client, l10n),
+      );
     }
     final ended =
         previous is AuthSignedIn &&
@@ -153,87 +146,9 @@ class _CustomerAppState extends ConsumerState<CustomerApp>
         ],
         onGenerateTitle: (context) =>
             AbraLocalizations.of(context).text(CustomerStrings.appName),
-        builder: (context, child) => child ?? const SizedBox.shrink(),
-      ),
-    );
-  }
-}
-
-class _SignInWelcome extends StatelessWidget {
-  const _SignInWelcome();
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AbraLocalizations.of(context);
-    final reduced = MediaQuery.disableAnimationsOf(context);
-    return Positioned.fill(
-      child: Material(
-        color: Colors.black.withValues(alpha: 0.18),
-        child: AbsorbPointer(
-          child: Center(
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: TweenAnimationBuilder<double>(
-                tween: Tween(begin: reduced ? 1 : 0, end: 1),
-                duration: reduced
-                    ? Duration.zero
-                    : const Duration(milliseconds: 350),
-                builder: (context, value, child) => Opacity(
-                  opacity: value,
-                  child: Transform.scale(
-                    scale: 0.9 + value * 0.1,
-                    child: child,
-                  ),
-                ),
-                child: Semantics(
-                  liveRegion: true,
-                  child: Container(
-                    constraints: const BoxConstraints(maxWidth: 360),
-                    padding: const EdgeInsets.all(28),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(24),
-                      boxShadow: const [
-                        BoxShadow(
-                          color: Color(0x240B3556),
-                          blurRadius: 30,
-                          offset: Offset(0, 12),
-                        ),
-                      ],
-                    ),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const CircleAvatar(
-                          radius: 36,
-                          backgroundColor: Color(0xFFE4F6EE),
-                          child: Icon(
-                            Icons.check_rounded,
-                            size: 44,
-                            color: Color(0xFF14865C),
-                          ),
-                        ),
-                        const SizedBox(height: 20),
-                        Text(
-                          l10n.text(CustomerStrings.authWelcomeTitle),
-                          textAlign: TextAlign.center,
-                          style: Theme.of(context).textTheme.headlineSmall
-                              ?.copyWith(fontWeight: FontWeight.w700),
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          l10n.text(CustomerStrings.authWelcomeMessage),
-                          textAlign: TextAlign.center,
-                          style: Theme.of(context).textTheme.bodyLarge
-                              ?.copyWith(color: const Color(0xFF536679)),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
+        builder: (context, child) => AbraWelcomeBackHost(
+          controller: _welcomeBack,
+          child: child ?? const SizedBox.shrink(),
         ),
       ),
     );

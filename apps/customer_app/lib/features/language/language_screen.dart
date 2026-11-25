@@ -18,11 +18,18 @@ import '../profile/profile_repository.dart';
 
 /// Lets the user pick the app language, or follow the device. The choice
 /// applies immediately and is remembered on the device. Also the last step
-/// of the first launch ([isFirstLaunch]), with "Continue" to Home.
+/// of the first launch ([isFirstLaunch]), with "Continue" to Home, or to
+/// sign-in when the customer chose "Sign in" on the welcome page
+/// ([continueToSignIn]).
 class LanguageScreen extends ConsumerWidget {
-  const LanguageScreen({this.isFirstLaunch = false, super.key});
+  const LanguageScreen({
+    this.isFirstLaunch = false,
+    this.continueToSignIn = false,
+    super.key,
+  });
 
   final bool isFirstLaunch;
+  final bool continueToSignIn;
 
   /// Applies the choice on this device and, for a signed-in customer, keeps it on the account so
   /// that messages and a new phone use the same language. A failure here changes nothing on screen.
@@ -52,7 +59,9 @@ class LanguageScreen extends ConsumerWidget {
               actionIcon: Icons.arrow_forward,
               onAction: () {
                 ref.read(welcomeSeenProvider.notifier).markSeen();
-                context.go(AppRoutes.home);
+                context.go(
+                  continueToSignIn ? AppRoutes.login : AppRoutes.home,
+                );
               },
             )
           : null,

@@ -201,10 +201,13 @@ void main() {
   });
 
   group('signed in', () {
-    test('every location is allowed', () {
+    test('every location is allowed, except the first-launch welcome', () {
       for (final location in [...publicLocations, ...protectedLocations]) {
+        if (location == '/onboarding') continue;
         expect(go(signedIn, location), isNull, reason: location);
       }
+      // Someone signed in never sees the welcome: it leads into the app.
+      expect(go(signedIn, '/onboarding'), '/home');
     });
 
     test('the sign-in page leads into the app', () {

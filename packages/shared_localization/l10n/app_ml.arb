@@ -44,5 +44,13 @@
   "validationPasswordContainsIdentifier": "നിങ്ങളുടെ പാസ്‌വേഡിൽ നിങ്ങളുടെ ഇമെയിൽ വിലാസമോ ഫോൺ നമ്പറോ ഉണ്ടാകരുത്.",
   "validationInvalidCode": "ലഭിച്ച കോഡ് അതേപടി നൽകുക.",
   "validationNameTooShort": "നിങ്ങളുടെ മുഴുവൻ പേര് നൽകുക.",
-  "validationNameTooLong": "ഈ പേര് വളരെ നീളമുള്ളതാണ്."
+  "validationNameTooLong": "ഈ പേര് വളരെ നീളമുള്ളതാണ്.",
+  "introTakeTour": "ടൂർ കാണുക",
+  "introSkip": "ഒഴിവാക്കുക",
+  "introNext": "അടുത്തത്",
+  "introStepOf": "ഘട്ടം {current} / {total}",
+  "introWelcomeBackName": "വീണ്ടും സ്വാഗതം, {name}",
+  "introWelcomeBack": "വീണ്ടും സ്വാഗതം",
+  "introYourDay": "ഇപ്പോഴത്തെ നില ഇതാണ്",
+  "introTourLabel": "നിങ്ങൾക്ക് ചെയ്യാവുന്നത്"
 }

@@ -3,6 +3,7 @@ import 'package:shared_permissions/shared_permissions.dart';
 /// Locations of the management app matching the 11 demo groups.
 abstract final class AdminRoutes {
   static const splash = '/splash';
+  static const welcome = '/welcome';
   static const signIn = '/sign-in';
   static const staffInvitation = '/staff-invitation';
   static const home = '/';
