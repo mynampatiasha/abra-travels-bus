@@ -10,9 +10,10 @@ import { BUS_MODEL, busSchema } from '../modules/buses/schemas/bus.schema';
 import { CITY_MODEL, citySchema } from '../modules/cities/schemas/city.schema';
 import { LOCATION_MODEL, locationSchema } from '../modules/locations/schemas/location.schema';
 import { OPERATOR_MODEL, operatorSchema } from '../modules/operators/schemas/operator.schema';
+import { RemoveDemoDataService } from './remove-demo-data.service';
 import { SeedDemoDataService } from './seed-demo-data.service';
 
-/** What the seed command needs and nothing more: configuration, the database and five models. */
+/** What the demo seed and demo removal commands need: configuration, the database and five models. */
 @Module({
   imports: [
     AppConfigModule,
@@ -26,7 +27,7 @@ import { SeedDemoDataService } from './seed-demo-data.service';
       { name: BUS_MODEL, schema: busSchema },
     ]),
   ],
-  providers: [SeedDemoDataService],
-  exports: [SeedDemoDataService],
+  providers: [SeedDemoDataService, RemoveDemoDataService],
+  exports: [SeedDemoDataService, RemoveDemoDataService],
 })
 export class SeedDemoDataModule {}
