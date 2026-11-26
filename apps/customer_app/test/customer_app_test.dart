@@ -269,12 +269,36 @@ void main() {
         );
         await tester.pumpAndSettle();
         expect(locationOf(tester), location);
-        expect(
-          find.descendant(of: find.byType(AppBar), matching: find.text(label)),
-          findsOneWidget,
-        );
+        if (label == 'Home') {
+          expect(find.byType(AbraHomeTopBar), findsOneWidget);
+        } else {
+          expect(
+            find.descendant(of: find.byType(AppBar), matching: find.text(label)),
+            findsOneWidget,
+          );
+        }
       }
     });
+
+    testWidgets(
+      'Home shows AbraHomeTopBar; a normal screen shows AbraTopBar with its title exactly once',
+      (tester) async {
+        final app = TestApp(stored: storedSession);
+        await app.pump(tester);
+
+        // Home shows AbraHomeTopBar and no AbraTopBar
+        expect(find.byType(AbraHomeTopBar), findsOneWidget);
+        expect(find.byType(AbraTopBar), findsNothing);
+
+        // Navigate to a normal screen (e.g. Language screen)
+        await open(tester, '/language');
+        expect(find.byType(AbraHomeTopBar), findsNothing);
+        expect(find.byType(AbraTopBar), findsOneWidget);
+
+        // Title appears exactly once on screen
+        expect(find.text('Language'), findsOneWidget);
+      },
+    );
 
     testWidgets('uses a side rail on a tablet', (tester) async {
       final app = TestApp(stored: storedSession);

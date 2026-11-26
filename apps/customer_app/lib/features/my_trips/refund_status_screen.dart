@@ -8,7 +8,6 @@ import 'package:shared_ui/shared_ui.dart';
 import '../../core/async_value_view.dart';
 import '../../core/format/dates.dart';
 import '../../core/format/rupees.dart';
-import '../../core/ui/gradient_header.dart';
 import '../../core/ui/sticky_action_bar.dart';
 import '../../l10n/customer_strings.dart';
 import '../../routing/app_routes.dart';
@@ -33,13 +32,14 @@ class RefundStatusScreen extends ConsumerWidget {
     final value = ref.watch(bookingProvider(bookingId));
     final booking = value.value;
     return Scaffold(
-      appBar: GradientAppBar(
+      appBar: AbraTopBar(
         title: l10n.text(CustomerStrings.refundTitle),
         subtitle: booking == null
             ? null
             : l10n.text(CustomerStrings.ticketBarSubtitle, <String, Object?>{
                 'pnr': booking.ticket.pnr,
               }),
+        onRefresh: () => ref.refresh(bookingProvider(bookingId).future),
       ),
       bottomNavigationBar: StickyActionBar(
         actionLabel: l10n.text(CustomerStrings.refundBack),

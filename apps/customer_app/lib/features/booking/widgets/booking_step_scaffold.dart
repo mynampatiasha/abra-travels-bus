@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_theme/shared_theme.dart';
+import 'package:shared_ui/shared_ui.dart';
 
-import '../../../core/ui/gradient_header.dart';
 import '../../../core/ui/responsive.dart';
 import '../../../core/ui/sticky_action_bar.dart';
 import 'hold_widgets.dart';
@@ -117,7 +117,7 @@ class BookingStepScaffold extends StatelessWidget {
       child: Focus(
         autofocus: true,
         child: Scaffold(
-          appBar: GradientAppBar(
+          appBar: AbraTopBar(
             title: title,
             subtitle: subtitle,
             actions: <Widget>[

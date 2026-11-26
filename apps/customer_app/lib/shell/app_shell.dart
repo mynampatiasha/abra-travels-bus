@@ -7,13 +7,14 @@ import 'package:shared_authentication/shared_authentication.dart';
 import 'package:shared_localization/shared_localization.dart';
 import 'package:shared_notifications/shared_notifications.dart';
 import 'package:shared_theme/shared_theme.dart';
+import 'package:shared_ui/shared_ui.dart';
 
 import '../app/providers.dart';
-import '../core/ui/gradient_header.dart';
 import '../core/ui/responsive.dart';
 import '../features/ai_assistant/floating_ai_button.dart';
 import '../features/authentication/gate/require_sign_in.dart';
 import '../features/authentication/gate/sign_in_intent.dart';
+import '../features/my_trips/controllers/trips_controller.dart';
 import '../l10n/customer_strings.dart';
 import '../routing/app_routes.dart';
 
@@ -97,33 +98,65 @@ class AppShell extends ConsumerWidget {
               ],
             ),
           );
-    final appBar = GradientAppBar(
-      title: l10n.text(tabs[current].labelKey),
-      automaticallyImplyLeading: false,
-      actions: <Widget>[
-        if (center != null)
-          NotificationBell(
-            center: center,
-            color: AbraColors.white,
-            onOpen: (item) => _openRoute(context, item.route),
-          ),
-        if (auth is AuthSignedOut)
-          TextButton.icon(
-            style: TextButton.styleFrom(foregroundColor: AbraColors.white),
-            icon: const Icon(Icons.login),
-            onPressed: () => requireSignIn(
-              context,
-              SignInIntent(returnLocation: currentLocation(context)),
-            ),
-            label: Text(l10n.text(CustomerStrings.gateActionShort)),
-          ),
-        IconButton(
-          icon: const Icon(Icons.language),
-          tooltip: l10n.text(CustomerStrings.languageChangeAction),
-          onPressed: () => context.push(AppRoutes.language),
+    final sharedActions = <Widget>[
+      if (center != null)
+        NotificationBell(
+          center: center,
+          color: AbraColors.white,
+          onOpen: (item) => _openRoute(context, item.route),
         ),
-      ],
-    );
+      if (auth is AuthSignedOut)
+        TextButton.icon(
+          style: TextButton.styleFrom(
+            foregroundColor: AbraColors.white,
+            visualDensity: VisualDensity.compact,
+            padding: const EdgeInsets.symmetric(horizontal: AbraSpacing.xs),
+          ),
+          icon: const Icon(Icons.login),
+          onPressed: () => requireSignIn(
+            context,
+            SignInIntent(returnLocation: currentLocation(context)),
+          ),
+          label: Text(l10n.text(CustomerStrings.gateActionShort)),
+        ),
+      IconButton(
+        icon: const Icon(Icons.language),
+        tooltip: l10n.text(CustomerStrings.languageChangeAction),
+        onPressed: () => context.push(AppRoutes.language),
+      ),
+    ];
+
+    final PreferredSizeWidget appBar = current == 0
+        ? AbraHomeTopBar(
+            appName: l10n.text(CustomerStrings.appName),
+            logo: const DecoratedBox(
+              decoration: BoxDecoration(
+                color: AbraColors.white,
+                borderRadius: AbraRadius.medium,
+                boxShadow: AbraShadows.soft,
+              ),
+              child: SizedBox.square(
+                dimension: 30,
+                child: Padding(
+                  padding: EdgeInsets.all(AbraSpacing.xs),
+                  child: Image(
+                    image: AssetImage(AbraLogo.assetName, package: 'shared_ui'),
+                    fit: BoxFit.contain,
+                    filterQuality: FilterQuality.medium,
+                  ),
+                ),
+              ),
+            ),
+            actions: sharedActions,
+          )
+        : AbraTopBar(
+            title: l10n.text(tabs[current].labelKey),
+            automaticallyImplyLeading: false,
+            actions: sharedActions,
+            onRefresh: current == 1
+                ? () => ref.refresh(myBookingsProvider.future)
+                : null,
+          );
 
     if (CustomerLayout.usesNavigationRail(context)) {
       final extended = CustomerLayout.usesExtendedRail(context);
