@@ -1061,6 +1061,13 @@ class _OperatorBodyState extends ConsumerState<_OperatorBody> {
   @override
   void initState() {
     super.initState();
+    _tab = switch (widget.initialTab?.toLowerCase()) {
+      'payout' => OperatorTab.payout,
+      'buses' => OperatorTab.buses,
+      'bookings' => OperatorTab.bookings,
+      'activity' => OperatorTab.activity,
+      _ => OperatorTab.overview,
+    };
     // The owner changed the bank account, or someone verified it elsewhere: show it at once
     _live = ref.read(appDependenciesProvider).notifications.liveEvents.listen((event) {
       if (mounted && isOperatorBankEvent(event, widget.id)) _reload();
@@ -1071,18 +1078,6 @@ class _OperatorBodyState extends ConsumerState<_OperatorBody> {
   void dispose() {
     unawaited(_live?.cancel());
     super.dispose();
-  }
-
-  @override
-  void initState() {
-    super.initState();
-    _tab = switch (widget.initialTab?.toLowerCase()) {
-      'payout' => OperatorTab.payout,
-      'buses' => OperatorTab.buses,
-      'bookings' => OperatorTab.bookings,
-      'activity' => OperatorTab.activity,
-      _ => OperatorTab.overview,
-    };
   }
 
   AbraLocalizations get _l10n => AbraLocalizations.of(context);
