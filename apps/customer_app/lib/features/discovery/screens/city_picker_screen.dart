@@ -52,13 +52,11 @@ class _CityPickerScreenState extends ConsumerState<CityPickerScreen> {
     final suggestions = ref.watch(citySuggestionsProvider(_query));
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          l10n.text(
-            widget.isOrigin
-                ? CustomerStrings.cityPickerFromTitle
-                : CustomerStrings.cityPickerToTitle,
-          ),
+      appBar: AbraTopBar(
+        title: l10n.text(
+          widget.isOrigin
+              ? CustomerStrings.cityPickerFromTitle
+              : CustomerStrings.cityPickerToTitle,
         ),
       ),
       body: AbraPageContainer(

@@ -620,10 +620,9 @@ class SearchScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      title: Text(
-        AbraLocalizations.of(context).text(CustomerStrings.routeSearchTitle),
-      ),
+    appBar: AbraTopBar(
+      title:
+          AbraLocalizations.of(context).text(CustomerStrings.routeSearchTitle),
     ),
     body: const SearchFormView(showBanners: false),
   );

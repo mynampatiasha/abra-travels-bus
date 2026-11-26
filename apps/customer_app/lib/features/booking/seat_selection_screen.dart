@@ -13,7 +13,6 @@ import '../../app/providers.dart';
 import '../../core/async_value_view.dart';
 import '../../core/format/rupees.dart';
 import '../../core/ui/chips.dart';
-import '../../core/ui/gradient_header.dart';
 import '../../core/ui/responsive.dart';
 import '../../core/ui/state_views.dart';
 import '../../core/ui/sticky_action_bar.dart';
@@ -227,7 +226,7 @@ class _SeatSelectionScreenState extends ConsumerState<SeatSelectionScreen> {
       child: Focus(
         autofocus: true,
         child: Scaffold(
-          appBar: GradientAppBar(
+          appBar: AbraTopBar(
             title: l10n.text(CustomerStrings.seatSelectTitle),
             subtitle: trip == null
                 ? null

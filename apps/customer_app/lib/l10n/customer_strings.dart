@@ -206,6 +206,7 @@ abstract final class CustomerStrings {
   static const routeNotificationSettingsTitle =
       'routeNotificationSettingsTitle';
   static const routeNotificationsTitle = 'routeNotificationsTitle';
+  static const messagesArchiveTitle = 'messagesArchiveTitle';
   static const tripSelectSeats = 'tripSelectSeats';
   static const tripPointSelected = 'tripPointSelected';
 
@@ -841,6 +842,7 @@ abstract final class CustomerStrings {
     routeProfileEditTitle,
     routeNotificationSettingsTitle,
     routeNotificationsTitle,
+    messagesArchiveTitle,
     tripSelectSeats,
     tripPointSelected,
     seatSelectTitle,
