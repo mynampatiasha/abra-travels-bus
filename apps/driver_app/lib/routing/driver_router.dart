@@ -23,7 +23,12 @@ final driverRouterProvider = Provider<GoRouter>((ref) {
   var hadSession = false;
   ref.listen<AuthState>(
     driverAuthStateProvider,
-    (_, _) => authChanges.value++,
+    (_, next) {
+      if (next is AuthSignedIn) {
+        hadSession = true;
+      }
+      authChanges.value++;
+    },
   );
   ref.onDispose(authChanges.dispose);
   final router = GoRouter(
@@ -36,21 +41,28 @@ final driverRouterProvider = Provider<GoRouter>((ref) {
       final atSignIn = location == DriverRoutes.signIn;
       final atWelcome = location == DriverRoutes.welcome;
       final atStart = location == DriverRoutes.starting;
-      if (auth is AuthSignedIn) hadSession = true;
+      if (auth is AuthSignedIn) {
+        hadSession = true;
+      }
+
       // Where to go once signed in: the page that was asked for
       String target() {
         final from = state.uri.queryParameters['from'];
-        return from != null && from.startsWith('/') ? from : DriverRoutes.home;
+        return from != null && from.startsWith('/') && from != DriverRoutes.welcome
+            ? from
+            : DriverRoutes.home;
       }
 
-      // Remembers the page that was asked for across the start and sign-in pages
+      // Remembers the page that was asked for across the start, welcome and sign-in pages
       String withFrom(String path) {
         final from = atSignIn || atStart || atWelcome
             ? state.uri.queryParameters['from']
             : state.uri.toString();
         return Uri(
           path: path,
-          queryParameters: from == null || from == DriverRoutes.home
+          queryParameters: from == null ||
+                  from == DriverRoutes.home ||
+                  from == DriverRoutes.welcome
               ? null
               : <String, String>{'from': from},
         ).toString();
@@ -58,23 +70,25 @@ final driverRouterProvider = Provider<GoRouter>((ref) {
 
       return switch (auth) {
         AuthUnknown() => atStart ? null : withFrom(DriverRoutes.starting),
-        AuthSignedOut() => atSignIn || atWelcome
-            ? null
-            : withFrom(hadSession ? DriverRoutes.signIn : DriverRoutes.welcome),
-        AuthSignedIn() =>
-          atStart || atWelcome || (atSignIn && !ref.read(driverAuthStateProvider.notifier).holdOnSignIn)
-              ? target()
-              : null,
+        AuthSignedOut() => hadSession
+            ? (atSignIn ? null : withFrom(DriverRoutes.signIn))
+            : (atWelcome || atSignIn ? null : withFrom(DriverRoutes.welcome)),
+        AuthSignedIn() => atStart ||
+                atWelcome ||
+                (atSignIn &&
+                    !ref.read(driverAuthStateProvider.notifier).holdOnSignIn)
+            ? target()
+            : null,
       };
     },
     routes: <RouteBase>[
       GoRoute(
-        path: DriverRoutes.welcome,
-        builder: (context, state) => const DriverWelcomeScreen(),
-      ),
-      GoRoute(
         path: DriverRoutes.starting,
         builder: (context, state) => const DriverStartingScreen(),
+      ),
+      GoRoute(
+        path: DriverRoutes.welcome,
+        builder: (context, state) => const DriverWelcomeScreen(),
       ),
       GoRoute(
         path: DriverRoutes.signIn,

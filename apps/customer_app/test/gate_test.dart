@@ -1,4 +1,4 @@
-import 'dart:ui' show SemanticsFlag;
+import 'dart:ui' show Tristate;
 
 import 'package:customer_app/app/providers.dart';
 import 'package:customer_app/features/authentication/gate/require_sign_in.dart';
@@ -85,7 +85,9 @@ Future<void> signInThroughSheet(WidgetTester tester) async {
     ),
     code,
   );
-  await settle(tester);
+  for (var i = 0; i < 20; i++) {
+    await tester.pump(const Duration(milliseconds: 25));
+  }
 }
 
 /// Opens the trip, chooses the second boarding point and taps "Select
@@ -395,7 +397,7 @@ void main() {
             .getSemantics(find.widgetWithText(AbraButton, 'Select seats'))
             .getSemanticsData()
             .flagsCollection
-            .contains(SemanticsFlag.isEnabled),
+            .isEnabled == Tristate.isTrue,
         isTrue,
       );
       semantics.dispose();

@@ -16,7 +16,7 @@ class NotificationCenter extends ChangeNotifier with WidgetsBindingObserver {
     required NotificationsRepository repository,
     required LiveNotificationSource live,
     DevicePush? push,
-    this.fallbackInterval,
+    this.fallbackInterval = recommendedFallback,
     this.safetyInterval = const Duration(seconds: 60),
   }) : _repository = repository,
        _live = live,

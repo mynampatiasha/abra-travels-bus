@@ -86,7 +86,6 @@ class DriverAuthController extends Notifier<AuthState> {
   /// Set by the sign-in screen when the driver has just signed in (not when a
   /// stored sign-in is restored on start): the "welcome back" screen shows then.
   bool justSignedIn = false;
-
   @override
   AuthState build() {
     final session = ref.watch(driverSessionProvider);

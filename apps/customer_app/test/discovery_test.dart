@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:ui' show SemanticsFlag;
+import 'dart:ui' show Tristate;
 
 import 'package:customer_app/features/authentication/login_screen.dart';
 import 'package:customer_app/features/discovery/controllers/search_form_controller.dart';
@@ -1317,7 +1317,7 @@ void main() {
           .getSemantics(find.text(name).first)
           .getSemanticsData()
           .flagsCollection
-          .contains(SemanticsFlag.isSelected);
+          .isSelected == Tristate.isTrue;
       await tester.scrollUntilVisible(
         find.text('Second Stage'),
         120,

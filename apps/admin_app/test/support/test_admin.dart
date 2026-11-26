@@ -1133,6 +1133,7 @@ class TestAdmin {
       notifications: NotificationCenter(
         repository: NotificationsRepository(client),
         live: const _SilentLive(),
+        fallbackInterval: null,
       ),
     );
   }

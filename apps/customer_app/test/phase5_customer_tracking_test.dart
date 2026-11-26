@@ -170,6 +170,7 @@ void main() {
           logger: MemoryLogger(),
         )),
         live: fakeLive,
+        fallbackInterval: null,
       ),
       extraOverrides: [
         secondTickProvider.overrideWith((ref) => Stream.value(DateTime.now())),

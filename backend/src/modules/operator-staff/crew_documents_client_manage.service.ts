@@ -447,7 +447,7 @@ export class CrewDocumentsClientManageService {
   ): Promise<CrewDocumentView> {
     await this.crewOf(actor, crewId);
     const docName =
-      input.docType === 'OTHER' ? (input.docName ?? '').trim() : CREW_DOC_LABELS[input.docType];
+      (input.docName ?? '').trim() || (input.docType === 'OTHER' ? '' : CREW_DOC_LABELS[input.docType]);
     if (!docName) throw new ApiException('VALIDATION_FAILED', 'Type the name of the document.');
     const validTill = input.validTill ? parseDay(input.validTill) : undefined;
     if (input.validTill && !validTill) {
@@ -688,7 +688,15 @@ export class CrewDocumentsClientManageService {
     let sent = 0;
     for (const candidate of candidates) {
       const daysLeft = daysLeftOf(candidate.validTill, now);
-      const stage = daysLeft < 0 ? 'EXPIRED' : daysLeft === 0 ? 'DAY0' : daysLeft <= 7 ? '7' : '30';
+      const stage =
+        daysLeft < 0
+          ? 'EXPIRED'
+          : daysLeft === 0
+            ? 'DAY0'
+            : daysLeft <= 15 && daysLeft >= 1 && daysLeft % 2 === 1
+              ? String(daysLeft)
+              : null;
+      if (!stage) continue;
       const key = `${candidate.source}:${candidate.validTill.toISOString().slice(0, 10)}:${stage}`;
       if (await this.reminders.exists({ key })) continue;
       try {
@@ -704,8 +712,19 @@ export class CrewDocumentsClientManageService {
   private async driverUserId(person: OperatorCrewDocument): Promise<string> {
     if (person.userId) return person.userId.toHexString();
     const phone = normalizePhoneNumber(person.phone) ?? person.phone;
-    const user = await this.users.findOne({ phone, userType: 'DRIVER' }).select('_id').lean().exec();
-    return user ? String((user as { _id: Types.ObjectId })._id) : '';
+    const candidates = [phone, person.phone];
+    if (phone.startsWith('+91')) {
+      candidates.push(phone.slice(3));
+    }
+    const user =
+      (await this.users.findOne({ phone: { $in: candidates }, userType: 'DRIVER' }).select('_id').lean().exec()) ??
+      (await this.users.findOne({ phone: { $in: candidates } }).select('_id').lean().exec());
+    if (user) {
+      const id = String((user as { _id: Types.ObjectId })._id);
+      await this.crew.updateOne({ _id: person._id }, { $set: { userId: (user as { _id: Types.ObjectId })._id } }).catch(() => undefined);
+      return id;
+    }
+    return '';
   }
 
   private async recordReminder(

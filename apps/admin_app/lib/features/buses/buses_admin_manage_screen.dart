@@ -1115,14 +1115,14 @@ class _BusesAdminManageScreenState
             }
           });
         },
-        columns: [
-          const DataColumn(label: Text('Registration', style: TextStyle(fontWeight: FontWeight.w700))),
-          const DataColumn(label: Text('Operator', style: TextStyle(fontWeight: FontWeight.w700))),
-          const DataColumn(label: Text('Type', style: TextStyle(fontWeight: FontWeight.w700))),
-          const DataColumn(label: Text('Seats', style: TextStyle(fontWeight: FontWeight.w700))),
-          const DataColumn(label: Text('Layout', style: TextStyle(fontWeight: FontWeight.w700))),
-          const DataColumn(label: Text('Insurance', style: TextStyle(fontWeight: FontWeight.w700))),
-          const DataColumn(label: Text('Status', style: TextStyle(fontWeight: FontWeight.w700))),
+        columns: const [
+          DataColumn(label: Text('Registration', style: TextStyle(fontWeight: FontWeight.w700))),
+          DataColumn(label: Text('Operator', style: TextStyle(fontWeight: FontWeight.w700))),
+          DataColumn(label: Text('Type', style: TextStyle(fontWeight: FontWeight.w700))),
+          DataColumn(label: Text('Seats', style: TextStyle(fontWeight: FontWeight.w700))),
+          DataColumn(label: Text('Layout', style: TextStyle(fontWeight: FontWeight.w700))),
+          DataColumn(label: Text('Insurance', style: TextStyle(fontWeight: FontWeight.w700))),
+          DataColumn(label: Text('Status', style: TextStyle(fontWeight: FontWeight.w700))),
         ],
         rows: items.map((bus) {
           final id = '${bus['id']}';
@@ -1420,7 +1420,14 @@ class _BusDetailsDialogState extends ConsumerState<_BusDetailsDialog> {
   bool _layoutSaved = false;
   bool _loadingLayout = true;
   List<JsonMap>? _documents;
-  bool _documentsFailed = false;
+  bool _loadingDocuments = true;
+
+  static const Map<String, String> _requiredDocTypes = {
+    'RC': 'Registration Certificate (RC)',
+    'INSURANCE': 'Insurance Certificate',
+    'PERMIT': 'Stage Carriage Permit',
+    'FITNESS': 'Fitness Certificate',
+  };
 
   @override
   void initState() {
@@ -1453,18 +1460,23 @@ class _BusDetailsDialogState extends ConsumerState<_BusDetailsDialog> {
     try {
       final client = ref.read(appDependenciesProvider).apiClient;
       final res = await client.get('catalogue/buses/${widget.bus['id']}/documents');
-      final data = res.data;
       if (mounted) {
-        setState(() => _documents = data is List ? [for (final d in data) if (d is Map) JsonMap.from(d)] : <JsonMap>[]);
+        setState(() {
+          _documents = res.decodeList<JsonMap>((JsonMap j) => j);
+          _loadingDocuments = false;
+        });
       }
     } catch (_) {
-      if (mounted) setState(() => _documentsFailed = true);
+      if (mounted) {
+        setState(() => _loadingDocuments = false);
+      }
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final bus = widget.bus;
+    final theme = Theme.of(context);
     final reg = '${bus['registrationNumber'] ?? '—'}';
     final name = '${bus['name'] ?? ''}';
     final op = '${bus['operatorName'] ?? bus['operatorId'] ?? '—'}';
@@ -1481,7 +1493,7 @@ class _BusDetailsDialogState extends ConsumerState<_BusDetailsDialog> {
       title: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text('$reg $name', style: const TextStyle(fontWeight: FontWeight.w800)),
+          Text('$reg $name', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
           IconButton(
             icon: const Icon(Icons.close),
             onPressed: () => Navigator.pop(context),
@@ -1503,54 +1515,52 @@ class _BusDetailsDialogState extends ConsumerState<_BusDetailsDialog> {
                 ),
                 child: Column(
                   children: [
-                    _specRow('Operator', op),
+                    _specRow(theme, 'Operator', op),
                     const Divider(height: 12),
-                    _specRow('Bus Type', type),
+                    _specRow(theme, 'Bus Type', type),
                     const Divider(height: 12),
-                    _specRow('Seat Capacity', '$seats seats'),
+                    _specRow(theme, 'Seat Capacity', '$seats seats'),
                     const Divider(height: 12),
-                    _specRow('Layout Architecture', layoutType),
+                    _specRow(theme, 'Layout Architecture', layoutType),
                     const Divider(height: 12),
-                    _specRow('Insurance Validity', insurance),
+                    _specRow(theme, 'Insurance Validity', insurance),
                     const Divider(height: 12),
-                    _specRow('Operational Status', status),
+                    _specRow(theme, 'Operational Status', status),
                   ],
                 ),
               ),
               const SizedBox(height: 20),
 
-              // The seat map exactly as the operator drew it
+              // Compliance & Documents
+              Text(
+                l10n.text(AbraStrings.busDocsTitle),
+                style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800, color: AbraColors.navy),
+              ),
+              const SizedBox(height: AbraSpacing.xs),
+              Container(
+                padding: const EdgeInsets.all(AbraSpacing.md),
+                decoration: BoxDecoration(
+                  color: AbraColors.white,
+                  borderRadius: BorderRadius.circular(AbraRadius.md),
+                  border: Border.all(color: AbraColors.border),
+                ),
+                child: _loadingDocuments
+                    ? const Center(child: Padding(padding: EdgeInsets.all(16.0), child: CircularProgressIndicator()))
+                    : AbraBusDocumentList(documents: _documents ?? const []),
+              ),
+              const SizedBox(height: AbraSpacing.lg),
+              // Seat map
               Text(
                 l10n.text(AbraStrings.seatMapTitle),
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(color: AbraColors.navy),
+                style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800, color: AbraColors.navy),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: AbraSpacing.xs),
               if (_loadingLayout)
                 const Center(child: Padding(padding: EdgeInsets.all(24.0), child: CircularProgressIndicator()))
               else if (_layout == null)
                 Text(l10n.text(AbraStrings.stateServerTitle))
               else
                 AbraSeatMap(layout: _layout!, saved: _layoutSaved),
-
-              const SizedBox(height: 20),
-              // The bus's real documents: type, validity, status, files
-              Text(
-                l10n.text(AbraStrings.busDocsTitle),
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(color: AbraColors.navy),
-              ),
-              const SizedBox(height: 8),
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  border: Border.all(color: AbraColors.border),
-                  borderRadius: BorderRadius.circular(AbraRadius.md),
-                ),
-                child: _documentsFailed
-                    ? Text(l10n.text(AbraStrings.stateServerTitle))
-                    : _documents == null
-                    ? const Center(child: CircularProgressIndicator())
-                    : AbraBusDocumentList(documents: _documents!),
-              ),
             ],
           ),
         ),
@@ -1564,12 +1574,12 @@ class _BusDetailsDialogState extends ConsumerState<_BusDetailsDialog> {
     );
   }
 
-  Widget _specRow(String label, String value) {
+  Widget _specRow(ThemeData theme, String label, String value) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(label, style: const TextStyle(color: AbraColors.textSecondary, fontWeight: FontWeight.w500)),
-        Text(value, style: const TextStyle(fontWeight: FontWeight.w700, color: AbraColors.navy)),
+        Text(label, style: theme.textTheme.bodyMedium?.copyWith(color: AbraColors.textSecondary, fontWeight: FontWeight.w500)),
+        Text(value, style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w700, color: AbraColors.navy)),
       ],
     );
   }

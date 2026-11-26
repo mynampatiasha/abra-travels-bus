@@ -76,7 +76,11 @@ class NotificationsDriverScreen extends ConsumerWidget {
             itemBuilder: (context, index) => _NotificationCard(
               item: list[index],
               time: _formatTime(list[index].createdAt),
-              onTap: () => center.markRead(list[index]),
+              onTap: () async {
+                if (!list[index].read) {
+                  await center.markRead(list[index]);
+                }
+              },
             ),
           );
         }

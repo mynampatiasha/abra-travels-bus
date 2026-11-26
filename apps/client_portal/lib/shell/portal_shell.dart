@@ -83,21 +83,28 @@ class PortalShell extends ConsumerStatefulWidget {
 class _PortalShellState extends ConsumerState<PortalShell> {
   final _scaffoldKey = GlobalKey<ScaffoldState>();
 
+  late final NotificationCenter _notificationCenter;
+
   int get _notifCount => ref.watch(notificationCenterProvider).unreadCount;
 
   @override
   void initState() {
     super.initState();
+    _notificationCenter = ref.read(notificationCenterProvider);
     // Live notifications for as long as someone is signed in (the shell is
     // only shown then): the socket, with a short refresh as a backup.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       unawaited(
-        ref
-            .read(notificationCenterProvider)
-            .start(ref.read(sessionManagerProvider).accessToken),
+        _notificationCenter.start(ref.read(sessionManagerProvider).accessToken),
       );
     });
+  }
+
+  @override
+  void dispose() {
+    unawaited(_notificationCenter.stop());
+    super.dispose();
   }
 
   String get _activeSection {

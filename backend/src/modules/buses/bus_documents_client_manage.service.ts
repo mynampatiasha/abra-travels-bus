@@ -44,8 +44,8 @@ export const REQUIRED_BUS_DOC_TYPES: readonly BusDocType[] = ['RC', 'INSURANCE',
 export const MAX_FILES_PER_BUS_DOC = 10;
 export const MAX_BUS_DOC_BYTES = 5 * 1024 * 1024;
 /** Days before the expiry date when a reminder goes out, unless the owner chooses others. */
-export const DEFAULT_REMIND_DAYS: readonly number[] = [30, 15, 7, 1];
-const MAX_REMIND_DAYS = 6;
+export const DEFAULT_REMIND_DAYS: readonly number[] = [15, 13, 11, 9, 7, 5, 3, 1];
+const MAX_REMIND_DAYS = 10;
 const BUS_DOC_MIME_TYPES = ['application/pdf', 'image/jpeg', 'image/png'] as const;
 const EXTENSIONS: Readonly<Record<string, string>> = {
   'application/pdf': 'pdf',
@@ -203,11 +203,14 @@ export function cleanRemindDays(days: readonly number[] | undefined): number[] {
  * Which reminder stage a document is in today, or null when it is too early for the first reminder.
  * The stage is the smallest reminder day the document has reached, so each chosen day sends once.
  */
-export function reminderStageOf(daysLeft: number, remindDaysBefore: readonly number[]): string | null {
+export function reminderStageOf(daysLeft: number, remindDaysBefore: readonly number[] = DEFAULT_REMIND_DAYS): string | null {
   if (daysLeft < 0) return 'EXPIRED';
   if (daysLeft === 0) return 'DAY0';
-  const reached = [...remindDaysBefore].filter((day) => daysLeft <= day).sort((a, b) => a - b);
-  return reached[0] === undefined ? null : String(reached[0]);
+  if (daysLeft > 15) return null;
+  if (remindDaysBefore.includes(daysLeft)) {
+    return String(daysLeft);
+  }
+  return null;
 }
 
 // ===== 4. THE SERVICE =====
@@ -332,6 +335,20 @@ export class BusDocumentsClientManageService {
     const bus = await this.busOf(actor, busId);
     const found = await this.documents
       .find({ busId: bus._id, operatorId: this.operatorOf(actor), isDeleted: { $ne: true } })
+      .sort({ validTill: 1 })
+      .lean<StoredBusDocument[]>()
+      .exec();
+    return found.map((doc) => busDocumentViewOf(doc));
+  }
+
+  async listForAdmin(busId: string): Promise<BusDocumentView[]> {
+    if (!Types.ObjectId.isValid(busId)) throw new ApiException('RESOURCE_NOT_FOUND', 'Bus not found.');
+    const bus = await this.connection
+      .collection('buses')
+      .findOne({ _id: new Types.ObjectId(busId), isDeleted: { $ne: true } });
+    if (!bus) throw new ApiException('RESOURCE_NOT_FOUND', 'Bus not found.');
+    const found = await this.documents
+      .find({ busId: bus._id, isDeleted: { $ne: true } })
       .sort({ validTill: 1 })
       .lean<StoredBusDocument[]>()
       .exec();

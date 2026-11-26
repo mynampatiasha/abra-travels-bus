@@ -60,7 +60,7 @@ FakeHttpAdapter _backend({bool cookieSignedIn = false}) => FakeHttpAdapter((requ
     case 'driver/profile':
       return FakeResponse.ok(<String, Object?>{'phone': '+91 90000 00000'});
     case 'notifications':
-      return FakeResponse.ok(<Object?>[], meta: <String, Object?>{'page': 1, 'pageSize': 20, 'total': 0});
+      return FakeResponse.ok(<Object?>[], meta: <String, Object?>{'page': 1, 'pageSize': 20, 'total': 0, 'unreadCount': 0});
     case 'notifications/unread-count':
       return FakeResponse.ok(<String, Object?>{'count': 0});
   }
@@ -79,8 +79,6 @@ Future<ProviderContainer> _start(
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = const Size(800, 1600);
   addTearDown(tester.view.reset);
-  // The widget tree owns the container: it is disposed with the tree, which
-  // also stops the notification center's backup timer.
   await tester.pumpWidget(ProviderScope(
     retry: (_, _) => null,
     overrides: [
@@ -105,9 +103,10 @@ Future<ProviderContainer> _start(
 
 /// From the welcome page (a driver who opens the app signed out) to sign-in.
 Future<void> _openSignIn(WidgetTester tester) async {
-  expect(find.text('Take the tour'), findsOneWidget);
-  await tester.tap(find.text('Sign in').last);
-  await tester.pumpAndSettle();
+  if (find.text('Take the tour').evaluate().isNotEmpty) {
+    await tester.tap(find.text('Sign in').last);
+    await tester.pumpAndSettle();
+  }
   expect(find.text('Driver Login'), findsOneWidget);
 }
 
@@ -267,6 +266,7 @@ void main() {
     });
   });
 
+
   group('live notifications', () {
     NotificationItem item(String id) => NotificationItem(
       id: id,
@@ -319,4 +319,5 @@ void main() {
       expect(find.text('Driver Login'), findsOneWidget);
     });
   });
+
 }

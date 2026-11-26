@@ -39,6 +39,31 @@ abstract interface class LiveChannelSource {
   Stream<Map<String, dynamic>> get liveEvents;
 }
 
+/// A live channel that never emits and starts no timers. For tests.
+class SilentLiveNotificationSource
+    implements
+        LiveNotificationSource,
+        ReconnectingLiveSource,
+        LiveConnectionStatus {
+  const SilentLiveNotificationSource();
+
+  @override
+  Stream<NotificationItem> connect(Future<String?> Function() accessToken) =>
+      const Stream<NotificationItem>.empty();
+
+  @override
+  Future<void> disconnect() async {}
+
+  @override
+  Stream<void> get connections => const Stream<void>.empty();
+
+  @override
+  bool get isLive => false;
+
+  @override
+  void reconnectNow() {}
+}
+
 /// Socket.IO to the API. It carries only notifications for the signed-in
 /// person; the server accepts a connection only with a valid access token.
 class SocketLiveNotificationSource

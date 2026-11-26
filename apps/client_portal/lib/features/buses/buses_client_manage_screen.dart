@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_localization/shared_localization.dart';
+import 'package:shared_models/shared_models.dart';
 import 'package:shared_network/shared_network.dart';
 import 'package:shared_theme/shared_theme.dart';
 import 'package:shared_ui/shared_ui.dart';
@@ -887,50 +888,146 @@ class _ClientBusesViewState extends ConsumerState<_ClientBusesView> {
   void _showBusDetail(BuildContext context, ClientBusItem bus) {
     showDialog<void>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text('${bus.name} (${bus.registrationNumber})'),
-        content: SingleChildScrollView(
-          child: SizedBox(
-            width: 520,
-            child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Type: ${bus.displayName}'),
-            const SizedBox(height: 6),
-            Text('Capacity: ${bus.seatCapacity} seats'),
-            const SizedBox(height: 6),
-            Text('Layout Style: ${bus.seatLayoutType}'),
-            const SizedBox(height: 6),
-            Text('Status: ${bus.status}'),
-            const SizedBox(height: 6),
-            Text('Insurance Valid Until: ${bus.insuranceExpiryDate != null ? bus.insuranceExpiryDate!.split('T').first : '—'}'),
-            if (bus.statusReason != null) ...[
-              const SizedBox(height: 6),
-              Text('Note: ${bus.statusReason}'),
-            ],
-            const SizedBox(height: AbraSpacing.lg),
-            // The bus's real documents, with their validity (missing ones too)
-            Text(
-              AbraLocalizations.of(ctx).text(AbraStrings.busDocsTitle),
-              style: Theme.of(ctx).textTheme.titleMedium,
-            ),
-            const SizedBox(height: AbraSpacing.sm),
-            Consumer(
-              builder: (context, ref, _) => ref.watch(busDocumentJsonProvider(bus.id)).when(
-                    data: (documents) => AbraBusDocumentList(documents: documents),
-                    loading: () => const LinearProgressIndicator(),
-                    error: (error, _) => Text(failureText(AbraLocalizations.of(context), error)),
-                  ),
-            ),
-          ],
+builder: (ctx) => _ClientBusDetailDialog(bus: bus),
+    );
+  }
+}
+
+class _ClientBusDetailDialog extends ConsumerStatefulWidget {
+  const _ClientBusDetailDialog({required this.bus});
+
+  final ClientBusItem bus;
+
+  @override
+  ConsumerState<_ClientBusDetailDialog> createState() => _ClientBusDetailDialogState();
+}
+
+class _ClientBusDetailDialogState extends ConsumerState<_ClientBusDetailDialog> {
+  List<JsonMap>? _documents;
+  bool _loading = true;
+
+  static const Map<String, String> _requiredDocTypes = {
+    'RC': 'Registration Certificate (RC)',
+    'INSURANCE': 'Insurance Certificate',
+    'PERMIT': 'Stage Carriage Permit',
+    'FITNESS': 'Fitness Certificate',
+  };
+
+  @override
+  void initState() {
+    super.initState();
+    _fetchDocuments();
+  }
+
+  Future<void> _fetchDocuments() async {
+    try {
+      final client = ref.read(appDependenciesProvider).apiClient;
+      final res = await client.get('client/buses/${widget.bus.id}/documents');
+      if (mounted) {
+        setState(() {
+          _documents = res.decodeList<JsonMap>((JsonMap j) => j);
+          _loading = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() => _loading = false);
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bus = widget.bus;
+    final theme = Theme.of(context);
+    final l10n = AbraLocalizations.of(context);
+    final insurance = bus.insuranceExpiryDate != null ? bus.insuranceExpiryDate!.split('T').first : '—';
+
+    return AlertDialog(
+      title: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Expanded(
+            child: Text(
+              '${bus.name} (${bus.registrationNumber})',
+              style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
             ),
           ),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close')),
+          IconButton(
+            icon: const Icon(Icons.close),
+            onPressed: () => Navigator.pop(context),
+          ),
         ],
       ),
+      content: SizedBox(
+        width: 550,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(AbraSpacing.md),
+                decoration: BoxDecoration(
+                  color: AbraColors.lightGray,
+                  borderRadius: BorderRadius.circular(AbraRadius.md),
+                ),
+                child: Column(
+                  children: [
+                    _row(theme, 'Type', bus.displayName),
+                    const Divider(height: 12),
+                    _row(theme, 'Capacity', '${bus.seatCapacity} seats'),
+                    const Divider(height: 12),
+                    _row(theme, 'Layout Style', bus.seatLayoutType),
+                    const Divider(height: 12),
+                    _row(theme, 'Status', bus.status),
+                    const Divider(height: 12),
+                    _row(theme, 'Insurance Valid Until', insurance),
+                    if (bus.statusReason != null) ...[
+                      const Divider(height: 12),
+                      _row(theme, 'Note', bus.statusReason!),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(height: AbraSpacing.lg),
+              Text(
+                l10n.text(AbraStrings.busDocsTitle),
+                style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800, color: AbraColors.navy),
+              ),
+              const SizedBox(height: AbraSpacing.xs),
+              _buildComplianceDocuments(theme),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Close')),
+      ],
+    );
+  }
+
+  Widget _row(ThemeData theme, String label, String value) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Text(label, style: theme.textTheme.bodyMedium?.copyWith(color: AbraColors.textSecondary, fontWeight: FontWeight.w500)),
+        Text(value, style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w700, color: AbraColors.navy)),
+      ],
+    );
+  }
+
+  Widget _buildComplianceDocuments(ThemeData theme) {
+    if (_loading) {
+      return const Center(child: Padding(padding: EdgeInsets.all(16.0), child: CircularProgressIndicator()));
+    }
+    return Container(
+      padding: const EdgeInsets.all(AbraSpacing.sm),
+      decoration: BoxDecoration(
+        border: Border.all(color: AbraColors.border),
+        borderRadius: BorderRadius.circular(AbraRadius.md),
+      ),
+      child: AbraBusDocumentList(documents: _documents ?? const []),
     );
   }
 }
