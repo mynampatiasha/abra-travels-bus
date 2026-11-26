@@ -11,6 +11,7 @@
   "commonLoading": "లోడ్ అవుతోంది…",
   "commonSignIn": "సైన్ ఇన్ చేయండి",
   "commonSignOut": "సైన్ అవుట్ చేయండి",
+  "commonRefresh": "రిఫ్రెష్ చేయండి",
   "commonRequestReference": "రిఫరెన్స్: {requestId}",
   "commonRetryInSeconds": "{count, plural, one{# సెకనులో మళ్లీ ప్రయత్నించండి} other{# సెకన్లలో మళ్లీ ప్రయత్నించండి}}",
   "languageFollowDevice": "పరికరం భాషను ఉపయోగించండి",

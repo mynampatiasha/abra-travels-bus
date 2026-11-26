@@ -11,6 +11,7 @@
   "commonLoading": "ஏற்றுகிறது…",
   "commonSignIn": "உள்நுழையவும்",
   "commonSignOut": "வெளியேறவும்",
+  "commonRefresh": "புதுப்பிக்கவும்",
   "commonRequestReference": "குறிப்பு எண்: {requestId}",
   "commonRetryInSeconds": "{count, plural, one{# வினாடியில் மீண்டும் முயலுங்கள்} other{# வினாடிகளில் மீண்டும் முயலுங்கள்}}",
   "languageFollowDevice": "சாதனத்தின் மொழியைப் பயன்படுத்தவும்",

@@ -11,6 +11,7 @@
   "commonLoading": "ലോഡ് ചെയ്യുന്നു…",
   "commonSignIn": "സൈൻ ഇൻ ചെയ്യുക",
   "commonSignOut": "സൈൻ ഔട്ട് ചെയ്യുക",
+  "commonRefresh": "പുതുക്കുക",
   "commonRequestReference": "റഫറൻസ്: {requestId}",
   "commonRetryInSeconds": "{count, plural, one{# സെക്കൻഡിനുള്ളിൽ വീണ്ടും ശ്രമിക്കുക} other{# സെക്കൻഡിനുള്ളിൽ വീണ്ടും ശ്രമിക്കുക}}",
   "languageFollowDevice": "ഉപകരണത്തിന്റെ ഭാഷ ഉപയോഗിക്കുക",

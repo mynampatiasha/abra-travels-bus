@@ -11,6 +11,7 @@
   "commonLoading": "Loading…",
   "commonSignIn": "Sign in",
   "commonSignOut": "Sign out",
+  "commonRefresh": "Refresh",
   "commonRequestReference": "Reference: {requestId}",
   "@commonRequestReference": {
     "description": "Support reference shown under an error message.",
