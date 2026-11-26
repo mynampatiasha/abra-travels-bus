@@ -19,7 +19,6 @@ import '../../core/ui/skeletons.dart';
 import '../../core/ui/tonal_button.dart';
 import '../../l10n/customer_strings.dart';
 import '../../routing/app_routes.dart';
-import '../authentication/gate/sign_in_intent.dart';
 import '../booking/controllers/ticket_actions.dart';
 import '../booking/repositories/booking_repository.dart';
 import 'controllers/notifications_controller.dart';

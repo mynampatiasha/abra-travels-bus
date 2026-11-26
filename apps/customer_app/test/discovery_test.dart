@@ -1316,8 +1316,7 @@ void main() {
       bool isSelected(String name) => tester
           .getSemantics(find.text(name).first)
           .getSemanticsData()
-          .flagsCollection
-          .contains(SemanticsFlag.isSelected);
+          .hasFlag(SemanticsFlag.isSelected);
       await tester.scrollUntilVisible(
         find.text('Second Stage'),
         120,

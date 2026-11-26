@@ -1,6 +1,5 @@
 import 'package:client_portal/features/bookings/client_bookings_screen.dart';
 import 'package:client_portal/features/crew/client_driver_reports_screen.dart';
-import 'package:client_portal/features/earnings/client_earnings_screen.dart';
 import 'package:client_portal/features/kyc/kyc_client_manage_screen.dart';
 import 'package:client_portal/features/notifications/client_notification_opener.dart';
 import 'package:client_portal/features/notifications/client_notification_screen.dart';

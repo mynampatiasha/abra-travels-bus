@@ -394,8 +394,7 @@ void main() {
         tester
             .getSemantics(find.widgetWithText(AbraButton, 'Select seats'))
             .getSemanticsData()
-            .flagsCollection
-            .contains(SemanticsFlag.isEnabled),
+            .hasFlag(SemanticsFlag.isEnabled),
         isTrue,
       );
       semantics.dispose();
