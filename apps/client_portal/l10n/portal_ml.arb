@@ -178,5 +178,22 @@
   "navCommission": "കമ്മീഷൻ",
   "navLiveTracking": "തത്സമയ ട്രാക്കിംഗ്",
   "navNotifications": "അറിയിപ്പുകൾ",
-  "navStaffRoles": "ജീവനക്കാരും റോളുകളും"
+  "navStaffRoles": "ജീവനക്കാരും റോളുകളും",
+  "baseFareLabel": "അടിസ്ഥാന നിരക്ക്",
+  "berthLabel": "ബെർത്ത്",
+  "blockedSeatsLabel": "ബ്ലോക്ക് ചെയ്തവ",
+  "bookedSeatsLabel": "ബുക്ക് ചെയ്തത് / സീറ്റുകൾ",
+  "busFront": "മുൻവശം",
+  "deckLower": "താഴത്തെ ഡെക്ക്",
+  "deckUpper": "മുകളിലെ ഡെക്ക്",
+  "downloadManifest": "മാനിഫെസ്റ്റ് ഡൗൺലോഡ് ചെയ്യുക",
+  "driverLabel": "ഡ്രൈവർ",
+  "legendAvailable": "ലഭ്യമാണ്",
+  "legendBlocked": "ബ്ലോക്ക് ചെയ്തു",
+  "legendBooked": "ബുക്ക് ചെയ്തു",
+  "legendLadies": "വനിതകൾ",
+  "manifestDownloadError": "മാനിഫെസ്റ്റ് ഡൗൺലോഡ് ചെയ്യാനായില്ല. വീണ്ടും ശ്രമിക്കുക.",
+  "noSeatLayoutGenerated": "സീറ്റ് ലേഔട്ട് ഇതുവരെ സൃഷ്ടിച്ചിട്ടില്ല.",
+  "seatInventoryTitle": "സീറ്റ് ഇൻവെന്ററി",
+  "seatsDraftUnavailable": "പ്രസിദ്ധീകരിക്കുന്നത് വരെ ഡ്രാഫ്റ്റ് ട്രിപ്പിനുള്ള സീറ്റുകൾ ലഭ്യമല്ല."
 }

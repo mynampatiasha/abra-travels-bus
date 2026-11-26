@@ -629,5 +629,13 @@
   "welcomeSafetyPoint2": "আপনার লাইভ যাত্রা পরিবারের সঙ্গে শেয়ার করুন",
   "welcomeSafetyPoint3": "অনলাইনে বাতিল ও রিফান্ডের অবস্থা",
   "welcomeStatUpcoming": "আসন্ন যাত্রা",
-  "welcomeStatCompleted": "সম্পূর্ণ যাত্রা"
+  "welcomeStatCompleted": "সম্পূর্ণ যাত্রা",
+  "refundCheckStatus": "স্থিতি পরীক্ষা করুন",
+  "refundNoPayable": "বাতিলকরণের নিয়মের অধীনে কোনো ফেরত প্রদেয় নয় (0% স্ল্যাব)",
+  "refundProcessingNotice": "আপনার বাতিলের অনুরোধ প্রক্রিয়াধীন রয়েছে। আপনি সম্প্রতি বাতিল করে থাকলে, ফেরতের বিবরণ শীঘ্রই এখানে প্রদর্শিত হবে।\n\nদ্রষ্টব্য: 0% ফেরত নিয়মের অধীনে বাতিলের জন্য, বাতিলকরণ নীতি অনুসারে কোনো ফেরত প্রদেয় নয়।",
+  "seatFilterAll": "সব",
+  "seatFilterSeat": "আসন",
+  "seatFilterSeatFare": "আসন ({fare})",
+  "seatFilterSleeper": "স্লিপার",
+  "seatFilterSleeperFare": "স্লিপার ({fare})"
 }

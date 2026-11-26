@@ -1127,5 +1127,6 @@
   "navFeatureFlags": "Feature flags",
   "hintFeatureFlags": "Runtime feature flags and maintenance mode",
   "navTranslations": "Translations",
-  "hintTranslations": "App texts in the 8 languages, missing report, CSV import and export"
+  "hintTranslations": "App texts in the 8 languages, missing report, CSV import and export",
+  "berthLabel": "BERTH"
 }

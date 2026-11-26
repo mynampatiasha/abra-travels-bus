@@ -629,5 +629,13 @@
   "welcomeSafetyPoint2": "మీ లైవ్ ప్రయాణాన్ని కుటుంబంతో షేర్ చేయండి",
   "welcomeSafetyPoint3": "ఆన్‌లైన్ రద్దు మరియు రీఫండ్ స్థితి",
   "welcomeStatUpcoming": "రాబోయే ప్రయాణాలు",
-  "welcomeStatCompleted": "పూర్తయిన ప్రయాణాలు"
+  "welcomeStatCompleted": "పూర్తయిన ప్రయాణాలు",
+  "refundCheckStatus": "స్థితిని తనిఖీ చేయండి",
+  "refundNoPayable": "రద్దు నిబంధనల ప్రకారం (0% స్లాబ్) ఎలాంటి వాపసు చెల్లించబడదు",
+  "refundProcessingNotice": "మీ రద్దు అభ్యర్థన ప్రాసెస్ చేయబడుతోంది. మీరు ఇటీవల రద్దు చేసి ఉంటే, వాపసు వివరాలు త్వరలో ఇక్కడ కనిపిస్తాయి.\n\nగమనిక: 0% వాపసు నిబంధనల క్రింద రద్దుల కోసం, రద్దు విధానం ప్రకారం ఎటువంటి వాపసు చెల్లించబడదు.",
+  "seatFilterAll": "అన్నీ",
+  "seatFilterSeat": "సీటు",
+  "seatFilterSeatFare": "సీటు ({fare})",
+  "seatFilterSleeper": "స్లీపర్",
+  "seatFilterSleeperFare": "స్లీపర్ ({fare})"
 }

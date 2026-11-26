@@ -1131,6 +1131,7 @@ abstract final class AdminStrings {
   static const hintFeatureFlags = 'hintFeatureFlags';
   static const navTranslations = 'navTranslations';
   static const hintTranslations = 'hintTranslations';
+  static const berthLabel = 'berthLabel';
 
   static const Set<String> all = <String>{
     appName,
@@ -2261,5 +2262,6 @@ abstract final class AdminStrings {
     hintFeatureFlags,
     navTranslations,
     hintTranslations,
+    berthLabel,
   };
 }

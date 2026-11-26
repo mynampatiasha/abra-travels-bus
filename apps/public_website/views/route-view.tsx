@@ -10,6 +10,7 @@ import {
   buildBusTripJsonLd,
 } from '../lib/seo-metadata-builder';
 import { buildSearchHandoverUrl } from '../lib/booking-app-links';
+import { todayInIndia } from '../lib/format-india-time';
 
 interface RouteViewProps {
   fromSlug: string;
@@ -30,7 +31,7 @@ export async function RouteView({ fromSlug, toSlug, locale = 'en' }: RouteViewPr
     return `/${locale}${path}`;
   };
 
-  const todayStr = new Date().toISOString().slice(0, 10);
+  const todayStr = todayInIndia();
   const liveSearchUrl = buildSearchHandoverUrl(route.origin, route.destination, todayStr);
   const lowestFareRs = route.lowestFarePaise !== null ? (route.lowestFarePaise / 100).toFixed(0) : null;
 

@@ -16,6 +16,8 @@ enum SeatLayoutKind {
 
 enum SeatDeck { lower, upper }
 
+enum SeatPlaceType { seat, sleeper }
+
 /// What can be done with a seat.
 enum SeatStatus {
   available,
@@ -42,6 +44,7 @@ final class Seat {
     required this.column,
     required this.status,
     required this.farePaise,
+    this.placeType = SeatPlaceType.seat,
   });
 
   /// What the customer sees ("L6", "4B").
@@ -57,6 +60,9 @@ final class Seat {
 
   /// For display; the amount to pay is calculated by the backend.
   final int farePaise;
+
+  final SeatPlaceType placeType;
+  bool get isSleeper => placeType == SeatPlaceType.sleeper;
 
   bool get isSelectable => status.isSelectable;
 }
@@ -76,7 +82,7 @@ final class SeatMap {
   /// The aisle runs between this column and the next.
   final int aisleAfterColumn;
 
-  bool get hasDecks => kind == SeatLayoutKind.sleeper;
+  bool get hasDecks => kind == SeatLayoutKind.sleeper || seats.any((s) => s.deck == SeatDeck.upper);
 
   List<Seat> onDeck(SeatDeck deck) =>
       seats.where((seat) => seat.deck == deck).toList(growable: false);

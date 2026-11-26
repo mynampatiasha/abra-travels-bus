@@ -75,11 +75,15 @@ export type SeatMapStatus = 'AVAILABLE' | 'BOOKED' | 'LADIES_ONLY' | 'BLOCKED';
 
 export interface SeatView {
   id: string;
+  seatNumber?: string;
+  type?: 'seat' | 'sleeper';
+  seatType?: string;
   deck: 'LOWER' | 'UPPER';
   row: number;
   column: number;
   status: SeatMapStatus;
   farePaise: number;
+  pricePaise?: number;
 }
 
 export interface SeatMapView {
@@ -153,13 +157,21 @@ export function placeSeats(seats: readonly SeatRow[], berthType: string | undefi
       seat.status === 'BOOKED' ||
       (seat.status === 'LOCKED' && seat.lock != null && seat.lock.expiresAt > now);
     const status: SeatMapStatus = seat.status === 'BLOCKED' ? 'BLOCKED' : taken ? 'BOOKED' : 'AVAILABLE';
+    const seatIsSleeper =
+      (seat.seatType && seat.seatType.toUpperCase().includes('SLEEP')) ||
+      (!seat.seatType && sleeper);
+    const type: 'seat' | 'sleeper' = seatIsSleeper ? 'sleeper' : 'seat';
     return {
       id: seat.seatNumber,
+      seatNumber: seat.seatNumber,
+      type,
+      seatType: seat.seatType ?? (seatIsSleeper ? 'SLEEPER' : 'SEATER'),
       deck,
       row: Math.floor(position / perRow),
       column: position % perRow,
       status,
       farePaise: seat.pricePaise,
+      pricePaise: seat.pricePaise,
     };
   });
 }
@@ -250,7 +262,10 @@ export class SeatLocksService implements OnModuleDestroy {
       tripId: tripId.toHexString(),
       berthType,
       aisleAfterColumn: 1,
-      seats: placeSeats(rows, berthType).map((seat) => ({ ...seat, farePaise: shownSeatFare(rate, seat.farePaise).farePaise })),
+      seats: placeSeats(rows, berthType).map((seat) => {
+        const fare = shownSeatFare(rate, seat.farePaise).farePaise;
+        return { ...seat, farePaise: fare, pricePaise: fare };
+      }),
     };
   }
 

@@ -178,5 +178,22 @@
   "navCommission": "కమిషన్",
   "navLiveTracking": "లైవ్ ట్రాకింగ్",
   "navNotifications": "నోటిఫికేషన్‌లు",
-  "navStaffRoles": "సిబ్బంది మరియు పాత్రలు"
+  "navStaffRoles": "సిబ్బంది మరియు పాత్రలు",
+  "baseFareLabel": "ప్రాథమిక ఛార్జీ",
+  "berthLabel": "బెర్త్",
+  "blockedSeatsLabel": "బ్లాక్ చేయబడినవి",
+  "bookedSeatsLabel": "బుక్ చేసినవి / సీట్లు",
+  "busFront": "ముందు",
+  "deckLower": "దిగువ డెక్",
+  "deckUpper": "ఎగువ డెక్",
+  "downloadManifest": "మేనిఫెస్ట్ డౌన్‌లోడ్ చేయండి",
+  "driverLabel": "డ్రైవర్",
+  "legendAvailable": "అందుబాటులో ఉంది",
+  "legendBlocked": "బ్లాక్ చేయబడింది",
+  "legendBooked": "బుక్ చేయబడింది",
+  "legendLadies": "మహిళలు",
+  "manifestDownloadError": "మేనిఫెస్ట్ డౌన్‌లోడ్ చేయడం సాధ్యపడలేదు. మళ్ళీ ప్రయత్నించండి.",
+  "noSeatLayoutGenerated": "ఇంకా సీట్ లేఅవుట్ రూపొందించబడలేదు.",
+  "seatInventoryTitle": "సీట్ల జాబితా",
+  "seatsDraftUnavailable": "ప్రచురించే వరకు డ్రాఫ్ట్ ట్రిప్ కోసం సీట్లు అందుబాటులో ఉండవు."
 }

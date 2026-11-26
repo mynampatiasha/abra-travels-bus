@@ -35,6 +35,13 @@ Status: **Built** = working today. **Rule exists** = the event router has the ru
 | 14 | `sos_acknowledged` | Utility | ✅ | ✅ | | ✅ | App only today; WhatsApp, SMS new |
 | 15 | `sos_emergency_contact` | Utility | ✅ | ✅ | | | New |
 | 16 | `trip_share` | Utility | ✅ | ✅ | | | New (optional) |
+| 17 | `trip_published_operator` | Utility | ✅ | ✅ | ✅ | ✅ | Built |
+| 18 | `trip_cancelled_operator` | Utility | ✅ | ✅ | ✅ | ✅ | Built |
+| 19 | `trip_cancelled_driver` | Utility | ✅ | ✅ | | ✅ | Built |
+| 20 | `driver_assigned_driver` | Utility | ✅ | ✅ | | ✅ | Built |
+| 21 | `driver_assigned_operator` | Utility | ✅ | ✅ | ✅ | ✅ | Built |
+| 22 | `trip_delayed_operator` | Utility | ✅ | ✅ | ✅ | ✅ | Built |
+| 23 | `trip_delayed_driver` | Utility | ✅ | ✅ | | ✅ | Built |
 
 Mandatory messages (2–5, 8–11, 14, 15) must reach the customer on at least one channel.
 
@@ -555,6 +562,135 @@ Follow the journey live here: {{4}}
 **SMS**
 ```
 Abra Travels: {#var#} is sharing their bus trip {#var#}, bus {#var#}. Track: {#var#} -ABRA
+```
+
+---
+
+## G. Operator and Driver Trip Messages
+
+### 17. `trip_published_operator`
+
+**Event:** `trip.published` · **Sent to:** Operator owners
+
+**WhatsApp / Email**
+```
+Hi {operatorName} 👋
+
+Your trip has been published successfully and is now open for bookings. ✅
+
+🚌 Route: {route}
+📅 Departure: {departureText}
+🚍 Bus: {busRegistration}
+
+– Team Abra Travels
+```
+
+### 18. `trip_cancelled_operator`
+
+**Event:** `trip.cancelled` · **Sent to:** Operator owners
+
+**WhatsApp / Email**
+```
+Notice: Trip cancellation confirmed
+
+🚌 Route: {route}
+📅 Departure: {departureText}
+ℹ️ Reason: {reason}
+
+Passenger bookings for this trip are being cancelled and full refunds are initiated automatically.
+
+– Team Abra Travels
+```
+
+### 19. `trip_cancelled_driver`
+
+**Event:** `trip.cancelled` · **Sent to:** Assigned driver
+
+**WhatsApp / SMS**
+```
+Hi {driverName},
+
+Your assigned trip has been cancelled:
+
+🚌 Route: {route}
+📅 Departure: {departureText}
+ℹ️ Reason: {reason}
+
+Please check your driver app for your updated schedule.
+
+– Team Abra Travels
+```
+
+### 20. `driver_assigned_driver`
+
+**Event:** `trip.driver-assigned`, `trip.driver-changed` · **Sent to:** Assigned driver
+
+**WhatsApp / SMS**
+```
+Hi {driverName} 👋
+
+You have been assigned to a trip:
+
+🚌 Route: {route}
+📅 Departure: {departureText}
+🚍 Bus: {busRegistration}
+
+Please report for duty 30 minutes before departure and complete your pre-trip checklist in the driver app.
+
+– Team Abra Travels
+```
+
+### 21. `driver_assigned_operator`
+
+**Event:** `trip.driver-assigned`, `trip.driver-changed` · **Sent to:** Operator owners
+
+**WhatsApp / Email**
+```
+Driver assignment update:
+
+👤 Driver: {driverName}
+🚌 Route: {route}
+📅 Departure: {departureText}
+🚍 Bus: {busRegistration}
+
+– Team Abra Travels
+```
+
+### 22. `trip_delayed_operator`
+
+**Event:** `trip.delayed` · **Sent to:** Operator owners
+
+**WhatsApp / Email**
+```
+Trip delay logged:
+
+🚌 Route: {route}
+📅 Departure: {departureText}
+⏳ Delay: {minutes} minutes
+ℹ️ Reason: {reason}
+
+Passengers have been notified.
+
+– Team Abra Travels
+```
+
+### 23. `trip_delayed_driver`
+
+**Event:** `trip.delayed` · **Sent to:** Assigned driver
+
+**WhatsApp / SMS**
+```
+Hi {driverName},
+
+A delay report has been recorded for your trip:
+
+🚌 Route: {route}
+⏳ Delay: {minutes} minutes
+ℹ️ Reason: {reason}
+
+Drive safely and update your status in the driver app.
+
+– Team Abra Travels
 ```
 
 ---

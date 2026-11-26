@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Icon } from './icon';
 import { getDictionary } from '../lib/i18n';
+import { todayInIndia } from '../lib/format-india-time';
 import { buildSearchHandoverUrl } from '../lib/booking-app-links';
 import type { CityView } from '../lib/types';
 
@@ -27,7 +28,7 @@ export function HomeSearchForm({
   const router = useRouter();
   const dict = getDictionary(locale);
 
-  const todayStr = new Date().toISOString().slice(0, 10);
+  const todayStr = todayInIndia();
   // Starts on real cities from the API (the first two), never on names typed into the code
   const [fromCity, setFromCity] = useState(initialFrom ?? cities[0]?.name ?? '');
   const [toCity, setToCity] = useState(initialTo ?? cities[1]?.name ?? '');

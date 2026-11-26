@@ -178,5 +178,22 @@
   "navCommission": "कमिशन",
   "navLiveTracking": "थेट ट्रॅकिंग",
   "navNotifications": "सूचना",
-  "navStaffRoles": "कर्मचारी आणि भूमिका"
+  "navStaffRoles": "कर्मचारी आणि भूमिका",
+  "baseFareLabel": "मूळ भाडे",
+  "berthLabel": "बर्थ",
+  "blockedSeatsLabel": "अवरोधित",
+  "bookedSeatsLabel": "बुक केलेल्या / जागा",
+  "busFront": "समोर",
+  "deckLower": "खालचा डेक",
+  "deckUpper": "वरचा डेक",
+  "downloadManifest": "मॅनिफेस्ट डाउनलोड करा",
+  "driverLabel": "चालक",
+  "legendAvailable": "उपलब्ध",
+  "legendBlocked": "अवरोधित",
+  "legendBooked": "बुक केले",
+  "legendLadies": "महिला",
+  "manifestDownloadError": "मॅनिफेस्ट डाउनलोड करता आला नाही. पुन्हा प्रयत्न करा.",
+  "noSeatLayoutGenerated": "अद्याप कोणतेही सीट लेआउट तयार केलेले नाही.",
+  "seatInventoryTitle": "आसन यादी",
+  "seatsDraftUnavailable": "प्रकाशित होईपर्यंत मसुदा ट्रिपसाठी जागा उपलब्ध नाहीत."
 }

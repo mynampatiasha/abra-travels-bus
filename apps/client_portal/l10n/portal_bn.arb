@@ -178,5 +178,22 @@
   "navCommission": "কমিশন",
   "navLiveTracking": "লাইভ ট্র্যাকিং",
   "navNotifications": "বিজ্ঞপ্তি",
-  "navStaffRoles": "কর্মী ও ভূমিকা"
+  "navStaffRoles": "কর্মী ও ভূমিকা",
+  "baseFareLabel": "মূল ভাড়া",
+  "berthLabel": "বার্থ",
+  "blockedSeatsLabel": "ব্লক করা",
+  "bookedSeatsLabel": "বুক করা / আসন",
+  "busFront": "সামনে",
+  "deckLower": "নীচের ডেক",
+  "deckUpper": "উপরের ডেক",
+  "downloadManifest": "ম্যানিফেস্ট ডাউনলোড করুন",
+  "driverLabel": "চালক",
+  "legendAvailable": "উপলব্ধ",
+  "legendBlocked": "ব্লক করা",
+  "legendBooked": "বুক করা",
+  "legendLadies": "মহিলা",
+  "manifestDownloadError": "ম্যানিফেস্ট ডাউনলোড করা যায়নি। আবার চেষ্টা করুন।",
+  "noSeatLayoutGenerated": "এখনও কোনো আসন বিন্যাস তৈরি করা হয়নি।",
+  "seatInventoryTitle": "আসন তালিকা",
+  "seatsDraftUnavailable": "প্রকাশিত না হওয়া পর্যন্ত খসড়া ট্রিপের আসন অনুপলব্ধ।"
 }
