@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_notifications/shared_notifications.dart';
 import '../../app/providers.dart';
+import 'driver_notification_opener.dart';
 
 final driverNotificationsProvider =
     FutureProvider.autoDispose<List<NotificationItem>>((ref) async {
@@ -161,11 +162,8 @@ class NotificationsDriverScreen extends ConsumerWidget {
                               shape: BoxShape.circle,
                             ),
                           ),
-                    onTap: () async {
-                      if (!item.read) {
-                        await repo.markRead(item.id);
-                        ref.invalidate(driverNotificationsProvider);
-                      }
+                    onTap: () {
+                      DriverNotificationOpener.open(context, item);
                     },
                   ),
                 );

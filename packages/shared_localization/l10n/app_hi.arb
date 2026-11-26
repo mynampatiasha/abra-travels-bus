@@ -52,5 +52,7 @@
   "introWelcomeBackName": "फिर से स्वागत है, {name}",
   "introWelcomeBack": "फिर से स्वागत है",
   "introYourDay": "अभी की स्थिति यह है",
-  "introTourLabel": "आप क्या कर सकते हैं"
+  "introTourLabel": "आप क्या कर सकते हैं",
+  "stateNoPermission": "इसे खोलने की अनुमति नहीं है",
+  "stateNoLongerAvailable": "अब उपलब्ध नहीं है"
 }

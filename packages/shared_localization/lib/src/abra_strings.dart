@@ -112,6 +112,9 @@ abstract final class AbraStrings {
   static const introYourDay = 'introYourDay';
   static const introTourLabel = 'introTourLabel';
 
+  static const stateNoPermission = 'stateNoPermission';
+  static const stateNoLongerAvailable = 'stateNoLongerAvailable';
+
   static const Set<String> all = <String>{
     commonOk,
     commonCancel,
@@ -193,5 +196,7 @@ abstract final class AbraStrings {
     introWelcomeBack,
     introYourDay,
     introTourLabel,
-};
+    stateNoPermission,
+    stateNoLongerAvailable,
+  };
 }

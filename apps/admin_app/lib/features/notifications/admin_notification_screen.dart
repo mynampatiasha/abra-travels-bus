@@ -6,6 +6,7 @@ import 'package:shared_theme/shared_theme.dart';
 import 'package:shared_ui/shared_ui.dart';
 
 import '../../app/providers.dart';
+import 'admin_notification_opener.dart';
 
 class AdminNotificationScreen extends ConsumerStatefulWidget {
   const AdminNotificationScreen({super.key});
@@ -166,13 +167,7 @@ class _AdminNotificationScreenState
                     return AbraCard(
                       semanticLabel:
                           '${item.title}. ${item.body}${item.read ? '' : '. Unread'}',
-                      onTap: () async {
-                        await center.markRead(item);
-                        if (context.mounted &&
-                            item.data['submissionId'] != null) {
-                          context.go('/reviews/${item.data['submissionId']}');
-                        }
-                      },
+                      onTap: () => AdminNotificationOpener.open(context, item),
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [

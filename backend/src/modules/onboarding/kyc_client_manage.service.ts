@@ -311,7 +311,7 @@ export class CompanyNotificationHandler implements DomainEventHandler, OnModuleI
           body: notice.body,
           data: {
             operatorId: text(event.payload.operatorId),
-            route: `/operators/${text(event.payload.operatorId)}`,
+            route: `/operators/${text(event.payload.operatorId)}?tab=payout`,
           },
         },
       );

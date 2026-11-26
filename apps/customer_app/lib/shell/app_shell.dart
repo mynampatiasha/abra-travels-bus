@@ -14,6 +14,7 @@ import '../core/ui/responsive.dart';
 import '../features/ai_assistant/floating_ai_button.dart';
 import '../features/authentication/gate/require_sign_in.dart';
 import '../features/authentication/gate/sign_in_intent.dart';
+import '../features/notifications/customer_notification_opener.dart';
 import '../l10n/customer_strings.dart';
 import '../routing/app_routes.dart';
 
@@ -105,7 +106,7 @@ class AppShell extends ConsumerWidget {
           NotificationBell(
             center: center,
             color: AbraColors.white,
-            onOpen: (item) => _openRoute(context, item.route),
+            onOpen: (item) => CustomerNotificationOpener.open(context, item),
           ),
         if (auth is AuthSignedOut)
           TextButton.icon(
@@ -250,8 +251,8 @@ class AppShell extends ConsumerWidget {
 /// Opens the screen a notification is about. Only places this app has are
 /// opened; anything else is ignored.
 void _openRoute(BuildContext context, String? route) {
-  if (route != null && route.startsWith(AppRoutes.myTrips)) {
-    context.go(route);
+  if (route != null) {
+    CustomerNotificationOpener.openRoute(context, route);
   }
 }
 
@@ -303,7 +304,7 @@ class _NotificationLifecycleState extends State<_NotificationLifecycle> {
         duration: const Duration(seconds: 6),
         action: SnackBarAction(
           label: 'Open',
-          onPressed: () => _openRoute(context, item.route),
+          onPressed: () => CustomerNotificationOpener.open(context, item),
         ),
       ),
     );

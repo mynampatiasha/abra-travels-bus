@@ -52,5 +52,7 @@
   "introWelcomeBackName": "மீண்டும் வருக, {name}",
   "introWelcomeBack": "மீண்டும் வருக",
   "introYourDay": "இப்போதைய நிலை இதோ",
-  "introTourLabel": "நீங்கள் என்ன செய்யலாம்"
+  "introTourLabel": "நீங்கள் என்ன செய்யலாம்",
+  "stateNoPermission": "இதைத் திறக்க அனுமதி இல்லை",
+  "stateNoLongerAvailable": "இனி கிடைக்காது"
 }

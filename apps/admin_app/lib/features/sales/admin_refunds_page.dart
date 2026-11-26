@@ -227,7 +227,12 @@ Future<(String, Uint8List)?> Function() pickRefundProof = () async {
 // ===== 3. THE SCREEN =====
 
 class AdminRefundsPage extends ConsumerStatefulWidget {
-  const AdminRefundsPage({super.key});
+  const AdminRefundsPage({
+    this.initialOpenId,
+    super.key,
+  });
+
+  final String? initialOpenId;
 
   @override
   ConsumerState<AdminRefundsPage> createState() => _AdminRefundsPageState();
@@ -239,6 +244,39 @@ class _AdminRefundsPageState extends ConsumerState<AdminRefundsPage> {
   final Set<String> _selected = <String>{};
   bool _asList = false;
   bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final openId = widget.initialOpenId?.trim();
+    if (openId != null && openId.isNotEmpty) {
+      Future<void>.microtask(() => _openInitial(openId));
+    }
+  }
+
+  Future<void> _openInitial(String id) async {
+    try {
+      final res = await ref.read(refundsApiProvider).detail(id);
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (_) => _RefundDetailDialog(
+          id: id,
+          title: '${res['pnr'] ?? id}',
+        ),
+      );
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              AbraLocalizations.of(context).text(AbraStrings.stateNoLongerAvailable),
+            ),
+          ),
+        );
+      }
+    }
+  }
 
   @override
   void dispose() {

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_localization/shared_localization.dart';
 import 'package:shared_permissions/shared_permissions.dart';
 import 'package:shared_theme/shared_theme.dart';
 
@@ -25,7 +26,12 @@ final adminSosListProvider = FutureProvider.autoDispose<List<Map<String, dynamic
 
 /// SOS Emergency Board matching prototypes/admin_demo_model.html.
 class AdminSosPage extends ConsumerStatefulWidget {
-  const AdminSosPage({super.key});
+  const AdminSosPage({
+    this.initialOpenId,
+    super.key,
+  });
+
+  final String? initialOpenId;
 
   @override
   ConsumerState<AdminSosPage> createState() => _AdminSosPageState();
@@ -34,12 +40,14 @@ class AdminSosPage extends ConsumerStatefulWidget {
 class _AdminSosPageState extends ConsumerState<AdminSosPage> {
   bool _soundOn = true;
   String? _selectedAlertId;
+  bool _checkedInitial = false;
   StreamSubscription<Map<String, dynamic>>? _liveSub;
   Timer? _refreshTimer;
 
   @override
   void initState() {
     super.initState();
+    _selectedAlertId = widget.initialOpenId;
     final nc = ref.read(appDependenciesProvider).notifications;
     _liveSub = nc.liveEvents.listen((event) {
       final type = event['type'] as String? ?? '';
@@ -287,6 +295,24 @@ class _AdminSosPageState extends ConsumerState<AdminSosPage> {
 
     final sosAsync = ref.watch(adminSosListProvider);
     final alerts = sosAsync.value ?? <Map<String, dynamic>>[];
+
+    if (!_checkedInitial && sosAsync.hasValue && widget.initialOpenId != null && widget.initialOpenId!.isNotEmpty) {
+      _checkedInitial = true;
+      final found = alerts.any((s) => '${s['id'] ?? s['_id']}' == widget.initialOpenId);
+      if (!found) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(
+                  AbraLocalizations.of(context).text(AbraStrings.stateNoLongerAvailable),
+                ),
+              ),
+            );
+          }
+        });
+      }
+    }
 
     final hasNew = alerts.any((s) => '${s['status']}'.toUpperCase() == 'NEW');
 

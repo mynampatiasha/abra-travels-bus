@@ -177,7 +177,9 @@ final portalRouterProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: PortalRoutes.bookings,
-            builder: (context, state) => const ClientBookingsScreen(),
+            builder: (context, state) => ClientBookingsScreen(
+              initialOpenId: state.uri.queryParameters['open'],
+            ),
           ),
           GoRoute(
             path: PortalRoutes.offers,
@@ -185,7 +187,9 @@ final portalRouterProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: PortalRoutes.earnings,
-            builder: (context, state) => const ClientEarningsScreen(),
+            builder: (context, state) => ClientEarningsScreen(
+              initialOpenId: state.uri.queryParameters['open'],
+            ),
           ),
           GoRoute(
             path: PortalRoutes.commission,

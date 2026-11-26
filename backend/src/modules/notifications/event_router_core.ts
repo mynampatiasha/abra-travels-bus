@@ -112,7 +112,7 @@ export const CORE_EVENT_RULES: readonly EventRule[] = [
         to: [{ kind: 'user', field: 'agentId' }],
         title: 'Ticket {ticketNumber} is yours',
         body: 'A {categoryLabel} ticket was given to you automatically.',
-        goTo: '/tickets',
+        goTo: '/tickets/{ticketId}',
       },
     ],
   },

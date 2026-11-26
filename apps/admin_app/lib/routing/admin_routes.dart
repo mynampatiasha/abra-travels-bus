@@ -80,10 +80,16 @@ abstract final class AdminRoutes {
   static String operatorOf(String id) => '$operators/$id';
 
   /// The section a path belongs to: a review file belongs to Reviews, an
-  /// operator's page to Operators.
+  /// operator's page to Operators, etc.
   static String sectionOf(String path) {
     if (path.startsWith('$reviews/')) return reviews;
     if (path.startsWith('$operators/')) return operators;
+    if (path.startsWith('$tickets/')) return tickets;
+    if (path.startsWith('$settlements/')) return settlements;
+    if (path.startsWith('$refunds/')) return refunds;
+    if (path.startsWith('$sos/')) return sos;
+    if (path.startsWith('$trips/')) return trips;
+    if (path.startsWith('$buses/')) return buses;
     return path;
   }
 
