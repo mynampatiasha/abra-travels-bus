@@ -1290,7 +1290,6 @@ class _AdminInventoryPageState extends ConsumerState<AdminInventoryPage> {
   }
 
   DataRow _buildInventoryRow(BuildContext context, JsonMap t) {
-    final tripId = t['id'] as String;
     final status = (t['status'] as String?) ?? 'SCHEDULED';
     final bus = t['bus'] as JsonMap?;
     final busLabel = bus != null ? (bus['name'] as String? ?? 'Bus') : 'Bus';

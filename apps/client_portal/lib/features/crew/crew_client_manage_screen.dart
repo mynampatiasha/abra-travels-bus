@@ -9,6 +9,7 @@ import 'package:shared_core/shared_core.dart';
 import 'package:shared_models/shared_models.dart';
 import 'package:shared_network/shared_network.dart';
 import 'package:shared_theme/shared_theme.dart';
+import 'package:shared_ui/shared_ui.dart';
 import '../../app/providers.dart';
 import '../../core/async_value_view.dart';
 import '../../core/browser_files.dart';
@@ -296,7 +297,8 @@ class CrewClientManageScreen extends ConsumerStatefulWidget {
 class _CrewClientManageScreenState extends ConsumerState<CrewClientManageScreen> {
   String _roleFilter = 'ALL';
   String _statusFilter = 'ALL';
-  bool _asTable = true;
+  // The viewer's Table/List choice; null until they pick one (then the width decides)
+  AbraView? _shown;
   final _searchCtrl = TextEditingController();
 
   (String, String, String) get _queryArgs => (_roleFilter, _statusFilter, _searchCtrl.text);
@@ -515,15 +517,10 @@ class _CrewClientManageScreenState extends ConsumerState<CrewClientManageScreen>
             label: const Text('Export CSV'),
             onPressed: () => _exportCsv(crewList),
           ),
-          SegmentedButton<bool>(
-            showSelectedIcon: false,
-            style: const ButtonStyle(visualDensity: VisualDensity.compact),
-            segments: const <ButtonSegment<bool>>[
-              ButtonSegment<bool>(value: true, icon: Icon(Icons.table_rows_outlined, size: 18), tooltip: 'Table'),
-              ButtonSegment<bool>(value: false, icon: Icon(Icons.view_agenda_outlined, size: 18), tooltip: 'List'),
-            ],
-            selected: <bool>{_asTable},
-            onSelectionChanged: (value) => setState(() => _asTable = value.first),
+          AbraViewSwitch(
+            key: const Key('crewViewSwitch'),
+            view: AbraViewSwitch.resolveFor(context, _shown),
+            onChanged: (v) => setState(() => _shown = v),
           ),
         ],
       ),
@@ -566,7 +563,7 @@ class _CrewClientManageScreenState extends ConsumerState<CrewClientManageScreen>
           const Divider(height: 1, color: AbraColors.divider, thickness: 2),
           if (crewList.isEmpty)
             _emptyState()
-          else if (_asTable)
+          else if (AbraViewSwitch.resolveFor(context, _shown) == AbraView.table)
             _CrewGrid(
               rows: crewList,
               compact: isNarrow,

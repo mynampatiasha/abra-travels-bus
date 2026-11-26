@@ -44,5 +44,9 @@
   "validationPasswordContainsIdentifier": "നിങ്ങളുടെ പാസ്‌വേഡിൽ നിങ്ങളുടെ ഇമെയിൽ വിലാസമോ ഫോൺ നമ്പറോ ഉണ്ടാകരുത്.",
   "validationInvalidCode": "ലഭിച്ച കോഡ് അതേപടി നൽകുക.",
   "validationNameTooShort": "നിങ്ങളുടെ മുഴുവൻ പേര് നൽകുക.",
-  "validationNameTooLong": "ഈ പേര് വളരെ നീളമുള്ളതാണ്."
+  "validationNameTooLong": "ഈ പേര് വളരെ നീളമുള്ളതാണ്.",
+
+  "commonViewTable": "ടേബിൾ",
+  "commonViewList": "ലിസ്റ്റ്",
+  "commonViewSwitchLabel": "ഇങ്ങനെ കാണിക്കുക"
 }

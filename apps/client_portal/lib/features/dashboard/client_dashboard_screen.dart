@@ -188,7 +188,9 @@ class ClientDashboardScreen extends ConsumerWidget {
                                 ),
                           ),
                           const SizedBox(height: 4),
-                          Row(
+                          // Wraps on a narrow (half screen) window instead of overflowing
+                          Wrap(
+                            crossAxisAlignment: WrapCrossAlignment.center,
                             children: [
                               Text(
                                 companyName,

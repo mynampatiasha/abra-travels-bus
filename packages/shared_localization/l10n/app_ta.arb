@@ -44,5 +44,9 @@
   "validationPasswordContainsIdentifier": "உங்கள் கடவுச்சொல்லில் உங்கள் மின்னஞ்சல் முகவரியோ தொலைபேசி எண்ணோ இருக்கக்கூடாது.",
   "validationInvalidCode": "உங்களுக்கு வந்த குறியீட்டை அப்படியே உள்ளிடவும்.",
   "validationNameTooShort": "உங்கள் முழுப் பெயரை உள்ளிடவும்.",
-  "validationNameTooLong": "இந்தப் பெயர் மிக நீளமாக உள்ளது."
+  "validationNameTooLong": "இந்தப் பெயர் மிக நீளமாக உள்ளது.",
+
+  "commonViewTable": "அட்டவணை",
+  "commonViewList": "பட்டியல்",
+  "commonViewSwitchLabel": "இவ்வாறு காட்டு"
 }

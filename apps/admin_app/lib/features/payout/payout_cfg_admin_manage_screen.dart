@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_localization/shared_localization.dart';
 import 'package:shared_theme/shared_theme.dart';
+import 'package:shared_ui/shared_ui.dart';
 
 import '../../app/providers.dart';
 import '../../core/browser_files.dart';
@@ -208,11 +209,13 @@ class _PayoutCfgAdminManageScreenState
   List<RefundSlabModel> _slabs = [];
   List<PayoutOperator> _ops = [];
   String _modeFilter = 'ALL'; // ALL | AUTO_SPLIT | MANUAL
-  bool? _listView; // null = decide by width
+  // The viewer's Table/List choice for each list; null until they pick (then width decides)
+  AbraView? _opView;
+  AbraView? _slabView;
+  double _width = 1200;
   // The demo's list tools: search and paging on operators, a view switch on the slabs
   final _search = TextEditingController();
   int _opPage = 1;
-  bool _slabsAsList = false;
 
   @override
   void initState() {
@@ -638,6 +641,7 @@ class _PayoutCfgAdminManageScreenState
     return LayoutBuilder(
       builder: (context, c) {
         final wide = c.maxWidth >= 900;
+        _width = c.maxWidth;
         // As in the demo: Save stays beside the title, and the two cards side by side,
         // until the page is narrow
         final headerRow = c.maxWidth >= 560;
@@ -743,15 +747,18 @@ class _PayoutCfgAdminManageScreenState
     child: Text(text, style: const TextStyle(color: _amber)),
   );
 
-  Widget _card({required Widget child}) => Container(
+  // A Material (not a coloured box) so the switch and radio rows inside can paint
+  // their background and ink; a coloured box hides them (Flutter reports an error).
+  Widget _card({required Widget child}) => SizedBox(
     width: double.infinity,
-    padding: const EdgeInsets.all(16),
-    decoration: BoxDecoration(
+    child: Material(
       color: Theme.of(context).cardColor,
-      border: Border.all(color: _line),
-      borderRadius: BorderRadius.circular(16),
+      shape: RoundedRectangleBorder(
+        side: const BorderSide(color: _line),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Padding(padding: const EdgeInsets.all(16), child: child),
     ),
-    child: child,
   );
 
   Widget _h3(String t) => Text(
@@ -881,6 +888,7 @@ class _PayoutCfgAdminManageScreenState
   );
 
   Widget _slabsCard() {
+    final slabView = AbraViewSwitch.resolve(_slabView, _width);
     final noZero = _slabs.isNotEmpty && !_slabs.any((s) => s.hoursBefore == 0);
     return _card(
       child: Column(
@@ -917,22 +925,16 @@ class _PayoutCfgAdminManageScreenState
               'There is no 0-hour slab. A cancellation later than the smallest '
               'slab gets 0% refund. Add a 0-hour slab if that is not what you want.',
             ),
-          // The demo's list tools (the slabs have no filters, so Clear only resets the view)
+          // The slabs have no filters: only the Table | List switch
           Wrap(
             spacing: 8,
             runSpacing: 8,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              OutlinedButton.icon(
-                key: const Key('slabsClear'),
-                onPressed: () => setState(() => _slabsAsList = false),
-                icon: const Icon(Icons.close, size: 18),
-                label: const Text('Clear'),
-              ),
-              _viewSwitch(
-                const Key('slabsView'),
-                asList: _slabsAsList,
-                onChanged: (asList) => setState(() => _slabsAsList = asList),
+              AbraViewSwitch(
+                key: const Key('slabsView'),
+                view: slabView,
+                onChanged: (v) => setState(() => _slabView = v),
               ),
             ],
           ),
@@ -942,7 +944,7 @@ class _PayoutCfgAdminManageScreenState
               'No slabs. Every cancellation gets a full (100%) refund.',
               style: TextStyle(color: _muted),
             )
-          else if (_slabsAsList)
+          else if (slabView == AbraView.list)
             Column(
               children: [
                 for (final s in _slabs)
@@ -1062,30 +1064,6 @@ class _PayoutCfgAdminManageScreenState
     ),
   ];
 
-  /// The demo's "Table | List" switch.
-  Widget _viewSwitch(
-    Key key, {
-    required bool asList,
-    required ValueChanged<bool> onChanged,
-  }) => SegmentedButton<bool>(
-    key: key,
-    showSelectedIcon: false,
-    segments: const [
-      ButtonSegment(
-        value: false,
-        icon: Icon(Icons.grid_view_outlined, size: 18),
-        label: Text('Table'),
-      ),
-      ButtonSegment(
-        value: true,
-        icon: Icon(Icons.view_list_outlined, size: 18),
-        label: Text('List'),
-      ),
-    ],
-    selected: {asList},
-    onSelectionChanged: (value) => onChanged(value.first),
-  );
-
   Widget _pill(String text, Color color) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
     decoration: BoxDecoration(
@@ -1135,7 +1113,7 @@ class _PayoutCfgAdminManageScreenState
         ];
 
   Widget _operatorsCard(bool wide) {
-    final asList = _listView ?? !wide;
+    final opView = AbraViewSwitch.resolve(_opView, _width);
     final all = _filteredOps;
     final pages = all.isEmpty ? 1 : ((all.length - 1) ~/ _operatorsPerPage) + 1;
     final page = _opPage.clamp(1, pages);
@@ -1203,17 +1181,17 @@ class _PayoutCfgAdminManageScreenState
                 icon: const Icon(Icons.download, size: 18),
                 label: const Text('Export CSV'),
               ),
-              _viewSwitch(
-                const Key('viewSwitch'),
-                asList: asList,
-                onChanged: (value) => setState(() => _listView = value),
+              AbraViewSwitch(
+                key: const Key('viewSwitch'),
+                view: opView,
+                onChanged: (v) => setState(() => _opView = v),
               ),
             ],
           ),
           const SizedBox(height: 12),
           if (ops.isEmpty)
             const Text('No operators to show.', style: TextStyle(color: _muted))
-          else if (asList)
+          else if (opView == AbraView.list)
             Column(
               children: [
                 for (final o in ops)

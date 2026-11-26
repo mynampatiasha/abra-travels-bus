@@ -1084,7 +1084,14 @@ void main() {
         find.widgetWithText(TextFormField, 'Reason (shown to the owner)'),
         'Forged documents',
       );
-      await tapOn(tester, find.widgetWithText(FilledButton, 'Suspend'));
+      // The dialog's own Suspend button (the page's Suspend button stays behind the dialog)
+      await tapOn(
+        tester,
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.widgetWithText(FilledButton, 'Suspend'),
+        ),
+      );
       await settle(tester);
 
       final sent = app.requestsTo('admin/operators/$operatorAId/suspend');

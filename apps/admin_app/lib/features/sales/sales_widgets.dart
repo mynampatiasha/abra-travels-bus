@@ -20,21 +20,32 @@ class SalesHeader extends StatelessWidget {
       children: <Widget>[
         Text('$section / $title', style: TextStyle(fontSize: 13, color: muted)),
         const SizedBox(height: 12),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Expanded(
-              child: Column(
+        LayoutBuilder(
+          builder: (context, box) {
+            final heading = Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(title, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
+                const SizedBox(height: 4),
+                Text(help, style: TextStyle(fontSize: 14, color: muted)),
+              ],
+            );
+            // A narrow (half screen) window puts the buttons under the title instead of beside it
+            if (box.maxWidth < 760 && actions.isNotEmpty) {
+              return Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
-                  Text(title, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
-                  const SizedBox(height: 4),
-                  Text(help, style: TextStyle(fontSize: 14, color: muted)),
+                  heading,
+                  const SizedBox(height: 12),
+                  Wrap(spacing: 8, runSpacing: 8, children: actions),
                 ],
-              ),
-            ),
-            ...actions,
-          ],
+              );
+            }
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[Expanded(child: heading), ...actions],
+            );
+          },
         ),
       ],
     );

@@ -44,5 +44,9 @@
   "validationPasswordContainsIdentifier": "আপনার পাসওয়ার্ডে আপনার ইমেল ঠিকানা বা ফোন নম্বর থাকা চলবে না।",
   "validationInvalidCode": "যে কোড পেয়েছেন ঠিক সেভাবেই লিখুন।",
   "validationNameTooShort": "আপনার পুরো নাম লিখুন।",
-  "validationNameTooLong": "এই নামটি খুব লম্বা।"
+  "validationNameTooLong": "এই নামটি খুব লম্বা।",
+
+  "commonViewTable": "টেবিল",
+  "commonViewList": "তালিকা",
+  "commonViewSwitchLabel": "এভাবে দেখান"
 }

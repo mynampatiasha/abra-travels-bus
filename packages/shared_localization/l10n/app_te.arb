@@ -44,5 +44,9 @@
   "validationPasswordContainsIdentifier": "మీ పాస్‌వర్డ్‌లో మీ ఈమెయిల్ చిరునామా లేదా ఫోన్ నంబర్ ఉండకూడదు.",
   "validationInvalidCode": "మీకు వచ్చిన కోడ్‌ను అలాగే ఇవ్వండి.",
   "validationNameTooShort": "మీ పూర్తి పేరు ఇవ్వండి.",
-  "validationNameTooLong": "ఈ పేరు చాలా పొడవుగా ఉంది."
+  "validationNameTooLong": "ఈ పేరు చాలా పొడవుగా ఉంది.",
+
+  "commonViewTable": "టేబుల్",
+  "commonViewList": "జాబితా",
+  "commonViewSwitchLabel": "ఇలా చూపించు"
 }

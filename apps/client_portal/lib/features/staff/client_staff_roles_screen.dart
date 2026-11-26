@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_permissions/shared_permissions.dart';
 import 'package:shared_theme/shared_theme.dart';
+import 'package:shared_ui/shared_ui.dart';
 
 import '../../app/providers.dart';
 import '../../core/browser_files.dart';
@@ -141,7 +142,8 @@ class _ClientStaffRolesScreenState
   List<PortalUserModel> _users = [];
   final _searchCtrl = TextEditingController();
   String _statusFilter = 'ALL';
-  bool _isTableView = true;
+  // The viewer's Table/List choice; null until they pick one (then the width decides)
+  AbraView? _shown;
 
   /// The roles the invite and edit forms offer: the three system roles, then the company's own.
   List<({String key, String name})> _roleOptions = const [
@@ -451,21 +453,10 @@ class _ClientStaffRolesScreenState
                 onPressed: () => unawaited(_loadUsers()),
               ),
               const SizedBox(width: 8),
-              SegmentedButton<bool>(
-                segments: const [
-                  ButtonSegment(
-                    value: true,
-                    icon: Icon(Icons.table_chart_outlined, size: 16),
-                  ),
-                  ButtonSegment(
-                    value: false,
-                    icon: Icon(Icons.view_list_outlined, size: 16),
-                  ),
-                ],
-                selected: {_isTableView},
-                onSelectionChanged: (set) {
-                  setState(() => _isTableView = set.first);
-                },
+              AbraViewSwitch(
+                key: const Key('staffViewSwitch'),
+                view: AbraViewSwitch.resolveFor(context, _shown),
+                onChanged: (v) => setState(() => _shown = v),
               ),
             ],
           ),
@@ -539,7 +530,9 @@ class _ClientStaffRolesScreenState
             ),
           )
         else
-          _isTableView ? _buildUsersTable() : _buildUsersListView(),
+          AbraViewSwitch.resolveFor(context, _shown) == AbraView.table
+              ? _buildUsersTable()
+              : _buildUsersListView(),
       ],
     );
   }

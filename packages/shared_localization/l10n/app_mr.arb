@@ -44,5 +44,9 @@
   "validationPasswordContainsIdentifier": "तुमच्या पासवर्डमध्ये तुमचा ईमेल पत्ता किंवा फोन नंबर नसावा.",
   "validationInvalidCode": "तुम्हाला मिळालेला कोड जसाच्या तसा टाका.",
   "validationNameTooShort": "तुमचे पूर्ण नाव टाका.",
-  "validationNameTooLong": "हे नाव खूप मोठे आहे."
+  "validationNameTooLong": "हे नाव खूप मोठे आहे.",
+
+  "commonViewTable": "टेबल",
+  "commonViewList": "यादी",
+  "commonViewSwitchLabel": "या स्वरूपात दाखवा"
 }

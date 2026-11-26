@@ -118,5 +118,12 @@
   "assistantWhatsappLateTitle": "Abra Travels assistant",
   "@assistantWhatsappLateTitle": {"description": "Title of the approved template sent when the 24-hour reply window has closed."},
   "assistantWhatsappLateBody": "We could not answer your WhatsApp message in time. Please send your question again.",
-  "@assistantWhatsappLateBody": {"description": "Server text: the assistant (development answers and WhatsApp)."}
+  "@assistantWhatsappLateBody": {"description": "Server text: the assistant (development answers and WhatsApp)."},
+
+  "commonViewTable": "Table",
+  "@commonViewTable": {"description": "View switch: show the rows as a table."},
+  "commonViewList": "List",
+  "@commonViewList": {"description": "View switch: show the rows as a list of cards."},
+  "commonViewSwitchLabel": "Show as",
+  "@commonViewSwitchLabel": {"description": "Screen-reader label of the Table or List view switch."}
 }

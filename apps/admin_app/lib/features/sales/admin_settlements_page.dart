@@ -8,6 +8,7 @@ import 'package:shared_models/shared_models.dart';
 import 'package:shared_network/shared_network.dart';
 import 'package:shared_permissions/shared_permissions.dart';
 import 'package:shared_theme/shared_theme.dart';
+import 'package:shared_ui/shared_ui.dart';
 
 import '../../app/providers.dart';
 import '../../core/async_value_view.dart';
@@ -259,7 +260,8 @@ class AdminSettlementsPage extends ConsumerStatefulWidget {
 class _AdminSettlementsPageState extends ConsumerState<AdminSettlementsPage> {
   final _search = TextEditingController();
   SettlementQuery _query = const SettlementQuery();
-  bool _asList = false;
+  // The viewer's Table/List choice; null until they pick one (then the width decides)
+  AbraView? _shown;
   bool _busy = false;
 
   @override
@@ -439,13 +441,10 @@ class _AdminSettlementsPageState extends ConsumerState<AdminSettlementsPage> {
                   },
                   child: const Text('Clear'),
                 ),
-                SegmentedButton<bool>(
-                  segments: const <ButtonSegment<bool>>[
-                    ButtonSegment<bool>(value: false, icon: Icon(Icons.table_rows_outlined), label: Text('Table')),
-                    ButtonSegment<bool>(value: true, icon: Icon(Icons.view_agenda_outlined), label: Text('List')),
-                  ],
-                  selected: <bool>{_asList},
-                  onSelectionChanged: (value) => setState(() => _asList = value.first),
+                AbraViewSwitch(
+                  key: const Key('settlementsViewSwitch'),
+                  view: AbraViewSwitch.resolveFor(context, _shown),
+                  onChanged: (v) => setState(() => _shown = v),
                 ),
               ],
             ),
@@ -461,7 +460,7 @@ class _AdminSettlementsPageState extends ConsumerState<AdminSettlementsPage> {
                   : Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: <Widget>[
-                        if (_asList)
+                        if (AbraViewSwitch.resolveFor(context, _shown) == AbraView.list)
                           for (final row in data.items)
                             Card(
                               child: Padding(
