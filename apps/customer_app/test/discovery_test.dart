@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:ui' show SemanticsFlag;
 
 import 'package:customer_app/features/authentication/login_screen.dart';
 import 'package:customer_app/features/discovery/controllers/search_form_controller.dart';

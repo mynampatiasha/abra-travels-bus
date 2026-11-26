@@ -1,5 +1,3 @@
-import 'dart:ui' show SemanticsFlag;
-
 import 'package:customer_app/app/providers.dart';
 import 'package:customer_app/features/authentication/gate/require_sign_in.dart';
 import 'package:customer_app/features/authentication/gate/sign_in_flow.dart';
