@@ -2,6 +2,7 @@ import 'package:csv/csv.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_core/shared_core.dart';
+import 'package:shared_localization/shared_localization.dart';
 import 'package:shared_models/shared_models.dart';
 import 'package:shared_network/shared_network.dart';
 import 'package:shared_permissions/shared_permissions.dart';
@@ -15,9 +16,14 @@ import '../../core/browser_files.dart';
 /// Support tickets (`/admin/support`): the list with filters, one ticket with its replies, and
 /// take it, reply, resolve, reopen. Everything comes from and goes to the backend.
 class AdminTicketsPage extends ConsumerStatefulWidget {
-  const AdminTicketsPage({this.initialSearch, super.key});
+  const AdminTicketsPage({
+    this.initialSearch,
+    this.initialOpenId,
+    super.key,
+  });
 
   final String? initialSearch;
+  final String? initialOpenId;
 
   @override
   ConsumerState<AdminTicketsPage> createState() => _AdminTicketsPageState();
@@ -92,7 +98,36 @@ class _AdminTicketsPageState extends ConsumerState<AdminTicketsPage> {
     Future<void>.microtask(() {
       _load();
       _loadAvailability();
+      final openId = widget.initialOpenId?.trim();
+      if (openId != null && openId.isNotEmpty) {
+        _openInitial(openId);
+      }
     });
+  }
+
+  Future<void> _openInitial(String id) async {
+    try {
+      final response = await _api.get('admin/support/tickets/$id');
+      final data = response.data;
+      if (!mounted) return;
+      if (data is Map) {
+        _open(asJsonMap(data));
+      } else {
+        _showNoLongerAvailable();
+      }
+    } catch (_) {
+      if (mounted) _showNoLongerAvailable();
+    }
+  }
+
+  void _showNoLongerAvailable() {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          AbraLocalizations.of(context).text(AbraStrings.stateNoLongerAvailable),
+        ),
+      ),
+    );
   }
 
   @override

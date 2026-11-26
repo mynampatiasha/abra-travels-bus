@@ -72,6 +72,7 @@ final customerRouterProvider = Provider<GoRouter>((ref) {
         AppRoutes.language,
         (state) => LanguageScreen(
           isFirstLaunch: state.uri.queryParameters['onboarding'] == '1',
+          continueToSignIn: state.uri.queryParameters['next'] == 'login',
         ),
       ),
       _page(AppRoutes.login, (_) => const LoginScreen()),

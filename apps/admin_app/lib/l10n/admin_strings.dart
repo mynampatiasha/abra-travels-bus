@@ -963,6 +963,45 @@ abstract final class AdminStrings {
   static const staffShareTitle = 'staffShareTitle';
   static const staffShareMessage = 'staffShareMessage';
   static const staffShareSubject = 'staffShareSubject';
+  static const welcomeCaption = 'welcomeCaption';
+  static const welcomeHeroLine1 = 'welcomeHeroLine1';
+  static const welcomeHeroLine2 = 'welcomeHeroLine2';
+  static const welcomeHeroLine3 = 'welcomeHeroLine3';
+  static const welcomeHeroSupporting = 'welcomeHeroSupporting';
+  static const welcomeApproveTitle = 'welcomeApproveTitle';
+  static const welcomeApproveTagline = 'welcomeApproveTagline';
+  static const welcomeApproveBody = 'welcomeApproveBody';
+  static const welcomeApprovePoint1 = 'welcomeApprovePoint1';
+  static const welcomeApprovePoint2 = 'welcomeApprovePoint2';
+  static const welcomeApprovePoint3 = 'welcomeApprovePoint3';
+  static const welcomeBookingsTitle = 'welcomeBookingsTitle';
+  static const welcomeBookingsTagline = 'welcomeBookingsTagline';
+  static const welcomeBookingsBody = 'welcomeBookingsBody';
+  static const welcomeBookingsPoint1 = 'welcomeBookingsPoint1';
+  static const welcomeBookingsPoint2 = 'welcomeBookingsPoint2';
+  static const welcomeBookingsPoint3 = 'welcomeBookingsPoint3';
+  static const welcomeCommissionTitle = 'welcomeCommissionTitle';
+  static const welcomeCommissionTagline = 'welcomeCommissionTagline';
+  static const welcomeCommissionBody = 'welcomeCommissionBody';
+  static const welcomeCommissionPoint1 = 'welcomeCommissionPoint1';
+  static const welcomeCommissionPoint2 = 'welcomeCommissionPoint2';
+  static const welcomeCommissionPoint3 = 'welcomeCommissionPoint3';
+  static const welcomeSafetyTitle = 'welcomeSafetyTitle';
+  static const welcomeSafetyTagline = 'welcomeSafetyTagline';
+  static const welcomeSafetyBody = 'welcomeSafetyBody';
+  static const welcomeSafetyPoint1 = 'welcomeSafetyPoint1';
+  static const welcomeSafetyPoint2 = 'welcomeSafetyPoint2';
+  static const welcomeSafetyPoint3 = 'welcomeSafetyPoint3';
+  static const welcomeStaffTitle = 'welcomeStaffTitle';
+  static const welcomeStaffTagline = 'welcomeStaffTagline';
+  static const welcomeStaffBody = 'welcomeStaffBody';
+  static const welcomeStaffPoint1 = 'welcomeStaffPoint1';
+  static const welcomeStaffPoint2 = 'welcomeStaffPoint2';
+  static const welcomeStaffPoint3 = 'welcomeStaffPoint3';
+  static const welcomeStatBookingsToday = 'welcomeStatBookingsToday';
+  static const welcomeStatKyc = 'welcomeStatKyc';
+  static const welcomeStatSos = 'welcomeStatSos';
+
   static const Set<String> all = <String>{
     appName,
     signInTitle,
@@ -2009,5 +2048,43 @@ abstract final class AdminStrings {
     staffShareTitle,
     staffShareMessage,
     staffShareSubject,
-  };
+      welcomeCaption,
+    welcomeHeroLine1,
+    welcomeHeroLine2,
+    welcomeHeroLine3,
+    welcomeHeroSupporting,
+    welcomeApproveTitle,
+    welcomeApproveTagline,
+    welcomeApproveBody,
+    welcomeApprovePoint1,
+    welcomeApprovePoint2,
+    welcomeApprovePoint3,
+    welcomeBookingsTitle,
+    welcomeBookingsTagline,
+    welcomeBookingsBody,
+    welcomeBookingsPoint1,
+    welcomeBookingsPoint2,
+    welcomeBookingsPoint3,
+    welcomeCommissionTitle,
+    welcomeCommissionTagline,
+    welcomeCommissionBody,
+    welcomeCommissionPoint1,
+    welcomeCommissionPoint2,
+    welcomeCommissionPoint3,
+    welcomeSafetyTitle,
+    welcomeSafetyTagline,
+    welcomeSafetyBody,
+    welcomeSafetyPoint1,
+    welcomeSafetyPoint2,
+    welcomeSafetyPoint3,
+    welcomeStaffTitle,
+    welcomeStaffTagline,
+    welcomeStaffBody,
+    welcomeStaffPoint1,
+    welcomeStaffPoint2,
+    welcomeStaffPoint3,
+    welcomeStatBookingsToday,
+    welcomeStatKyc,
+    welcomeStatSos,
+};
 }

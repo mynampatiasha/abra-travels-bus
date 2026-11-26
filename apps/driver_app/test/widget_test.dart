@@ -14,8 +14,12 @@ void main() {
     expect(find.byType(DriverApp), findsOneWidget);
   });
 
-  testWidgets('a visitor who has not signed in lands on the sign-in screen, not the home', (tester) async {
+  testWidgets('a visitor who has not signed in lands on the welcome page, then sign-in, not the home', (tester) async {
     await tester.pumpWidget(const ProviderScope(child: DriverApp()));
+    await tester.pumpAndSettle();
+    expect(find.text('Take the tour'), findsOneWidget);
+    expect(find.text('Hello, Driver'), findsNothing);
+    await tester.tap(find.text('Sign in'));
     await tester.pumpAndSettle();
     expect(find.text('Driver Login'), findsOneWidget);
     expect(find.text('Hello, Driver'), findsNothing);
@@ -23,6 +27,8 @@ void main() {
 
   testWidgets('sign-in asks for the mobile number and the password, and shows no verification-code link', (tester) async {
     await tester.pumpWidget(const ProviderScope(child: DriverApp()));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Sign in'));
     await tester.pumpAndSettle();
     expect(find.text('Mobile Number'), findsOneWidget);
     expect(find.text('Password'), findsOneWidget);

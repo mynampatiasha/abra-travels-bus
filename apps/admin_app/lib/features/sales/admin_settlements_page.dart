@@ -250,7 +250,12 @@ final settlementOperatorsProvider = FutureProvider.autoDispose<List<(String, Str
 String _cycleText(String key) => key.replaceFirst('..', ' to ');
 
 class AdminSettlementsPage extends ConsumerStatefulWidget {
-  const AdminSettlementsPage({super.key});
+  const AdminSettlementsPage({
+    this.initialOpenId,
+    super.key,
+  });
+
+  final String? initialOpenId;
 
   @override
   ConsumerState<AdminSettlementsPage> createState() => _AdminSettlementsPageState();
@@ -261,6 +266,40 @@ class _AdminSettlementsPageState extends ConsumerState<AdminSettlementsPage> {
   SettlementQuery _query = const SettlementQuery();
   bool _asList = false;
   bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final openId = widget.initialOpenId?.trim();
+    if (openId != null && openId.isNotEmpty) {
+      Future<void>.microtask(() => _openInitial(openId));
+    }
+  }
+
+  Future<void> _openInitial(String id) async {
+    try {
+      final res = await ref.read(settlementsApiProvider).detail(id);
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (_) => _SettlementDetailDialog(
+          id: id,
+          title: '${res['settlementNo'] ?? id}',
+          onChanged: _reload,
+        ),
+      );
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              AbraLocalizations.of(context).text(AbraStrings.stateNoLongerAvailable),
+            ),
+          ),
+        );
+      }
+    }
+  }
 
   @override
   void dispose() {

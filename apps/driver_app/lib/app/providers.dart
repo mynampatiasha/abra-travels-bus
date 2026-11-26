@@ -4,6 +4,7 @@ import 'package:shared_core/shared_core.dart';
 import 'package:shared_localization/shared_localization.dart';
 import 'package:shared_network/shared_network.dart';
 import 'package:shared_notifications/shared_notifications.dart';
+import 'package:shared_ui/shared_ui.dart';
 
 class DriverTokenSource implements AuthTokenSource {
   String? token;
@@ -60,6 +61,13 @@ class _CurrentDriverNotifier extends Notifier<String> {
 
   void set(String name) => state = name;
 }
+
+/// The "welcome back" screen shown right after the driver signs in.
+final driverWelcomeBackProvider = Provider<AbraWelcomeBackController>((ref) {
+  final controller = AbraWelcomeBackController();
+  ref.onDispose(controller.dispose);
+  return controller;
+});
 
 // Active language: a language tag of AbraLocaleConfig.priorityLanguages
 // (en, hi, te, kn, ta, ml, mr, bn). Kept for the running app, as before.

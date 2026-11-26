@@ -139,7 +139,9 @@ final earningDetailProvider = FutureProvider.autoDispose.family<JsonMap, String>
 String _cycleText(String key) => key.replaceFirst('..', ' to ');
 
 class ClientEarningsScreen extends ConsumerStatefulWidget {
-  const ClientEarningsScreen({super.key});
+  const ClientEarningsScreen({this.initialOpenId, super.key});
+
+  final String? initialOpenId;
 
   @override
   ConsumerState<ClientEarningsScreen> createState() => _ClientEarningsScreenState();
@@ -148,6 +150,43 @@ class ClientEarningsScreen extends ConsumerStatefulWidget {
 class _ClientEarningsScreenState extends ConsumerState<ClientEarningsScreen> {
   final _search = TextEditingController();
   EarningsQuery _query = const EarningsQuery();
+
+  @override
+  void initState() {
+    super.initState();
+    final openId = widget.initialOpenId?.trim();
+    if (openId != null && openId.isNotEmpty) {
+      Future<void>.microtask(() => _openInitial(openId));
+    }
+  }
+
+  Future<void> _openInitial(String id) async {
+    try {
+      final client = ref.read(appDependenciesProvider).apiClient;
+      final res = await client.get('client/settlements/${Uri.encodeComponent(id)}');
+      final data = res.data;
+      if (!mounted) return;
+      final title = data is Map ? '${data['settlementNo'] ?? id}' : id;
+      showDialog<void>(
+        context: context,
+        builder: (_) => _EarningDialog(id: id, title: title, onChanged: () {
+          ref
+            ..invalidate(earningsProvider(_query))
+            ..invalidate(earningSummaryProvider);
+        }),
+      );
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              AbraLocalizations.of(context).text(AbraStrings.stateNoLongerAvailable),
+            ),
+          ),
+        );
+      }
+    }
+  }
 
   @override
   void dispose() {
