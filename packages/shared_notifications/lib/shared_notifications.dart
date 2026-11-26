@@ -7,5 +7,6 @@ export 'src/live_notification_source.dart';
 export 'src/notification_bell.dart'
     show NotificationBell, PushPermissionBanner, timeAgo;
 export 'src/notification_center.dart';
+export 'src/notification_destination.dart';
 export 'src/notification_item.dart';
 export 'src/notifications_repository.dart';

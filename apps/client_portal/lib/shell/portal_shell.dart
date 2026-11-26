@@ -1,10 +1,14 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:shared_notifications/shared_notifications.dart';
 import 'package:shared_theme/shared_theme.dart';
 import '../app/providers.dart';
 import '../features/assistant/assistant_client.dart';
+import '../features/notifications/client_notification_opener.dart';
 import '../routing/portal_routes.dart';
 
 const _navGroups = [
@@ -78,8 +82,49 @@ class PortalShell extends ConsumerStatefulWidget {
 
 class _PortalShellState extends ConsumerState<PortalShell> {
   final _scaffoldKey = GlobalKey<ScaffoldState>();
+  StreamSubscription<NotificationItem>? _toasts;
+  StreamSubscription<String>? _pushSub;
 
-  int get _notifCount => 0;
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final center = ref.read(notificationCenterProvider);
+      unawaited(center.start(ref.read(sessionManagerProvider).accessToken));
+      _toasts = center.arrivals.listen(_toast);
+      _pushSub = center.routeOpens.listen((route) {
+        if (mounted) ClientNotificationOpener.openRoute(context, route);
+      });
+    });
+  }
+
+  @override
+  void dispose() {
+    _toasts?.cancel();
+    _pushSub?.cancel();
+    super.dispose();
+  }
+
+  void _toast(NotificationItem item) {
+    if (!mounted) return;
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+      SnackBar(
+        content: Text(
+          '${item.title}: ${item.body}',
+          maxLines: 3,
+          overflow: TextOverflow.ellipsis,
+        ),
+        duration: const Duration(seconds: 8),
+        action: SnackBarAction(
+          label: 'Open',
+          onPressed: () => ClientNotificationOpener.open(context, item),
+        ),
+      ),
+    );
+  }
+
+  int get _notifCount => ref.watch(notificationCenterProvider).unreadCount;
 
   String get _activeSection {
     final p = widget.currentPath;
@@ -367,32 +412,9 @@ class _PortalShellState extends ConsumerState<PortalShell> {
             tooltip: 'Toggle theme',
             onPressed: () => ref.read(themeModeProvider.notifier).toggle(),
           ),
-          Stack(
-            children: [
-              IconButton(
-                icon: const Icon(Icons.notifications_outlined, size: 22),
-                tooltip: 'Notifications',
-                onPressed: () => _showNotificationsPopup(context),
-              ),
-              if (_notifCount > 0)
-                Positioned(
-                  top: 6,
-                  right: 6,
-                  child: Container(
-                    padding: const EdgeInsets.all(3),
-                    decoration: const BoxDecoration(
-                      color: AbraColors.danger,
-                      shape: BoxShape.circle,
-                    ),
-                    constraints: const BoxConstraints(minWidth: 16, minHeight: 16),
-                    child: Text(
-                      '$_notifCount',
-                      style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800),
-                      textAlign: TextAlign.center,
-                    ),
-                  ),
-                ),
-            ],
+          NotificationBell(
+            center: ref.watch(notificationCenterProvider),
+            onOpen: (item) => ClientNotificationOpener.open(context, item),
           ),
           const SizedBox(width: 4),
           _buildAccountMenu(context),
@@ -539,66 +561,6 @@ class _PortalShellState extends ConsumerState<PortalShell> {
           ),
         ),
       ],
-    );
-  }
-
-  void _showNotificationsPopup(BuildContext context) {
-    showDialog<void>(
-      context: context,
-      barrierColor: Colors.transparent,
-      builder: (ctx) => Stack(
-        children: [
-          Positioned(
-            top: 60,
-            right: 20,
-            child: Material(
-              elevation: 8,
-              borderRadius: BorderRadius.circular(AbraRadius.lg),
-              child: Container(
-                width: 360,
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(AbraRadius.lg),
-                  border: Border.all(color: AbraColors.border),
-                  boxShadow: AbraShadows.raised,
-                ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.all(AbraSpacing.md),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          const Text('Notifications', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
-                          TextButton(
-                            onPressed: () {
-                              Navigator.pop(ctx);
-                              context.go(PortalRoutes.notifications);
-                            },
-                            child: const Text('See all', style: TextStyle(fontSize: 12)),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const Divider(height: 1, color: AbraColors.divider),
-                    const Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 16, vertical: 24),
-                      child: Center(
-                        child: Text(
-                          'No new notifications',
-                          style: TextStyle(color: AbraColors.textSecondary, fontSize: 13),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
     );
   }
 

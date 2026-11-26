@@ -134,5 +134,9 @@
   "introYourDay": "Here is where things stand",
   "@introYourDay": {"description": "Line above the person's own numbers on the welcome back screen."},
   "introTourLabel": "What you can do",
-  "@introTourLabel": {"description": "Heading of the list of tour steps on the welcome page."}
+  "@introTourLabel": {"description": "Heading of the list of tour steps on the welcome page."},
+  "stateNoPermission": "No permission to open this",
+  "@stateNoPermission": {"description": "Shown when tapping a notification for a page the user has no permission to view."},
+  "stateNoLongerAvailable": "No longer available",
+  "@stateNoLongerAvailable": {"description": "Shown when tapping a notification for a record that has been deleted or is gone."}
 }

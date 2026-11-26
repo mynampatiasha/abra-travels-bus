@@ -187,13 +187,17 @@ final adminRouterProvider = Provider<GoRouter>((ref) {
               path: entry.key,
               pageBuilder: (context, state) {
                 final search = state.uri.queryParameters['search'];
+                final openId = state.uri.queryParameters['open'];
                 final Widget page = switch (entry.key) {
                   AdminRoutes.bookings => AdminBookingsPage(initialSearch: search),
                   AdminRoutes.operators => OperatorsPage(initialSearch: search),
                   AdminRoutes.buses => BusesAdminManageScreen(initialSearch: search),
                   AdminRoutes.trips => AdminTripsPage(initialSearch: search),
                   AdminRoutes.customers => AdminCustomersPage(initialSearch: search),
-                  AdminRoutes.tickets => AdminTicketsPage(initialSearch: search),
+                  AdminRoutes.tickets => AdminTicketsPage(initialSearch: search, initialOpenId: openId),
+                  AdminRoutes.refunds => AdminRefundsPage(initialOpenId: openId),
+                  AdminRoutes.settlements => AdminSettlementsPage(initialOpenId: openId),
+                  AdminRoutes.sos => AdminSosPage(initialOpenId: openId),
                   _ => entry.value,
                 };
                 return CustomTransitionPage<void>(
@@ -212,7 +216,10 @@ final adminRouterProvider = Provider<GoRouter>((ref) {
             path: '${AdminRoutes.operators}/:id',
             builder: (context, state) => _PermissionGate(
               path: AdminRoutes.operators,
-              child: OperatorDetailPage(id: state.pathParameters['id']!),
+              child: OperatorDetailPage(
+                id: state.pathParameters['id']!,
+                initialTab: state.uri.queryParameters['tab'],
+              ),
             ),
           ),
           GoRoute(
@@ -220,6 +227,34 @@ final adminRouterProvider = Provider<GoRouter>((ref) {
             builder: (context, state) => _PermissionGate(
               path: AdminRoutes.reviews,
               child: ReviewDetailPage(id: state.pathParameters['id']!),
+            ),
+          ),
+          GoRoute(
+            path: '${AdminRoutes.tickets}/:id',
+            builder: (context, state) => _PermissionGate(
+              path: AdminRoutes.tickets,
+              child: AdminTicketsPage(initialOpenId: state.pathParameters['id']),
+            ),
+          ),
+          GoRoute(
+            path: '${AdminRoutes.settlements}/:id',
+            builder: (context, state) => _PermissionGate(
+              path: AdminRoutes.settlements,
+              child: AdminSettlementsPage(initialOpenId: state.pathParameters['id']),
+            ),
+          ),
+          GoRoute(
+            path: '${AdminRoutes.refunds}/:id',
+            builder: (context, state) => _PermissionGate(
+              path: AdminRoutes.refunds,
+              child: AdminRefundsPage(initialOpenId: state.pathParameters['id']),
+            ),
+          ),
+          GoRoute(
+            path: '${AdminRoutes.sos}/:id',
+            builder: (context, state) => _PermissionGate(
+              path: AdminRoutes.sos,
+              child: AdminSosPage(initialOpenId: state.pathParameters['id']),
             ),
           ),
         ],

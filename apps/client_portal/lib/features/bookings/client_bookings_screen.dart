@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_core/shared_core.dart';
+import 'package:shared_localization/shared_localization.dart';
 import 'package:shared_models/shared_models.dart';
 import 'package:shared_network/shared_network.dart';
 import 'package:shared_permissions/shared_permissions.dart';
@@ -157,7 +158,9 @@ const _statuses = <String>['CONFIRMED', 'PARTIALLY_CANCELLED', 'COMPLETED', 'CAN
 
 /// The bookings on this company's trips, from the server. Filters and pages are asked of the server.
 class ClientBookingsScreen extends ConsumerStatefulWidget {
-  const ClientBookingsScreen({super.key});
+  const ClientBookingsScreen({this.initialOpenId, super.key});
+
+  final String? initialOpenId;
 
   @override
   ConsumerState<ClientBookingsScreen> createState() => _ClientBookingsScreenState();
@@ -166,6 +169,34 @@ class ClientBookingsScreen extends ConsumerStatefulWidget {
 class _ClientBookingsScreenState extends ConsumerState<ClientBookingsScreen> {
   final _search = TextEditingController();
   BookingsQuery _query = const BookingsQuery();
+
+  @override
+  void initState() {
+    super.initState();
+    final openId = widget.initialOpenId?.trim();
+    if (openId != null && openId.isNotEmpty) {
+      Future<void>.microtask(() => _openInitial(openId));
+    }
+  }
+
+  Future<void> _openInitial(String id) async {
+    try {
+      final client = ref.read(appDependenciesProvider).apiClient;
+      await client.get('client/bookings/${Uri.encodeComponent(id)}');
+      if (!mounted) return;
+      _open(id);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              AbraLocalizations.of(context).text(AbraStrings.stateNoLongerAvailable),
+            ),
+          ),
+        );
+      }
+    }
+  }
 
   @override
   void dispose() {

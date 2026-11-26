@@ -23,6 +23,7 @@ import '../authentication/gate/sign_in_intent.dart';
 import '../booking/controllers/ticket_actions.dart';
 import '../booking/repositories/booking_repository.dart';
 import 'controllers/notifications_controller.dart';
+import 'customer_notification_opener.dart';
 import 'models/notification_models.dart';
 
 String _ago(AbraLocalizations l10n, DateTime time, DateTime now) {
@@ -288,11 +289,7 @@ class _NotificationTile extends ConsumerWidget {
     final time = _ago(l10n, item.createdAt, now);
 
     void open() {
-      ref.read(notificationsProvider.notifier).markRead(item);
-      final route = item.route;
-      if (route != null && SignInIntent.isInAppLocation(route)) {
-        context.push(route);
-      }
+      CustomerNotificationOpener.open(context, item);
     }
 
     return Semantics(

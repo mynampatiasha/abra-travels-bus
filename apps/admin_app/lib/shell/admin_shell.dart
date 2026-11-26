@@ -12,6 +12,7 @@ import 'package:shared_ui/shared_ui.dart';
 
 import '../app/providers.dart';
 import '../features/assistant/assistant_admin.dart';
+import '../features/notifications/admin_notification_opener.dart';
 import '../l10n/admin_strings.dart';
 import '../routing/admin_route_guard.dart';
 import '../routing/admin_routes.dart';
@@ -436,12 +437,7 @@ class _AdminShellState extends ConsumerState<AdminShell> {
   }
 
   void _openNotification(NotificationItem item) {
-    final route = item.route;
-    if (route != null && route.startsWith('/onboarding/')) {
-      context.go(AdminRoutes.reviewOf(route.substring('/onboarding/'.length)));
-    } else if (route != null && route.startsWith(AdminRoutes.places)) {
-      context.go(route);
-    }
+    AdminNotificationOpener.open(context, item);
   }
 
   void _openGlobalSearch() {
@@ -1431,6 +1427,7 @@ class _NotificationLifecycle extends ConsumerStatefulWidget {
 class _NotificationLifecycleState
     extends ConsumerState<_NotificationLifecycle> {
   StreamSubscription<NotificationItem>? _toasts;
+  StreamSubscription<String>? _pushSub;
 
   @override
   void initState() {
@@ -1440,6 +1437,9 @@ class _NotificationLifecycleState
       final center = ref.read(notificationCenterProvider);
       unawaited(center.start(ref.read(sessionManagerProvider).accessToken));
       _toasts = center.arrivals.listen(_toast);
+      _pushSub = center.routeOpens.listen((route) {
+        if (mounted) AdminNotificationOpener.openRoute(context, route);
+      });
     });
   }
 
@@ -1464,6 +1464,7 @@ class _NotificationLifecycleState
   @override
   void dispose() {
     unawaited(_toasts?.cancel());
+    unawaited(_pushSub?.cancel());
     super.dispose();
   }
 

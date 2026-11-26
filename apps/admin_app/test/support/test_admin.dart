@@ -719,19 +719,24 @@ class FakeBackend {
   });
 
   /// The notification list: nobody has any in these tests.
-  FakeResponse _notifications(RecordedRequest request) =>
-      request.path == 'notifications/unread-count'
-      ? FakeResponse.ok(<String, Object?>{'count': 0})
-      : const FakeResponse(200, <String, Object?>{
-          'success': true,
-          'data': <Object?>[],
-          'meta': <String, Object?>{
-            'requestId': 'test-request',
-            'page': 1,
-            'pageSize': 20,
-            'total': 0,
-          },
-        });
+  FakeResponse _notifications(RecordedRequest request) {
+    if (request.path == 'notifications/unread-count') {
+      return FakeResponse.ok(<String, Object?>{'count': 0});
+    }
+    if (request.path.endsWith('/read') || request.path.endsWith('/read-all')) {
+      return FakeResponse.ok(<String, Object?>{'count': 0});
+    }
+    return const FakeResponse(200, <String, Object?>{
+      'success': true,
+      'data': <Object?>[],
+      'meta': <String, Object?>{
+        'requestId': 'test-request',
+        'page': 1,
+        'pageSize': 20,
+        'total': 0,
+      },
+    });
+  }
 
   /// `settings/integrations/<channel>[/test-connection|/test-email]`. Like
   /// the backend: anyone with `settings.read` may read, only
