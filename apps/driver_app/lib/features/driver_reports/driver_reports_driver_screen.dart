@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_localization/shared_localization.dart';
+import 'package:shared_theme/shared_theme.dart';
+import 'package:shared_ui/shared_ui.dart';
 import '../../app/providers.dart';
+import '../../core/l10n/driver_strings.dart';
 import '../driver_rules/driver_api_helpers.dart';
 
 List<Map<String, dynamic>> _maps(Object? value) =>
@@ -83,18 +87,26 @@ class DriverReportsScreen extends ConsumerWidget {
     final due = ref.watch(driverDueReportsProvider);
     final events = ref.watch(driverEventReportTypesProvider);
     final mine = ref.watch(driverReportsListProvider);
-    return RefreshIndicator(
-      onRefresh: () async {
-        ref.invalidate(driverDueReportsProvider);
-        ref.invalidate(driverReportsListProvider);
-        ref.invalidate(driverEventReportTypesProvider);
-      },
-      child: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          const Text('Reports', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
-          const SizedBox(height: 12),
-          const Text('To send', style: TextStyle(fontWeight: FontWeight.w800)),
+    final l10n = AbraLocalizations.of(context);
+    return Scaffold(
+      appBar: AbraTopBar(
+        title: l10n.text(DriverStrings.tabReports),
+        onRefresh: () {
+          ref.invalidate(driverDueReportsProvider);
+          ref.invalidate(driverReportsListProvider);
+          ref.invalidate(driverEventReportTypesProvider);
+        },
+      ),
+      body: RefreshIndicator(
+        onRefresh: () async {
+          ref.invalidate(driverDueReportsProvider);
+          ref.invalidate(driverReportsListProvider);
+          ref.invalidate(driverEventReportTypesProvider);
+        },
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            const Text('To send', style: TextStyle(fontWeight: FontWeight.w800)),
           due.when(
             loading: () => const Padding(padding: EdgeInsets.all(16), child: LinearProgressIndicator()),
             error: (e, _) => _error(e, () => ref.invalidate(driverDueReportsProvider)),
@@ -156,8 +168,9 @@ class DriverReportsScreen extends ConsumerWidget {
           ),
         ],
       ),
-    );
-  }
+    ),
+  );
+}
 }
 
 // ===== One report =====
@@ -329,10 +342,8 @@ class _ReportFormState extends ConsumerState<DriverReportFormScreen> {
     final questions = _maps(_preview?['questions']);
     final status = '${widget.existing?['status'] ?? ''}';
     return Scaffold(
-      appBar: AppBar(
-        title: Text('${widget.typeName} · ${widget.period}', style: const TextStyle(fontWeight: FontWeight.w700)),
-        backgroundColor: const Color(0xFF12304A),
-        foregroundColor: Colors.white,
+      appBar: AbraTopBar(
+        title: '${widget.typeName} · ${widget.period}',
       ),
       body: _loadError != null
           ? Center(child: Padding(padding: const EdgeInsets.all(24), child: Text(_loadError!, textAlign: TextAlign.center)))
