@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../shell/admin_refresh_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_localization/shared_localization.dart';
 import 'package:shared_models/shared_models.dart';
@@ -165,9 +166,11 @@ class _AdminTripsPageState extends ConsumerState<AdminTripsPage> {
     final surfaceColor = isDark ? const Color(0xFF13222F) : Colors.white;
     final borderColor = isDark ? const Color(0xFF2A3E50) : const Color(0xFFE2E8F0);
 
-    return Scaffold(
-      backgroundColor: Colors.transparent,
-      body: SingleChildScrollView(
+    return AdminPageRefreshHook(
+      onRefresh: () => ref.invalidate(resourceListProvider(query)),
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        body: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -181,15 +184,7 @@ class _AdminTripsPageState extends ConsumerState<AdminTripsPage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
-                        'Trips',
-                        style: TextStyle(
-                          fontSize: 22,
-                          fontWeight: FontWeight.bold,
-                          letterSpacing: -0.5,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
+
                       Text(
                         'Every trip. Operators publish their own; here you can step in when something goes wrong.',
                         style: TextStyle(
@@ -424,7 +419,7 @@ class _AdminTripsPageState extends ConsumerState<AdminTripsPage> {
           ],
         ),
       ),
-    );
+    ));
   }
 
   DataRow _buildTripRow(
@@ -1059,9 +1054,11 @@ class _AdminInventoryPageState extends ConsumerState<AdminInventoryPage> {
     final surfaceColor = isDark ? const Color(0xFF13222F) : Colors.white;
     final borderColor = isDark ? const Color(0xFF2A3E50) : const Color(0xFFE2E8F0);
 
-    return Scaffold(
-      backgroundColor: Colors.transparent,
-      body: SingleChildScrollView(
+    return AdminPageRefreshHook(
+      onRefresh: () => ref.invalidate(resourceListProvider(query)),
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        body: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -1074,15 +1071,6 @@ class _AdminInventoryPageState extends ConsumerState<AdminInventoryPage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
-                        'Seat inventory monitor',
-                        style: TextStyle(
-                          fontSize: 22,
-                          fontWeight: FontWeight.bold,
-                          letterSpacing: -0.5,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
                       Text(
                         'Sold, held and blocked seats across upcoming trips.',
                         style: TextStyle(
@@ -1254,7 +1242,7 @@ class _AdminInventoryPageState extends ConsumerState<AdminInventoryPage> {
           ],
         ),
       ),
-    );
+    ));
   }
 
   Widget _buildKpiCard(String label, String value, IconData icon, Color bg, Color border) {
@@ -1290,7 +1278,6 @@ class _AdminInventoryPageState extends ConsumerState<AdminInventoryPage> {
   }
 
   DataRow _buildInventoryRow(BuildContext context, JsonMap t) {
-    final tripId = t['id'] as String;
     final status = (t['status'] as String?) ?? 'SCHEDULED';
     final bus = t['bus'] as JsonMap?;
     final busLabel = bus != null ? (bus['name'] as String? ?? 'Bus') : 'Bus';

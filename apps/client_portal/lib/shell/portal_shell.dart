@@ -2,63 +2,75 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:shared_localization/shared_localization.dart';
 import 'package:shared_theme/shared_theme.dart';
+import 'package:shared_ui/shared_ui.dart';
 import '../app/providers.dart';
 import '../features/assistant/assistant_client.dart';
+import '../l10n/portal_strings.dart';
 import '../routing/portal_routes.dart';
+import 'portal_refresh_provider.dart';
 
 const _navGroups = [
   _NavGroup('OVERVIEW', [
-    _NavItem('Dashboard', PortalRoutes.dashboard, Icons.home_outlined),
-  ]),
+    _NavItem('Dashboard', PortalRoutes.dashboard, Icons.home_outlined, labelKey: PortalStrings.navDashboard),
+  ], labelKey: PortalStrings.navGroupOverview),
   _NavGroup('COMPANY', [
-    _NavItem('KYC verification', PortalRoutes.kycVerification, Icons.verified_user_outlined),
-    _NavItem('Company details', PortalRoutes.companyProfile, Icons.business_outlined),
-  ]),
+    _NavItem('KYC verification', PortalRoutes.kycVerification, Icons.verified_user_outlined, labelKey: PortalStrings.navKycVerification),
+    _NavItem('Company details', PortalRoutes.companyProfile, Icons.business_outlined, labelKey: PortalStrings.navCompanyDetails),
+  ], labelKey: PortalStrings.navGroupCompany),
   _NavGroup('FLEET', [
-    _NavItem('Buses', PortalRoutes.buses, Icons.directions_bus_outlined),
-    _NavItem('Seat layouts', PortalRoutes.seatLayouts, Icons.grid_view_outlined),
-    _NavItem('Drivers and crew', PortalRoutes.crew, Icons.people_outlined),
-    _NavItem('Driver reports', PortalRoutes.driverReports, Icons.bar_chart_outlined),
-    _NavItem('Driver rules', PortalRoutes.driverRules, Icons.rule_outlined),
-  ]),
+    _NavItem('Buses', PortalRoutes.buses, Icons.directions_bus_outlined, labelKey: PortalStrings.navBuses),
+    _NavItem('Seat layouts', PortalRoutes.seatLayouts, Icons.grid_view_outlined, labelKey: PortalStrings.navSeatLayouts),
+    _NavItem('Drivers and crew', PortalRoutes.crew, Icons.people_outlined, labelKey: PortalStrings.navCrew),
+    _NavItem('Driver reports', PortalRoutes.driverReports, Icons.bar_chart_outlined, labelKey: PortalStrings.navDriverReports),
+    _NavItem('Driver rules', PortalRoutes.driverRules, Icons.rule_outlined, labelKey: PortalStrings.navDriverRules),
+  ], labelKey: PortalStrings.navGroupFleet),
   _NavGroup('NETWORK', [
-    _NavItem('Routes and stops', PortalRoutes.routes, Icons.route_outlined),
-    _NavItem('Places', PortalRoutes.places, Icons.place_outlined),
-  ]),
+    _NavItem('Routes and stops', PortalRoutes.routes, Icons.route_outlined, labelKey: PortalStrings.navRoutes),
+    _NavItem('Places', PortalRoutes.places, Icons.place_outlined, labelKey: PortalStrings.navPlaces),
+  ], labelKey: PortalStrings.navGroupNetwork),
   _NavGroup('SALES SETUP', [
-    _NavItem('Fares', PortalRoutes.fares, Icons.local_offer_outlined),
-    _NavItem('Schedules', PortalRoutes.schedules, Icons.calendar_today_outlined),
-    _NavItem('Trips', PortalRoutes.trips, Icons.directions_outlined),
-  ]),
+    _NavItem('Fares', PortalRoutes.fares, Icons.local_offer_outlined, labelKey: PortalStrings.navFares),
+    _NavItem('Schedules', PortalRoutes.schedules, Icons.calendar_today_outlined, labelKey: PortalStrings.navSchedules),
+    _NavItem('Trips', PortalRoutes.trips, Icons.directions_outlined, labelKey: PortalStrings.navTrips),
+  ], labelKey: PortalStrings.navGroupSalesSetup),
   _NavGroup('SALES', [
-    _NavItem('Bookings', PortalRoutes.bookings, Icons.confirmation_number_outlined),
-    _NavItem('Offers', PortalRoutes.offers, Icons.discount_outlined),
-  ]),
+    _NavItem('Bookings', PortalRoutes.bookings, Icons.confirmation_number_outlined, labelKey: PortalStrings.navBookings),
+    _NavItem('Offers', PortalRoutes.offers, Icons.discount_outlined, labelKey: PortalStrings.navOffers),
+  ], labelKey: PortalStrings.navGroupSales),
   _NavGroup('MONEY', [
-    _NavItem('Earnings', PortalRoutes.earnings, Icons.account_balance_wallet_outlined),
-    _NavItem('Commission', PortalRoutes.commission, Icons.percent_outlined),
-  ]),
+    _NavItem('Earnings', PortalRoutes.earnings, Icons.account_balance_wallet_outlined, labelKey: PortalStrings.navEarnings),
+    _NavItem('Commission', PortalRoutes.commission, Icons.percent_outlined, labelKey: PortalStrings.navCommission),
+  ], labelKey: PortalStrings.navGroupMoney),
   _NavGroup('OPERATIONS', [
-    _NavItem('Live tracking', PortalRoutes.liveTracking, Icons.near_me_outlined),
-  ]),
+    _NavItem('Live tracking', PortalRoutes.liveTracking, Icons.near_me_outlined, labelKey: PortalStrings.navLiveTracking),
+  ], labelKey: PortalStrings.navGroupOperations),
   _NavGroup('SYSTEM', [
-    _NavItem('Notifications', PortalRoutes.notifications, Icons.notifications_outlined),
-    _NavItem('Staff and roles', PortalRoutes.staffRoles, Icons.manage_accounts_outlined),
-  ]),
+    _NavItem('Notifications', PortalRoutes.notifications, Icons.notifications_outlined, labelKey: PortalStrings.navNotifications),
+    _NavItem('Staff and roles', PortalRoutes.staffRoles, Icons.manage_accounts_outlined, labelKey: PortalStrings.navStaffRoles),
+  ], labelKey: PortalStrings.navGroupSystem),
 ];
 
 class _NavGroup {
-  const _NavGroup(this.label, this.items);
+  const _NavGroup(this.label, this.items, {this.labelKey});
   final String label;
+  final String? labelKey;
   final List<_NavItem> items;
+
+  String localizedLabel(AbraLocalizations l10n) =>
+      labelKey != null ? l10n.text(labelKey!) : label;
 }
 
 class _NavItem {
-  const _NavItem(this.label, this.route, this.icon);
+  const _NavItem(this.label, this.route, this.icon, {this.labelKey});
   final String label;
+  final String? labelKey;
   final String route;
   final IconData icon;
+
+  String localizedLabel(AbraLocalizations l10n) =>
+      labelKey != null ? l10n.text(labelKey!) : label;
 }
 
 /// The full-sidebar shell for the operator portal.
@@ -77,6 +89,17 @@ class PortalShell extends ConsumerStatefulWidget {
 }
 
 class _PortalShellState extends ConsumerState<PortalShell> {
+  @override
+  void didUpdateWidget(PortalShell oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.currentPath != widget.currentPath) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          ref.read(portalPageRefreshProvider.notifier).setRefresh(null);
+        }
+      });
+    }
+  }
   final _scaffoldKey = GlobalKey<ScaffoldState>();
 
   int get _notifCount => 0;
@@ -106,14 +129,14 @@ class _PortalShellState extends ConsumerState<PortalShell> {
     return PortalRoutes.dashboard;
   }
 
-  String get _pageTitle {
+  String _pageTitle(AbraLocalizations l10n) {
     final section = _activeSection;
     for (final g in _navGroups) {
       for (final i in g.items) {
-        if (i.route == section) return i.label;
+        if (i.route == section) return i.localizedLabel(l10n);
       }
     }
-    return 'Dashboard';
+    return l10n.text(PortalStrings.navDashboard);
   }
 
   int _badgeFor(String route) {
@@ -171,7 +194,7 @@ class _PortalShellState extends ConsumerState<PortalShell> {
                   Padding(
                     padding: const EdgeInsets.fromLTRB(12, 14, 12, 4),
                     child: Text(
-                      group.label,
+                      group.localizedLabel(AbraLocalizations.of(context)).toUpperCase(),
                       style: const TextStyle(
                         color: AbraColors.onNavyMuted,
                         fontSize: 11,
@@ -221,7 +244,7 @@ class _PortalShellState extends ConsumerState<PortalShell> {
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  item.label,
+                  item.localizedLabel(AbraLocalizations.of(context)),
                   style: TextStyle(
                     color: isActive ? Colors.white : const Color(0xFFD3E2EE),
                     fontWeight: isActive ? FontWeight.w800 : FontWeight.w400,
@@ -253,66 +276,45 @@ class _PortalShellState extends ConsumerState<PortalShell> {
     );
   }
 
-  Widget _buildTopBar(BuildContext context, bool isMobile) {
+  PreferredSizeWidget _buildTopBar(BuildContext context, bool isMobile) {
+    final l10n = AbraLocalizations.of(context);
     final isDark = ref.watch(themeModeProvider) == ThemeMode.dark;
-    final topBarBg = isDark ? const Color(0xFF13222F) : Colors.white;
-    final topBarBorder = isDark ? const Color(0xFF2A3E50) : AbraColors.border;
-    final titleColor = isDark ? const Color(0xFFE6EEF5) : AbraColors.textPrimary;
-    final searchBg = isDark ? const Color(0xFF0B1620) : AbraColors.lightGray;
 
-    return Container(
-      height: 60,
-      decoration: BoxDecoration(
-        color: topBarBg,
-        border: Border(bottom: BorderSide(color: topBarBorder)),
-        boxShadow: AbraShadows.soft,
-      ),
-      padding: EdgeInsets.symmetric(horizontal: isMobile ? 8 : 20),
-      child: Row(
-        children: [
-          if (isMobile)
-            IconButton(
-              icon: const Icon(Icons.menu),
-              onPressed: () => _scaffoldKey.currentState?.openDrawer(),
-            ),
-          Expanded(
-            child: Text(
-              _pageTitle,
-              style: TextStyle(
-                fontSize: 17,
-                fontWeight: FontWeight.w700,
-                color: titleColor,
-              ),
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-          if (!isMobile) ...[
-            InkWell(
+    return AbraTopBar(
+      title: _pageTitle(l10n),
+      automaticallyImplyLeading: isMobile,
+      onRefresh: ref.watch(portalPageRefreshProvider),
+      actions: [
+        if (!isMobile) ...[
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            child: InkWell(
               borderRadius: BorderRadius.circular(10),
               onTap: () => _openGlobalSearch(context),
               child: Container(
                 height: 38,
-                width: 280,
+                width: 260,
                 decoration: BoxDecoration(
-                  color: searchBg,
-                  border: Border.all(color: topBarBorder),
+                  color: Colors.white.withOpacity(0.12),
+                  border: Border.all(color: Colors.white24),
                   borderRadius: BorderRadius.circular(10),
                 ),
                 padding: const EdgeInsets.symmetric(horizontal: 12),
                 child: const Row(
                   children: [
-                    Icon(Icons.search, color: AbraColors.textSecondary, size: 16),
+                    Icon(Icons.search, color: Colors.white70, size: 16),
                     SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        'Search PNR, trip, bus, driver...',
-                        style: TextStyle(color: AbraColors.textSecondary, fontSize: 13),
+                        'Search PNR, trip, bus...',
+                        style: TextStyle(color: Colors.white70, fontSize: 13),
+                        overflow: TextOverflow.ellipsis,
                       ),
                     ),
                     Text(
                       'Ctrl K',
                       style: TextStyle(
-                        color: AbraColors.textSecondary,
+                        color: Colors.white70,
                         fontSize: 11,
                         fontFamily: 'monospace',
                       ),
@@ -321,8 +323,10 @@ class _PortalShellState extends ConsumerState<PortalShell> {
                 ),
               ),
             ),
-            const SizedBox(width: 12),
-            Container(
+          ),
+          const SizedBox(width: 12),
+          Center(
+            child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
               decoration: BoxDecoration(
                 color: AbraColors.skyContainer,
@@ -339,65 +343,51 @@ class _PortalShellState extends ConsumerState<PortalShell> {
                 ),
               ),
             ),
-            const SizedBox(width: 10),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              child: Row(
-                children: [
-                  const Icon(Icons.language, size: 16, color: AbraColors.textSecondary),
-                  const SizedBox(width: 6),
-                  Text(
-                    'English',
-                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: titleColor),
-                  ),
-                  const SizedBox(width: 4),
-                  const Icon(Icons.keyboard_arrow_down, size: 16, color: AbraColors.textSecondary),
-                ],
-              ),
+          ),
+          const SizedBox(width: 6),
+        ],
+        IconButton(
+          icon: const Icon(Icons.auto_awesome, size: 20, color: Colors.white),
+          tooltip: 'Abra assistant',
+          onPressed: () => _openAiAssistant(context),
+        ),
+        IconButton(
+          icon: Icon(isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined, size: 20, color: Colors.white),
+          tooltip: isDark ? 'Switch to light mode' : 'Switch to dark mode',
+          onPressed: () => ref.read(themeModeProvider.notifier).toggle(),
+        ),
+        Stack(
+          alignment: Alignment.center,
+          children: [
+            IconButton(
+              icon: const Icon(Icons.notifications_outlined, size: 22, color: Colors.white),
+              tooltip: 'Notifications',
+              onPressed: () => _showNotificationsPopup(context),
             ),
-            const SizedBox(width: 6),
-          ],
-          IconButton(
-            icon: const Icon(Icons.auto_awesome, size: 20, color: AbraColors.blue),
-            tooltip: 'Abra assistant',
-            onPressed: () => _openAiAssistant(context),
-          ),
-          IconButton(
-            icon: Icon(isDark ? Icons.wb_sunny_outlined : Icons.nightlight_round_outlined, size: 20),
-            tooltip: 'Toggle theme',
-            onPressed: () => ref.read(themeModeProvider.notifier).toggle(),
-          ),
-          Stack(
-            children: [
-              IconButton(
-                icon: const Icon(Icons.notifications_outlined, size: 22),
-                tooltip: 'Notifications',
-                onPressed: () => _showNotificationsPopup(context),
-              ),
-              if (_notifCount > 0)
-                Positioned(
-                  top: 6,
-                  right: 6,
-                  child: Container(
-                    padding: const EdgeInsets.all(3),
-                    decoration: const BoxDecoration(
-                      color: AbraColors.danger,
-                      shape: BoxShape.circle,
-                    ),
-                    constraints: const BoxConstraints(minWidth: 16, minHeight: 16),
-                    child: Text(
-                      '$_notifCount',
-                      style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800),
-                      textAlign: TextAlign.center,
-                    ),
+            if (_notifCount > 0)
+              Positioned(
+                top: 6,
+                right: 6,
+                child: Container(
+                  padding: const EdgeInsets.all(3),
+                  decoration: const BoxDecoration(
+                    color: AbraColors.danger,
+                    shape: BoxShape.circle,
+                  ),
+                  constraints: const BoxConstraints(minWidth: 16, minHeight: 16),
+                  child: Text(
+                    '$_notifCount',
+                    style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800),
+                    textAlign: TextAlign.center,
                   ),
                 ),
-            ],
-          ),
-          const SizedBox(width: 4),
-          _buildAccountMenu(context),
-        ],
-      ),
+              ),
+          ],
+        ),
+        const SizedBox(width: 4),
+        _buildAccountMenu(context),
+        const SizedBox(width: 8),
+      ],
     );
   }
 
@@ -638,13 +628,9 @@ class _PortalShellState extends ConsumerState<PortalShell> {
             ? Scaffold(
                 key: _scaffoldKey,
                 backgroundColor: scaffoldBg,
+                appBar: topBar,
                 drawer: Drawer(child: sidebar),
-                body: Column(
-                  children: [
-                    topBar,
-                    Expanded(child: widget.child),
-                  ],
-                ),
+                body: widget.child,
               )
             : Scaffold(
                 key: _scaffoldKey,
@@ -653,13 +639,10 @@ class _PortalShellState extends ConsumerState<PortalShell> {
                   children: [
                     sidebar,
                     Expanded(
-                      child: Column(
-                        children: [
-                          topBar,
-                          Expanded(
-                            child: widget.child,
-                          ),
-                        ],
+                      child: Scaffold(
+                        backgroundColor: scaffoldBg,
+                        appBar: topBar,
+                        body: widget.child,
                       ),
                     ),
                   ],

@@ -29,10 +29,8 @@ class _AssistantInsightsPageState extends ConsumerState<AssistantInsightsPage> {
       padding: const EdgeInsets.all(AbraSpacing.xl),
       children: <Widget>[
         Row(
+          mainAxisAlignment: MainAxisAlignment.end,
           children: <Widget>[
-            Expanded(
-              child: Text('Assistant insights', style: Theme.of(context).textTheme.headlineSmall),
-            ),
             SegmentedButton<int>(
               segments: const <ButtonSegment<int>>[
                 ButtonSegment<int>(value: 7, label: Text('7 days')),

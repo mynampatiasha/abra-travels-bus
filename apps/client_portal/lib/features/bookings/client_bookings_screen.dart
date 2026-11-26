@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../shell/portal_refresh_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_core/shared_core.dart';
 import 'package:shared_models/shared_models.dart';
@@ -184,8 +185,10 @@ class _ClientBookingsScreenState extends ConsumerState<ClientBookingsScreen> {
   Widget build(BuildContext context) {
     final summary = ref.watch(clientBookingSummaryProvider);
     final page = ref.watch(clientBookingsProvider(_query));
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(AbraSpacing.xxl),
+    return PortalPageRefreshHook(
+      onRefresh: () => ref.invalidate(clientBookingsProvider(_query)),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(AbraSpacing.xxl),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
@@ -336,7 +339,7 @@ class _ClientBookingsScreenState extends ConsumerState<ClientBookingsScreen> {
           ),
         ],
       ),
-    );
+    ));
   }
 }
 

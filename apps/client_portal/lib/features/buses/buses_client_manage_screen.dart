@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../shell/portal_refresh_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_localization/shared_localization.dart';
 import 'package:shared_network/shared_network.dart';
@@ -203,9 +204,11 @@ class _BusesClientManageScreenState extends ConsumerState<BusesClientManageScree
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AbraColors.lightGray,
-      body: Column(
+    return PortalPageRefreshHook(
+      onRefresh: () => ref.invalidate(clientBusesProvider),
+      child: Scaffold(
+        backgroundColor: AbraColors.lightGray,
+        body: Column(
         children: [
           Container(
             color: Colors.white,
@@ -236,7 +239,7 @@ class _BusesClientManageScreenState extends ConsumerState<BusesClientManageScree
           ),
         ],
       ),
-    );
+    ));
   }
 }
 

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../shell/portal_refresh_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_localization/shared_localization.dart';
 import 'package:shared_theme/shared_theme.dart';
@@ -254,8 +255,10 @@ class _ClientTripsScreenState extends ConsumerState<ClientTripsScreen> {
     final search = _searchCtrl.text.trim();
     final asyncTrips = ref.watch(clientTripsProvider((_statusFilter, _whenFilter, search)));
 
-    return asyncTrips.when(
-      loading: () => const Center(child: Padding(padding: EdgeInsets.all(48), child: CircularProgressIndicator())),
+    return PortalPageRefreshHook(
+      onRefresh: _refresh,
+      child: asyncTrips.when(
+        loading: () => const Center(child: Padding(padding: EdgeInsets.all(48), child: CircularProgressIndicator())),
       error: (err, _) => Center(
         child: Padding(
           padding: const EdgeInsets.all(32),
@@ -275,7 +278,7 @@ class _ClientTripsScreenState extends ConsumerState<ClientTripsScreen> {
         final (trips, kpis) = data;
         return _buildContentView(context, trips, kpis);
       },
-    );
+    ));
   }
 
   Widget _buildContentView(BuildContext context, List<ClientTripItem> trips, ClientTripKpisData kpis) {

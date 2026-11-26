@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../shell/admin_refresh_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:shared_localization/shared_localization.dart';
@@ -397,9 +398,11 @@ class _BusesAdminManageScreenState
         : const AsyncValue<List<JsonMap>>.data(<JsonMap>[]);
     final busTypesAsync = ref.watch(adminBusTypesOptionsProvider);
 
-    return Scaffold(
-      backgroundColor: AbraColors.lightGray,
-      body: SingleChildScrollView(
+    return AdminPageRefreshHook(
+      onRefresh: () => ref.invalidate(adminBusesListProvider),
+      child: Scaffold(
+        backgroundColor: AbraColors.lightGray,
+        body: SingleChildScrollView(
         padding: EdgeInsets.symmetric(
           horizontal: MediaQuery.of(context).size.width < 600 ? AbraSpacing.md : AbraSpacing.xl,
           vertical: AbraSpacing.lg,
@@ -412,25 +415,7 @@ class _BusesAdminManageScreenState
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    'Operations / Buses',
-                    style: TextStyle(
-                      color: AbraColors.textSecondary.withValues(alpha: 0.8),
-                      fontSize: 13,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  const Text(
-                    'Buses',
-                    style: TextStyle(
-                      color: AbraColors.navy,
-                      fontSize: 26,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -0.5,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
+
                   const Text(
                     'Every bus on the platform. Approval of new buses is done in KYC reviews.',
                     style: TextStyle(
@@ -480,37 +465,13 @@ class _BusesAdminManageScreenState
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Operations / Buses',
-                          style: TextStyle(
-                            color: AbraColors.textSecondary.withValues(alpha: 0.8),
-                            fontSize: 13,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        const Text(
-                          'Buses',
-                          style: TextStyle(
-                            color: AbraColors.navy,
-                            fontSize: 26,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: -0.5,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        const Text(
-                          'Every bus on the platform. Approval of new buses is done in KYC reviews.',
-                          style: TextStyle(
-                            color: AbraColors.textSecondary,
-                            fontSize: 14,
-                          ),
-                        ),
-                      ],
+                  const Expanded(
+                    child: Text(
+                      'Every bus on the platform. Approval of new buses is done in KYC reviews.',
+                      style: TextStyle(
+                        color: AbraColors.textSecondary,
+                        fontSize: 14,
+                      ),
                     ),
                   ),
                   const SizedBox(width: AbraSpacing.md),
@@ -632,7 +593,7 @@ class _BusesAdminManageScreenState
           ],
         ),
       ),
-    );
+    ));
   }
 
   Widget _buildFilterBar(
