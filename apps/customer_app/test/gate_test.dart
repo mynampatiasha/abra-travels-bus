@@ -1,4 +1,4 @@
-import 'dart:ui' show SemanticsFlag;
+import 'dart:ui' show Tristate;
 
 import 'package:customer_app/app/providers.dart';
 import 'package:customer_app/features/authentication/gate/require_sign_in.dart';
@@ -395,7 +395,7 @@ void main() {
             .getSemantics(find.widgetWithText(AbraButton, 'Select seats'))
             .getSemanticsData()
             .flagsCollection
-            .contains(SemanticsFlag.isEnabled),
+            .isEnabled == Tristate.isTrue,
         isTrue,
       );
       semantics.dispose();

@@ -84,7 +84,8 @@ class AdminEnvironment {
       baseUrl = parsed;
     }
 
-    if (isReleaseBuild && baseUrl.scheme != 'https') {
+    final isLocalhost = baseUrl.host == 'localhost' || baseUrl.host == '127.0.0.1';
+    if (isReleaseBuild && baseUrl.scheme != 'https' && !isLocalhost) {
       throw const ConfigurationException(
         'Release builds must use an https ABRA_API_BASE_URL',
       );
