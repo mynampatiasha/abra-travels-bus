@@ -7,7 +7,6 @@ import 'package:shared_ui/shared_ui.dart';
 
 import '../../core/async_value_view.dart';
 import '../../core/ui/adaptive_sheet.dart';
-import '../../core/ui/gradient_header.dart';
 import '../../core/ui/tonal_button.dart';
 import '../../l10n/customer_strings.dart';
 import '../../routing/app_routes.dart';
@@ -160,7 +159,7 @@ class _Idle extends ConsumerWidget {
     final textTheme = Theme.of(context).textTheme;
     final contacts = ref.watch(emergencyContactsProvider);
     return Scaffold(
-      appBar: GradientAppBar(
+      appBar: AbraTopBar(
         title: l10n.text(CustomerStrings.sosTitle),
         subtitle: l10n.text(CustomerStrings.sosSubtitle),
       ),
@@ -466,34 +465,12 @@ class _AlertSent extends ConsumerWidget {
       // The alert is running: Back must not hide it by accident.
       canPop: false,
       child: Scaffold(
-        appBar: AppBar(
+        appBar: AbraTopBar(
           automaticallyImplyLeading: false,
-          backgroundColor: SafetyColors.ring,
-          foregroundColor: AbraColors.white,
-          title: Semantics(
-            header: true,
-            liveRegion: true,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Text(
-                  l10n.text(CustomerStrings.sosAlertTitle),
-                  style: textTheme.titleLarge?.copyWith(
-                    color: AbraColors.white,
-                  ),
-                ),
-                Text(
-                  l10n.text(CustomerStrings.sosAlertSubtitle, <String, Object?>{
-                    'time': time,
-                  }),
-                  style: textTheme.bodySmall?.copyWith(
-                    color: AbraColors.white.withValues(alpha: 0.9),
-                  ),
-                ),
-              ],
-            ),
-          ),
+          title: l10n.text(CustomerStrings.sosAlertTitle),
+          subtitle: l10n.text(CustomerStrings.sosAlertSubtitle, <String, Object?>{
+            'time': time,
+          }),
         ),
         body: Align(
           alignment: Alignment.topCenter,

@@ -63,7 +63,7 @@ abstract final class AbraTheme {
     return ThemeData(
       useMaterial3: true,
       colorScheme: scheme,
-      scaffoldBackgroundColor: AbraColors.lightGray,
+      scaffoldBackgroundColor: AbraColors.pageBackground,
       textTheme: textTheme,
       fontFamily: fontFamily,
       dividerColor: AbraColors.divider,
@@ -75,7 +75,14 @@ abstract final class AbraTheme {
         elevation: AbraElevation.none,
         scrolledUnderElevation: AbraElevation.low,
         centerTitle: false,
-        titleTextStyle: textTheme.titleLarge?.copyWith(color: AbraColors.white),
+        toolbarHeight: kToolbarHeight,
+        iconTheme: const IconThemeData(color: AbraColors.white),
+        actionsIconTheme: const IconThemeData(color: AbraColors.white),
+        titleTextStyle: textTheme.titleLarge?.copyWith(
+          color: AbraColors.white,
+          fontSize: 20,
+          fontWeight: FontWeight.w600,
+        ),
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(

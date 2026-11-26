@@ -2,7 +2,10 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:shared_localization/shared_localization.dart';
+import 'package:shared_ui/shared_ui.dart';
 import '../../app/providers.dart';
+import '../../core/l10n/driver_strings.dart';
 import '../../routing/driver_routes.dart';
 import '../driver_core/driver_core_driver_screen.dart';
 import 'driver_api_helpers.dart';
@@ -298,12 +301,11 @@ class _PreTripState extends ConsumerState<DriverPreTripChecklistScreen> with _Ch
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AbraLocalizations.of(context);
     final checklist = ref.watch(preTripChecklistProvider(widget.tripId));
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Before you start', style: TextStyle(fontWeight: FontWeight.w700)),
-        backgroundColor: const Color(0xFF12304A),
-        foregroundColor: Colors.white,
+      appBar: AbraTopBar(
+        title: l10n.text(DriverStrings.beforeYouStart),
       ),
       body: checklist.when(
         loading: () => const Center(child: CircularProgressIndicator()),
@@ -451,12 +453,11 @@ class _EndTripState extends ConsumerState<DriverEndTripChecklistScreen> with _Ch
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AbraLocalizations.of(context);
     final checklist = ref.watch(endTripChecklistProvider(widget.tripId));
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('End of trip', style: TextStyle(fontWeight: FontWeight.w700)),
-        backgroundColor: const Color(0xFF12304A),
-        foregroundColor: Colors.white,
+      appBar: AbraTopBar(
+        title: l10n.text(DriverStrings.endTrip),
       ),
       body: checklist.when(
         loading: () => const Center(child: CircularProgressIndicator()),

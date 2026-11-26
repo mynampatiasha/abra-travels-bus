@@ -200,6 +200,7 @@
   "routeProfileEditTitle": "പ്രൊഫൈൽ എഡിറ്റ് ചെയ്യുക",
   "routeNotificationSettingsTitle": "അറിയിപ്പ് ക്രമീകരണങ്ങൾ",
   "routeNotificationsTitle": "അറിയിപ്പുകൾ",
+  "messagesArchiveTitle": "എനിക്ക് അയച്ച സന്ദേശങ്ങൾ",
   "tripSelectSeats": "സീറ്റുകൾ തിരഞ്ഞെടുക്കുക",
   "tripPointSelected": "തിരഞ്ഞെടുത്തു",
   "seatSelectTitle": "സീറ്റുകൾ തിരഞ്ഞെടുക്കുക",
@@ -628,5 +629,13 @@
   "welcomeSafetyPoint2": "നിങ്ങളുടെ ലൈവ് യാത്ര കുടുംബവുമായി പങ്കിടുക",
   "welcomeSafetyPoint3": "ഓൺലൈൻ റദ്ദാക്കലും റീഫണ്ട് നിലയും",
   "welcomeStatUpcoming": "വരാനിരിക്കുന്ന യാത്രകൾ",
-  "welcomeStatCompleted": "പൂർത്തിയായ യാത്രകൾ"
+  "welcomeStatCompleted": "പൂർത്തിയായ യാത്രകൾ",
+  "refundCheckStatus": "സ്റ്റാറ്റസ് പരിശോധിക്കുക",
+  "refundNoPayable": "റദ്ദാക്കൽ നിയമങ്ങൾ പ്രകാരം റീഫണ്ട് നൽകേണ്ടതില്ല (0% സ്ലാബ്)",
+  "refundProcessingNotice": "നിങ്ങളുടെ റദ്ദാക്കൽ അഭ്യർത്ഥന പ്രോസസ്സ് ചെയ്യുകയാണ്. നിങ്ങൾ അടുത്തിടെ റദ്ദാക്കിയെങ്കിൽ, റീഫണ്ട് വിശദാംശങ്ങൾ ഉടൻ ഇവിടെ ദൃശ്യമാകും.\n\nശ്രദ്ധിക്കുക: 0% റീഫണ്ട് നിയമങ്ങൾക്ക് കീഴിലുള്ള റദ്ദാക്കലുകൾക്ക്, റദ്ദാക്കൽ നയമനുസരിച്ച് റീഫണ്ട് നൽകേണ്ടതില്ല.",
+  "seatFilterAll": "എല്ലാം",
+  "seatFilterSeat": "സീറ്റ്",
+  "seatFilterSeatFare": "സീറ്റ് ({fare})",
+  "seatFilterSleeper": "സ്ലീപ്പർ",
+  "seatFilterSleeperFare": "സ്ലീപ്പർ ({fare})"
 }

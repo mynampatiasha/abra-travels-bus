@@ -1,11 +1,11 @@
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import '../../shell/portal_refresh_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_core/shared_core.dart';
 import 'package:shared_network/shared_network.dart';
 import 'package:shared_permissions/shared_permissions.dart';
-import 'package:shared_theme/shared_theme.dart';
 
 import '../../app/providers.dart';
 import '../../core/browser_files.dart';
@@ -306,16 +306,14 @@ class _State extends ConsumerState<ClientDriverReportsScreen> {
     final types = <String, String>{
       for (final r in _everyone) '${r['typeId']}': '${r['typeName']}',
     };
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(24),
+    return PortalPageRefreshHook(
+      onRefresh: _reload,
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(24),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           const Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Driver reports', style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: AbraColors.navy)),
-              SizedBox(height: 4),
-              Text('Reports from your drivers. Approve them or send them back.', style: TextStyle(color: Color(0xFF64748B))),
-            ]),
+            child: Text('Reports from your drivers. Approve them or send them back.', style: TextStyle(color: Color(0xFF64748B))),
           ),
           if (canExport)
             OutlinedButton.icon(
@@ -429,7 +427,7 @@ class _State extends ConsumerState<ClientDriverReportsScreen> {
             ]);
           }),
       ]),
-    );
+    ));
   }
 
   Widget _drop(String key, String label, String value, Map<String, String> options, ValueChanged<String> onChanged) {

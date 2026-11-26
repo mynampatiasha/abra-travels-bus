@@ -14,6 +14,7 @@ import '../../../core/csv.dart';
 import '../../../core/failure_text.dart';
 import '../../../l10n/admin_strings.dart';
 import '../../../routing/admin_routes.dart';
+import '../../../shell/admin_refresh_provider.dart';
 import '../catalogue_repository.dart';
 import 'import_dialog.dart';
 import 'server_import_dialog.dart';
@@ -494,8 +495,10 @@ class _ResourcePageState extends ConsumerState<ResourcePage> {
       );
     }
 
-    return Padding(
-      padding: EdgeInsets.all(isCompact ? AbraSpacing.md : AbraSpacing.xl),
+    return AdminPageRefreshHook(
+      onRefresh: _reload,
+      child: Padding(
+        padding: EdgeInsets.all(isCompact ? AbraSpacing.md : AbraSpacing.xl),
       child: DecoratedBox(
         decoration: const BoxDecoration(
           color: AbraColors.white,
@@ -575,11 +578,7 @@ class _ResourcePageState extends ConsumerState<ResourcePage> {
                       runSpacing: AbraSpacing.sm,
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: <Widget>[
-                        IconButton(
-                          icon: const Icon(Icons.refresh),
-                          tooltip: l10n.text(AdminStrings.listRefresh),
-                          onPressed: _reload,
-                        ),
+
                         if (widget.serverImport != null) ...<Widget>[
                           AbraButton(
                             label: l10n.text(AdminStrings.listImport),
@@ -840,7 +839,7 @@ class _ResourcePageState extends ConsumerState<ResourcePage> {
           ),
         ),
       ),
-    );
+    ));
   }
 }
 

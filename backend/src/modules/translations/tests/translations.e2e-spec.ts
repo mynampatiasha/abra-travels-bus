@@ -30,10 +30,29 @@ const bundledOf = (namespace: string, language: string): Readonly<Record<string,
 const gapsOf = (namespace: string, language: string) =>
   Object.keys(bundledOf(namespace, 'en')).filter((key) => !(key in bundledOf(namespace, language)));
 /**
- * A shared text no launch language bundles yet (added in English only, pending translation).
- * When it gets translated, pick another key from gapsOf('shared', ...) for these tests.
+ * A shared text treated as "added in English only, pending translation". Every launch
+ * language now bundles every shared text, so the test makes this gap itself: the key's
+ * translations are taken out of the bundled catalogue (in memory, for this file only)
+ * and put back afterwards.
  */
 const GAP_KEY = 'assistantDevFullAccess';
+const LAUNCH_LANGUAGES = ['hi', 'te', 'kn', 'ta', 'ml', 'mr', 'bn'];
+const removedTranslations = new Map<string, string>();
+const openGap = () => {
+  for (const language of LAUNCH_LANGUAGES) {
+    const table = BUNDLED_CATALOGUE.shared?.[language] as Record<string, string> | undefined;
+    if (table && GAP_KEY in table) {
+      removedTranslations.set(language, table[GAP_KEY]!);
+      delete table[GAP_KEY];
+    }
+  }
+};
+const closeGap = () => {
+  for (const [language, text] of removedTranslations) {
+    (BUNDLED_CATALOGUE.shared![language] as Record<string, string>)[GAP_KEY] = text;
+  }
+  removedTranslations.clear();
+};
 
 /** Texts staff change at runtime: the public changes feed and the admin translation editor. */
 describe('Translations e2e', () => {
@@ -78,6 +97,7 @@ describe('Translations e2e', () => {
   };
 
   beforeAll(async () => {
+    openGap();
     context = await createAuthTestApp();
     await wipe();
     superAdmin = await seedAndSignIn(context, { roleKeys: ['SUPER_ADMIN'] });
@@ -88,6 +108,7 @@ describe('Translations e2e', () => {
   afterAll(async () => {
     await wipe();
     await context.close();
+    closeGap();
   }, 60_000);
 
   describe('who can use it', () => {

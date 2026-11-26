@@ -25,3 +25,8 @@ dev_dependencies:
 flutter:
   assets:
     - assets/abra_logo.png
+    - assets/slide1_animated_emblem.gif
+    - assets/slide2_pentagon_bookings.gif
+    - assets/slide3_star_commission.gif
+    - assets/slide4_hexagon_safety.gif
+    - assets/slide5_diamond_staff.gif

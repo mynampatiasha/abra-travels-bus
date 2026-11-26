@@ -16,7 +16,7 @@ class PageNotFoundScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AbraLocalizations.of(context);
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.text(CustomerStrings.appName))),
+      appBar: AbraTopBar(title: l10n.text(CustomerStrings.appName)),
       body: AbraPageContainer(
         child: AbraStateView(
           kind: AbraStateKind.notFound,

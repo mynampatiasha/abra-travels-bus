@@ -16,6 +16,8 @@ import 'package:shared_localization/shared_localization.dart';
 import 'package:shared_network/shared_network.dart';
 import 'package:shared_notifications/shared_notifications.dart';
 
+import 'support/signed_in_driver.dart';
+
 const launchLanguages = ['en', 'hi', 'te', 'kn', 'ta', 'ml', 'mr', 'bn'];
 
 Map<String, String> driverArb(String tag) =>
@@ -63,16 +65,20 @@ Future<ProviderContainer> pumpDriverApp(
     overrides: [
       driverApiClientProvider.overrideWithValue(client),
       driverTranslationsProvider.overrideWithValue(filesOnDisk()),
+      signedInDriverOverride,
     ],
   );
   addTearDown(container.dispose);
-  container.read(driverTokenSourceProvider).token = 'test-driver-token';
   container.read(driverLanguageProvider.notifier).set('en');
 
   await tester.pumpWidget(
     UncontrolledProviderScope(container: container, child: const DriverApp()),
   );
   await tester.pumpAndSettle();
+  // The live center loads its list at sign-in; the test signs in by override, so load it here
+  await tester.runAsync(
+    () => container.read(driverNotificationCenterProvider).refresh(),
+  );
   container.read(driverRouterProvider).go(DriverRoutes.alerts);
   await tester.pumpAndSettle();
   return container;

@@ -200,6 +200,7 @@
   "routeProfileEditTitle": "சுயவிவரத்தைத் திருத்தவும்",
   "routeNotificationSettingsTitle": "அறிவிப்பு அமைப்புகள்",
   "routeNotificationsTitle": "அறிவிப்புகள்",
+  "messagesArchiveTitle": "எனக்கு அனுப்பப்பட்ட செய்திகள்",
   "tripSelectSeats": "இருக்கைகளைத் தேர்ந்தெடுக்கவும்",
   "tripPointSelected": "தேர்ந்தெடுக்கப்பட்டது",
   "seatSelectTitle": "இருக்கைகளைத் தேர்ந்தெடுக்கவும்",
@@ -628,5 +629,13 @@
   "welcomeSafetyPoint2": "உங்கள் நேரலைப் பயணத்தைக் குடும்பத்துடன் பகிருங்கள்",
   "welcomeSafetyPoint3": "ஆன்லைன் ரத்து மற்றும் பணத்திருப்ப நிலை",
   "welcomeStatUpcoming": "வரவிருக்கும் பயணங்கள்",
-  "welcomeStatCompleted": "முடிந்த பயணங்கள்"
+  "welcomeStatCompleted": "முடிந்த பயணங்கள்",
+  "refundCheckStatus": "நிலையை சரிபார்க்கவும்",
+  "refundNoPayable": "ரத்து விதிகளின் கீழ் பணத்தைத் திரும்பப்பெற முடியாது (0% அடுக்கு)",
+  "refundProcessingNotice": "உங்கள் ரத்து கோரிக்கை செயல்படுத்தப்படுகிறது. நீங்கள் சமீபத்தில் ரத்து செய்திருந்தால், பணத்தைத் திரும்பப்பெறும் விவரங்கள் விரைவில் இங்கு தோன்றும்.\n\nகுறிப்பு: 0% பணத்தைத் திரும்பப்பெறும் விதிகளின் கீழ் ரத்து செய்வதற்கு, ரத்து கொள்கையின்படி பணத்தைத் திரும்பப்பெற முடியாது.",
+  "seatFilterAll": "அனைத்தும்",
+  "seatFilterSeat": "இருக்கை",
+  "seatFilterSeatFare": "இருக்கை ({fare})",
+  "seatFilterSleeper": "ஸ்லீப்பர்",
+  "seatFilterSleeperFare": "ஸ்லீப்பர் ({fare})"
 }

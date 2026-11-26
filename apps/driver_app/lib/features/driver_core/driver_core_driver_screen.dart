@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import '../../app/providers.dart';
 import 'package:shared_localization/shared_localization.dart';
+import 'package:shared_theme/shared_theme.dart';
+import 'package:shared_ui/shared_ui.dart';
+import '../../app/providers.dart';
 import '../../core/l10n/driver_strings.dart';
 import '../../routing/driver_routes.dart';
 import '../bus_documents/driver_bus_documents_screen.dart';
@@ -17,21 +19,33 @@ final driverTripsProvider = FutureProvider.autoDispose<List<Map<String, dynamic>
     final list = res.data is List ? (res.data as List) : [];
     return list.map((item) {
       final map = item as Map<String, dynamic>;
-      final origin = map['origin'] is Map ? (map['origin'] as Map)['name'] ?? 'Origin' : 'Origin';
-      final dest = map['destination'] is Map ? (map['destination'] as Map)['name'] ?? 'Destination' : 'Destination';
-      final routeName = map['routeName'] ?? '$origin → $dest';
+      final origin = map['origin'] is Map
+          ? (map['origin'] as Map)['name'] ?? 'Origin'
+          : (map['route'] is Map ? (map['route'] as Map)['from'] ?? 'Origin' : 'Origin');
+      final dest = map['destination'] is Map
+          ? (map['destination'] as Map)['name'] ?? 'Destination'
+          : (map['route'] is Map ? (map['route'] as Map)['to'] ?? 'Destination' : 'Destination');
+      final routeName = map['routeName'] ?? (map['route'] is String ? map['route'] : '$origin → $dest');
+      final bus = map['busRegistration'] ??
+          (map['bus'] is Map
+              ? (map['bus'] as Map)['registrationNumber'] ?? (map['bus'] as Map)['plateNumber']
+              : null) ??
+          (map['bus'] is String ? map['bus'] : 'Bus');
+      final rawDepart = map['departureAt'] ?? map['scheduledDeparture'] ?? map['departureTime'] ?? '';
+      final depart = formatIndiaDayTime(rawDepart);
       return {
         'id': map['_id'] ?? map['id'] ?? '',
         'route': routeName,
-        'bus': map['busRegistration'] ?? map['bus'] ?? 'Bus',
+        'bus': bus,
         'status': map['status'] ?? 'SCHEDULED',
-        'depart': map['departureTime'] ?? map['scheduledDeparture'] ?? '',
+        'depart': depart,
+        'departureAt': rawDepart,
         'code': map['tripCode'] ?? map['code'] ?? map['id'] ?? '',
         'delay': map['delayMinutes'] ?? 0,
         'delayReason': map['delayReason'] ?? '',
-        'checkedInCount': map['checkedInSeats']?.length ?? 0,
-        'totalSeats': map['seatCount'] ?? 40,
-        'bookedSeatsCount': map['bookedSeatsCount'] ?? 0,
+        'checkedInCount': map['checkedInSeats']?.length ?? map['checkedInCount'] ?? 0,
+        'totalSeats': map['totalSeats'] ?? map['seatCount'] ?? 40,
+        'bookedSeatsCount': map['bookedSeats'] ?? map['bookedSeatsCount'] ?? 0,
       };
     }).toList();
   } catch (_) {
@@ -240,23 +254,18 @@ class DriverHomeScreen extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
-      appBar: AppBar(
-        title: Text(
-          driverName.isEmpty ? 'Hello, Driver' : 'Hello, ${driverName.split(' ')[0]}',
-          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 20),
-        ),
-        backgroundColor: const Color(0xFF12304A),
-        foregroundColor: Colors.white,
+      appBar: AbraHomeTopBar(
+        appName: 'Abra Driver',
         actions: [
           IconButton(
             tooltip: 'Bus documents',
-            icon: const Icon(Icons.folder_open_outlined),
+            icon: const Icon(Icons.folder_open_outlined, color: Colors.white),
             onPressed: () => Navigator.of(context).push(
               MaterialPageRoute<void>(builder: (_) => const DriverBusesScreen()),
             ),
           ),
           IconButton(
-            icon: const Icon(Icons.notifications_outlined),
+            icon: const Icon(Icons.notifications_outlined, color: Colors.white),
             onPressed: () => context.go(DriverRoutes.alerts),
           ),
         ],
@@ -399,14 +408,14 @@ class DriverHomeScreen extends ConsumerWidget {
     return Container(
       decoration: BoxDecoration(
         gradient: const LinearGradient(
-          colors: [Color(0xFF12304A), Color(0xFF1677C8)],
+          colors: [AbraColors.navy, AbraColors.blue],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
         borderRadius: BorderRadius.circular(20),
         boxShadow: const [
           BoxShadow(
-            color: Color(0x3312304A),
+            color: Color(0x330A2A66),
             blurRadius: 12,
             offset: Offset(0, 6),
           ),
@@ -498,7 +507,7 @@ class DriverHomeScreen extends ConsumerWidget {
       return ElevatedButton.icon(
         style: ElevatedButton.styleFrom(
           backgroundColor: Colors.white,
-          foregroundColor: const Color(0xFF12304A),
+          foregroundColor: AbraColors.navy,
           minimumSize: const Size.fromHeight(52),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         ),
@@ -689,14 +698,14 @@ class DriverTripScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AbraLocalizations.of(context);
     final trip = ref.watch(driverCurrentTripProvider);
 
     if (trip == null) {
       return Scaffold(
-        appBar: AppBar(
-          title: const Text('Your Trip', style: TextStyle(fontWeight: FontWeight.w700)),
-          backgroundColor: const Color(0xFF12304A),
-          foregroundColor: Colors.white,
+        appBar: AbraTopBar(
+          title: l10n.text(DriverStrings.tabTrip),
+          onRefresh: () async => ref.invalidate(driverTripsProvider),
         ),
         body: const Center(
           child: Text('No active trip assigned for today.'),
@@ -708,10 +717,13 @@ class DriverTripScreen extends ConsumerWidget {
     final manifestAsync = ref.watch(driverTripManifestProvider(tripId));
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text('${trip['code'] ?? trip['id']} · ${trip['route']}', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
-        backgroundColor: const Color(0xFF12304A),
-        foregroundColor: Colors.white,
+      appBar: AbraTopBar(
+        title: l10n.text(DriverStrings.tabTrip),
+        subtitle: '${trip['code'] ?? trip['id']} · ${trip['route']}',
+        onRefresh: () async {
+          ref.invalidate(driverTripManifestProvider(tripId));
+          ref.invalidate(driverTripsProvider);
+        },
       ),
       body: RefreshIndicator(
         onRefresh: () async {
@@ -941,10 +953,8 @@ class DriverProfileScreen extends ConsumerWidget {
     final phone = profile['phone'] as String? ?? '-';
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(l10n.text(DriverStrings.profile), style: const TextStyle(fontWeight: FontWeight.w700)),
-        backgroundColor: const Color(0xFF12304A),
-        foregroundColor: Colors.white,
+      appBar: AbraTopBar(
+        title: l10n.text(DriverStrings.profile),
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
@@ -960,7 +970,7 @@ class DriverProfileScreen extends ConsumerWidget {
                   children: [
                     CircleAvatar(
                       radius: 30,
-                      backgroundColor: const Color(0xFF12304A),
+                      backgroundColor: AbraColors.navy,
                       child: Text(
                         driverName.isNotEmpty ? driverName[0] : '?',
                         style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: Colors.white),
@@ -1070,7 +1080,8 @@ class DriverProfileScreen extends ConsumerWidget {
               ),
               icon: const Icon(Icons.logout_rounded),
               label: Text(l10n.text(DriverStrings.signOut), style: const TextStyle(fontWeight: FontWeight.w700)),
-              onPressed: () => context.go(DriverRoutes.signIn),
+              // Ends the session on the server and on this device; the app returns to sign-in
+              onPressed: () => ref.read(driverAuthStateProvider.notifier).signOut(),
             ),
           ],
         ),
@@ -1097,7 +1108,7 @@ class DriverProfileScreen extends ConsumerWidget {
         duration: const Duration(milliseconds: 200),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         decoration: BoxDecoration(
-          color: selected ? const Color(0xFF12304A) : const Color(0xFFF1F5F9),
+          color: selected ? AbraColors.navy : const Color(0xFFF1F5F9),
           borderRadius: BorderRadius.circular(10),
           border: Border.all(
             color: selected ? const Color(0xFF1677C8) : const Color(0xFFE2E8F0),

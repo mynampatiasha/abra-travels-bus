@@ -15,6 +15,9 @@ abstract final class PortalRouteGuard {
     bool welcomeFirst = true,
   }) {
     final isInvitation = path.startsWith(PortalRoutes.acceptInvite);
+    // An invitation link always opens, whoever is signed in on this browser:
+    // accepting it signs into the new account.
+    if (isInvitation) return null;
     switch (access.level) {
       case AccessLevel.signedOut:
         // The welcome page comes first ([welcomeFirst]: someone who opened

@@ -6,6 +6,7 @@ import {
   sameSecret,
   validMetaSignature,
 } from '../whatsapp_inbound';
+import { bundledVariants } from '../../chatbot/assistant_texts';
 import { APP_SECRET, en, lastReply, setup, sign } from './whatsapp-unit.fixture';
 
 /* Confirm by number, the 24-hour window, limits and languages (test doubles in the fixture). */
@@ -30,8 +31,10 @@ describe('WhatsApp confirm by number', () => {
     await world.say('cancel my booking');
     for (const word of ['yes', 'YES!', 'ok', 'haan', 'అవును', 'हाँ']) {
       await world.say(word);
-      expect(lastReply(world.sent)).toBe(en('assistantWhatsappConfirmHint'));
+      // Answered in the language the person wrote in ("అవును" gets the Telugu hint)
+      expect(bundledVariants('assistantWhatsappConfirmHint')).toContain(lastReply(world.sent));
     }
+    expect(lastReply(world.sent)).toBeDefined();
     expect(world.confirms).toHaveLength(0);
     expect(world.chats).toHaveLength(1);
     expect(world.conversations.rows.get('+919812345678')!.pendingActionId).toBeTruthy();

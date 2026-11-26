@@ -25,6 +25,11 @@ class DriverApp extends ConsumerWidget {
     // back" with today's numbers, then the app.
     ref.listen<String>(currentDriverProvider, (previous, next) {
       if ((previous ?? '').isNotEmpty || next.isEmpty) return;
+      // Only after signing in on the sign-in page, not when a reload or a
+      // restart restores the sign-in
+      final auth = ref.read(driverAuthStateProvider.notifier);
+      if (!auth.justSignedIn) return;
+      auth.justSignedIn = false;
       final client = ref.read(driverApiClientProvider);
       welcomeBack.show(
         name: next,

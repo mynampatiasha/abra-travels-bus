@@ -200,6 +200,7 @@
   "routeProfileEditTitle": "प्रोफाइल बदला",
   "routeNotificationSettingsTitle": "सूचना सेटिंग्ज",
   "routeNotificationsTitle": "सूचना",
+  "messagesArchiveTitle": "मला पाठवलेले संदेश",
   "tripSelectSeats": "सीट निवडा",
   "tripPointSelected": "निवडलेले",
   "seatSelectTitle": "सीट निवडा",
@@ -628,5 +629,13 @@
   "welcomeSafetyPoint2": "तुमचा लाइव्ह प्रवास कुटुंबासोबत शेअर करा",
   "welcomeSafetyPoint3": "ऑनलाइन रद्द करणे आणि परताव्याची स्थिती",
   "welcomeStatUpcoming": "येणारे प्रवास",
-  "welcomeStatCompleted": "पूर्ण झालेले प्रवास"
+  "welcomeStatCompleted": "पूर्ण झालेले प्रवास",
+  "refundCheckStatus": "स्थिती तपासा",
+  "refundNoPayable": "रद्दीकरण नियमांनुसार कोणताही परतावा देय नाही (0% स्लॅब)",
+  "refundProcessingNotice": "आपल्या रद्दीकरण विनंतीवर प्रक्रिया केली जात आहे. आपण अलीकडेच रद्द केले असल्यास, परताव्याचा तपशील लवकरच येथे दिसेल.\n\nटीप: 0% परतावा नियमांनुसार रद्दीकरणासाठी, रद्दीकरण धोरणानुसार कोणताही परतावा देय नाही.",
+  "seatFilterAll": "सर्व",
+  "seatFilterSeat": "सीट",
+  "seatFilterSeatFare": "सीट ({fare})",
+  "seatFilterSleeper": "स्लीपर",
+  "seatFilterSleeperFare": "स्लीपर ({fare})"
 }

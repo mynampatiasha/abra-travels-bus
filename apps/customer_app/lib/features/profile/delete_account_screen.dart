@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:shared_localization/shared_localization.dart';
 import 'package:shared_theme/shared_theme.dart';
+import 'package:shared_ui/shared_ui.dart';
 
 import '../../app/providers.dart';
-import '../../core/ui/gradient_header.dart';
+import '../../l10n/customer_strings.dart';
 import '../../routing/app_routes.dart';
 import 'profile_repository.dart';
 
@@ -43,8 +45,11 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AbraLocalizations.of(context);
     return Scaffold(
-      appBar: const GradientAppBar(title: 'Delete account'),
+      appBar: AbraTopBar(
+        title: l10n.text(CustomerStrings.routeAccountDeleteTitle),
+      ),
       body: AbraPageContainer(
         maxWidth: AbraSizes.maxFormWidth,
         child: ListView(

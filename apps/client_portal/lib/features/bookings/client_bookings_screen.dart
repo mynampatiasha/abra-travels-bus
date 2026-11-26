@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../shell/portal_refresh_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_core/shared_core.dart';
 import 'package:shared_localization/shared_localization.dart';
@@ -25,14 +26,10 @@ String money(int paise) {
   return rest == 0 ? '₹$grouped' : '₹$grouped.${rest.toString().padLeft(2, '0')}';
 }
 
-/// `29 Oct 2026, 9:30 pm` in the viewer's time, or a dash.
+/// `29 Oct 2026, 9:30 pm` in India time, or a dash.
 String dayTime(String? iso) {
-  final time = iso == null ? null : DateTime.tryParse(iso)?.toLocal();
-  if (time == null) return '-';
-  const months = <String>['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-  final hour12 = time.hour % 12 == 0 ? 12 : time.hour % 12;
-  final minute = time.minute.toString().padLeft(2, '0');
-  return '${time.day} ${months[time.month - 1]} ${time.year}, $hour12:$minute ${time.hour < 12 ? 'am' : 'pm'}';
+  if (iso == null || iso.trim().isEmpty) return '-';
+  return formatIndiaDayTime(iso);
 }
 
 String readable(String code) {
@@ -215,8 +212,10 @@ class _ClientBookingsScreenState extends ConsumerState<ClientBookingsScreen> {
   Widget build(BuildContext context) {
     final summary = ref.watch(clientBookingSummaryProvider);
     final page = ref.watch(clientBookingsProvider(_query));
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(AbraSpacing.xxl),
+    return PortalPageRefreshHook(
+      onRefresh: () => ref.invalidate(clientBookingsProvider(_query)),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(AbraSpacing.xxl),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
@@ -367,7 +366,7 @@ class _ClientBookingsScreenState extends ConsumerState<ClientBookingsScreen> {
           ),
         ],
       ),
-    );
+    ));
   }
 }
 

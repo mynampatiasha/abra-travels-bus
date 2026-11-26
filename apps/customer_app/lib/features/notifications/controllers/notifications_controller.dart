@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_notifications/shared_notifications.dart';
 
+import '../../../app/providers.dart';
 import '../models/notification_models.dart';
 import '../repositories/notifications_repositories.dart';
 
@@ -28,8 +29,29 @@ final notificationsProvider =
 
 class NotificationsController extends AsyncNotifier<List<NotificationItem>> {
   @override
-  Future<List<NotificationItem>> build() =>
-      ref.read(notificationFeedProvider).list();
+  Future<List<NotificationItem>> build() async {
+    try {
+      final center = ref.watch(appDependenciesProvider).notifications;
+      if (center != null) {
+        final sub = center.arrivals.listen((item) {
+          final current = state.value ?? <NotificationItem>[];
+          if (!current.any((e) => e.id == item.id)) {
+            state = AsyncData<List<NotificationItem>>([item, ...current]);
+          }
+        });
+        ref.onDispose(sub.cancel);
+        void onCenterUpdate() {
+          if (center.items.isNotEmpty) {
+            state = AsyncData<List<NotificationItem>>(center.items);
+          }
+        }
+
+        center.addListener(onCenterUpdate);
+        ref.onDispose(() => center.removeListener(onCenterUpdate));
+      }
+    } catch (_) {}
+    return ref.read(notificationFeedProvider).list();
+  }
 
   Future<void> markRead(NotificationItem item) async {
     final before = state.value;

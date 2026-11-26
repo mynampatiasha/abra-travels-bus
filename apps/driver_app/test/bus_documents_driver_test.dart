@@ -5,8 +5,11 @@ import 'package:driver_app/features/driver_core/driver_core_driver_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'support/signed_in_driver.dart';
 import 'package:shared_core/shared_core.dart';
 import 'package:shared_network/shared_network.dart';
+import 'test_localizations.dart';
 
 Map<String, Object?> _doc({String status = 'EXPIRING', int daysLeft = 9}) => <String, Object?>{
   'id': 'd-1',
@@ -53,8 +56,11 @@ Future<(FakeHttpAdapter, Widget)> _screen(
   return (
     adapter,
     ProviderScope(
-      overrides: [driverApiClientProvider.overrideWithValue(client)],
-      child: MaterialApp(home: home),
+      overrides: [driverApiClientProvider.overrideWithValue(client), signedInDriverOverride],
+      child: MaterialApp(
+        localizationsDelegates: driverTestLocalizationsDelegates,
+        home: home,
+      ),
     ),
   );
 }

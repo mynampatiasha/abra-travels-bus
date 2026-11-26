@@ -2,6 +2,7 @@ import { Injectable, Logger, Optional } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { type HydratedDocument, type Model, Types } from 'mongoose';
 import { ApiException } from '../../common/errors/api-exception';
+import { formatIndiaDayTime } from '../../common/format/india-time';
 import { type AuthenticatedUserActor } from '../../common/request-context/request-actor';
 import { TransactionRunner } from '../../database/transaction-runner.service';
 import { OutboxService } from '../../events/outbox.service';
@@ -227,7 +228,7 @@ export class TripOperationsCoreService {
       tripId: trip._id.toHexString(),
       operatorId: trip.operatorId?.toHexString(),
       route: trip.route ?? '',
-      departureText: trip.departureAt ? new Date(trip.departureAt).toISOString() : '',
+      departureText: trip.departureAt ? formatIndiaDayTime(trip.departureAt) : '',
       status: 'IN_TRANSIT',
     });
 
@@ -291,7 +292,7 @@ export class TripOperationsCoreService {
         tripId: trip._id.toHexString(),
         operatorId: trip.operatorId?.toHexString(),
         route: trip.route ?? '',
-        departureText: trip.departureAt ? new Date(trip.departureAt).toISOString() : '',
+        departureText: trip.departureAt ? formatIndiaDayTime(trip.departureAt) : '',
         minutes: input.delayMinutes,
         delayMinutes: input.delayMinutes,
         reason: input.reason.trim(),
@@ -396,7 +397,7 @@ export class TripOperationsCoreService {
               operatorId: doc.operatorId?.toHexString(),
               busRegistration: doc.bus?.registrationNumber ?? 'Bus',
               route: doc.route ?? '',
-              departureText: doc.departureAt ? new Date(doc.departureAt).toISOString() : '',
+              departureText: doc.departureAt ? formatIndiaDayTime(doc.departureAt) : '',
               arrivedAt: now.toISOString(),
               status: 'ARRIVED',
             },
@@ -450,7 +451,7 @@ export class TripOperationsCoreService {
         tripId: tripObjectId.toHexString(),
         operatorId: updatedTrip.operatorId?.toHexString(),
         route: updatedTrip.route ?? '',
-        departureText: updatedTrip.departureAt ? new Date(updatedTrip.departureAt).toISOString() : '',
+        departureText: updatedTrip.departureAt ? formatIndiaDayTime(updatedTrip.departureAt) : '',
         arrivedAt: now.toISOString(),
         status: 'ARRIVED',
       });

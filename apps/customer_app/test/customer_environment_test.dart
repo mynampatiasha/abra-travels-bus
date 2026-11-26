@@ -8,10 +8,11 @@ AppConfig config(
   String url, {
   TargetPlatform platform = TargetPlatform.android,
   bool release = false,
+  bool web = false,
 }) => CustomerEnvironment(
   environmentName: environment,
   apiBaseUrl: url,
-).toAppConfig(platform: platform, isReleaseBuild: release);
+).toAppConfig(platform: platform, isReleaseBuild: release, isWeb: web);
 
 Matcher configurationError(String fragment) => throwsA(
   isA<ConfigurationException>().having(
@@ -39,7 +40,11 @@ void main() {
     expect(ios.apiBaseUrl, Uri.parse('http://localhost:4000'));
   });
 
-  test('always configures the customer app as a mobile client', () {
+  test('a phone keeps its refresh token in the keystore; a browser uses the '
+      "app's own HttpOnly cookie", () {
+    final web = config('production', 'https://api.example.com', web: true);
+    expect(web.clientType, ClientType.web);
+    expect(web.appKind, AppKind.customer);
     final production = config('production', 'https://api.example.com');
     expect(production.appKind, AppKind.customer);
     expect(production.clientType, ClientType.mobile);

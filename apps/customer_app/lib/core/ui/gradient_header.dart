@@ -5,6 +5,8 @@ import 'package:shared_ui/shared_ui.dart';
 /// The top bar of the customer app: white title (and optional subtitle) on
 /// the deep brand gradient. Back button, actions and system bar styling are
 /// the standard [AppBar] ones.
+///
+/// Thin wrapper around [AbraTopBar] from `shared_ui`.
 class GradientAppBar extends StatelessWidget implements PreferredSizeWidget {
   const GradientAppBar({
     required this.title,
@@ -13,6 +15,7 @@ class GradientAppBar extends StatelessWidget implements PreferredSizeWidget {
     this.leading,
     this.automaticallyImplyLeading = true,
     this.bottom,
+    this.onRefresh,
     super.key,
   });
 
@@ -22,61 +25,25 @@ class GradientAppBar extends StatelessWidget implements PreferredSizeWidget {
   final Widget? leading;
   final bool automaticallyImplyLeading;
   final PreferredSizeWidget? bottom;
+  final VoidCallback? onRefresh;
 
   @override
-  Size get preferredSize => Size.fromHeight(
-    (subtitle == null ? kToolbarHeight : kToolbarHeight + AbraSpacing.md) +
-        (bottom?.preferredSize.height ?? 0),
-  );
+  Size get preferredSize => AbraTopBar(
+        title: title,
+        subtitle: subtitle,
+        bottom: bottom,
+      ).preferredSize;
 
   @override
-  Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-    return AppBar(
-      leading: leading,
-      automaticallyImplyLeading: automaticallyImplyLeading,
-      backgroundColor: AbraColors.navy,
-      foregroundColor: AbraColors.white,
-      toolbarHeight: subtitle == null
-          ? kToolbarHeight
-          : kToolbarHeight + AbraSpacing.md,
-      flexibleSpace: const DecoratedBox(
-        decoration: BoxDecoration(gradient: AbraGradients.brandDeep),
-      ),
-      titleSpacing: leading == null && !automaticallyImplyLeading
-          ? AbraResponsive.gutter(context)
-          : null,
-      title: Semantics(
-        header: true,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Text(
-              title,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: textTheme.titleLarge?.copyWith(color: AbraColors.white),
-            ),
-            if (subtitle != null)
-              Text(
-                subtitle!,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: textTheme.bodySmall?.copyWith(
-                  color: AbraColors.onNavyMuted,
-                ),
-              ),
-          ],
-        ),
-      ),
-      actions: <Widget>[
-        ...actions,
-        const SizedBox(width: AbraSpacing.xs),
-      ],
-      bottom: bottom,
-    );
-  }
+  Widget build(BuildContext context) => AbraTopBar(
+        title: title,
+        subtitle: subtitle,
+        actions: actions,
+        leading: leading,
+        automaticallyImplyLeading: automaticallyImplyLeading,
+        bottom: bottom,
+        onRefresh: onRefresh,
+      );
 }
 
 /// A brand block at the top of a page (Home hero, trip header): the brand

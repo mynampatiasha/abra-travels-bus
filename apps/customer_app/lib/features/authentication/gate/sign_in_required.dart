@@ -6,7 +6,6 @@ import 'package:shared_localization/shared_localization.dart';
 import 'package:shared_ui/shared_ui.dart';
 
 import '../../../app/providers.dart';
-import '../../../core/ui/gradient_header.dart';
 import '../../../core/ui/guest_prompt_card.dart';
 import '../../../l10n/customer_strings.dart';
 import '../../../routing/app_routes.dart';
@@ -60,7 +59,7 @@ class _SignInRequiredState extends ConsumerState<SignInRequired> {
     final l10n = AbraLocalizations.of(context);
     final canPop = GoRouter.of(context).canPop();
     return Scaffold(
-      appBar: GradientAppBar(
+      appBar: AbraTopBar(
         title: l10n.text(widget.titleKey ?? CustomerStrings.appName),
         leading: canPop
             ? null

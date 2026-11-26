@@ -4,7 +4,8 @@ import 'package:shared_theme/shared_theme.dart';
 import 'package:shared_ui/shared_ui.dart';
 
 import '../../app/providers.dart';
-import '../../core/ui/gradient_header.dart';
+import 'package:shared_localization/shared_localization.dart';
+import '../../l10n/customer_strings.dart';
 
 class CustomerMessage {
   const CustomerMessage({
@@ -166,11 +167,13 @@ class MessagesArchiveScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AbraLocalizations.of(context);
     final state = ref.watch(customerMessagesProvider);
 
     return Scaffold(
-      appBar: const GradientAppBar(
-        title: 'Messages sent to me',
+      appBar: AbraTopBar(
+        title: l10n.text(CustomerStrings.messagesArchiveTitle),
+        onRefresh: () => ref.refresh(customerMessagesProvider.future),
       ),
       body: RefreshIndicator(
         onRefresh: () => ref.refresh(customerMessagesProvider.future),

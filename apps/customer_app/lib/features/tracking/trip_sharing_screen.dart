@@ -5,7 +5,6 @@ import 'package:shared_theme/shared_theme.dart';
 import 'package:shared_ui/shared_ui.dart';
 
 import '../../core/async_value_view.dart';
-import '../../core/ui/gradient_header.dart';
 import '../../core/ui/tonal_button.dart';
 import '../../l10n/customer_strings.dart';
 import '../booking/controllers/ticket_actions.dart';
@@ -221,7 +220,7 @@ class _TripSharingScreenState extends ConsumerState<TripSharingScreen> {
     final now = ref.read(bookingClockProvider)();
 
     return Scaffold(
-      appBar: GradientAppBar(
+      appBar: AbraTopBar(
         title: l10n.text(CustomerStrings.shareTitle),
         subtitle: l10n.text(CustomerStrings.shareSubtitle),
       ),

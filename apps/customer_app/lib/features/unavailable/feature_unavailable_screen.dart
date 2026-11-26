@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:shared_localization/shared_localization.dart';
+import 'package:shared_ui/shared_ui.dart';
 
-import '../../core/ui/gradient_header.dart';
 import '../../core/ui/state_views.dart';
 import '../../l10n/customer_strings.dart';
 
@@ -17,7 +17,7 @@ class FeatureUnavailableScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: GradientAppBar(title: AbraLocalizations.of(context).text(titleKey)),
+    appBar: AbraTopBar(title: AbraLocalizations.of(context).text(titleKey)),
     body: FeatureUnavailableBody(titleKey: titleKey),
   );
 }

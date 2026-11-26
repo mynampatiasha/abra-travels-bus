@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_localization/shared_localization.dart';
 import 'package:shared_theme/shared_theme.dart';
+import 'package:shared_ui/shared_ui.dart';
 
-import '../../core/ui/gradient_header.dart';
+import '../../l10n/customer_strings.dart';
 import 'controllers/support_controller.dart';
 import 'models/support_models.dart';
 
@@ -74,11 +76,13 @@ class _TicketDetailsScreenState extends ConsumerState<TicketDetailsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AbraLocalizations.of(context);
     final ticketAsync = ref.watch(ticketDetailProvider(widget.ticketId));
 
     return Scaffold(
-      appBar: GradientAppBar(
-        title: 'Ticket ${ticketAsync.value?.number ?? ''}'.trim(),
+      appBar: AbraTopBar(
+        title: '${l10n.text(CustomerStrings.routeTicketTitle)} ${ticketAsync.value?.number ?? ''}'.trim(),
+        onRefresh: () => ref.refresh(ticketDetailProvider(widget.ticketId).future),
       ),
       body: ticketAsync.when(
         loading: () => const Center(child: CircularProgressIndicator()),

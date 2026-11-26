@@ -2,7 +2,7 @@ import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import { AmenitiesModule } from '../amenities/amenities_admin_manage';
 import { BusTypesModule } from '../bus-types/bus-types.module';
-import { BusDocumentsModule } from './bus_documents_client_manage';
+import { BusDetailsAdminController, BusDocumentsModule } from './bus_documents_client_manage';
 import { CatalogueSharedModule } from '../catalogue-shared/catalogue_shared_manage';
 import { OperatorsModule } from '../operators/operators.module';
 import { RbacModule } from '../rbac/rbac.module';
@@ -51,6 +51,7 @@ import { BusesService } from './services/buses.service';
     // Before BusesClientController, as the other import and export controllers
     BusesClientImportController,
     BusesAdminController,
+    BusDetailsAdminController,
     BusesClientController,
     SeatLayoutsClientController,
   ],
