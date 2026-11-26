@@ -47,7 +47,15 @@ class DiscoveryRepository {
         'pageSize': tripPageSize,
         if (filters.departureWindows.isNotEmpty)
           'departureWindows': _list(filters.departureWindows),
+        if (filters.arrivalWindows.isNotEmpty)
+          'arrivalWindows': _list(filters.arrivalWindows),
         if (filters.busTypes.isNotEmpty) 'busTypes': _list(filters.busTypes),
+        if (filters.seatTypes.isNotEmpty) 'seatTypes': _list(filters.seatTypes),
+        if (filters.singleSeatsOnly) 'singleSeats': 'true',
+        if (filters.boardingPointIds.isNotEmpty)
+          'boardingPointIds': _list(filters.boardingPointIds),
+        if (filters.droppingPointIds.isNotEmpty)
+          'droppingPointIds': _list(filters.droppingPointIds),
         if (filters.operatorIds.isNotEmpty)
           'operatorIds': _list(filters.operatorIds),
         if (filters.amenities.isNotEmpty) 'amenities': _list(filters.amenities),

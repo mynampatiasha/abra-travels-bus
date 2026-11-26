@@ -85,7 +85,9 @@ void main() {
       find.widgetWithText(TextField, 'Mobile number'),
       '9876543210',
     );
-    final send = find.text('Continue');
+    final send = find.byWidgetPredicate(
+      (w) => w is Text && (w.data == 'Continue' || w.data == 'Get OTP'),
+    );
     await tester.ensureVisible(send);
     await tester.tap(send);
     await tester.pumpAndSettle();

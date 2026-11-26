@@ -21,6 +21,8 @@ export interface Customer {
     string,
     { whatsapp: boolean; email: boolean; push: boolean }
   > | null;
+  /** Set once the one-time welcome offer WhatsApp message has been queued/sent. */
+  welcomeOfferSentAt?: Date | null;
   /** Set while staff have blocked the account; the reason is kept for staff only. */
   blocked?: { reason: string; at: Date; by: Types.ObjectId } | null;
   /** Staff deleted the account (it can be brought back). */
@@ -50,6 +52,7 @@ export const customerSchema = new Schema<Customer>(
       at: { type: Date, required: true },
     },
     notificationSettings: { type: Schema.Types.Mixed, default: null },
+    welcomeOfferSentAt: { type: Date, default: null },
     blocked: {
       type: new Schema(
         {

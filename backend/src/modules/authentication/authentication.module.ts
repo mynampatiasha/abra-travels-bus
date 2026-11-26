@@ -18,6 +18,7 @@ import { MongooseModule } from '@nestjs/mongoose';
 import { CryptoModule } from '../../common/crypto/crypto.module';
 import { RateLimitModule } from '../../common/rate-limit/rate-limit.module';
 import { OtpDeliveryModule } from '../../integrations/otp-delivery/otp-delivery.module';
+import { CouponsModule } from '../coupons/coupons.module';
 import { CustomersModule } from '../customers/customers.module';
 import { SessionsModule } from '../sessions/sessions.module';
 import { UsersModule } from '../users/users.module';
@@ -56,6 +57,7 @@ import { TokenRefreshService } from './services/token-refresh.service';
     CryptoModule,
     RateLimitModule,
     OtpDeliveryModule,
+    CouponsModule,
     UsersModule,
     CustomersModule,
     SessionsModule,

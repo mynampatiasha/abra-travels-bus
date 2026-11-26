@@ -1,6 +1,6 @@
 /* eslint-disable max-lines -- Client social/phone sign-in and verified linking stay in one feature file. */
 import { readFileSync } from 'node:fs';
-import { Injectable, Controller, Get, Post, Body, Req, Res, HttpCode } from '@nestjs/common';
+import { Injectable, Controller, Get, Optional, Post, Body, Req, Res, HttpCode } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { type Model, Types } from 'mongoose';
 import { type Request, type Response } from 'express';
@@ -18,6 +18,8 @@ import { ApiException } from '../../common/errors/api-exception';
 import { clientRequestInfo } from '../../common/http/client-request-info';
 import { createZodDto } from '../../common/pipes/zod-dto.factory';
 import { TransactionRunner } from '../../database/transaction-runner.service';
+import { OutboxService } from '../../events/outbox.service';
+import { WelcomeOfferService } from '../coupons/welcome_offer.service';
 import { USER_MODEL, type User } from '../users/schemas/user.schema';
 import { type StoredUser } from '../users/repositories/user.repository';
 import { CustomersService } from '../customers/services/customers.service';
@@ -114,6 +116,8 @@ export class GoogleSignInService {
     private readonly throttle: LoginThrottleService,
     private readonly hasher: PasswordHasher,
     private readonly otp: OtpService,
+    @Optional() private readonly outbox?: OutboxService,
+    @Optional() private readonly welcomeOffer?: WelcomeOfferService,
   ) {}
   private async createAccount(
     identity: { uid?: string; email?: string; name?: string; phone?: string },
@@ -181,7 +185,27 @@ export class GoogleSignInService {
         ],
         { session },
       );
-    else await this.customers.createForUser(created._id, { marketingConsent: false }, session);
+    else {
+      await this.customers.createForUser(created._id, { marketingConsent: false }, session);
+      if (this.outbox && this.welcomeOffer && created.phone) {
+        const payload = await this.welcomeOffer.signupPayloadFor(
+          created._id.toHexString(),
+          created.name ?? '',
+          created.phone,
+        );
+        if (payload) {
+          await this.outbox.record(
+            {
+              type: 'customer.signed-up',
+              aggregateType: 'customer',
+              aggregateId: created._id.toHexString(),
+              payload,
+            },
+            session,
+          );
+        }
+      }
+    }
     return created.toObject();
   }
   async clientPhone(input: ClientPhoneDto, client: ReturnType<typeof clientRequestInfo>) {

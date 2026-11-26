@@ -23,6 +23,7 @@ import {
   OfferRequestsService,
 } from './offer_requests.service';
 import { type CouponCheck, type CouponUsage, type CouponView, CouponsService, type PublicOfferView } from './coupons.service';
+import { type WelcomeOfferPublicView, WelcomeOfferService } from './welcome_offer.service';
 
 class ValidateCouponDto extends createZodDto(
   z.object({
@@ -53,6 +54,7 @@ class CreateCouponDto extends createZodDto(
     perCustomerLimit: z.number().int().min(1).max(100).default(1),
     fundedBy: z.enum(['ABRA', 'OPERATOR']).default('ABRA'),
     operatorIds: z.array(z.string()).max(50).optional(),
+    routeIds: z.array(z.string()).max(50).optional(),
     newUsersOnly: z.boolean().default(false),
     startsAt: z.coerce.date(),
     endsAt: z.coerce.date(),
@@ -149,7 +151,10 @@ export class CouponsCustomerController {
 @PublicEndpoint()
 @Controller('offers')
 export class OffersPublicController {
-  constructor(private readonly coupons: CouponsService) {}
+  constructor(
+    private readonly coupons: CouponsService,
+    private readonly welcomeOffer: WelcomeOfferService,
+  ) {}
 
   @Get()
   @ApiOperation({
@@ -158,6 +163,15 @@ export class OffersPublicController {
   })
   list(): Promise<PublicOfferView[]> {
     return this.coupons.publicOffers();
+  }
+
+  @Get('welcome')
+  @ApiOperation({
+    summary: 'Current welcome offer for new customers',
+    description: 'Public. Returns the active welcome offer configured by admin, or null when none.',
+  })
+  welcome(): Promise<WelcomeOfferPublicView | null> {
+    return this.welcomeOffer.activeOffer();
   }
 }
 

@@ -23,6 +23,8 @@ abstract final class PortalRoutes {
   static const trips = '/trips';
   static const bookings = '/bookings';
   static const offers = '/offers';
+  static const campaigns = '/campaigns';
+  static const ratings = '/ratings';
   static const earnings = '/earnings';
   static const commission = '/commission';
   static const liveTracking = '/live-tracking';
@@ -46,6 +48,9 @@ abstract final class PortalRoutes {
     kycVerification: PermissionKeys.documentsView,
     driverReports: PermissionKeys.driverReportsRead,
     driverRules: PermissionKeys.driverRulesRead,
+    offers: PermissionKeys.offersRead,
+    campaigns: PermissionKeys.offersRead,
+    ratings: PermissionKeys.ratingsRead,
   };
 
   static const List<String> sections = <String>[

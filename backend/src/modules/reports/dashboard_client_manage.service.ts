@@ -62,6 +62,7 @@ export class DashboardClientManageService {
       expiringPapers,
       reportsWaiting,
       refundsOpen,
+      ratingAgg,
     ] = await Promise.all([
       this.col('bookings').countDocuments({ ...sold, createdAt: { $gte: today.from, $lt: now } }),
       this.col('bookings')
@@ -123,6 +124,12 @@ export class DashboardClientManageService {
         operatorId,
         status: { $in: ['INITIATED', 'PROCESSING'] },
       }),
+      this.col('booking_ratings')
+        .aggregate<{ avg: number; count: number }>([
+          { $match: { operatorId } },
+          { $group: { _id: null, avg: { $avg: '$stars' }, count: { $sum: 1 } } },
+        ])
+        .toArray(),
     ]);
     const liveNow = running.length
       ? await this.col('live_tracking').countDocuments({
@@ -134,6 +141,9 @@ export class DashboardClientManageService {
       running.map((t) => (t.driverId ? String(t.driverId) : '')).filter(Boolean),
     ).size;
     const occ = occ7d[0];
+    const ratingStat = ratingAgg[0];
+    const ratingAvg = ratingStat && ratingStat.count > 0 ? Math.round(ratingStat.avg * 10) / 10 : null;
+    const ratingCount = ratingStat?.count ?? 0;
 
     const cards: OperatorCard[] = [
       {
@@ -195,10 +205,13 @@ export class DashboardClientManageService {
       {
         key: 'rating',
         label: 'Customer rating',
-        value: null,
+        value: ratingAvg,
         unit: 'count',
-        note: 'Customer reviews are not collected yet',
-        goTo: '/bookings',
+        note:
+          ratingAvg != null
+            ? `${ratingAvg} / 5 from ${ratingCount} ${ratingCount === 1 ? 'review' : 'reviews'}`
+            : 'No customer reviews yet',
+        goTo: '/ratings',
       },
     ];
     const attention = [

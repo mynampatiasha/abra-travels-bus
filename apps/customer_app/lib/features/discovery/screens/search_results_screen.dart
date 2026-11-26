@@ -87,8 +87,14 @@ class _SearchResultsScreenState extends ConsumerState<SearchResultsScreen> {
       context,
       criteria: criteria,
       current: _filters,
+      currentSort: _sort,
     );
-    if (chosen != null && mounted) setState(() => _filters = chosen);
+    if (chosen != null && mounted) {
+      setState(() {
+        _filters = chosen.filters;
+        _sort = chosen.sort;
+      });
+    }
   }
 
   @override

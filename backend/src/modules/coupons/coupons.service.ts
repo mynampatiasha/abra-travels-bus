@@ -140,6 +140,7 @@ export interface CouponInput {
   perCustomerLimit: number;
   fundedBy: 'ABRA' | 'OPERATOR';
   operatorIds?: string[] | undefined;
+  routeIds?: string[] | undefined;
   newUsersOnly: boolean;
   startsAt: Date;
   endsAt: Date;
@@ -255,7 +256,7 @@ export class CouponsService {
               fundedBy: input.fundedBy,
               restrictions: {
                 operatorIds: (input.operatorIds ?? []).filter((id) => Types.ObjectId.isValid(id)).map((id) => new Types.ObjectId(id)),
-                routeIds: [],
+                routeIds: (input.routeIds ?? []).filter((id) => Types.ObjectId.isValid(id)).map((id) => new Types.ObjectId(id)),
                 newUsersOnly: input.newUsersOnly,
               },
               startsAt: input.startsAt,

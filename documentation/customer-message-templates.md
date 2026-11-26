@@ -35,6 +35,7 @@ Status: **Built** = working today. **Rule exists** = the event router has the ru
 | 14 | `sos_acknowledged` | Utility | ✅ | ✅ | | ✅ | App only today; WhatsApp, SMS new |
 | 15 | `sos_emergency_contact` | Utility | ✅ | ✅ | | | New |
 | 16 | `trip_share` | Utility | ✅ | ✅ | | | New (optional) |
+| 17 | `welcome_offer` | Marketing | ✅ | | | | New |
 
 Mandatory messages (2–5, 8–11, 14, 15) must reach the customer on at least one channel.
 
@@ -556,6 +557,26 @@ Follow the journey live here: {{4}}
 ```
 Abra Travels: {#var#} is sharing their bus trip {#var#}, bus {#var#}. Track: {#var#} -ABRA
 ```
+
+---
+
+### 17. `welcome_offer`
+
+**Event:** `customer.signed-up` (first sign-up when admin has set an active welcome offer) · **Category:** Marketing · **Status:** New
+
+**WhatsApp**
+```
+Welcome to Abra Travels! Enjoy {{1}} on your first booking with code *{{2}}*.
+
+Book now: {{3}}
+– Team Abra Travels
+```
+
+| Var | Value |
+|---|---|
+| {{1}} | offer (e.g. Flat Rs 100 off / 15% off up to Rs 150) |
+| {{2}} | coupon code |
+| {{3}} | booking link |
 
 ---
 

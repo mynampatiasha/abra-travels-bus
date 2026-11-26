@@ -8,6 +8,7 @@ import '../../l10n/customer_strings.dart';
 import '../../routing/app_routes.dart';
 import 'auth_brand_banner.dart';
 import 'gate/sign_in_flow.dart';
+import 'welcome_offer_banner.dart';
 
 /// Sign-in as a page, for links to `/login` (and old `/otp` links). Inside
 /// the app sign-in opens as a sheet over the current screen instead
@@ -24,7 +25,7 @@ class LoginScreen extends StatelessWidget {
         appBar: GradientAppBar(
           title: l10n.text(
             step == SignInStepView.phone
-                ? CustomerStrings.routeLoginTitle
+                ? CustomerStrings.authLoginTitle
                 : CustomerStrings.routeOtpTitle,
           ),
           leading: step == SignInStepView.code
@@ -47,10 +48,18 @@ class LoginScreen extends StatelessWidget {
         body: AbraPageContainer(
           maxWidth: AbraSizes.maxFormWidth,
           child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(vertical: AbraSpacing.xl),
+            padding: const EdgeInsets.symmetric(vertical: AbraSpacing.lg),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: <Widget>[const AuthBrandBanner(), content],
+              children: <Widget>[
+                const WelcomeOfferBanner(),
+                const SizedBox(height: AbraSpacing.md),
+                if (step == SignInStepView.phone) ...<Widget>[
+                  const AuthBrandBanner(),
+                  const SizedBox(height: AbraSpacing.md),
+                ],
+                content,
+              ],
             ),
           ),
         ),

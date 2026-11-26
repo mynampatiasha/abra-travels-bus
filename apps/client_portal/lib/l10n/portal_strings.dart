@@ -153,6 +153,52 @@ abstract final class PortalStrings {
   static const welcomeStatBookingsToday = 'welcomeStatBookingsToday';
   static const welcomeStatUpcomingTrips = 'welcomeStatUpcomingTrips';
   static const welcomeStatActiveBuses = 'welcomeStatActiveBuses';
+  static const campaignsTitle = 'campaignsTitle';
+  static const campaignsSubtitle = 'campaignsSubtitle';
+  static const campaignsRequestNew = 'campaignsRequestNew';
+  static const campaignsTabAll = 'campaignsTabAll';
+  static const campaignsTabActive = 'campaignsTabActive';
+  static const campaignsTabOnHold = 'campaignsTabOnHold';
+  static const campaignsTabExpired = 'campaignsTabExpired';
+  static const campaignsAllServices = 'campaignsAllServices';
+  static const campaignsStatusActive = 'campaignsStatusActive';
+  static const campaignsStatusOnHold = 'campaignsStatusOnHold';
+  static const campaignsStatusExpired = 'campaignsStatusExpired';
+  static const campaignsPause = 'campaignsPause';
+  static const campaignsResume = 'campaignsResume';
+  static const campaignsPausedToast = 'campaignsPausedToast';
+  static const campaignsResumedToast = 'campaignsResumedToast';
+  static const campaignsEmptyTitle = 'campaignsEmptyTitle';
+  static const campaignsEmptyMessage = 'campaignsEmptyMessage';
+  static const campaignsPlatformFundedNote = 'campaignsPlatformFundedNote';
+  static const campaignsPendingRequestNote = 'campaignsPendingRequestNote';
+  static const campaignsRejectedNote = 'campaignsRejectedNote';
+  static const ratingsTitle = 'ratingsTitle';
+  static const ratingsSubtitle = 'ratingsSubtitle';
+  static const ratingsAverageTitle = 'ratingsAverageTitle';
+  static const ratingsNoRatings = 'ratingsNoRatings';
+  static const ratingsCountLabel = 'ratingsCountLabel';
+  static const ratingsFromDate = 'ratingsFromDate';
+  static const ratingsToDate = 'ratingsToDate';
+  static const ratingsClearFilters = 'ratingsClearFilters';
+  static const ratingsEmptyTitle = 'ratingsEmptyTitle';
+  static const ratingsEmptyMessage = 'ratingsEmptyMessage';
+  static const ratingsView = 'ratingsView';
+  static const ratingsMarkComplete = 'ratingsMarkComplete';
+  static const ratingsFollowUpCompleted = 'ratingsFollowUpCompleted';
+  static const ratingsFollowUpPending = 'ratingsFollowUpPending';
+  static const ratingsFollowUpDialogTitle = 'ratingsFollowUpDialogTitle';
+  static const ratingsFollowUpNoteLabel = 'ratingsFollowUpNoteLabel';
+  static const ratingsFollowUpConfirm = 'ratingsFollowUpConfirm';
+  static const ratingsFollowUpSaved = 'ratingsFollowUpSaved';
+  static const ratingsCustomerLabel = 'ratingsCustomerLabel';
+  static const ratingsPnrLabel = 'ratingsPnrLabel';
+  static const ratingsCommentLabel = 'ratingsCommentLabel';
+  static const ratingsNoteLabel = 'ratingsNoteLabel';
+  static const ratingsTagCleanliness = 'ratingsTagCleanliness';
+  static const ratingsTagPunctuality = 'ratingsTagPunctuality';
+  static const ratingsTagStaffBehaviour = 'ratingsTagStaffBehaviour';
+  static const ratingsTagOverallExperience = 'ratingsTagOverallExperience';
 
   static const Set<String> all = <String>{
     accessMfaSetupMessage,
@@ -304,5 +350,51 @@ abstract final class PortalStrings {
     welcomeStatBookingsToday,
     welcomeStatUpcomingTrips,
     welcomeStatActiveBuses,
+    campaignsTitle,
+    campaignsSubtitle,
+    campaignsRequestNew,
+    campaignsTabAll,
+    campaignsTabActive,
+    campaignsTabOnHold,
+    campaignsTabExpired,
+    campaignsAllServices,
+    campaignsStatusActive,
+    campaignsStatusOnHold,
+    campaignsStatusExpired,
+    campaignsPause,
+    campaignsResume,
+    campaignsPausedToast,
+    campaignsResumedToast,
+    campaignsEmptyTitle,
+    campaignsEmptyMessage,
+    campaignsPlatformFundedNote,
+    campaignsPendingRequestNote,
+    campaignsRejectedNote,
+    ratingsTitle,
+    ratingsSubtitle,
+    ratingsAverageTitle,
+    ratingsNoRatings,
+    ratingsCountLabel,
+    ratingsFromDate,
+    ratingsToDate,
+    ratingsClearFilters,
+    ratingsEmptyTitle,
+    ratingsEmptyMessage,
+    ratingsView,
+    ratingsMarkComplete,
+    ratingsFollowUpCompleted,
+    ratingsFollowUpPending,
+    ratingsFollowUpDialogTitle,
+    ratingsFollowUpNoteLabel,
+    ratingsFollowUpConfirm,
+    ratingsFollowUpSaved,
+    ratingsCustomerLabel,
+    ratingsPnrLabel,
+    ratingsCommentLabel,
+    ratingsNoteLabel,
+    ratingsTagCleanliness,
+    ratingsTagPunctuality,
+    ratingsTagStaffBehaviour,
+    ratingsTagOverallExperience,
 };
 }

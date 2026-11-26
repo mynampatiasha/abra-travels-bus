@@ -329,6 +329,21 @@ export const CUSTOMER_MESSAGE_TEMPLATES = [
     ].join('\n'),
     sms: 'Abra Travels: {customerName} is sharing their bus trip {route}, bus {busRegistration}. Track: {trackingUrl} -ABRA',
   },
+
+  // ----- onboarding & promotions -----
+  {
+    // Sent once on a new customer's first sign-up when admin has set an active welcome offer
+    key: 'welcome_offer',
+    kind: 'WELCOME_OFFER',
+    category: 'MARKETING',
+    subject: 'Welcome to Abra Travels!',
+    text: [
+      'Welcome to Abra Travels! Enjoy {offer} on your first booking with code *{code}*.',
+      '',
+      'Book now: {link}',
+      SIGN_OFF,
+    ].join('\n'),
+  },
 ] as const satisfies readonly CustomerMessageTemplate[];
 
 /**

@@ -29,6 +29,7 @@ import '../features/profile/messages_archive_screen.dart';
 import '../features/profile/notification_settings_screen.dart';
 import '../features/profile/profile_edit_screen.dart';
 import '../features/profile/profile_screen.dart';
+import '../features/ratings/rating_form_screen.dart';
 import '../features/startup/splash_screen.dart';
 import '../features/support/support_screen.dart';
 import '../features/tracking/live_tracking_screen.dart';
@@ -258,6 +259,12 @@ final customerRouterProvider = Provider<GoRouter>((ref) {
             (state) =>
                 RefundStatusScreen(bookingId: state.pathParameters['id'] ?? ''),
             titleKey: CustomerStrings.refundTitle,
+          ),
+          _page(
+            'rate',
+            (state) =>
+                RatingFormScreen(bookingId: state.pathParameters['id'] ?? ''),
+            titleKey: CustomerStrings.ratingTitle,
           ),
         ],
       ),

@@ -50,6 +50,7 @@ export const MESSAGE_KINDS = [
   'SUPPORT_REPLY',
   /** The assistant on WhatsApp: the person's message (INBOUND) and the reply (OUTBOUND). */
   'ASSISTANT',
+  'WELCOME_OFFER',
 ] as const;
 export type MessageKind = (typeof MESSAGE_KINDS)[number];
 

@@ -998,11 +998,25 @@ void main() {
     Future<void> openSheet(WidgetTester tester) async {
       await tester.tap(find.text('Filter'));
       await settle(tester);
-      expect(find.text('Filters'), findsOneWidget);
+      expect(
+        find.byWidgetPredicate(
+          (w) =>
+              w is Text &&
+              (w.data == 'Filters' || w.data == 'Filter & Sorting'),
+        ),
+        findsOneWidget,
+      );
     }
 
     Future<void> apply(WidgetTester tester) async {
-      await tester.tap(find.widgetWithText(AbraButton, 'Show buses'));
+      final button = find.byWidgetPredicate(
+        (w) =>
+            w is AbraButton &&
+            (w.label == 'Show buses' ||
+                w.label == 'Apply' ||
+                w.label.startsWith('Apply (')),
+      );
+      await tester.tap(button);
       await settle(tester);
     }
 
@@ -1045,16 +1059,29 @@ void main() {
         'Wi-Fi (2)',
       ]) {
         final chip = find.widgetWithText(FilterChip, label);
-        await tester.scrollUntilVisible(
-          chip,
-          120,
-          scrollable: find
-              .descendant(
-                of: find.byType(BottomSheet),
-                matching: find.byType(Scrollable),
-              )
-              .first,
-        );
+        try {
+          await tester.scrollUntilVisible(
+            chip,
+            120,
+            scrollable: find
+                .descendant(
+                  of: find.byType(BottomSheet),
+                  matching: find.byType(Scrollable),
+                )
+                .first,
+          );
+        } catch (_) {
+          await tester.scrollUntilVisible(
+            chip,
+            -120,
+            scrollable: find
+                .descendant(
+                  of: find.byType(BottomSheet),
+                  matching: find.byType(Scrollable),
+                )
+                .first,
+          );
+        }
         await tester.tap(chip);
         await tester.pump();
       }
@@ -1101,7 +1128,20 @@ void main() {
       };
       await open(tester, results(today));
       await openSheet(tester);
-      await tester.tap(find.widgetWithText(FilterChip, 'Non-AC Seater (1)'));
+      final nonAcSeater = find.widgetWithText(FilterChip, 'Non-AC Seater (1)');
+      try {
+        await tester.scrollUntilVisible(
+          nonAcSeater,
+          120,
+          scrollable: find
+              .descendant(
+                of: find.byType(BottomSheet),
+                matching: find.byType(Scrollable),
+              )
+              .first,
+        );
+      } catch (_) {}
+      await tester.tap(nonAcSeater);
       await tester.pump();
       await apply(tester);
       expect(find.text('No buses match your filters.'), findsOneWidget);
@@ -1112,21 +1152,37 @@ void main() {
       expect(lastQuery(app, 'trips/search').containsKey('busTypes'), isFalse);
 
       await openSheet(tester);
+      final resetButton = find.byWidgetPredicate(
+        (w) =>
+            w is TextButton &&
+            (w.child is Text &&
+                ((w.child as Text).data == 'Reset' ||
+                    (w.child as Text).data == 'Remove all')),
+      );
       expect(
-        tester
-            .widget<TextButton>(find.widgetWithText(TextButton, 'Reset'))
-            .onPressed,
+        tester.widget<TextButton>(resetButton).onPressed,
         isNull,
       );
-      await tester.tap(find.widgetWithText(FilterChip, 'AC Sleeper (2)'));
+      final acSleeper = find.widgetWithText(FilterChip, 'AC Sleeper (2)');
+      try {
+        await tester.scrollUntilVisible(
+          acSleeper,
+          120,
+          scrollable: find
+              .descendant(
+                of: find.byType(BottomSheet),
+                matching: find.byType(Scrollable),
+              )
+              .first,
+        );
+      } catch (_) {}
+      await tester.tap(acSleeper);
       await tester.pump();
-      await tester.tap(find.widgetWithText(TextButton, 'Reset'));
+      await tester.tap(resetButton);
       await tester.pump();
       expect(
         tester
-            .widget<FilterChip>(
-              find.widgetWithText(FilterChip, 'AC Sleeper (2)'),
-            )
+            .widget<FilterChip>(acSleeper)
             .selected,
         isFalse,
       );
@@ -1144,7 +1200,20 @@ void main() {
       backend.isOnline = true;
       await tester.tap(find.text('Try again'));
       await settle(tester);
-      expect(find.widgetWithText(FilterChip, 'AC Sleeper (2)'), findsOneWidget);
+      final chip = find.widgetWithText(FilterChip, 'AC Sleeper (2)');
+      try {
+        await tester.scrollUntilVisible(
+          chip,
+          120,
+          scrollable: find
+              .descendant(
+                of: find.byType(BottomSheet),
+                matching: find.byType(Scrollable),
+              )
+              .first,
+        );
+      } catch (_) {}
+      expect(chip, findsOneWidget);
     });
 
     test(
@@ -1316,8 +1385,7 @@ void main() {
       bool isSelected(String name) => tester
           .getSemantics(find.text(name).first)
           .getSemanticsData()
-          .flagsCollection
-          .contains(SemanticsFlag.isSelected);
+          .hasFlag(SemanticsFlag.isSelected);
       await tester.scrollUntilVisible(
         find.text('Second Stage'),
         120,

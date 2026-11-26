@@ -155,4 +155,62 @@ describe('event router with customer settings', () => {
     expect(options.off.size).toBe(0);
     expect(messages.send).toHaveBeenCalledTimes(2);
   });
+
+  it('respects explicit opt-out and once-only guard for welcome offer WhatsApp messages', async () => {
+    const messages = { send: jest.fn().mockResolvedValue({ status: 'SENT' }) };
+    let claimedOnce = false;
+    const preferences = {
+      forUsers: jest.fn().mockResolvedValue(new Map()),
+      claimWelcomeOfferSend: jest.fn(async (id: Types.ObjectId) => {
+        // Simulates customer A (allowed once) vs opted-out customer B
+        if (id.equals(customerId) && !claimedOnce) {
+          claimedOnce = true;
+          return true;
+        }
+        return false;
+      }),
+    };
+    const router = new EventRouter(
+      { register: jest.fn() } as never,
+      { deliver: jest.fn().mockResolvedValue(true) } as never,
+      {} as never,
+      messages as never,
+      { findAll: jest.fn().mockResolvedValue([]) } as never,
+      { findContacts: jest.fn().mockResolvedValue([]), findActiveByRoleIds: jest.fn().mockResolvedValue([]) } as never,
+      { pdfForBooking: jest.fn() } as never,
+      preferences as never,
+    );
+    router.addRules([
+      {
+        event: 'customer.signed-up',
+        messages: [
+          {
+            template: 'welcome_offer',
+            channels: ['WHATSAPP'],
+            contact: { userField: 'customerId', nameField: 'contactName', phoneField: 'contactPhone' },
+            when: (p) => Boolean(p.offer && p.code && p.contactPhone),
+          },
+        ],
+      },
+    ]);
+
+    const signupEvent = (userId: Types.ObjectId): DomainEventMessage =>
+      ({
+        eventId: `signup-${userId.toHexString()}`,
+        type: 'customer.signed-up',
+        payload: {
+          customerId: userId.toHexString(),
+          contactName: 'Asha',
+          contactPhone: '+919876543210',
+          offer: 'Flat ₹100 off',
+          code: 'WELCOME100',
+          link: 'https://abratravels.com',
+        },
+      }) as unknown as DomainEventMessage;
+
+    await router.handle(signupEvent(customerId));
+    await router.handle(signupEvent(customerId)); // second time -> blocked
+    await router.handle(signupEvent(staffId)); // opted-out user -> blocked
+    expect(messages.send).toHaveBeenCalledTimes(1);
+  });
 });

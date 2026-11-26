@@ -46,6 +46,8 @@ export function topicOfMessageKind(kind: string): NotificationTopic | null {
     case 'TRIP_DELAYED':
     case 'BOARDING_STARTED':
       return 'trips';
+    case 'WELCOME_OFFER':
+      return 'offers';
     default:
       // Service announcements and general messages are not the customer's choice
       return null;

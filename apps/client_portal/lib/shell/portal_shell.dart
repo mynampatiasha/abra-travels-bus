@@ -38,6 +38,8 @@ const _navGroups = [
   _NavGroup('SALES', [
     _NavItem('Bookings', PortalRoutes.bookings, Icons.confirmation_number_outlined),
     _NavItem('Offers', PortalRoutes.offers, Icons.discount_outlined),
+    _NavItem('My campaigns', PortalRoutes.campaigns, Icons.campaign_outlined),
+    _NavItem('Ratings', PortalRoutes.ratings, Icons.star_outline_rounded),
   ]),
   _NavGroup('MONEY', [
     _NavItem('Earnings', PortalRoutes.earnings, Icons.account_balance_wallet_outlined),

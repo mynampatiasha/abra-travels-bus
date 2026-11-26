@@ -25,6 +25,7 @@ import '../features/kyc/admin_kyc_configuration.dart';
 import '../features/marketing/admin_announcements_page.dart';
 import '../features/marketing/admin_offers_page.dart';
 import '../features/marketing/admin_popular_routes_page.dart';
+import '../features/ratings/admin_ratings_page.dart';
 import '../features/notifications/admin_notification_screen.dart';
 import '../features/operations/admin_tracking_page.dart';
 import '../features/operators/admin_driver_reports_page.dart';
@@ -118,6 +119,7 @@ final adminRouterProvider = Provider<GoRouter>((ref) {
     // 8. Marketing
     AdminRoutes.banners: const AdminBannersPage(),
     AdminRoutes.offers: const AdminOffersPage(),
+    AdminRoutes.ratings: const AdminRatingsPage(),
     AdminRoutes.announcements: const AdminAnnouncementsPage(),
     AdminRoutes.popularRoutes: const AdminPopularRoutesPage(),
 

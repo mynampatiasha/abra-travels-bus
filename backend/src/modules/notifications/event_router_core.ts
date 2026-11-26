@@ -678,6 +678,21 @@ export const CORE_EVENT_RULES: readonly EventRule[] = [
     ],
   },
   {
+    event: 'customer.signed-up',
+    messages: [
+      {
+        template: 'welcome_offer',
+        channels: ['WHATSAPP'],
+        contact: {
+          userField: 'customerId',
+          nameField: 'contactName',
+          phoneField: 'contactPhone',
+        },
+        when: (payload) => Boolean(payload.offer && payload.code && payload.contactPhone),
+      },
+    ],
+  },
+  {
     event: 'report.submitted',
     notices: [
       {

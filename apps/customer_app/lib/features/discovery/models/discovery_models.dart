@@ -290,9 +290,13 @@ final class SearchFilterOptions {
   const SearchFilterOptions({
     required this.total,
     required this.busTypes,
+    this.seatTypes = const <FilterOption>[],
     required this.operators,
+    this.boardingPoints = const <FilterOption>[],
+    this.droppingPoints = const <FilterOption>[],
     required this.amenities,
     required this.departureWindows,
+    this.arrivalWindows = const <FilterOption>[],
     this.minFarePaise,
     this.maxFarePaise,
   });
@@ -321,12 +325,30 @@ final class SearchFilterOptions {
         'busTypes',
         (item) => option(item, labelField: 'name'),
       ),
+      seatTypes: json.containsKey('seatTypes')
+          ? reader.objectList('seatTypes', option)
+          : const <FilterOption>[],
       operators: reader.objectList(
         'operators',
         (item) => option(item, keyField: 'id', labelField: 'name'),
       ),
+      boardingPoints: json.containsKey('boardingPoints')
+          ? reader.objectList(
+              'boardingPoints',
+              (item) => option(item, keyField: 'id', labelField: 'name'),
+            )
+          : const <FilterOption>[],
+      droppingPoints: json.containsKey('droppingPoints')
+          ? reader.objectList(
+              'droppingPoints',
+              (item) => option(item, keyField: 'id', labelField: 'name'),
+            )
+          : const <FilterOption>[],
       amenities: reader.objectList('amenities', option),
       departureWindows: reader.objectList('departureWindows', option),
+      arrivalWindows: json.containsKey('arrivalWindows')
+          ? reader.objectList('arrivalWindows', option)
+          : const <FilterOption>[],
       minFarePaise: fareReader?.integer('minPaise'),
       maxFarePaise: fareReader?.integer('maxPaise'),
     );
@@ -334,9 +356,13 @@ final class SearchFilterOptions {
 
   final int total;
   final List<FilterOption> busTypes;
+  final List<FilterOption> seatTypes;
   final List<FilterOption> operators;
+  final List<FilterOption> boardingPoints;
+  final List<FilterOption> droppingPoints;
   final List<FilterOption> amenities;
   final List<FilterOption> departureWindows;
+  final List<FilterOption> arrivalWindows;
   final int? minFarePaise;
   final int? maxFarePaise;
 }
@@ -359,7 +385,12 @@ enum TripSort {
 final class TripFilters {
   const TripFilters({
     this.departureWindows = const <String>{},
+    this.arrivalWindows = const <String>{},
     this.busTypes = const <String>{},
+    this.seatTypes = const <String>{},
+    this.singleSeatsOnly = false,
+    this.boardingPointIds = const <String>{},
+    this.droppingPointIds = const <String>{},
     this.operatorIds = const <String>{},
     this.amenities = const <String>{},
     this.isAc,
@@ -367,7 +398,12 @@ final class TripFilters {
   });
 
   final Set<String> departureWindows;
+  final Set<String> arrivalWindows;
   final Set<String> busTypes;
+  final Set<String> seatTypes;
+  final bool singleSeatsOnly;
+  final Set<String> boardingPointIds;
+  final Set<String> droppingPointIds;
   final Set<String> operatorIds;
   final Set<String> amenities;
   final bool? isAc;
@@ -378,7 +414,12 @@ final class TripFilters {
   /// Number of filters in effect, for the badge on the filter button.
   int get activeCount =>
       departureWindows.length +
+      arrivalWindows.length +
       busTypes.length +
+      seatTypes.length +
+      (singleSeatsOnly ? 1 : 0) +
+      boardingPointIds.length +
+      droppingPointIds.length +
       operatorIds.length +
       amenities.length +
       (isAc == null ? 0 : 1) +
@@ -388,14 +429,24 @@ final class TripFilters {
 
   TripFilters copyWith({
     Set<String>? departureWindows,
+    Set<String>? arrivalWindows,
     Set<String>? busTypes,
+    Set<String>? seatTypes,
+    bool? singleSeatsOnly,
+    Set<String>? boardingPointIds,
+    Set<String>? droppingPointIds,
     Set<String>? operatorIds,
     Set<String>? amenities,
     bool? Function()? isAc,
     int? Function()? maxFarePaise,
   }) => TripFilters(
     departureWindows: departureWindows ?? this.departureWindows,
+    arrivalWindows: arrivalWindows ?? this.arrivalWindows,
     busTypes: busTypes ?? this.busTypes,
+    seatTypes: seatTypes ?? this.seatTypes,
+    singleSeatsOnly: singleSeatsOnly ?? this.singleSeatsOnly,
+    boardingPointIds: boardingPointIds ?? this.boardingPointIds,
+    droppingPointIds: droppingPointIds ?? this.droppingPointIds,
     operatorIds: operatorIds ?? this.operatorIds,
     amenities: amenities ?? this.amenities,
     isAc: isAc == null ? this.isAc : isAc(),
@@ -404,7 +455,12 @@ final class TripFilters {
 
   String get _signature => <Object?>[
     (departureWindows.toList()..sort()).join(','),
+    (arrivalWindows.toList()..sort()).join(','),
     (busTypes.toList()..sort()).join(','),
+    (seatTypes.toList()..sort()).join(','),
+    singleSeatsOnly,
+    (boardingPointIds.toList()..sort()).join(','),
+    (droppingPointIds.toList()..sort()).join(','),
     (operatorIds.toList()..sort()).join(','),
     (amenities.toList()..sort()).join(','),
     isAc,

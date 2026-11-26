@@ -363,7 +363,11 @@ export class EventRouter implements DomainEventHandler, OnModuleInit {
 
     const topic: NotificationTopic | null = topicOfMessageKind(filled.kind);
     const settings =
-      topic && userId && Types.ObjectId.isValid(userId) && this.preferences
+      topic &&
+      filled.kind !== 'WELCOME_OFFER' &&
+      userId &&
+      Types.ObjectId.isValid(userId) &&
+      this.preferences
         ? (await this.preferences.forUsers([new Types.ObjectId(userId)])).get(userId)
         : undefined;
 
@@ -396,7 +400,11 @@ export class EventRouter implements DomainEventHandler, OnModuleInit {
     let failed = 0;
     let whatsApp: MessageView | undefined;
     if (rule.channels.includes('WHATSAPP') && phone && filled.text) {
-      if (!topic || !settings || isOn(settings, topic, 'whatsapp')) {
+      let allowWhatsApp = !topic || !settings || isOn(settings, topic, 'whatsapp');
+      if (filled.kind === 'WELCOME_OFFER' && userId && Types.ObjectId.isValid(userId) && this.preferences) {
+        allowWhatsApp = await this.preferences.claimWelcomeOfferSend(new Types.ObjectId(userId));
+      }
+      if (allowWhatsApp) {
         whatsApp = await send('WHATSAPP', phone);
       }
     }

@@ -1,10 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:shared_localization/shared_localization.dart';
 import 'package:shared_theme/shared_theme.dart';
 import 'package:shared_ui/shared_ui.dart';
 
 import '../../app/providers.dart';
 import '../../core/ui/gradient_header.dart';
+import '../../l10n/customer_strings.dart';
+import '../../routing/app_routes.dart';
 
 class CustomerMessage {
   const CustomerMessage({
@@ -152,6 +156,21 @@ class MessagesArchiveScreen extends ConsumerWidget {
                 ),
               ),
               actions: [
+                if (data.bookingId != null &&
+                    data.bookingId!.isNotEmpty &&
+                    data.kind.toUpperCase() == 'TRIP_FEEDBACK')
+                  FilledButton.icon(
+                    onPressed: () {
+                      Navigator.of(dialogContext).pop();
+                      context.push(AppRoutes.myTripRate(data.bookingId!));
+                    },
+                    icon: const Icon(Icons.star_rate_rounded, size: 18),
+                    label: Text(
+                      AbraLocalizations.of(context).text(
+                        CustomerStrings.ratingMessageAction,
+                      ),
+                    ),
+                  ),
                 TextButton(
                   onPressed: () => Navigator.of(dialogContext).pop(),
                   child: const Text('Close'),
@@ -314,6 +333,29 @@ class MessagesArchiveScreen extends ConsumerWidget {
                               maxLines: 3,
                               overflow: TextOverflow.ellipsis,
                             ),
+                            if (m.bookingId != null &&
+                                m.bookingId!.isNotEmpty &&
+                                m.kind.toUpperCase() == 'TRIP_FEEDBACK') ...[
+                              const SizedBox(height: AbraSpacing.sm),
+                              ConstrainedBox(
+                                constraints: const BoxConstraints(minHeight: 48),
+                                child: OutlinedButton.icon(
+                                  key: Key('rate-message-${m.id}'),
+                                  onPressed: () => context.push(
+                                    AppRoutes.myTripRate(m.bookingId!),
+                                  ),
+                                  icon: const Icon(
+                                    Icons.star_rate_rounded,
+                                    size: 18,
+                                  ),
+                                  label: Text(
+                                    AbraLocalizations.of(context).text(
+                                      CustomerStrings.ratingMessageAction,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
                           ],
                         ),
                       ),

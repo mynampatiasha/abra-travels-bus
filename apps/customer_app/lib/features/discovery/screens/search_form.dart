@@ -7,6 +7,7 @@ import 'package:shared_ui/shared_ui.dart';
 
 import '../../../l10n/customer_strings.dart';
 import '../../../routing/app_routes.dart';
+import '../../authentication/welcome_offer_banner.dart';
 import '../../home/home_banner_carousel.dart';
 import '../../home/home_banners_repository.dart';
 import '../../home/widgets/active_trip_banner.dart';
@@ -493,7 +494,8 @@ class SearchFormView extends ConsumerWidget {
 
         // Promotional Banners, Offers, Popular Routes:
         if (showBanners) ...[
-          const SizedBox(height: AbraSpacing.sm),
+          centered(const WelcomeOfferBanner(compact: true)),
+          const SizedBox(height: AbraSpacing.md),
           // Full width, like the demo's banner strip.
           const HomeBannerCarousel(),
           const SizedBox(height: AbraSpacing.lg),

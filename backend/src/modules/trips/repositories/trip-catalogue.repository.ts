@@ -2,7 +2,12 @@ import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { type Model, type PipelineStage, Types } from 'mongoose';
 import { OPERATOR_MODEL, type Operator } from '../../operators/schemas/operator.schema';
-import { DEPARTURE_WINDOWS, type DepartureWindow, type TripSort } from '../dto/trip-search.dto';
+import {
+  DEPARTURE_WINDOWS,
+  type DepartureWindow,
+  type SeatTypeFilter,
+  type TripSort,
+} from '../dto/trip-search.dto';
 import { BOOKABLE_TRIP_STATUSES, TRIP_MODEL, type Trip } from '../schemas/trip.schema';
 
 /** A trip on sale, with the name of its (active) operator. */
@@ -20,9 +25,13 @@ export interface TripCriteria {
 
 export interface TripFilters {
   departureWindows?: DepartureWindow[] | undefined;
+  arrivalWindows?: DepartureWindow[] | undefined;
   busTypeKeys?: string[] | undefined;
+  seatTypes?: SeatTypeFilter[] | undefined;
   isAc?: boolean | undefined;
   operatorIds?: Types.ObjectId[] | undefined;
+  boardingPointIds?: Types.ObjectId[] | undefined;
+  droppingPointIds?: Types.ObjectId[] | undefined;
   amenities?: string[] | undefined;
   minFarePaise?: number | undefined;
   maxFarePaise?: number | undefined;
@@ -31,9 +40,13 @@ export interface TripFilters {
 export interface TripFacets {
   total: number;
   busTypes: { key: string; name: string; isAc: boolean; berthType: string; count: number }[];
+  seatTypes: { key: SeatTypeFilter; count: number }[];
   operators: { id: Types.ObjectId; companyName: string; displayName?: string; count: number }[];
+  boardingPoints: { id: Types.ObjectId; name: string; count: number }[];
+  droppingPoints: { id: Types.ObjectId; name: string; count: number }[];
   amenities: { key: string; count: number }[];
   departureWindows: { key: DepartureWindow; count: number }[];
+  arrivalWindows: { key: DepartureWindow; count: number }[];
   fare: { minPaise: number; maxPaise: number } | null;
 }
 
@@ -76,6 +89,7 @@ export class TripCatalogueRepository {
     const [result] = await this.trips
       .aggregate<{ items: CatalogueTrip[]; total: { count: number }[] }>([
         ...this.onSale(this.criteriaMatch(criteria), now),
+        this.addArrivalMinuteStage(),
         { $match: this.filterMatch(filters) },
         {
           $facet: {
@@ -104,11 +118,15 @@ export class TripCatalogueRepository {
           displayName?: string;
           count: number;
         }[];
+        boardingPoints: { _id: Types.ObjectId; name: string; count: number }[];
+        droppingPoints: { _id: Types.ObjectId; name: string; count: number }[];
         amenities: { _id: string; count: number }[];
         departureWindows: { _id: number; count: number }[];
+        arrivalWindows: { _id: number; count: number }[];
         fare: { minPaise: number; maxPaise: number }[];
       }>([
         ...this.onSale(this.criteriaMatch(criteria), now),
+        this.addArrivalMinuteStage(),
         {
           $facet: {
             total: [{ $count: 'count' }],
@@ -135,6 +153,30 @@ export class TripCatalogueRepository {
               },
               { $sort: { companyName: 1 } },
             ],
+            boardingPoints: [
+              { $unwind: '$boardingPoints' },
+              {
+                $group: {
+                  _id: { $ifNull: ['$boardingPoints.locationId', '$boardingPoints.pointId'] },
+                  name: { $first: '$boardingPoints.name' },
+                  tripIds: { $addToSet: '$_id' },
+                },
+              },
+              { $project: { _id: 1, name: 1, count: { $size: '$tripIds' } } },
+              { $sort: { count: -1, name: 1 } },
+            ],
+            droppingPoints: [
+              { $unwind: '$droppingPoints' },
+              {
+                $group: {
+                  _id: { $ifNull: ['$droppingPoints.locationId', '$droppingPoints.pointId'] },
+                  name: { $first: '$droppingPoints.name' },
+                  tripIds: { $addToSet: '$_id' },
+                },
+              },
+              { $project: { _id: 1, name: 1, count: { $size: '$tripIds' } } },
+              { $sort: { count: -1, name: 1 } },
+            ],
             amenities: [
               { $unwind: '$bus.amenities' },
               { $group: { _id: '$bus.amenities', count: { $sum: 1 } } },
@@ -144,6 +186,15 @@ export class TripCatalogueRepository {
               {
                 $bucket: {
                   groupBy: '$departureMinuteOfDay',
+                  boundaries: [...windows.map(([, window]) => window.fromMinute), 1440],
+                  output: { count: { $sum: 1 } },
+                },
+              },
+            ],
+            arrivalWindows: [
+              {
+                $bucket: {
+                  groupBy: '$arrivalMinuteOfDay',
                   boundaries: [...windows.map(([, window]) => window.fromMinute), 1440],
                   output: { count: { $sum: 1 } },
                 },
@@ -166,15 +217,42 @@ export class TripCatalogueRepository {
     const countByStart = new Map(
       (result?.departureWindows ?? []).map((bucket) => [bucket._id, bucket.count]),
     );
+    const arrivalCountByStart = new Map(
+      (result?.arrivalWindows ?? []).map((bucket) => [bucket._id, bucket.count]),
+    );
+    const busTypes = (result?.busTypes ?? []).map(({ _id, ...rest }) => ({ key: _id, ...rest }));
+    const seaterCount = busTypes
+      .filter((b) => ['SEATER', 'SEMI_SLEEPER', 'MIXED'].includes(b.berthType))
+      .reduce((sum, b) => sum + b.count, 0);
+    const sleeperCount = busTypes
+      .filter((b) => ['SLEEPER', 'MIXED'].includes(b.berthType))
+      .reduce((sum, b) => sum + b.count, 0);
+    const seatTypes: { key: SeatTypeFilter; count: number }[] = [
+      ...(seaterCount > 0 ? [{ key: 'SEATER' as const, count: seaterCount }] : []),
+      ...(sleeperCount > 0 ? [{ key: 'SLEEPER' as const, count: sleeperCount }] : []),
+    ];
     const fare = result?.fare[0];
     return {
       total: result?.total[0]?.count ?? 0,
-      busTypes: (result?.busTypes ?? []).map(({ _id, ...rest }) => ({ key: _id, ...rest })),
+      busTypes,
+      seatTypes,
       operators: (result?.operators ?? []).map(({ _id, ...rest }) => ({ id: _id, ...rest })),
+      boardingPoints: (result?.boardingPoints ?? []).map(({ _id, ...rest }) => ({
+        id: _id,
+        ...rest,
+      })),
+      droppingPoints: (result?.droppingPoints ?? []).map(({ _id, ...rest }) => ({
+        id: _id,
+        ...rest,
+      })),
       amenities: (result?.amenities ?? []).map(({ _id, count }) => ({ key: _id, count })),
       departureWindows: windows.map(([key, window]) => ({
         key,
         count: countByStart.get(window.fromMinute) ?? 0,
+      })),
+      arrivalWindows: windows.map(([key, window]) => ({
+        key,
+        count: arrivalCountByStart.get(window.fromMinute) ?? 0,
       })),
       fare: fare ? { minPaise: fare.minPaise, maxPaise: fare.maxPaise } : null,
     };
@@ -220,6 +298,22 @@ export class TripCatalogueRepository {
     ];
   }
 
+  /** Computes arrival minute-of-day (0–1439) in India time from `arrivalAt`. */
+  private addArrivalMinuteStage(): PipelineStage {
+    return {
+      $addFields: {
+        arrivalMinuteOfDay: {
+          $let: {
+            vars: {
+              parts: { $dateToParts: { date: '$arrivalAt', timezone: 'Asia/Kolkata' } },
+            },
+            in: { $add: [{ $multiply: ['$$parts.hour', 60] }, '$$parts.minute'] },
+          },
+        },
+      },
+    };
+  }
+
   private criteriaMatch(criteria: TripCriteria): Record<string, unknown> {
     return {
       originCityId: criteria.originCityId,
@@ -230,25 +324,71 @@ export class TripCatalogueRepository {
   }
 
   private filterMatch(filters: TripFilters): Record<string, unknown> {
-    const match: Record<string, unknown> = {};
+    const ands: Record<string, unknown>[] = [];
     if (filters.departureWindows?.length) {
-      match.$or = filters.departureWindows.map((key) => ({
-        departureMinuteOfDay: {
-          $gte: DEPARTURE_WINDOWS[key].fromMinute,
-          $lt: DEPARTURE_WINDOWS[key].toMinute,
-        },
-      }));
+      ands.push({
+        $or: filters.departureWindows.map((key) => ({
+          departureMinuteOfDay: {
+            $gte: DEPARTURE_WINDOWS[key].fromMinute,
+            $lt: DEPARTURE_WINDOWS[key].toMinute,
+          },
+        })),
+      });
     }
-    if (filters.busTypeKeys?.length) match['bus.busTypeKey'] = { $in: filters.busTypeKeys };
-    if (filters.isAc !== undefined) match['bus.isAc'] = filters.isAc;
-    if (filters.operatorIds?.length) match.operatorId = { $in: filters.operatorIds };
-    if (filters.amenities?.length) match['bus.amenities'] = { $all: filters.amenities };
+    if (filters.arrivalWindows?.length) {
+      ands.push({
+        $or: filters.arrivalWindows.map((key) => ({
+          arrivalMinuteOfDay: {
+            $gte: DEPARTURE_WINDOWS[key].fromMinute,
+            $lt: DEPARTURE_WINDOWS[key].toMinute,
+          },
+        })),
+      });
+    }
+    if (filters.busTypeKeys?.length) ands.push({ 'bus.busTypeKey': { $in: filters.busTypeKeys } });
+    if (filters.seatTypes?.length) {
+      const berths = new Set<string>();
+      for (const seatType of filters.seatTypes) {
+        if (seatType === 'SEATER') {
+          berths.add('SEATER');
+          berths.add('SEMI_SLEEPER');
+          berths.add('MIXED');
+        }
+        if (seatType === 'SLEEPER') {
+          berths.add('SLEEPER');
+          berths.add('MIXED');
+        }
+      }
+      ands.push({ 'bus.berthType': { $in: [...berths] } });
+    }
+    if (filters.isAc !== undefined) ands.push({ 'bus.isAc': filters.isAc });
+    if (filters.operatorIds?.length) ands.push({ operatorId: { $in: filters.operatorIds } });
+    if (filters.boardingPointIds?.length) {
+      ands.push({
+        $or: [
+          { 'boardingPoints.pointId': { $in: filters.boardingPointIds } },
+          { 'boardingPoints.locationId': { $in: filters.boardingPointIds } },
+        ],
+      });
+    }
+    if (filters.droppingPointIds?.length) {
+      ands.push({
+        $or: [
+          { 'droppingPoints.pointId': { $in: filters.droppingPointIds } },
+          { 'droppingPoints.locationId': { $in: filters.droppingPointIds } },
+        ],
+      });
+    }
+    if (filters.amenities?.length) ands.push({ 'bus.amenities': { $all: filters.amenities } });
     if (filters.minFarePaise !== undefined || filters.maxFarePaise !== undefined) {
-      match.startingFarePaise = {
-        ...(filters.minFarePaise !== undefined ? { $gte: filters.minFarePaise } : {}),
-        ...(filters.maxFarePaise !== undefined ? { $lte: filters.maxFarePaise } : {}),
-      };
+      ands.push({
+        startingFarePaise: {
+          ...(filters.minFarePaise !== undefined ? { $gte: filters.minFarePaise } : {}),
+          ...(filters.maxFarePaise !== undefined ? { $lte: filters.maxFarePaise } : {}),
+        },
+      });
     }
-    return match;
+    if (ands.length === 0) return {};
+    return ands.length === 1 ? (ands[0] as Record<string, unknown>) : { $and: ands };
   }
 }

@@ -1,7 +1,9 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
 import { ApiException } from '../../../common/errors/api-exception';
 import { type ClientRequestInfo } from '../../../common/http/client-request-info';
 import { TransactionRunner } from '../../../database/transaction-runner.service';
+import { OutboxService } from '../../../events/outbox.service';
+import { WelcomeOfferService } from '../../coupons/welcome_offer.service';
 import { CustomersService } from '../../customers/services/customers.service';
 import { type StoredUser } from '../../users/repositories/user.repository';
 import { UsersService } from '../../users/services/users.service';
@@ -44,6 +46,8 @@ export class OtpLoginService {
     private readonly transactions: TransactionRunner,
     private readonly issuer: AuthSessionIssuer,
     private readonly hasher: PasswordHasher,
+    @Optional() private readonly outbox?: OutboxService,
+    @Optional() private readonly welcomeOffer?: WelcomeOfferService,
   ) {}
 
   /**
@@ -123,6 +127,24 @@ export class OtpLoginService {
     const user = await this.transactions.run(async (session) => {
       const created = await this.users.createCustomer(userInput, session);
       await this.customers.createForUser(created._id, { marketingConsent }, session);
+      if (this.outbox && this.welcomeOffer && created.phone) {
+        const payload = await this.welcomeOffer.signupPayloadFor(
+          created._id.toHexString(),
+          created.name ?? '',
+          created.phone,
+        );
+        if (payload) {
+          await this.outbox.record(
+            {
+              type: 'customer.signed-up',
+              aggregateType: 'customer',
+              aggregateId: created._id.toHexString(),
+              payload,
+            },
+            session,
+          );
+        }
+      }
       return created;
     });
     this.logger.log({ userId: user._id.toHexString() }, 'Customer account created');

@@ -646,6 +646,19 @@ export const OPERATOR_BOOKING_PERMISSIONS = definePermissions('operator-bookings
   },
 });
 
+export const RATING_PERMISSIONS = definePermissions('ratings', {
+  read: {
+    name: 'View customer ratings',
+    description: 'View trip ratings and customer feedback within the data scope.',
+    grantableTo: PLATFORM_AND_OPERATOR,
+  },
+  manage: {
+    name: 'Manage rating follow-ups',
+    description: 'Mark customer rating follow-up calls as complete.',
+    grantableTo: PLATFORM_AND_OPERATOR,
+  },
+});
+
 /** Every permission of the platform. A new module's group is added to this object. */
 export const PERMISSION_CATALOG = {
   ...USER_PERMISSIONS,
@@ -684,6 +697,7 @@ export const PERMISSION_CATALOG = {
   ...DRIVER_RULE_PERMISSIONS,
   ...DRIVER_REPORT_PERMISSIONS,
   ...OPERATOR_BOOKING_PERMISSIONS,
+  ...RATING_PERMISSIONS,
 } as const;
 
 /** Union of every declared permission key; the only values `@RequirePermission` accepts. */
