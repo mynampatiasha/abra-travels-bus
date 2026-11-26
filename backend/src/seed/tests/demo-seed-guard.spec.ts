@@ -2,9 +2,9 @@ import { databaseNameOf, demoSeedRefusal, isTestDatabaseName } from '../demo-see
 
 describe('demo seed guard (real data only outside test databases)', () => {
   it('reads the database name from every URI form', () => {
-    expect(databaseNameOf('mongodb://localhost:27017/abra_travels_test?directConnection=true')).toBe(
-      'abra_travels_test',
-    );
+    expect(
+      databaseNameOf('mongodb://localhost:27017/abra_travels_test?directConnection=true'),
+    ).toBe('abra_travels_test');
     expect(databaseNameOf('mongodb://u:p%40ss@h1:1,h2:2/abra_dev?replicaSet=rs0')).toBe('abra_dev');
     expect(databaseNameOf('mongodb+srv://user:pa/ss@cluster0.example.net/abra_x_test')).toBe(
       'abra_x_test',
@@ -36,9 +36,9 @@ describe('demo seed guard (real data only outside test databases)', () => {
     expect(refusal).toContain('"abra_travels"');
     expect(refusal).toContain('_test');
     expect(refusal).toContain('npm run demo:remove');
-    expect(demoSeedRefusal({ nodeEnv: 'development', mongoUri: 'mongodb://localhost:27017' })).toContain(
-      'not named in MONGODB_URI',
-    );
+    expect(
+      demoSeedRefusal({ nodeEnv: 'development', mongoUri: 'mongodb://localhost:27017' }),
+    ).toContain('not named in MONGODB_URI');
   });
 
   it('refuses production even with a *_test database', () => {

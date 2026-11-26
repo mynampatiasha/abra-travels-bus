@@ -138,6 +138,13 @@ export const INTEGRATIONS: Readonly<Record<IntegrationKey, IntegrationDefinition
         maxLength: 80,
       },
       {
+        // The RazorpayX account the Re 1 of the automatic bank account check is sent from
+        name: 'payoutAccountNumber',
+        label: 'RazorpayX account number (for the automatic bank account check)',
+        pattern: /^[0-9]{8,22}$/,
+        patternMessage: 'must be 8 to 22 digits',
+      },
+      {
         name: 'routeEnabled',
         label: 'Automatic split (Route) is enabled on the account',
         boolean: true,

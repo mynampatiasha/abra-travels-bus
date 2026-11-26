@@ -69,7 +69,18 @@ export interface OperatorBank {
   verificationNote?: string;
   verifiedAt?: Date;
   verifiedBy?: Types.ObjectId;
+  /** The bank proof file the person who verified looked at (the operator's BANK_PROOF upload). */
+  proofFileId?: Types.ObjectId;
+  /** Razorpay's automatic check (penny drop), when it ran. Cleared when the account changes. */
+  gatewayCheck?: OperatorBankGatewayCheck;
   addedAt: Date;
+}
+
+export interface OperatorBankGatewayCheck {
+  validationId: string;
+  status: 'PENDING' | 'ACTIVE' | 'INVALID' | 'FAILED';
+  registeredName?: string | null;
+  checkedAt: Date;
 }
 
 /** `operators` (database-architecture.md §1). */
@@ -104,6 +115,22 @@ export const operatorSchema = new Schema<Operator>(
           verificationNote: { type: String, trim: true, maxlength: 500 },
           verifiedAt: { type: Date },
           verifiedBy: { type: Schema.Types.ObjectId },
+          proofFileId: { type: Schema.Types.ObjectId },
+          gatewayCheck: {
+            type: new Schema<OperatorBankGatewayCheck>(
+              {
+                validationId: { type: String, required: true, maxlength: 64 },
+                status: {
+                  type: String,
+                  enum: ['PENDING', 'ACTIVE', 'INVALID', 'FAILED'],
+                  required: true,
+                },
+                registeredName: { type: String, trim: true, maxlength: 160 },
+                checkedAt: { type: Date, required: true },
+              },
+              { _id: false },
+            ),
+          },
           addedAt: { type: Date, required: true },
         },
         { _id: false },

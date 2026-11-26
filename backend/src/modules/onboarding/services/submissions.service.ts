@@ -27,6 +27,7 @@ import {
   type SubmissionView,
   SubmissionViewService,
 } from './submission-view.service';
+import { operatorName } from '../../operators/operator-name';
 
 function wrongState(message: string): ApiException {
   return new ApiException('INVALID_STATE_TRANSITION', message);
@@ -325,7 +326,7 @@ export class SubmissionsService {
     submission: StoredSubmission,
   ): Promise<{ companyName: string; busRegistrationNumber: string | null }> {
     const operator = await this.operators.getById(submission.operatorId.toHexString());
-    const companyName = operator.displayName ?? operator.companyName;
+    const companyName = operatorName(operator);
     if (submission.subjectType === 'OPERATOR') {
       if (operator.status !== 'PENDING_APPROVAL') {
         throw wrongState(`The company is ${operator.status.toLowerCase().replace('_', ' ')}.`);

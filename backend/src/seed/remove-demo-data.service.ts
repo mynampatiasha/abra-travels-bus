@@ -120,7 +120,7 @@ export class RemoveDemoDataService {
     );
     const outside = new Map<string, string>();
     // A candidate stays removable only while every record referring to it is removed too
-    for (let changed = true; changed; ) {
+    for (let changed = true; changed;) {
       changed = false;
       for (const id of [...removable]) {
         for (const ref of referrers.get(id) ?? []) {
@@ -246,9 +246,7 @@ export class RemoveDemoDataService {
         collection: 'buses',
         doc,
         label: demo.reg.toUpperCase(),
-        keepReason: seeded
-          ? judge(doc, seeded)
-          : 'its operator or bus type is not the demo one',
+        keepReason: seeded ? judge(doc, seeded) : 'its operator or bus type is not the demo one',
       });
     }
     return out;
@@ -299,4 +297,3 @@ export class RemoveDemoDataService {
     return found;
   }
 }
-

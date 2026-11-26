@@ -32,10 +32,14 @@ import { NotificationsModule } from '../notifications/notifications.module';
 import { RequirePermission } from '../rbac/decorators/require-permission.decorator';
 import { RbacModule } from '../rbac/rbac.module';
 import { UsersModule } from '../users/users.module';
+import { RealtimeModule } from '../realtime/live_updates_channel';
+import { SystemSettingsModule } from '../system-settings/system-settings.module';
+import { BankAccountCheckService } from './bank_account_check.service';
 import { OperatorListQueryDto } from './dto/operator.dto';
 import {
   type AdminOperatorDetail,
   type AdminOperatorRow,
+  type BankCheckView,
   OperatorNotificationHandler,
   OperatorsAdminService,
 } from './operators_admin_manage.service';
@@ -103,6 +107,8 @@ export class VerifyBankDto extends createZodDto(
     outcome: z.enum(['VERIFIED', 'FAILED']),
     /** What was checked; for a failure this is the reason the owner reads. */
     note: changeReason,
+    /** VERIFIED only: "I checked the proof and the details match" was ticked. */
+    proofChecked: z.boolean().optional(),
   }),
 ) {}
 
@@ -110,7 +116,7 @@ export class VerifyBankDto extends createZodDto(
 export const ADMIN_OPERATORS_EXPORT_KIND: ExportKind<AdminOperatorRow> = {
   key: 'operators',
   columns: [
-    { header: 'Operator', value: (row) => row.displayName ?? row.companyName },
+    { header: 'Operator', value: (row) => row.name },
     { header: 'Company', value: (row) => row.companyName },
     { header: 'Owner', value: (row) => row.owner.name },
     { header: 'Email', value: (row) => row.owner.email },
@@ -247,6 +253,40 @@ export class OperatorsAdminController {
     return this.operators.setPayoutMode(actor, params.id, body.mode, clientRequestInfo(request));
   }
 
+  // operators.approve: what the Verify bank account window shows
+  @Get(':id/bank/check')
+  @RequirePermission('operators.approve')
+  @ApiOperation({
+    summary: 'The bank account check of an operator',
+    description:
+      'Requires operators.approve (platform staff). The account holder, the masked account ' +
+      'number (last four digits only), the IFSC with its bank and branch codes, the operator ' +
+      'bank proof file(s), the company and owner names to compare, and whether the automatic ' +
+      'check (Razorpay penny drop) is available and what it found.',
+  })
+  bankCheck(@Param() params: AdminOperatorIdParamDto): Promise<BankCheckView> {
+    return this.operators.bankCheck(params.id);
+  }
+
+  // operators.approve; audit operator.bank-checked
+  @Post(':id/bank/check')
+  @HttpCode(200)
+  @RequirePermission('operators.approve')
+  @ApiOperation({
+    summary: 'Run the automatic bank account check',
+    description:
+      'Requires operators.approve. With PAYMENT_GATEWAY=razorpay, its keys and a RazorpayX ' +
+      'account number: starts Razorpay fund account validation (Re 1 penny drop), or asks ' +
+      'again while it is still running. Refused otherwise (no check is pretended). Audited.',
+  })
+  checkBankAutomatically(
+    @CurrentActor() actor: AuthenticatedUserActor,
+    @Param() params: AdminOperatorIdParamDto,
+    @Req() request: Request,
+  ): Promise<BankCheckView> {
+    return this.operators.checkBankAutomatically(actor, params.id, clientRequestInfo(request));
+  }
+
   // operators.approve; audit operator.bank-verified / operator.bank-failed; event tells the owner
   @Post(':id/bank/verify')
   @HttpCode(200)
@@ -255,10 +295,11 @@ export class OperatorsAdminController {
   @ApiOperation({
     summary: 'Record the check of the operator bank account',
     description:
-      'Requires operators.approve (platform staff). A person checks the account against the ' +
-      'bank proof and records VERIFIED or FAILED with a note (the penny-drop check arrives ' +
-      'with the payment gateway). Refused when no account was added or it is already verified. ' +
-      'A failure tells the owner why and returns an automatic operator to manual payouts. Audited.',
+      'Requires operators.approve (platform staff). VERIFIED needs proofChecked=true, a note, ' +
+      'the operator bank proof file, and (when Razorpay is set up for it) a passed automatic ' +
+      'check. FAILED needs a reason, which the owner reads. Refused when no account was added ' +
+      'or it is already verified. A failure returns an automatic operator to manual payouts. ' +
+      'Audited; the admin and portal screens are told live.',
   })
   verifyBank(
     @CurrentActor() actor: AuthenticatedUserActor,
@@ -272,8 +313,16 @@ export class OperatorsAdminController {
 
 /** The admin Operators list and detail page: suspend, reactivate, message the owner. */
 @Module({
-  imports: [RbacModule, UsersModule, NotificationsModule, MessagesModule, CatalogueSharedModule],
+  imports: [
+    RbacModule,
+    UsersModule,
+    NotificationsModule,
+    MessagesModule,
+    CatalogueSharedModule,
+    RealtimeModule,
+    SystemSettingsModule,
+  ],
   controllers: [OperatorsAdminExportController, OperatorsAdminController],
-  providers: [OperatorsAdminService, OperatorNotificationHandler],
+  providers: [OperatorsAdminService, OperatorNotificationHandler, BankAccountCheckService],
 })
 export class OperatorsAdminModule {}

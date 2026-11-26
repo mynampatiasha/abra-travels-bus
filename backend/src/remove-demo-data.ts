@@ -32,12 +32,15 @@ export function planText(plan: RemovalPlan, applied: boolean): string {
   const lines: string[] = [];
   const removed = plan.decisions.filter((d) => d.remove);
   const kept = plan.decisions.filter((d) => !d.remove);
-  lines.push(applied ? 'Removed these sample records:' : 'Dry run: nothing was changed. It would remove:');
+  lines.push(
+    applied ? 'Removed these sample records:' : 'Dry run: nothing was changed. It would remove:',
+  );
   if (removed.length === 0) lines.push('  (none)');
   for (const d of removed) lines.push(`  ${d.collection.padEnd(10)} ${d.label}  [${d.id}]`);
   if (kept.length > 0) {
     lines.push('Kept (they look like seed records but are edited or in use):');
-    for (const d of kept) lines.push(`  ${d.collection.padEnd(10)} ${d.label}  [${d.id}]: ${d.reason}`);
+    for (const d of kept)
+      lines.push(`  ${d.collection.padEnd(10)} ${d.label}  [${d.id}]: ${d.reason}`);
   }
   lines.push(
     `Total: ${removed.length} ${applied ? 'removed' : 'to remove'}, ${kept.length} kept. ` +
@@ -46,7 +49,9 @@ export function planText(plan: RemovalPlan, applied: boolean): string {
         .join(', '),
   );
   if (!applied && removed.length > 0) {
-    lines.push('To remove them, run the same command with --apply (npm run demo:remove -- --apply).');
+    lines.push(
+      'To remove them, run the same command with --apply (npm run demo:remove -- --apply).',
+    );
   }
   return `${lines.join('\n')}\n`;
 }

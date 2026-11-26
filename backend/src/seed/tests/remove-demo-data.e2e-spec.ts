@@ -113,8 +113,12 @@ describe('demo:remove (e2e, real MongoDB)', () => {
     }
 
     await removal.remove(data, ['companies', 'catalogue']);
-    expect(await connection.collection('operators').findOne({ _id: real.insertedId })).not.toBeNull();
-    expect(await connection.collection('operators').findOne({ companyName: edited.name })).not.toBeNull();
+    expect(
+      await connection.collection('operators').findOne({ _id: real.insertedId }),
+    ).not.toBeNull();
+    expect(
+      await connection.collection('operators').findOne({ companyName: edited.name }),
+    ).not.toBeNull();
     expect(await connection.collection('cities').findOne({ _id: usedCity!._id })).not.toBeNull();
     expect(await count('routes')).toBe(1);
     const kept = plan.decisions.filter((d) => !d.remove).length;

@@ -6,11 +6,18 @@ describe('demo removal rules (no database)', () => {
   it('a field the seed wrote that now differs is reported; extra fields are ignored', () => {
     const id = new Types.ObjectId();
     const seeded = { companyName: 'Sample Lines', status: 'ACTIVE', cityId: id, note: undefined };
-    expect(changedField({ companyName: 'Sample Lines', status: 'ACTIVE', cityId: id, x: 1 }, seeded)).toBeNull();
-    expect(changedField({ companyName: 'Sample Lines', status: 'SUSPENDED', cityId: id }, seeded)).toBe(
-      'status',
-    );
-    expect(changedField({ companyName: 'Sample Lines', status: 'ACTIVE', cityId: id.toHexString() }, seeded)).toBeNull();
+    expect(
+      changedField({ companyName: 'Sample Lines', status: 'ACTIVE', cityId: id, x: 1 }, seeded),
+    ).toBeNull();
+    expect(
+      changedField({ companyName: 'Sample Lines', status: 'SUSPENDED', cityId: id }, seeded),
+    ).toBe('status');
+    expect(
+      changedField(
+        { companyName: 'Sample Lines', status: 'ACTIVE', cityId: id.toHexString() },
+        seeded,
+      ),
+    ).toBeNull();
   });
 
   it('only a record saved once and never again counts as untouched', () => {
@@ -24,7 +31,13 @@ describe('demo removal rules (no database)', () => {
     const text = planText(
       {
         decisions: [
-          { collection: 'operators', id: 'a'.repeat(24), label: 'Sample Lines', remove: true, reason: '' },
+          {
+            collection: 'operators',
+            id: 'a'.repeat(24),
+            label: 'Sample Lines',
+            remove: true,
+            reason: '',
+          },
           {
             collection: 'cities',
             id: 'b'.repeat(24),

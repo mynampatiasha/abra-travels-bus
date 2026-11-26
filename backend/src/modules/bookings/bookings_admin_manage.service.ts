@@ -10,6 +10,7 @@ import { OutboxService } from '../../events/outbox.service';
 import { AuditedChangeRunner } from '../rbac/services/audited-change.service';
 import { confirmationPayload } from './booking_confirmation';
 import { BOOKING_MODEL, type BookingRow, type BookingStatus } from './bookings_customer.service';
+import { operatorName } from '../operators/operator-name';
 
 /*
  * The admin Bookings page: every booking with who, where, when and how much, one booking in
@@ -129,7 +130,7 @@ export class BookingsAdminService {
       customerPhone: row.contact.mobile,
       customerEmail: row.contact.email,
       route: [ctx.cityName(trip?.originCityId), ctx.cityName(trip?.destinationCityId)].filter(Boolean).join(' to '),
-      operatorName: operator?.displayName ?? operator?.companyName ?? '',
+      operatorName: operator ? operatorName(operator) : '',
       departureAt: (row.departureAt ?? trip?.departureAt)?.toISOString() ?? null,
       seats: row.passengers.map((p) => p.seatId).join(', '),
       seatCount: row.passengers.length,
