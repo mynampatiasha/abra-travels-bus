@@ -18,6 +18,7 @@ abstract final class AbraStrings {
   static const commonLoading = 'commonLoading';
   static const commonSignIn = 'commonSignIn';
   static const commonSignOut = 'commonSignOut';
+  static const commonRefresh = 'commonRefresh';
 
   /// Argument: `requestId`.
   static const commonRequestReference = 'commonRequestReference';
@@ -123,6 +124,7 @@ abstract final class AbraStrings {
     commonLoading,
     commonSignIn,
     commonSignOut,
+    commonRefresh,
     commonRequestReference,
     commonRetryInSeconds,
     languageFollowDevice,

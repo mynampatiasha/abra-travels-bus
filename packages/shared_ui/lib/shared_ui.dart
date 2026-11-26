@@ -16,6 +16,7 @@ export 'src/abra_motion.dart';
 export 'src/abra_skeleton.dart';
 export 'src/abra_state_view.dart';
 export 'src/abra_status_badge.dart';
+export 'src/abra_top_bar.dart';
 export 'src/validation_messages.dart';
 export 'src/voice/browser_voice.dart';
 export 'src/welcome/abra_welcome_back.dart';

@@ -11,6 +11,7 @@
   "commonLoading": "लोड होत आहे…",
   "commonSignIn": "साइन इन करा",
   "commonSignOut": "साइन आउट करा",
+  "commonRefresh": "रिफ्रेश करा",
   "commonRequestReference": "संदर्भ: {requestId}",
   "commonRetryInSeconds": "{count, plural, one{# सेकंदात पुन्हा प्रयत्न करा} other{# सेकंदांत पुन्हा प्रयत्न करा}}",
   "languageFollowDevice": "डिव्हाइसची भाषा वापरा",

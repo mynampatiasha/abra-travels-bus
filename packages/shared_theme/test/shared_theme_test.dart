@@ -25,18 +25,21 @@ Future<void> pumpAtWidth(
 void main() {
   group('design tokens', () {
     test('brand colours match the specification', () {
-      expect(AbraColors.navy, const Color(0xFF12304A));
-      expect(AbraColors.deepBlue, const Color(0xFF0B4EA2));
+      expect(AbraColors.navy, const Color(0xFF0A2A66));
+      expect(AbraColors.deepBlue, const Color(0xFF14398A));
       expect(AbraColors.skyContainer, const Color(0xFFDDF3FC));
       expect(AbraColors.navySecondary, const Color(0xFF0B3B6E));
       expect(AbraColors.brightBlue, const Color(0xFF0878C9));
       expect(AbraColors.skyBlue, const Color(0xFF36BDF5));
+      expect(AbraColors.sky, const Color(0xFF36BDF5));
       expect(AbraColors.lightBlue, const Color(0xFFE8F6FD));
       expect(AbraColors.blue, const Color(0xFF1677C8));
       expect(AbraColors.teal, const Color(0xFF1B8A5A));
       expect(AbraColors.orange, const Color(0xFFF28C28));
-      expect(AbraColors.lightGray, const Color(0xFFF3F5F7));
+      expect(AbraColors.lightGray, const Color(0xFFF3F6FB));
+      expect(AbraColors.pageBackground, const Color(0xFFF3F6FB));
       expect(AbraColors.white, const Color(0xFFFFFFFF));
+      expect(AbraColors.softTextOnNavy, const Color(0xFFA9BEE0));
     });
 
     test('spacing and radius scales increase', () {
