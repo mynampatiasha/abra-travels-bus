@@ -16,13 +16,20 @@ abstract final class AdminRouteGuard {
     required AccessState access,
     required String path,
     String? from,
+    bool welcomeFirst = true,
   }) {
     if (path == AdminRoutes.staffInvitation) return null;
     switch (access.level) {
       case AccessLevel.signedOut:
-        return path == AdminRoutes.signIn
+        // The welcome page comes first ([welcomeFirst]: someone who opened
+        // the app signed out); its buttons lead to sign-in. Both
+        // keep the section the user was heading to.
+        return path == AdminRoutes.signIn || path == AdminRoutes.welcome
             ? null
-            : _remembering(AdminRoutes.signIn, _sectionOf(path) ?? from);
+            : _remembering(
+                welcomeFirst ? AdminRoutes.welcome : AdminRoutes.signIn,
+                _sectionOf(path) ?? from,
+              );
       case AccessLevel.pending:
         // Waiting for the session check or the permissions.
         return path == AdminRoutes.splash
@@ -34,7 +41,9 @@ abstract final class AdminRouteGuard {
         // One explanatory screen; no management screen is reachable.
         return path == AdminRoutes.home ? null : AdminRoutes.home;
       case AccessLevel.granted:
-        if (path == AdminRoutes.splash || path == AdminRoutes.signIn) {
+        if (path == AdminRoutes.splash ||
+            path == AdminRoutes.signIn ||
+            path == AdminRoutes.welcome) {
           final remembered = _sectionOf(from);
           if (remembered != null && canOpen(access, remembered)) {
             return remembered;
@@ -80,8 +89,7 @@ abstract final class AdminRouteGuard {
     if (AdminRoutes.openToAllStaff.contains(section)) {
       return true;
     }
-    final permission =
-        AdminRoutes.requiredPermission[section];
+    final permission = AdminRoutes.requiredPermission[section];
     return permission != null && access.can(permission);
   }
 }

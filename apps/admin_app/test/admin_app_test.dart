@@ -760,10 +760,20 @@ void main() {
           );
         }
       }
+      // Opened signed out: the welcome page first; after a session in
+      // this visit: sign-in directly.
       expect(
         AdminRouteGuard.redirect(
           access: const AccessState(AccessLevel.signedOut),
           path: '/trips',
+        ),
+        '/welcome?from=%2Ftrips',
+      );
+      expect(
+        AdminRouteGuard.redirect(
+          access: const AccessState(AccessLevel.signedOut),
+          path: '/trips',
+          welcomeFirst: false,
         ),
         '/sign-in?from=%2Ftrips',
       );

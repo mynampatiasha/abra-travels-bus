@@ -1017,30 +1017,44 @@ class _ActivityTab extends ConsumerWidget {
 /// still run); the owner is told. Bookings and commission fill in with the
 /// phases that build them.
 class OperatorDetailPage extends ConsumerWidget {
-  const OperatorDetailPage({required this.id, super.key});
+  const OperatorDetailPage({
+    required this.id,
+    this.initialTab,
+    super.key,
+  });
 
   final String id;
+  final String? initialTab;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) => AsyncValueView<JsonMap>(
     value: ref.watch(operatorDetailProvider(id)),
     onRetry: () => ref.invalidate(operatorDetailProvider(id)),
-    data: (context, operator) => _OperatorBody(id: id, operator: operator),
+    data: (context, operator) => _OperatorBody(
+      id: id,
+      operator: operator,
+      initialTab: initialTab,
+    ),
   );
 }
 
 class _OperatorBody extends ConsumerStatefulWidget {
-  const _OperatorBody({required this.id, required this.operator});
+  const _OperatorBody({
+    required this.id,
+    required this.operator,
+    this.initialTab,
+  });
 
   final String id;
   final JsonMap operator;
+  final String? initialTab;
 
   @override
   ConsumerState<_OperatorBody> createState() => _OperatorBodyState();
 }
 
 class _OperatorBodyState extends ConsumerState<_OperatorBody> {
-  var _tab = OperatorTab.overview;
+  late OperatorTab _tab;
   var _busy = false;
   StreamSubscription<Map<String, dynamic>>? _live;
 
@@ -1057,6 +1071,18 @@ class _OperatorBodyState extends ConsumerState<_OperatorBody> {
   void dispose() {
     unawaited(_live?.cancel());
     super.dispose();
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _tab = switch (widget.initialTab?.toLowerCase()) {
+      'payout' => OperatorTab.payout,
+      'buses' => OperatorTab.buses,
+      'bookings' => OperatorTab.bookings,
+      'activity' => OperatorTab.activity,
+      _ => OperatorTab.overview,
+    };
   }
 
   AbraLocalizations get _l10n => AbraLocalizations.of(context);

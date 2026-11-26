@@ -2,7 +2,8 @@
 ///
 /// Naming: `<area><Meaning>` in lower camel case — `common…` for words used
 /// everywhere, `state…` for screen states, `validation…` for form errors,
-/// `assistant…` for the assistant's server texts.
+/// `assistant…` for the assistant's server texts, `intro…` for the welcome
+/// page, the tour and the "welcome back" screen.
 /// Each app adds its own keys in its own resource files with its own
 /// prefix. `abra_strings_test.dart` checks that this list and the English
 /// resource contain exactly the same keys.
@@ -101,6 +102,24 @@ abstract final class AbraStrings {
   static const assistantWhatsappLateBody = 'assistantWhatsappLateBody';
 
   /// Every key above.
+
+  // The welcome page, the tour and the "welcome back" screen of every app.
+  static const introTakeTour = 'introTakeTour';
+  static const introSkip = 'introSkip';
+  static const introNext = 'introNext';
+
+  /// Arguments: `current`, `total`.
+  static const introStepOf = 'introStepOf';
+
+  /// Argument: `name`.
+  static const introWelcomeBackName = 'introWelcomeBackName';
+  static const introWelcomeBack = 'introWelcomeBack';
+  static const introYourDay = 'introYourDay';
+  static const introTourLabel = 'introTourLabel';
+
+  static const stateNoPermission = 'stateNoPermission';
+  static const stateNoLongerAvailable = 'stateNoLongerAvailable';
+
   static const Set<String> all = <String>{
     commonOk,
     commonCancel,
@@ -177,5 +196,15 @@ abstract final class AbraStrings {
     assistantWhatsappTextOnly,
     assistantWhatsappLateTitle,
     assistantWhatsappLateBody,
-};
+    introTakeTour,
+    introSkip,
+    introNext,
+    introStepOf,
+    introWelcomeBackName,
+    introWelcomeBack,
+    introYourDay,
+    introTourLabel,
+    stateNoPermission,
+    stateNoLongerAvailable,
+  };
 }

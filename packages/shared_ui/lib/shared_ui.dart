@@ -19,3 +19,6 @@ export 'src/abra_status_badge.dart';
 export 'src/abra_view_switch.dart';
 export 'src/validation_messages.dart';
 export 'src/voice/browser_voice.dart';
+export 'src/welcome/abra_welcome_back.dart';
+export 'src/welcome/abra_welcome_background.dart';
+export 'src/welcome/abra_welcome_flow.dart';

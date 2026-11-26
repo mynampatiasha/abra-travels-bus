@@ -19,6 +19,7 @@ import 'package:shared_models/shared_models.dart';
 import 'package:shared_network/shared_network.dart';
 import 'package:shared_notifications/shared_notifications.dart';
 import 'package:shared_permissions/shared_permissions.dart';
+import 'package:shared_ui/shared_ui.dart';
 
 /// The real English resources (app + shared).
 final MemoryTranslationSource englishTranslations = MemoryTranslationSource({
@@ -718,19 +719,24 @@ class FakeBackend {
   });
 
   /// The notification list: nobody has any in these tests.
-  FakeResponse _notifications(RecordedRequest request) =>
-      request.path == 'notifications/unread-count'
-      ? FakeResponse.ok(<String, Object?>{'count': 0})
-      : const FakeResponse(200, <String, Object?>{
-          'success': true,
-          'data': <Object?>[],
-          'meta': <String, Object?>{
-            'requestId': 'test-request',
-            'page': 1,
-            'pageSize': 20,
-            'total': 0,
-          },
-        });
+  FakeResponse _notifications(RecordedRequest request) {
+    if (request.path == 'notifications/unread-count') {
+      return FakeResponse.ok(<String, Object?>{'count': 0});
+    }
+    if (request.path.endsWith('/read') || request.path.endsWith('/read-all')) {
+      return FakeResponse.ok(<String, Object?>{'count': 0});
+    }
+    return const FakeResponse(200, <String, Object?>{
+      'success': true,
+      'data': <Object?>[],
+      'meta': <String, Object?>{
+        'requestId': 'test-request',
+        'page': 1,
+        'pageSize': 20,
+        'total': 0,
+      },
+    });
+  }
 
   /// `settings/integrations/<channel>[/test-connection|/test-email]`. Like
   /// the backend: anyone with `settings.read` may read, only
@@ -1155,6 +1161,9 @@ class TestAdmin {
     WidgetTester tester, {
     Size size = const Size(1440, 900),
     List<Override> overrides = const <Override>[],
+    // Signed out, the app opens on the welcome page; most tests go on to
+    // sign-in at once, as a person pressing "Sign in" would.
+    bool passWelcome = true,
   }) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = size;
@@ -1168,6 +1177,10 @@ class TestAdmin {
       ),
     );
     await settle(tester);
+    if (passWelcome && find.byType(AbraWelcomeFlow).evaluate().isNotEmpty) {
+      await tester.tap(find.text('Sign in'));
+      await settle(tester);
+    }
   }
 }
 

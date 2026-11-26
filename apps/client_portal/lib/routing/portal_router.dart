@@ -27,14 +27,25 @@ import '../features/routes/routes_client_manage_screen.dart';
 import '../features/schedules/schedules_client_manage_screen.dart';
 import '../features/staff/client_staff_roles_screen.dart';
 import '../features/trips/trips_client_manage_screen.dart';
+import '../features/welcome/portal_welcome_screen.dart';
 import '../shell/portal_shell.dart';
 import 'portal_route_guard.dart';
 import 'portal_routes.dart';
 
 final portalRouterProvider = Provider<GoRouter>((ref) {
   final accessChanges = _ChangeSignal();
+  // The welcome page is for someone who opens the app signed out. Once a
+  // session has existed in this visit (signing out, a session the server
+  // ended), sign-in opens directly, with its explanation.
+  var hadSession = false;
   ref
-    ..listen(accessProvider, (previous, next) => accessChanges.notify())
+    ..listen(accessProvider, (_, next) {
+      if (next.level != AccessLevel.signedOut &&
+          next.level != AccessLevel.pending) {
+        hadSession = true;
+      }
+      accessChanges.notify();
+    })
     ..onDispose(accessChanges.dispose);
 
   final router = GoRouter(
@@ -44,6 +55,7 @@ final portalRouterProvider = Provider<GoRouter>((ref) {
       access: ref.read(accessProvider),
       path: state.uri.path,
       from: state.uri.queryParameters[PortalRoutes.fromParameter],
+      welcomeFirst: !hadSession,
     ),
     errorBuilder: (context, state) =>
         const Scaffold(body: AbraStateView(kind: AbraStateKind.notFound)),
@@ -51,6 +63,12 @@ final portalRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: PortalRoutes.splash,
         builder: (context, state) => const StartupScreen(),
+      ),
+      GoRoute(
+        path: PortalRoutes.welcome,
+        builder: (context, state) => PortalWelcomeScreen(
+          from: state.uri.queryParameters[PortalRoutes.fromParameter],
+        ),
       ),
       GoRoute(
         path: PortalRoutes.signIn,
@@ -159,7 +177,9 @@ final portalRouterProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: PortalRoutes.bookings,
-            builder: (context, state) => const ClientBookingsScreen(),
+            builder: (context, state) => ClientBookingsScreen(
+              initialOpenId: state.uri.queryParameters['open'],
+            ),
           ),
           GoRoute(
             path: PortalRoutes.offers,
@@ -167,7 +187,9 @@ final portalRouterProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: PortalRoutes.earnings,
-            builder: (context, state) => const ClientEarningsScreen(),
+            builder: (context, state) => ClientEarningsScreen(
+              initialOpenId: state.uri.queryParameters['open'],
+            ),
           ),
           GoRoute(
             path: PortalRoutes.commission,

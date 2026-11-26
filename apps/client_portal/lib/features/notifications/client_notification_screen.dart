@@ -7,6 +7,7 @@ import 'package:shared_ui/shared_ui.dart';
 
 import '../../app/providers.dart';
 import '../kyc/kyc_client_manage_screen.dart';
+import 'client_notification_opener.dart';
 
 class ClientNotificationScreen extends ConsumerStatefulWidget {
   const ClientNotificationScreen({super.key});
@@ -169,18 +170,7 @@ class _ClientNotificationScreenState
                     return AbraCard(
                       semanticLabel:
                           '${item.title}. ${item.body}${item.read ? '' : '. Unread'}',
-                      onTap: () async {
-                        await center.markRead(item);
-                        if (context.mounted &&
-                            item.data['submissionId'] != null) {
-                          ref.invalidate(clientKycProvider);
-                          context.go(
-                            item.data['subjectType'] == 'BUS'
-                                ? '/onboarding/${item.data['submissionId']}'
-                                : '/kyc',
-                          );
-                        }
-                      },
+                      onTap: () => ClientNotificationOpener.open(context, item),
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [

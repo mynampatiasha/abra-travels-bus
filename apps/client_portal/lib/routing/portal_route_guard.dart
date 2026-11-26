@@ -12,13 +12,23 @@ abstract final class PortalRouteGuard {
     required AccessState access,
     required String path,
     String? from,
+    bool welcomeFirst = true,
   }) {
     final isInvitation = path.startsWith(PortalRoutes.acceptInvite);
     switch (access.level) {
       case AccessLevel.signedOut:
-        return path == PortalRoutes.signIn || isInvitation
-            ? null
-            : _remembering(PortalRoutes.signIn, path);
+        // The welcome page comes first ([welcomeFirst]: someone who opened
+        // the app signed out); its buttons lead to sign-in. Both
+        // keep the page the person was heading to.
+        if (path == PortalRoutes.signIn ||
+            path == PortalRoutes.welcome ||
+            isInvitation) {
+          return null;
+        }
+        return _remembering(
+          welcomeFirst ? PortalRoutes.welcome : PortalRoutes.signIn,
+          path,
+        );
       case AccessLevel.pending:
         // Waiting for the session check or the permissions.
         return path == PortalRoutes.splash || isInvitation
@@ -40,6 +50,7 @@ abstract final class PortalRouteGuard {
         }
         if (path == PortalRoutes.splash ||
             path == PortalRoutes.signIn ||
+            path == PortalRoutes.welcome ||
             isInvitation) {
           final remembered = _rememberable(from);
           if (remembered != null && canOpen(access, remembered)) {

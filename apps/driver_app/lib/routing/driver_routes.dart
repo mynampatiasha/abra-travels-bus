@@ -1,4 +1,5 @@
 abstract final class DriverRoutes {
+  static const welcome = '/welcome';
   static const signIn = '/sign-in';
   static const home = '/home';
   static const trip = '/trip';

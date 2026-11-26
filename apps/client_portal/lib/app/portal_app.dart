@@ -3,7 +3,9 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_localization/shared_localization.dart';
 import 'package:shared_theme/shared_theme.dart';
+import 'package:shared_ui/shared_ui.dart';
 
+import '../features/welcome/portal_welcome_stats.dart';
 import '../l10n/portal_strings.dart';
 import '../routing/portal_router.dart';
 import 'providers.dart';
@@ -17,6 +19,35 @@ class PortalApp extends ConsumerStatefulWidget {
 }
 
 class _PortalAppState extends ConsumerState<PortalApp> {
+  /// The "welcome back" screen shown right after signing in.
+  final AbraWelcomeBackController _welcomeBack = AbraWelcomeBackController();
+
+  /// True between leaving the signed-out state and the access being known:
+  /// a sign-in now, as opposed to a session restored at start-up.
+  bool _signingIn = false;
+
+  @override
+  void dispose() {
+    _welcomeBack.dispose();
+    super.dispose();
+  }
+
+  void _onAccessChanged(AccessState? previous, AccessState next) {
+    if (previous?.level == AccessLevel.signedOut &&
+        next.level != AccessLevel.signedOut) {
+      _signingIn = true;
+    }
+    if (next.level == AccessLevel.signedOut) _signingIn = false;
+    if (_signingIn && next.level == AccessLevel.granted) {
+      _signingIn = false;
+      final client = ref.read(appDependenciesProvider).apiClient;
+      _welcomeBack.show(
+        name: next.user?.name,
+        loadStats: (l10n) => portalWelcomeStats(client, l10n),
+      );
+    }
+  }
+
   @override
   void initState() {
     super.initState();
@@ -29,6 +60,7 @@ class _PortalAppState extends ConsumerState<PortalApp> {
     final dependencies = ref.watch(appDependenciesProvider);
     final localeController = dependencies.localeController;
     final themeMode = ref.watch(themeModeProvider);
+    ref.listen(accessProvider, _onAccessChanged);
 
     final overrides = dependencies.translationOverrides;
     return ListenableBuilder(
@@ -51,6 +83,10 @@ class _PortalAppState extends ConsumerState<PortalApp> {
         ],
         onGenerateTitle: (context) =>
             AbraLocalizations.of(context).text(PortalStrings.appName),
+        builder: (context, child) => AbraWelcomeBackHost(
+          controller: _welcomeBack,
+          child: child ?? const SizedBox.shrink(),
+        ),
       ),
     );
   }
