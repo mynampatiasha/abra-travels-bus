@@ -1,4 +1,5 @@
 import * as fs from 'node:fs';
+import { createRequire } from 'node:module';
 import * as path from 'node:path';
 import type PDFDocument from 'pdfkit';
 
@@ -26,31 +27,52 @@ function findFont(filename: string): string | null {
   return null;
 }
 
-function ensureFontkitPatched(): void {
+interface GposAnchor {
+  xCoordinate: number;
+  yCoordinate: number;
+}
+interface GposProcessorPrototype {
+  getAnchor(anchor: GposAnchor | null): { x: number; y: number };
+  __abraNullAnchorSafe?: boolean;
+}
+interface LaidOutFont {
+  layout(text: string): unknown;
+  _layoutEngine?: { engine?: { GPOSProcessor?: object } };
+}
+
+/**
+ * fontkit (used by pdfkit) crashes on mark-positioning entries whose anchor is
+ * empty ("Cannot read properties of null (reading 'xCoordinate')"). The OpenType
+ * spec allows an empty anchor; Noto Sans Telugu and Malayalam use it. This makes
+ * fontkit treat an empty anchor as "no offset", in memory only, once per process.
+ * Nothing on disk is changed.
+ */
+function makeFontkitNullAnchorSafe(fontFile: string | null): void {
+  if (!fontFile) return;
   try {
-    const candidates = [
-      path.resolve(__dirname, '../../node_modules/fontkit/dist/main.cjs'),
-      path.resolve(__dirname, '../../../node_modules/fontkit/dist/main.cjs'),
-      path.resolve(process.cwd(), 'node_modules/fontkit/dist/main.cjs'),
-      path.resolve(process.cwd(), 'backend/node_modules/fontkit/dist/main.cjs'),
-    ];
-    for (const f of candidates) {
-      if (fs.existsSync(f)) {
-        let code = fs.readFileSync(f, 'utf8');
-        if (!code.includes('if (!anchor) return { x: 0, y: 0 };')) {
-          code = code.replace(
-            /getAnchor\(anchor\)\s*\{(\s*)(let x = anchor\.xCoordinate;)/,
-            'getAnchor(anchor) {\$1if (!anchor) return { x: 0, y: 0 };\$1\$2',
-          );
-          fs.writeFileSync(f, code);
-        }
-      }
+    // The same fontkit instance pdfkit uses
+    const requireFromPdfkit = createRequire(require.resolve('pdfkit'));
+    const fontkit = requireFromPdfkit('fontkit') as { openSync(file: string): LaidOutFont };
+    const font = fontkit.openSync(fontFile);
+    try {
+      font.layout('\u0C15');
+    } catch {
+      // The first layout may already hit the empty anchor: the engine exists anyway
     }
+    const processor = font._layoutEngine?.engine?.GPOSProcessor;
+    if (!processor) return;
+    const proto = Object.getPrototypeOf(processor) as GposProcessorPrototype;
+    if (proto.__abraNullAnchorSafe) return;
+    const original = proto.getAnchor;
+    proto.getAnchor = function getAnchor(this: unknown, anchor: GposAnchor | null) {
+      if (!anchor) return { x: 0, y: 0 };
+      return original.call(this, anchor);
+    };
+    proto.__abraNullAnchorSafe = true;
   } catch {
-    // Ignore if running in an environment without write permissions to node_modules
+    // Without the fix, text in these two scripts falls back to the Latin font (see fontForText)
   }
 }
-ensureFontkitPatched();
 
 /**
  * Registers Google Noto TrueType fonts (SIL Open Font License) for Latin, Rupee (₹),
@@ -72,6 +94,8 @@ export function registerIndianFonts(doc: Doc): RegisteredPdfFonts {
       return false;
     }
   };
+
+  makeFontkitNullAnchorSafe(findFont('NotoSansTelugu-Regular.ttf'));
 
   const hasRegular = tryRegister('NotoSans', 'NotoSans-Regular.ttf');
   const hasBold = tryRegister('NotoSans-Bold', 'NotoSans-Bold.ttf');

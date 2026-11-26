@@ -263,6 +263,12 @@ export const CORE_EVENT_RULES: readonly EventRule[] = [
         data: ['tripId', 'status'],
       },
     ],
+    // The operator and the driver are also told by message (WhatsApp, SMS, email);
+    // the driver only when the event names their contact.
+    messages: [
+      { template: 'trip_cancelled_operator', channels: ALL_CHANNELS, contact: OPERATOR_CONTACT },
+      { template: 'trip_cancelled_driver', channels: PHONE_CHANNELS, contact: DRIVER_CONTACT },
+    ],
   },
   {
     event: 'trip.delayed',
@@ -292,6 +298,12 @@ export const CORE_EVENT_RULES: readonly EventRule[] = [
         to: [{ topic: 'trip', idField: 'tripId' }, 'staff', 'operator'],
         data: ['tripId', 'minutes'],
       },
+    ],
+    // The operator and the driver are also told by message (WhatsApp, SMS, email);
+    // the driver only when the event names their contact.
+    messages: [
+      { template: 'trip_delayed_operator', channels: ALL_CHANNELS, contact: OPERATOR_CONTACT },
+      { template: 'trip_delayed_driver', channels: PHONE_CHANNELS, contact: DRIVER_CONTACT },
     ],
   },
   {
