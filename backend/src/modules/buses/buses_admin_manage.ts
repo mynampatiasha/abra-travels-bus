@@ -33,8 +33,6 @@ import {
   parseNumber,
 } from '../catalogue-shared/catalogue_import_manage.service';
 import { RequirePermission } from '../rbac/decorators/require-permission.decorator';
-import { type BusDocumentView } from './bus_documents_client_manage.service';
-import { type ClientSeatLayoutView } from './buses_client_manage.service';
 import {
   type AdminBusView,
   BusesAdminManageService,
@@ -171,20 +169,6 @@ export class BusesAdminController {
   @ApiOperation({ summary: 'Get bus by ID' })
   get(@Param() params: BusIdParamDto): Promise<AdminBusView> {
     return this.service.get(params.id);
-  }
-
-  @Get(':id/layout')
-  @RequirePermission('buses.read')
-  @ApiOperation({ summary: 'Get bus seat layout (admin)' })
-  getLayout(@Param() params: BusIdParamDto): Promise<ClientSeatLayoutView> {
-    return this.service.getLayout(params.id);
-  }
-
-  @Get(':id/documents')
-  @RequirePermission('buses.read')
-  @ApiOperation({ summary: 'Get bus documents (admin)' })
-  getDocuments(@Param() params: BusIdParamDto): Promise<BusDocumentView[]> {
-    return this.service.getDocuments(params.id);
   }
 
   @Post()

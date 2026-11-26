@@ -75,6 +75,10 @@ Future<ProviderContainer> pumpDriverApp(
     UncontrolledProviderScope(container: container, child: const DriverApp()),
   );
   await tester.pumpAndSettle();
+  // The live center loads its list at sign-in; the test signs in by override, so load it here
+  await tester.runAsync(
+    () => container.read(driverNotificationCenterProvider).refresh(),
+  );
   container.read(driverRouterProvider).go(DriverRoutes.alerts);
   await tester.pumpAndSettle();
   return container;

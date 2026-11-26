@@ -210,9 +210,17 @@ void main() {
   group('welcome back', () {
     testWidgets('after signing in: the driver\'s name and today\'s real '
         'numbers, then the app', (tester) async {
-      final now = DateTime.now();
-      final today = DateTime(now.year, now.month, now.day, 23, 0);
-      final tomorrow = DateTime(now.year, now.month, now.day + 1, 9);
+      // "Today" is the India date, whatever the device's time zone
+      final india = toIndiaTime(DateTime.now());
+      DateTime indiaClock(int dayOffset, int hour, [int minute = 0]) => DateTime.utc(
+        india.year,
+        india.month,
+        india.day + dayOffset,
+        hour,
+        minute,
+      ).subtract(const Duration(hours: 5, minutes: 30));
+      final today = indiaClock(0, 23);
+      final tomorrow = indiaClock(1, 9);
       await _start(
         tester,
         _server(
