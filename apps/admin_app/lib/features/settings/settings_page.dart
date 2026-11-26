@@ -1821,8 +1821,6 @@ final platformRulesProvider = FutureProvider.autoDispose<JsonMap>((ref) async {
   return (await client.get('admin/platform-rules')).decodeObject((JsonMap json) => json);
 });
 
-const _rulesNote = 'Set on the server for everyone. They change only with a new release.';
-
 class _RulesCard extends StatelessWidget {
   const _RulesCard({required this.title, required this.rows});
 
@@ -1848,7 +1846,7 @@ class _RulesCard extends StatelessWidget {
             Text(title, style: theme.textTheme.titleLarge),
             const SizedBox(height: AbraSpacing.xs),
             Text(
-              _rulesNote,
+              AbraLocalizations.of(context).text(AdminStrings.settingsRulesNote),
               style: theme.textTheme.bodySmall?.copyWith(color: AbraColors.textSecondary),
             ),
             const SizedBox(height: AbraSpacing.lg),
@@ -1918,11 +1916,11 @@ class _SecurityTab extends ConsumerWidget {
               l10n.text(AdminStrings.settingsMfaRequired),
               l10n.text(mfa ? AdminStrings.formYes : AdminStrings.formNo),
             ),
-            ('Staff sign in again after (days)', '${value('staffSessionDays')}'),
-            ('Customers sign in again after (days)', '${value('customerSessionDays')}'),
-            ('Wrong passwords in a row before a pause', '${value('maxFailedSignIns')}'),
-            ('Pause after wrong passwords (minutes)', '${value('lockoutMinutes')}'),
-            ('Sign-in code valid for (minutes)', '${value('otpValidMinutes')}'),
+            (l10n.text(AdminStrings.settingsStaffSessionDays), '${value('staffSessionDays')}'),
+            (l10n.text(AdminStrings.settingsCustomerSessionDays), '${value('customerSessionDays')}'),
+            (l10n.text(AdminStrings.settingsMaxFailedSignIns), '${value('maxFailedSignIns')}'),
+            (l10n.text(AdminStrings.settingsLockoutMinutes), '${value('lockoutMinutes')}'),
+            (l10n.text(AdminStrings.settingsOtpValidMinutes), '${value('otpValidMinutes')}'),
           ],
         );
       },

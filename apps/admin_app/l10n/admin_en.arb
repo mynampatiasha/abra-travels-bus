@@ -1128,5 +1128,14 @@
   "hintFeatureFlags": "Runtime feature flags and maintenance mode",
   "navTranslations": "Translations",
   "hintTranslations": "App texts in the 8 languages, missing report, CSV import and export",
-  "berthLabel": "BERTH"
+  "berthLabel": "BERTH",
+  "opNoOwnerYet": "No owner yet",
+  "settingsRulesNote": "Set on the server for everyone. They change only with a new release.",
+  "settingsStaffSessionDays": "Staff sign in again after (days)",
+  "settingsCustomerSessionDays": "Customers sign in again after (days)",
+  "settingsMaxFailedSignIns": "Wrong passwords in a row before a pause",
+  "settingsLockoutMinutes": "Pause after wrong passwords (minutes)",
+  "settingsOtpValidMinutes": "Sign-in code valid for (minutes)",
+  "offersTabTestCoupon": "Test a coupon",
+  "offersTabUsageReport": "Usage report"
 }

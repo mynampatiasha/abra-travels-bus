@@ -765,6 +765,7 @@ abstract final class AdminStrings {
   static const opdActivityBy = 'opdActivityBy';
   static const opdLoadFailed = 'opdLoadFailed';
   static const opNameColumn = 'opNameColumn';
+  static const opNoOwnerYet = 'opNoOwnerYet';
   static const opKycColumn = 'opKycColumn';
   static const opJoinedColumn = 'opJoinedColumn';
   static const opSearch = 'opSearch';
@@ -962,6 +963,14 @@ abstract final class AdminStrings {
   static const settingsMfaRequired = 'settingsMfaRequired';
   static const settingsSessionMinutes = 'settingsSessionMinutes';
   static const settingsPasswordDays = 'settingsPasswordDays';
+  static const settingsRulesNote = 'settingsRulesNote';
+  static const settingsStaffSessionDays = 'settingsStaffSessionDays';
+  static const settingsCustomerSessionDays = 'settingsCustomerSessionDays';
+  static const settingsMaxFailedSignIns = 'settingsMaxFailedSignIns';
+  static const settingsLockoutMinutes = 'settingsLockoutMinutes';
+  static const settingsOtpValidMinutes = 'settingsOtpValidMinutes';
+  static const offersTabTestCoupon = 'offersTabTestCoupon';
+  static const offersTabUsageReport = 'offersTabUsageReport';
   static const settingsTplColMessage = 'settingsTplColMessage';
   static const settingsTplColChannels = 'settingsTplColChannels';
   static const settingsTplColLanguages = 'settingsTplColLanguages';
@@ -1896,6 +1905,7 @@ abstract final class AdminStrings {
     opdActivityBy,
     opdLoadFailed,
     opNameColumn,
+    opNoOwnerYet,
     opKycColumn,
     opJoinedColumn,
     opSearch,
@@ -2093,6 +2103,14 @@ abstract final class AdminStrings {
     settingsMfaRequired,
     settingsSessionMinutes,
     settingsPasswordDays,
+    settingsRulesNote,
+    settingsStaffSessionDays,
+    settingsCustomerSessionDays,
+    settingsMaxFailedSignIns,
+    settingsLockoutMinutes,
+    settingsOtpValidMinutes,
+    offersTabTestCoupon,
+    offersTabUsageReport,
     settingsTplColMessage,
     settingsTplColChannels,
     settingsTplColLanguages,
