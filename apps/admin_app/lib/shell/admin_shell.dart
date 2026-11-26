@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'admin_refresh_provider.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_authentication/shared_authentication.dart';
 import 'package:shared_localization/shared_localization.dart';
@@ -24,6 +25,8 @@ class AdminSection {
     required this.title,
     required this.hint,
     required this.icon,
+    this.titleKey,
+    this.hintKey,
     this.badgeKey,
     this.isUrgentBadge = false,
   });
@@ -31,9 +34,17 @@ class AdminSection {
   final String path;
   final String title;
   final String hint;
+  final String? titleKey;
+  final String? hintKey;
   final IconData icon;
   final String? badgeKey;
   final bool isUrgentBadge;
+
+  String localizedTitle(AbraLocalizations l10n) =>
+      titleKey != null ? l10n.text(titleKey!) : title;
+
+  String localizedHint(AbraLocalizations l10n) =>
+      hintKey != null ? l10n.text(hintKey!) : hint;
 }
 
 /// One group of navigation sections in the side navigation bar.
@@ -42,11 +53,16 @@ class AdminNavGroup {
     required this.id,
     required this.title,
     required this.sections,
+    this.titleKey,
   });
 
   final String id;
   final String title;
+  final String? titleKey;
   final List<AdminSection> sections;
+
+  String localizedTitle(AbraLocalizations l10n) =>
+      titleKey != null ? l10n.text(titleKey!) : title;
 }
 
 /// Registry of the 11 demo groups matching prototypes/admin_demo_model.html.
@@ -422,6 +438,18 @@ class AdminShell extends ConsumerStatefulWidget {
 }
 
 class _AdminShellState extends ConsumerState<AdminShell> {
+  @override
+  void didUpdateWidget(AdminShell oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.currentPath != widget.currentPath) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          ref.read(adminPageRefreshProvider.notifier).setRefresh(null);
+        }
+      });
+    }
+  }
+
   Future<void> _signOut() async {
     final l10n = AbraLocalizations.of(context);
     final confirmed = await showAbraConfirmDialog(
@@ -505,43 +533,12 @@ class _AdminShellState extends ConsumerState<AdminShell> {
       },
     );
 
-    final appBar = AppBar(
-      backgroundColor: isDark ? const Color(0xFF13222F) : AbraColors.white,
-      foregroundColor: isDark ? const Color(0xFFE6EEF5) : AbraColors.navy,
-      surfaceTintColor: Colors.transparent,
-      scrolledUnderElevation: 0,
-      centerTitle: false,
-      toolbarHeight: 68,
-      titleSpacing: isWide ? AbraSpacing.xl : 0,
-      shape: Border(
-        bottom: BorderSide(
-          color: isDark ? const Color(0xFF2A3E50) : AbraColors.divider,
-        ),
-      ),
-      title: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Text(
-            current?.title ?? 'Abra Travels Admin',
-            style: theme.textTheme.titleLarge?.copyWith(
-              fontWeight: FontWeight.w800,
-              color: isDark ? const Color(0xFFE6EEF5) : AbraColors.navy,
-            ),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
-          if (current != null && isExtraWide)
-            Text(
-              current.hint,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: isDark ? const Color(0xFF9FB6C9) : AbraColors.textSecondary,
-              ),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-        ],
-      ),
+    final l10n = AbraLocalizations.of(context);
+    final appBar = AbraTopBar(
+      title: current?.localizedTitle(l10n) ?? 'Abra Travels Admin',
+      subtitle: (current != null && isExtraWide) ? current.localizedHint(l10n) : null,
+      automaticallyImplyLeading: !isWide,
+      onRefresh: ref.watch(adminPageRefreshProvider),
       actions: <Widget>[
         // Global Search Pill or Icon
         if (isExtraWide)
@@ -553,41 +550,41 @@ class _AdminShellState extends ConsumerState<AdminShell> {
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                 decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF0F1C27) : const Color(0xFFF3F5F7),
+                  color: Colors.white.withOpacity(0.12),
                   borderRadius: const BorderRadius.all(Radius.circular(10)),
                   border: Border.all(
-                    color: isDark ? const Color(0xFF2A3E50) : AbraColors.border,
+                    color: Colors.white24,
                   ),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: <Widget>[
-                    Icon(
+                    const Icon(
                       Icons.search,
                       size: 16,
-                      color: isDark ? const Color(0xFF9FB6C9) : AbraColors.textSecondary,
+                      color: Colors.white70,
                     ),
                     const SizedBox(width: AbraSpacing.sm),
-                    Text(
+                    const Text(
                       'Search PNR, operator, bus...',
                       style: TextStyle(
                         fontSize: 13,
-                        color: isDark ? const Color(0xFF9FB6C9) : AbraColors.textSecondary,
+                        color: Colors.white70,
                       ),
                     ),
                     const SizedBox(width: AbraSpacing.md),
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                       decoration: BoxDecoration(
-                        color: isDark ? const Color(0xFF1B2E3E) : const Color(0xFFE5EAEE),
+                        color: Colors.white.withOpacity(0.16),
                         borderRadius: const BorderRadius.all(Radius.circular(4)),
                       ),
-                      child: Text(
+                      child: const Text(
                         'Ctrl K',
                         style: TextStyle(
                           fontSize: 10,
                           fontWeight: FontWeight.w700,
-                          color: isDark ? const Color(0xFF9FB6C9) : AbraColors.textSecondary,
+                          color: Colors.white70,
                         ),
                       ),
                     ),
@@ -598,7 +595,7 @@ class _AdminShellState extends ConsumerState<AdminShell> {
           )
         else
           IconButton(
-            icon: const Icon(Icons.search, size: 20),
+            icon: const Icon(Icons.search, size: 20, color: Colors.white),
             tooltip: 'Search (Ctrl+K)',
             onPressed: _openGlobalSearch,
           ),
@@ -627,7 +624,7 @@ class _AdminShellState extends ConsumerState<AdminShell> {
 
         // The assistant (backend tools with this staff member's permissions)
         IconButton(
-          icon: const Icon(Icons.auto_awesome, size: 20),
+          icon: const Icon(Icons.auto_awesome, size: 20, color: Colors.white),
           tooltip: 'Abra assistant',
           onPressed: () => openAdminAssistant(
             context,
@@ -641,6 +638,7 @@ class _AdminShellState extends ConsumerState<AdminShell> {
           icon: Icon(
             isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
             size: 20,
+            color: Colors.white,
           ),
           tooltip: isDark ? 'Switch to light mode' : 'Switch to dark mode',
           onPressed: () => ref.read(themeModeProvider.notifier).toggle(),
@@ -650,6 +648,7 @@ class _AdminShellState extends ConsumerState<AdminShell> {
         NotificationBell(
           center: ref.watch(notificationCenterProvider),
           onOpen: _openNotification,
+          color: Colors.white,
         ),
 
         // Account Dropdown Menu
@@ -727,8 +726,7 @@ class _AdminShellState extends ConsumerState<AdminShell> {
           },
         ),
         const SizedBox(width: AbraSpacing.sm),
-      ],
-    );
+      ]    );
 
     final pageBody = Column(
       children: <Widget>[
@@ -751,7 +749,7 @@ class _AdminShellState extends ConsumerState<AdminShell> {
             appBar: !isWide ? appBar : null,
             drawer: !isWide
                 ? Drawer(
-                    backgroundColor: const Color(0xFF12304A),
+                    backgroundColor: AbraColors.navy,
                     child: SafeArea(child: navigation(inDrawer: true)),
                   )
                 : null,
@@ -1197,7 +1195,7 @@ class _SideNavigation extends StatelessWidget {
     final activeSection = AdminRoutes.sectionOf(currentPath);
 
     return Material(
-      color: const Color(0xFF12304A),
+      color: AbraColors.navy,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
@@ -1267,7 +1265,7 @@ class _SideNavigation extends StatelessWidget {
                         Padding(
                           padding: const EdgeInsets.fromLTRB(12, 14, 12, 4),
                           child: Text(
-                            group.title.toUpperCase(),
+                            group.localizedTitle(AbraLocalizations.of(context)).toUpperCase(),
                             style: const TextStyle(
                               color: Color(0xFF8FA9BF),
                               fontSize: 11,
@@ -1334,7 +1332,7 @@ class _NavItem extends StatelessWidget {
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    section.title,
+                    section.localizedTitle(AbraLocalizations.of(context)),
                     style: TextStyle(
                       color: foreground,
                       fontWeight: isSelected ? FontWeight.w800 : FontWeight.w500,
@@ -1402,7 +1400,7 @@ class _UserChip extends StatelessWidget {
             constraints: const BoxConstraints(maxWidth: 160),
             child: Text(
               name,
-              style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+              style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: Colors.white),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),

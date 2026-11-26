@@ -114,7 +114,6 @@ abstract final class PortalStrings {
   static const statusDraft = 'statusDraft';
   static const statusPending = 'statusPending';
   static const statusRejected = 'statusRejected';
-
   static const welcomeCaption = 'welcomeCaption';
   static const welcomeHeroLine1 = 'welcomeHeroLine1';
   static const welcomeHeroLine2 = 'welcomeHeroLine2';
@@ -153,6 +152,35 @@ abstract final class PortalStrings {
   static const welcomeStatBookingsToday = 'welcomeStatBookingsToday';
   static const welcomeStatUpcomingTrips = 'welcomeStatUpcomingTrips';
   static const welcomeStatActiveBuses = 'welcomeStatActiveBuses';
+  static const navGroupOverview = 'navGroupOverview';
+  static const navGroupCompany = 'navGroupCompany';
+  static const navGroupFleet = 'navGroupFleet';
+  static const navGroupNetwork = 'navGroupNetwork';
+  static const navGroupSalesSetup = 'navGroupSalesSetup';
+  static const navGroupSales = 'navGroupSales';
+  static const navGroupMoney = 'navGroupMoney';
+  static const navGroupOperations = 'navGroupOperations';
+  static const navGroupSystem = 'navGroupSystem';
+  static const portalTitle = 'portalTitle';
+  static const navKycVerification = 'navKycVerification';
+  static const navCompanyDetails = 'navCompanyDetails';
+  static const navBuses = 'navBuses';
+  static const navSeatLayouts = 'navSeatLayouts';
+  static const navCrew = 'navCrew';
+  static const navDriverReports = 'navDriverReports';
+  static const navDriverRules = 'navDriverRules';
+  static const navRoutes = 'navRoutes';
+  static const navPlaces = 'navPlaces';
+  static const navFares = 'navFares';
+  static const navSchedules = 'navSchedules';
+  static const navTrips = 'navTrips';
+  static const navBookings = 'navBookings';
+  static const navOffers = 'navOffers';
+  static const navEarnings = 'navEarnings';
+  static const navCommission = 'navCommission';
+  static const navLiveTracking = 'navLiveTracking';
+  static const navNotifications = 'navNotifications';
+  static const navStaffRoles = 'navStaffRoles';
 
   static const Set<String> all = <String>{
     accessMfaSetupMessage,
@@ -266,7 +294,7 @@ abstract final class PortalStrings {
     statusDraft,
     statusPending,
     statusRejected,
-      welcomeCaption,
+    welcomeCaption,
     welcomeHeroLine1,
     welcomeHeroLine2,
     welcomeHeroLine3,
@@ -304,5 +332,34 @@ abstract final class PortalStrings {
     welcomeStatBookingsToday,
     welcomeStatUpcomingTrips,
     welcomeStatActiveBuses,
-};
+    navGroupOverview,
+    navGroupCompany,
+    navGroupFleet,
+    navGroupNetwork,
+    navGroupSalesSetup,
+    navGroupSales,
+    navGroupMoney,
+    navGroupOperations,
+    navGroupSystem,
+    portalTitle,
+    navKycVerification,
+    navCompanyDetails,
+    navBuses,
+    navSeatLayouts,
+    navCrew,
+    navDriverReports,
+    navDriverRules,
+    navRoutes,
+    navPlaces,
+    navFares,
+    navSchedules,
+    navTrips,
+    navBookings,
+    navOffers,
+    navEarnings,
+    navCommission,
+    navLiveTracking,
+    navNotifications,
+    navStaffRoles,
+  };
 }

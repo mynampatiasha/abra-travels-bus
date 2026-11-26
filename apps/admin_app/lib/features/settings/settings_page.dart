@@ -142,7 +142,6 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
   @override
   Widget build(BuildContext context) {
     final l10n = AbraLocalizations.of(context);
-    final theme = Theme.of(context);
     final needle = _query.trim().toLowerCase();
     final shown = <_Section>[
       for (final section in _sections)
@@ -158,33 +157,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     return ListView(
       padding: EdgeInsets.all(isCompact ? AbraSpacing.md : AbraSpacing.xl),
       children: <Widget>[
-        // Header
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Text(
-                    l10n.text(AdminStrings.settingsPageTitle),
-                    style: theme.textTheme.headlineSmall?.copyWith(
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  const SizedBox(height: AbraSpacing.xs),
-                  Text(
-                    l10n.text(AdminStrings.settingsPageSubtitle),
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: Colors.grey.shade600,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: AbraSpacing.lg),
+
 
         // Read-only banner if user lacks update permission
 

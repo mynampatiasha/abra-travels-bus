@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import '../../shell/admin_refresh_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_core/shared_core.dart';
 import 'package:shared_localization/shared_localization.dart';
@@ -270,14 +271,14 @@ class _AdminTranslationsPageState extends ConsumerState<AdminTranslationsPage> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final pages = (_total / _pageSize).ceil();
-    return Scaffold(
-      body: ListView(
+    return AdminPageRefreshHook(
+      onRefresh: () => _reload(),
+      child: Scaffold(
+        body: ListView(
         padding: const EdgeInsets.all(24),
         children: <Widget>[
-          Text('Translations', style: theme.textTheme.headlineSmall),
-          const SizedBox(height: 4),
+
           const Text(
             'Change the wording of any app in any of the 8 languages. A change '
             'replaces the text the app came with, on its next start. Nothing is '
@@ -405,7 +406,7 @@ class _AdminTranslationsPageState extends ConsumerState<AdminTranslationsPage> {
           ],
         ],
       ),
-    );
+    ));
   }
 }
 

@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import '../../shell/admin_refresh_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_core/shared_core.dart';
 import 'package:shared_network/shared_network.dart';
@@ -416,17 +417,15 @@ class _State extends ConsumerState<AdminDriverRulesPage> with SingleTickerProvid
     final access = ref.watch(accessProvider);
     final canManage = access.can(PermissionKeys.driverRulesManage);
     final canExport = access.can(PermissionKeys.driverRulesExport);
-    return SingleChildScrollView(
+    return AdminPageRefreshHook(
+      onRefresh: _load,
+      child: SingleChildScrollView(
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(24, 24, 24, 8),
           child: Row(children: [
             const Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('Driver rules', style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: AbraColors.navy)),
-                SizedBox(height: 4),
-                Text('Abra defaults for every operator. Locked items are the minimum nobody can turn off.', style: TextStyle(color: Color(0xFF64748B))),
-              ]),
+              child: Text('Abra defaults for every operator. Locked items are the minimum nobody can turn off.', style: TextStyle(color: Color(0xFF64748B))),
             ),
             if (canExport) OutlinedButton.icon(key: const Key('export-csv'), icon: const Icon(Icons.download, size: 18), label: const Text('Export CSV'), onPressed: _export),
             if (canManage) ...[
@@ -457,6 +456,6 @@ class _State extends ConsumerState<AdminDriverRulesPage> with SingleTickerProvid
             },
           ),
       ]),
-    );
+    ));
   }
 }
