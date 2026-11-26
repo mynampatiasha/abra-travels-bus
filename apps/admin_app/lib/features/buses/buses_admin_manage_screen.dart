@@ -1731,7 +1731,10 @@ class _BusDetailsDialogState extends ConsumerState<_BusDetailsDialog> {
                   border: Border(bottom: BorderSide(color: border.withValues(alpha: 0.4))),
                 ),
                 alignment: Alignment.center,
-                child: const Text('BERTH', style: TextStyle(fontSize: 6, fontWeight: FontWeight.w700, letterSpacing: 0.5)),
+                child: Text(
+                  AbraLocalizations.of(context).text(AdminStrings.berthLabel),
+                  style: const TextStyle(fontSize: 6, fontWeight: FontWeight.w700, letterSpacing: 0.5),
+                ),
               ),
             ),
           Center(

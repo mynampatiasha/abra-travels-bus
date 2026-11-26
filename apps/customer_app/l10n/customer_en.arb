@@ -627,5 +627,13 @@
   "welcomeSafetyPoint2": "Share your live trip with family",
   "welcomeSafetyPoint3": "Online cancellation and refund status",
   "welcomeStatUpcoming": "Upcoming trips",
-  "welcomeStatCompleted": "Trips completed"
+  "welcomeStatCompleted": "Trips completed",
+  "refundNoPayable": "No refund payable under cancellation rules (0% slab)",
+  "refundProcessingNotice": "Your cancellation request is being processed. If you recently cancelled, refund details will appear here shortly.\n\nNote: For cancellations under 0% refund rules, no refund is payable according to the cancellation policy.",
+  "refundCheckStatus": "Check status",
+  "seatFilterAll": "All",
+  "seatFilterSeat": "Seat",
+  "seatFilterSleeper": "Sleeper",
+  "seatFilterSeatFare": "Seat ({fare})",
+  "seatFilterSleeperFare": "Sleeper ({fare})"
 }

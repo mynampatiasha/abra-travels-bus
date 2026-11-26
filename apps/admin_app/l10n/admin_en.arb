@@ -1069,5 +1069,6 @@
   "welcomeStaffPoint3": "Reports you can download",
   "welcomeStatBookingsToday": "Bookings today",
   "welcomeStatKyc": "KYC waiting for review",
-  "welcomeStatSos": "Open SOS alerts"
+  "welcomeStatSos": "Open SOS alerts",
+  "berthLabel": "BERTH"
 }

@@ -253,7 +253,7 @@ export async function renderTicketPdf(input: TicketPdfInput): Promise<Buffer> {
     if (index % 2 === 1) doc.save().rect(left, rowY, tableW, 22).fill(SOFT).restore();
     iconSeat(doc, left + 8, rowY + 5, 12, BLUE);
     doc.font(fonts.bold).fontSize(10).fillColor(INK).text(passenger.seatId, left + 26, rowY + 6, { lineBreak: false });
-    doc.font(fonts.regular).fontSize(10).text(passenger.name, left + 64, rowY + 6, { width: tableW - 190, lineBreak: false, ellipsis: true });
+    doc.font(fonts.fontForText(passenger.name)).fontSize(10).text(passenger.name, left + 64, rowY + 6, { width: tableW - 190, lineBreak: false, ellipsis: true });
     doc.text(String(passenger.age), left + tableW - 110, rowY + 6, { lineBreak: false });
     doc.text(passenger.gender.charAt(0) + passenger.gender.slice(1).toLowerCase(), left + tableW - 70, rowY + 6, { lineBreak: false });
     rowY += 22;

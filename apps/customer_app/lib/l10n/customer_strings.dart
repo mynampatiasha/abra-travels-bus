@@ -645,6 +645,15 @@ abstract final class CustomerStrings {
   static const welcomeSafetyPoint3 = 'welcomeSafetyPoint3';
   static const welcomeStatUpcoming = 'welcomeStatUpcoming';
   static const welcomeStatCompleted = 'welcomeStatCompleted';
+  static const refundNoPayable = 'refundNoPayable';
+  static const refundProcessingNotice = 'refundProcessingNotice';
+  static const refundCheckStatus = 'refundCheckStatus';
+  static const seatFilterAll = 'seatFilterAll';
+  static const seatFilterSeat = 'seatFilterSeat';
+  static const seatFilterSleeper = 'seatFilterSleeper';
+  static const seatFilterSeatFare = 'seatFilterSeatFare';
+  static const seatFilterSleeperFare = 'seatFilterSleeperFare';
+
 
   static const Set<String> all = <String>{
     appName,
@@ -1275,5 +1284,14 @@ abstract final class CustomerStrings {
     welcomeSafetyPoint3,
     welcomeStatUpcoming,
     welcomeStatCompleted,
+  
+    refundNoPayable,
+    refundProcessingNotice,
+    refundCheckStatus,
+    seatFilterAll,
+    seatFilterSeat,
+    seatFilterSleeper,
+    seatFilterSeatFare,
+    seatFilterSleeperFare,
   };
 }

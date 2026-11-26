@@ -181,8 +181,8 @@ export function renderManifestPdf(view: TripManifestView): Promise<Buffer> {
       doc.font(fonts.bold).fontSize(9).fillColor(INK).text(p.seat, cx + 4, curY + 5, { width: COLS[0]!.width - 8, align: 'center', lineBreak: false });
       cx += COLS[0]!.width;
 
-      // 2. Passenger Name (supports Indian languages via Nirmala font)
-      doc.font(fonts.regular).fontSize(9).fillColor(INK).text(p.name, cx + 4, curY + 5, { width: COLS[1]!.width - 8, ellipsis: true, lineBreak: false });
+      // 2. Passenger Name (supports Indian languages via Noto font)
+      doc.font(fonts.fontForText(p.name)).fontSize(9).fillColor(INK).text(p.name, cx + 4, curY + 5, { width: COLS[1]!.width - 8, ellipsis: true, lineBreak: false });
       cx += COLS[1]!.width;
 
       // 3. Age/Sex

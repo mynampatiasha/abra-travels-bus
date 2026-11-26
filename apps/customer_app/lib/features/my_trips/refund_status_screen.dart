@@ -159,7 +159,7 @@ class _Refund extends ConsumerWidget {
                         ),
                         Text(
                           refund.amountPaise == 0
-                              ? 'No refund payable under cancellation rules (0% slab)'
+                              ? l10n.text(CustomerStrings.refundNoPayable)
                               : l10n.text(CustomerStrings.refundTo, <String, Object?>{
                                   'method': refund.methodLabel,
                                 }),
@@ -300,7 +300,7 @@ class _NoRefundView extends ConsumerWidget {
                       ),
                       const SizedBox(height: AbraSpacing.sm),
                       Text(
-                        'Your cancellation request is being processed. If you recently cancelled, refund details will appear here shortly.\n\nNote: For cancellations under 0% refund rules, no refund is payable according to the cancellation policy.',
+                        l10n.text(CustomerStrings.refundProcessingNotice),
                         textAlign: TextAlign.center,
                         style: textTheme.bodyMedium?.copyWith(color: AbraColors.textSecondary),
                       ),
@@ -308,7 +308,7 @@ class _NoRefundView extends ConsumerWidget {
                       FilledButton.icon(
                         onPressed: () => ref.refresh(bookingProvider(booking.id).future),
                         icon: const Icon(Icons.refresh_rounded),
-                        label: const Text('Check status'),
+                        label: Text(l10n.text(CustomerStrings.refundCheckStatus)),
                       ),
                     ],
                   ),

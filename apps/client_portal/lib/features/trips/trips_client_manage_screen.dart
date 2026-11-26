@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_localization/shared_localization.dart';
 import 'package:shared_theme/shared_theme.dart';
+import '../../l10n/portal_strings.dart';
 import '../../app/providers.dart';
 import '../../core/browser_files.dart';
 import '../../core/failure_text.dart';
@@ -1180,6 +1181,7 @@ class _TripDetailDialogState extends ConsumerState<_TripDetailDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AbraLocalizations.of(context);
     final t = widget.trip;
     final dep = t.departureAt.isNotEmpty
         ? formatIndiaYmdHm(t.departureAt)
@@ -1276,28 +1278,28 @@ class _TripDetailDialogState extends ConsumerState<_TripDetailDialog> {
                   children: [
                     Column(
                       children: [
-                        const Text('Driver', style: TextStyle(fontSize: 11, color: AbraColors.textSecondary)),
+                        Text(l10n.text(PortalStrings.driverLabel), style: const TextStyle(fontSize: 11, color: AbraColors.textSecondary)),
                         const SizedBox(height: 2),
                         Text(t.driver ?? 'Unassigned', style: const TextStyle(fontWeight: FontWeight.bold)),
                       ],
                     ),
                     Column(
                       children: [
-                        const Text('Booked / Seats', style: TextStyle(fontSize: 11, color: AbraColors.textSecondary)),
+                        Text(l10n.text(PortalStrings.bookedSeatsLabel), style: const TextStyle(fontSize: 11, color: AbraColors.textSecondary)),
                         const SizedBox(height: 2),
                         Text('$bookedCount / $totalSeats', style: const TextStyle(fontWeight: FontWeight.bold)),
                       ],
                     ),
                     Column(
                       children: [
-                        const Text('Blocked', style: TextStyle(fontSize: 11, color: AbraColors.textSecondary)),
+                        Text(l10n.text(PortalStrings.blockedSeatsLabel), style: const TextStyle(fontSize: 11, color: AbraColors.textSecondary)),
                         const SizedBox(height: 2),
                         Text('$blockedCount', style: const TextStyle(fontWeight: FontWeight.bold, color: AbraColors.orangeDark)),
                       ],
                     ),
                     Column(
                       children: [
-                        const Text('Base Fare', style: TextStyle(fontSize: 11, color: AbraColors.textSecondary)),
+                        Text(l10n.text(PortalStrings.baseFareLabel), style: const TextStyle(fontSize: 11, color: AbraColors.textSecondary)),
                         const SizedBox(height: 2),
                         Text(_formatRs(t.startingFarePaise), style: const TextStyle(fontWeight: FontWeight.bold, color: AbraColors.tealDark)),
                       ],
@@ -1309,16 +1311,16 @@ class _TripDetailDialogState extends ConsumerState<_TripDetailDialog> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Text('Seat Inventory', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+                  Text(l10n.text(PortalStrings.seatInventoryTitle), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
                   Row(
                     children: [
-                      _seatLegend(Colors.white, AbraColors.border, 'Available'),
+                      _seatLegend(Colors.white, AbraColors.border, l10n.text(PortalStrings.legendAvailable)),
                       const SizedBox(width: 8),
-                      _seatLegend(AbraColors.blue, AbraColors.blue, 'Booked'),
+                      _seatLegend(AbraColors.blue, AbraColors.blue, l10n.text(PortalStrings.legendBooked)),
                       const SizedBox(width: 8),
-                      _seatLegend(AbraColors.orangeDark, AbraColors.orangeDark, 'Blocked'),
+                      _seatLegend(AbraColors.orangeDark, AbraColors.orangeDark, l10n.text(PortalStrings.legendBlocked)),
                       const SizedBox(width: 8),
-                      _seatLegend(const Color(0xFFFCE4EC), const Color(0xFFE91E63), 'Ladies'),
+                      _seatLegend(const Color(0xFFFCE4EC), const Color(0xFFE91E63), l10n.text(PortalStrings.legendLadies)),
                     ],
                   ),
                 ],
@@ -1327,30 +1329,30 @@ class _TripDetailDialogState extends ConsumerState<_TripDetailDialog> {
               if (_loadingSeats)
                 const Center(child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator()))
               else if (_seatsError != null)
-                const Padding(
-                  padding: EdgeInsets.all(12),
-                  child: Text('Seats unavailable for draft trip until published.', style: TextStyle(color: AbraColors.textSecondary)),
+                Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Text(l10n.text(PortalStrings.seatsDraftUnavailable), style: const TextStyle(color: AbraColors.textSecondary)),
                 )
               else if (_seats == null || _seats!.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.all(12),
-                  child: Text('No seat layout generated yet.', style: TextStyle(color: AbraColors.textSecondary)),
+                Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Text(l10n.text(PortalStrings.noSeatLayoutGenerated), style: const TextStyle(color: AbraColors.textSecondary)),
                 )
               else ...[
                 if (hasUpper) ...[
-                  const Padding(
-                    padding: EdgeInsets.only(bottom: 6),
-                    child: Text('Lower Deck', style: TextStyle(fontWeight: FontWeight.bold, color: AbraColors.textSecondary, fontSize: 12)),
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: Text(l10n.text(PortalStrings.deckLower), style: const TextStyle(fontWeight: FontWeight.bold, color: AbraColors.textSecondary, fontSize: 12)),
                   ),
                 ],
-                _buildDeckGrid(lowerSeats),
+                _buildDeckGrid(lowerSeats, l10n),
                 if (hasUpper && upperSeats.isNotEmpty) ...[
                   const SizedBox(height: 16),
-                  const Padding(
-                    padding: EdgeInsets.only(bottom: 6),
-                    child: Text('Upper Deck', style: TextStyle(fontWeight: FontWeight.bold, color: AbraColors.textSecondary, fontSize: 12)),
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: Text(l10n.text(PortalStrings.deckUpper), style: const TextStyle(fontWeight: FontWeight.bold, color: AbraColors.textSecondary, fontSize: 12)),
                   ),
-                  _buildDeckGrid(upperSeats),
+                  _buildDeckGrid(upperSeats, l10n),
                 ],
               ],
             ],
@@ -1361,7 +1363,7 @@ class _TripDetailDialogState extends ConsumerState<_TripDetailDialog> {
         TextButton.icon(
           key: const Key('download-manifest'),
           icon: const Icon(Icons.download, size: 16),
-          label: const Text('Download manifest'),
+          label: Text(l10n.text(PortalStrings.downloadManifest)),
           onPressed: () async {
             final messenger = ScaffoldMessenger.of(context);
             try {
@@ -1369,7 +1371,7 @@ class _TripDetailDialogState extends ConsumerState<_TripDetailDialog> {
               final bytes = await ref.read(appDependenciesProvider).apiClient.getBytes('client/trips/${t.id}/manifest.pdf');
               downloadBytesFile('manifest-${t.code}.pdf', bytes, 'application/pdf');
             } on Object {
-              messenger.showSnackBar(const SnackBar(content: Text('The manifest could not be downloaded. Try again.')));
+              messenger.showSnackBar(SnackBar(content: Text(l10n.text(PortalStrings.manifestDownloadError))));
             }
           },
         ),
@@ -1386,7 +1388,7 @@ class _TripDetailDialogState extends ConsumerState<_TripDetailDialog> {
     );
   }
 
-  Widget _buildDeckGrid(List<ClientSeatItem> seats) {
+  Widget _buildDeckGrid(List<ClientSeatItem> seats, AbraLocalizations l10n) {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
@@ -1407,12 +1409,12 @@ class _TripDetailDialogState extends ConsumerState<_TripDetailDialog> {
                   borderRadius: BorderRadius.circular(4),
                   border: Border.all(color: AbraColors.border),
                 ),
-                child: const Row(
+                child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(Icons.drive_eta, size: 16, color: AbraColors.navy),
-                    SizedBox(width: 4),
-                    Text('FRONT', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: AbraColors.navy, letterSpacing: 0.5)),
+                    const Icon(Icons.drive_eta, size: 16, color: AbraColors.navy),
+                    const SizedBox(width: 4),
+                    Text(l10n.text(PortalStrings.busFront), style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: AbraColors.navy, letterSpacing: 0.5)),
                   ],
                 ),
               ),
@@ -1481,7 +1483,7 @@ class _TripDetailDialogState extends ConsumerState<_TripDetailDialog> {
                               border: Border(bottom: BorderSide(color: borderCol.withValues(alpha: 0.5))),
                             ),
                             alignment: Alignment.center,
-                            child: const Text('BERTH', style: TextStyle(fontSize: 7, fontWeight: FontWeight.w700, letterSpacing: 0.5)),
+                            child: Text(l10n.text(PortalStrings.berthLabel), style: const TextStyle(fontSize: 7, fontWeight: FontWeight.w700, letterSpacing: 0.5)),
                           ),
                         ),
                       Center(

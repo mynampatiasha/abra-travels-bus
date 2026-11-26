@@ -320,23 +320,27 @@ class _SeatBodyState extends State<_SeatBody> {
           child: Row(
             children: <Widget>[
               FilterChip(
-                label: const Text('All'),
+                label: Text(l10n.text(CustomerStrings.seatFilterAll)),
                 selected: _filterPlaceType == null,
                 onSelected: (_) => setState(() => _filterPlaceType = null),
               ),
               const SizedBox(width: 8),
               FilterChip(
                 label: Text(minSeaterFare != null
-                    ? 'Seat (${formatRupees(l10n, minSeaterFare, currencyCode: widget.trip.currency)})'
-                    : 'Seat'),
+                    ? l10n.text(CustomerStrings.seatFilterSeatFare, <String, Object?>{
+                        'fare': formatRupees(l10n, minSeaterFare, currencyCode: widget.trip.currency),
+                      })
+                    : l10n.text(CustomerStrings.seatFilterSeat)),
                 selected: _filterPlaceType == SeatPlaceType.seat,
                 onSelected: (_) => setState(() => _filterPlaceType = SeatPlaceType.seat),
               ),
               const SizedBox(width: 8),
               FilterChip(
                 label: Text(minSleeperFare != null
-                    ? 'Sleeper (${formatRupees(l10n, minSleeperFare, currencyCode: widget.trip.currency)})'
-                    : 'Sleeper'),
+                    ? l10n.text(CustomerStrings.seatFilterSleeperFare, <String, Object?>{
+                        'fare': formatRupees(l10n, minSleeperFare, currencyCode: widget.trip.currency),
+                      })
+                    : l10n.text(CustomerStrings.seatFilterSleeper)),
                 selected: _filterPlaceType == SeatPlaceType.sleeper,
                 onSelected: (_) => setState(() => _filterPlaceType = SeatPlaceType.sleeper),
               ),

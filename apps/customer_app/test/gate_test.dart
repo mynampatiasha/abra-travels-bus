@@ -85,7 +85,9 @@ Future<void> signInThroughSheet(WidgetTester tester) async {
     ),
     code,
   );
-  await settle(tester);
+  for (var i = 0; i < 20; i++) {
+    await tester.pump(const Duration(milliseconds: 25));
+  }
 }
 
 /// Opens the trip, chooses the second boarding point and taps "Select
@@ -391,12 +393,8 @@ void main() {
       await app.run(tester, Future<void>.value());
       final semantics = tester.ensureSemantics();
       expect(
-        tester
-            .getSemantics(find.widgetWithText(AbraButton, 'Select seats'))
-            .getSemanticsData()
-            .flagsCollection
-            .contains(SemanticsFlag.isEnabled),
-        isTrue,
+        tester.getSemantics(find.widgetWithText(AbraButton, 'Select seats')),
+        containsSemantics(isEnabled: true),
       );
       semantics.dispose();
     });

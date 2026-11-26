@@ -381,15 +381,39 @@ export class TripsAdminManageService {
   }
 
   async releaseExpiredHolds(_actor: AuthenticatedUserActor, _info: ClientRequestInfo): Promise<{ releasedCount: number }> {
+    const now = new Date();
+    await this.seatModel.updateMany(
+      { status: 'LOCKED', 'lock.expiresAt': { $lte: now } },
+      { $set: { status: 'AVAILABLE' }, $unset: { lock: '' } },
+    );
     const trips = await this.tripModel.find({ 'seatCounts.locked': { $gt: 0 } }).exec();
     let count = 0;
     for (const t of trips) {
-      const held = t.seatCounts.locked;
-      if (held > 0) {
-        t.seatCounts.locked = 0;
-        t.seatCounts.available += held;
+      const rows = await this.seatModel
+        .find({ tripId: t._id })
+        .select({ status: 1, lock: 1 })
+        .lean()
+        .exec();
+      if (rows.length > 0) {
+        const counts = { total: rows.length, available: 0, locked: 0, booked: 0, blocked: 0 };
+        for (const row of rows) {
+          if (row.status === 'BOOKED') counts.booked++;
+          else if (row.status === 'BLOCKED') counts.blocked++;
+          else if (row.status === 'LOCKED' && (row as any).lock && (row as any).lock.expiresAt > now) counts.locked++;
+          else counts.available++;
+        }
+        const held = t.seatCounts.locked - counts.locked;
+        if (held > 0) count += held;
+        t.seatCounts = counts;
         await t.save();
-        count += held;
+      } else {
+        const held = t.seatCounts.locked;
+        if (held > 0) {
+          t.seatCounts.locked = 0;
+          t.seatCounts.available += held;
+          await t.save();
+          count += held;
+        }
       }
     }
     return { releasedCount: count };

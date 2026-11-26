@@ -153,6 +153,24 @@ abstract final class PortalStrings {
   static const welcomeStatBookingsToday = 'welcomeStatBookingsToday';
   static const welcomeStatUpcomingTrips = 'welcomeStatUpcomingTrips';
   static const welcomeStatActiveBuses = 'welcomeStatActiveBuses';
+  static const driverLabel = 'driverLabel';
+  static const bookedSeatsLabel = 'bookedSeatsLabel';
+  static const blockedSeatsLabel = 'blockedSeatsLabel';
+  static const baseFareLabel = 'baseFareLabel';
+  static const seatInventoryTitle = 'seatInventoryTitle';
+  static const legendAvailable = 'legendAvailable';
+  static const legendBooked = 'legendBooked';
+  static const legendBlocked = 'legendBlocked';
+  static const legendLadies = 'legendLadies';
+  static const seatsDraftUnavailable = 'seatsDraftUnavailable';
+  static const noSeatLayoutGenerated = 'noSeatLayoutGenerated';
+  static const deckLower = 'deckLower';
+  static const deckUpper = 'deckUpper';
+  static const busFront = 'busFront';
+  static const berthLabel = 'berthLabel';
+  static const downloadManifest = 'downloadManifest';
+  static const manifestDownloadError = 'manifestDownloadError';
+
 
   static const Set<String> all = <String>{
     accessMfaSetupMessage,
@@ -304,5 +322,22 @@ abstract final class PortalStrings {
     welcomeStatBookingsToday,
     welcomeStatUpcomingTrips,
     welcomeStatActiveBuses,
-};
+    driverLabel,
+    bookedSeatsLabel,
+    blockedSeatsLabel,
+    baseFareLabel,
+    seatInventoryTitle,
+    legendAvailable,
+    legendBooked,
+    legendBlocked,
+    legendLadies,
+    seatsDraftUnavailable,
+    noSeatLayoutGenerated,
+    deckLower,
+    deckUpper,
+    busFront,
+    berthLabel,
+    downloadManifest,
+    manifestDownloadError,
+  };
 }

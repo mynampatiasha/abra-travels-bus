@@ -988,6 +988,8 @@ abstract final class AdminStrings {
   static const welcomeStatBookingsToday = 'welcomeStatBookingsToday';
   static const welcomeStatKyc = 'welcomeStatKyc';
   static const welcomeStatSos = 'welcomeStatSos';
+  static const berthLabel = 'berthLabel';
+
 
   static const Set<String> all = <String>{
     appName,
@@ -2060,5 +2062,6 @@ abstract final class AdminStrings {
     welcomeStatBookingsToday,
     welcomeStatKyc,
     welcomeStatSos,
-};
+    berthLabel,
+  };
 }

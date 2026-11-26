@@ -147,5 +147,22 @@
   "welcomeEarningsPoint3": "Settlement status",
   "welcomeStatBookingsToday": "Bookings today",
   "welcomeStatUpcomingTrips": "Upcoming trips",
-  "welcomeStatActiveBuses": "Active buses"
+  "welcomeStatActiveBuses": "Active buses",
+  "driverLabel": "Driver",
+  "bookedSeatsLabel": "Booked / Seats",
+  "blockedSeatsLabel": "Blocked",
+  "baseFareLabel": "Base Fare",
+  "seatInventoryTitle": "Seat Inventory",
+  "legendAvailable": "Available",
+  "legendBooked": "Booked",
+  "legendBlocked": "Blocked",
+  "legendLadies": "Ladies",
+  "seatsDraftUnavailable": "Seats unavailable for draft trip until published.",
+  "noSeatLayoutGenerated": "No seat layout generated yet.",
+  "deckLower": "Lower Deck",
+  "deckUpper": "Upper Deck",
+  "busFront": "FRONT",
+  "berthLabel": "BERTH",
+  "downloadManifest": "Download manifest",
+  "manifestDownloadError": "The manifest could not be downloaded. Try again."
 }
