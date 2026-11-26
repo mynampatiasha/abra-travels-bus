@@ -2,13 +2,24 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_core/shared_core.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../app/customer_app.dart';
 import '../app/providers.dart';
 import '../app/startup_failure_app.dart';
+import '../features/home/home_banners_repository.dart';
 import 'app_dependencies.dart';
 import 'customer_environment.dart';
 import 'error_handling.dart';
+
+/// Opens an external URL in the system browser. Returns false if opening fails.
+Future<bool> _openExternalUrl(Uri url) async {
+  try {
+    return await launchUrl(url, mode: LaunchMode.externalApplication);
+  } on Object {
+    return false;
+  }
+}
 
 /// Starts the customer app: error handling first, then configuration and
 /// the long-lived services, then the widget tree.
@@ -31,7 +42,10 @@ Future<void> bootstrap({
     );
     runApp(
       ProviderScope(
-        overrides: [appDependenciesProvider.overrideWithValue(dependencies)],
+        overrides: [
+          appDependenciesProvider.overrideWithValue(dependencies),
+          externalUrlOpenerProvider.overrideWithValue(_openExternalUrl),
+        ],
         child: const CustomerApp(),
       ),
     );

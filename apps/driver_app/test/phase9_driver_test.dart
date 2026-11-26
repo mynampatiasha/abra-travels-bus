@@ -5,9 +5,13 @@ import 'package:driver_app/features/driver_rules/driver_rules_driver_screen.dart
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'support/signed_in_driver.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_core/shared_core.dart';
 import 'package:shared_network/shared_network.dart';
+import 'package:shared_ui/shared_ui.dart';
+import 'test_localizations.dart';
 
 class _SignedIn implements AuthTokenSource {
   @override
@@ -41,7 +45,13 @@ String _path(RecordedRequest r) => r.path.replaceFirst(RegExp(r'^/'), '');
   );
   return (
     adapter,
-    ProviderScope(overrides: [driverApiClientProvider.overrideWithValue(client)], child: MaterialApp.router(routerConfig: router)),
+    ProviderScope(
+      overrides: [driverApiClientProvider.overrideWithValue(client), signedInDriverOverride],
+      child: MaterialApp.router(
+        localizationsDelegates: driverTestLocalizationsDelegates,
+        routerConfig: router,
+      ),
+    ),
   );
 }
 
@@ -281,6 +291,16 @@ void main() {
       expect(find.byKey(const Key('event-incident')), findsOneWidget);
       expect(find.byKey(const Key('event-daily')), findsNothing);
       expect(find.textContaining('Add the fuel bill'), findsOneWidget);
+    });
+
+    testWidgets('Reports tab shows AbraTopBar with "Reports" exactly once', (tester) async {
+      _tall(tester);
+      final (_, app) = _app(api, const Scaffold(body: DriverReportsScreen()));
+      await tester.pumpWidget(app);
+      await tester.pumpAndSettle();
+
+      expect(find.byType(AbraTopBar), findsOneWidget);
+      expect(find.text('Reports'), findsOneWidget);
     });
 
     testWidgets('the report form shows frozen system numbers and sends the answers', (tester) async {

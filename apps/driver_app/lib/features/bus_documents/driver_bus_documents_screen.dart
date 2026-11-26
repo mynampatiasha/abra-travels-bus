@@ -3,8 +3,12 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_core/shared_core.dart';
+import 'package:shared_localization/shared_localization.dart';
+import 'package:shared_theme/shared_theme.dart';
+import 'package:shared_ui/shared_ui.dart';
 import '../../app/providers.dart';
 import '../../core/browser_files.dart';
+import '../../core/l10n/driver_strings.dart';
 
 // The buses a driver or conductor runs (the bus they usually drive, and the buses of their upcoming
 // trips) and the documents of each: RC, insurance, permit, fitness... They can view and download them;
@@ -138,12 +142,12 @@ class DriverBusesScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AbraLocalizations.of(context);
     final buses = ref.watch(driverBusesProvider);
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('My buses', style: TextStyle(fontWeight: FontWeight.w700)),
-        backgroundColor: const Color(0xFF12304A),
-        foregroundColor: Colors.white,
+      appBar: AbraTopBar(
+        title: l10n.text(DriverStrings.myBuses),
+        onRefresh: () => ref.refresh(driverBusesProvider.future),
       ),
       body: RefreshIndicator(
         onRefresh: () => ref.refresh(driverBusesProvider.future),
@@ -192,7 +196,7 @@ class DriverBusesScreen extends ConsumerWidget {
             : null;
     return Card(
       child: ListTile(
-        leading: const Icon(Icons.directions_bus, color: Color(0xFF12304A)),
+        leading: const Icon(Icons.directions_bus, color: AbraColors.navy),
         title: Text(bus.registrationNumber, style: const TextStyle(fontWeight: FontWeight.w800)),
         subtitle: Text(
           warning == null ? bus.name : '${bus.name}\n${warning.$1}',
@@ -252,10 +256,10 @@ class DriverBusDocumentsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final docs = ref.watch(driverBusDocumentsProvider(bus.id));
     return Scaffold(
-      appBar: AppBar(
-        title: Text(bus.registrationNumber, style: const TextStyle(fontWeight: FontWeight.w700)),
-        backgroundColor: const Color(0xFF12304A),
-        foregroundColor: Colors.white,
+      appBar: AbraTopBar(
+        title: bus.registrationNumber,
+        subtitle: bus.name.isNotEmpty ? bus.name : null,
+        onRefresh: () => ref.refresh(driverBusDocumentsProvider(bus.id).future),
       ),
       body: RefreshIndicator(
         onRefresh: () => ref.refresh(driverBusDocumentsProvider(bus.id).future),

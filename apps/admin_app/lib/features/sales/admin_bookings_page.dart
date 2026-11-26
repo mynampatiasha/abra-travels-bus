@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../shell/admin_refresh_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_localization/shared_localization.dart';
 import 'package:shared_permissions/shared_permissions.dart';
@@ -76,9 +77,11 @@ class _AdminBookingsPageState extends ConsumerState<AdminBookingsPage> {
       return _BookingDetailView(id: openId, onBack: () => setState(() => _openId = null));
     }
     final page = ref.watch(adminBookingsProvider(_query));
-    return Scaffold(
-      backgroundColor: Colors.transparent,
-      body: SingleChildScrollView(
+    return AdminPageRefreshHook(
+      onRefresh: () => ref.invalidate(adminBookingsProvider(_query)),
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        body: SingleChildScrollView(
         padding: const EdgeInsets.all(AbraSpacing.xl),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -169,7 +172,7 @@ class _AdminBookingsPageState extends ConsumerState<AdminBookingsPage> {
           ],
         ),
       ),
-    );
+    ));
   }
 }
 
@@ -182,9 +185,11 @@ class _BookingDetailView extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final detail = ref.watch(adminBookingDetailProvider(id));
-    return Scaffold(
-      backgroundColor: Colors.transparent,
-      body: SingleChildScrollView(
+    return AdminPageRefreshHook(
+      onRefresh: () => ref.invalidate(adminBookingDetailProvider(id)),
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        body: SingleChildScrollView(
         padding: const EdgeInsets.all(AbraSpacing.xl),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -201,7 +206,7 @@ class _BookingDetailView extends ConsumerWidget {
           ],
         ),
       ),
-    );
+    ));
   }
 }
 

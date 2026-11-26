@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_localization/shared_localization.dart';
 import 'package:shared_theme/shared_theme.dart';
 import 'package:shared_ui/shared_ui.dart';
 
 import '../../core/async_value_view.dart';
-import '../../core/ui/gradient_header.dart';
+import '../../l10n/customer_strings.dart';
 import 'profile_repository.dart';
 
 /// For each kind of message, which of WhatsApp, email and push the customer wants. A change is
@@ -14,8 +15,11 @@ class NotificationSettingsScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AbraLocalizations.of(context);
     return Scaffold(
-      appBar: const GradientAppBar(title: 'Notification settings'),
+      appBar: AbraTopBar(
+        title: l10n.text(CustomerStrings.routeNotificationSettingsTitle),
+      ),
       body: AbraPageContainer(
         maxWidth: AbraSizes.maxFormWidth * 1.3,
         child: AsyncValueView<NotificationSettings>(

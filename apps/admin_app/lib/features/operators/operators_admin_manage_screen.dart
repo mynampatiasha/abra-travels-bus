@@ -548,9 +548,12 @@ class _OverviewTab extends StatelessWidget {
           l10n.text(AdminStrings.opdCompanyName),
           '${operator['companyName']}',
         ),
-        _Line(l10n.text(AdminStrings.opdOwner), '${owner['name'] ?? ''}'),
-        _Line(l10n.text(AdminStrings.opdEmail), '${owner['email'] ?? ''}'),
-        _Line(l10n.text(AdminStrings.opdPhone), '${owner['phone'] ?? ''}'),
+        _Line(
+          l10n.text(AdminStrings.opdOwner),
+          _ownerText(owner['name']) ?? l10n.text(AdminStrings.opNoOwnerYet),
+        ),
+        _Line(l10n.text(AdminStrings.opdEmail), _ownerText(owner['email']) ?? '—'),
+        _Line(l10n.text(AdminStrings.opdPhone), _ownerText(owner['phone']) ?? '—'),
         _Line(l10n.text(AdminStrings.opdJoined), dateOf(operator['joinedAt'])),
       ],
     );
@@ -1390,4 +1393,10 @@ class _OperatorBodyState extends ConsumerState<_OperatorBody> {
       ],
     );
   }
+}
+
+/// An owner field as text, or null when it is missing, empty or the word null.
+String? _ownerText(Object? value) {
+  final text = value?.toString().trim() ?? '';
+  return text.isEmpty || text == 'null' ? null : text;
 }

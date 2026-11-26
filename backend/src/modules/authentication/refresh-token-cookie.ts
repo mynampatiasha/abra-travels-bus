@@ -18,6 +18,37 @@ export const REFRESH_TOKEN_COOKIE_PATH = '/api/v1/auth';
  * (CSRF), in addition to SameSite=Strict.
  */
 export const WEB_CLIENT_HEADER = 'x-abra-client';
+/**
+ * Which Abra web app is calling (admin, operator, customer, driver, partner). Cookies ignore the
+ * port, so on one host (localhost in development, or one domain in production) every app would
+ * otherwise share one refresh cookie: signing into the admin app would sign the bus owner portal
+ * into the admin account too. Each app therefore gets its own cookie, named after this header;
+ * signing in or out of one app never touches another app's sign-in.
+ */
+export const WEB_APP_HEADER = 'x-abra-app';
+export const WEB_APP_KINDS = ['admin', 'operator', 'customer', 'driver', 'partner'] as const;
+export type WebAppKind = (typeof WEB_APP_KINDS)[number];
+
+/** The app named by the request's X-Abra-App header, or undefined (older clients). */
+export function webAppOf(request: Pick<Request, 'headers'> | undefined): WebAppKind | undefined {
+  const value = request?.headers?.[WEB_APP_HEADER];
+  const app = (Array.isArray(value) ? value[0] : value)?.trim().toLowerCase();
+  return WEB_APP_KINDS.find((kind) => kind === app);
+}
+
+/**
+ * The refresh cookie of the calling app: abra_refresh_token_<app>. A client that does not name
+ * its app keeps the original shared cookie name.
+ */
+export function refreshCookieName(request: Pick<Request, 'headers'> | undefined): string {
+  const app = webAppOf(request);
+  return app === undefined ? REFRESH_TOKEN_COOKIE : `${REFRESH_TOKEN_COOKIE}_${app}`;
+}
+
+/** Express keeps the request on the response; unit-test doubles may not. */
+function requestOf(response: Response): Request | undefined {
+  return (response as Response & { req?: Request }).req;
+}
 
 function cookieOptions(config: AppConfigService) {
   const environment = config.get('NODE_ENV');
@@ -52,7 +83,8 @@ export function refreshTokenFrom(
   bodyToken: string | undefined,
 ): string | undefined {
   if (bodyToken !== undefined) return bodyToken;
-  const cookieToken = readCookie(request, REFRESH_TOKEN_COOKIE);
+  // Only the calling app's own cookie counts: another app's sign-in is never used here
+  const cookieToken = readCookie(request, refreshCookieName(request));
   if (cookieToken === undefined) return undefined;
   if (request.headers[WEB_CLIENT_HEADER] !== 'web') {
     throw new ApiException('UNAUTHENTICATED', 'Authentication is required');
@@ -71,13 +103,20 @@ export function deliverRefreshToken(
   clientType: 'MOBILE' | 'WEB',
 ): AuthenticationResult {
   if (clientType !== 'WEB') return result;
-  response.cookie(REFRESH_TOKEN_COOKIE, result.refreshToken, {
+  const request = requestOf(response);
+  const name = refreshCookieName(request);
+  // An app that names itself no longer needs the shared cookie of older builds
+  if (name !== REFRESH_TOKEN_COOKIE && readCookie(request!, REFRESH_TOKEN_COOKIE) !== undefined) {
+    response.clearCookie(REFRESH_TOKEN_COOKIE, cookieOptions(config));
+  }
+  response.cookie(name, result.refreshToken, {
     ...cookieOptions(config),
     expires: new Date(result.refreshTokenExpiresAt),
   });
   return { ...result, refreshToken: '' };
 }
 
+/** Clears the calling app's refresh cookie only; the other apps stay signed in. */
 export function clearRefreshTokenCookie(response: Response, config: AppConfigService): void {
-  response.clearCookie(REFRESH_TOKEN_COOKIE, cookieOptions(config));
+  response.clearCookie(refreshCookieName(requestOf(response)), cookieOptions(config));
 }

@@ -6,7 +6,6 @@ import 'package:shared_theme/shared_theme.dart';
 import 'package:shared_ui/shared_ui.dart';
 
 import '../../core/format/rupees.dart';
-import '../../core/ui/gradient_header.dart';
 import '../../l10n/customer_strings.dart';
 import '../../routing/app_routes.dart';
 import '../discovery/controllers/trip_selection_controller.dart';
@@ -184,7 +183,7 @@ class _PaymentFlow extends ConsumerWidget {
       return PopScope(
         canPop: false,
         child: Scaffold(
-          appBar: GradientAppBar(
+          appBar: AbraTopBar(
             title: l10n.text(CustomerStrings.payProcessingBarTitle),
             subtitle: l10n.text(CustomerStrings.payProcessingBarSubtitle),
             automaticallyImplyLeading: false,
@@ -196,7 +195,7 @@ class _PaymentFlow extends ConsumerWidget {
 
     if (state.phase == PaymentPhase.failed) {
       return Scaffold(
-        appBar: GradientAppBar(
+        appBar: AbraTopBar(
           title: l10n.text(CustomerStrings.payFailedBarTitle),
           subtitle: l10n.text(CustomerStrings.payFailedBarSubtitle),
           actions: <Widget>[HoldChip(tripId: tripId)],

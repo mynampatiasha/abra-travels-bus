@@ -25,6 +25,8 @@ abstract final class AbraTourAccents {
 class AbraTourStep {
   const AbraTourStep({
     required this.icon,
+    this.imageAsset,
+    this.imagePackage,
     required this.accent,
     required this.title,
     required this.tagline,
@@ -33,6 +35,8 @@ class AbraTourStep {
   });
 
   final IconData icon;
+  final String? imageAsset;
+  final String? imagePackage;
   final Color accent;
   final String title;
 
@@ -533,7 +537,21 @@ class _TourPage extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        Center(child: _PulsingIcon(icon: step.icon, accent: step.accent)),
+        Center(
+          child: step.imageAsset != null
+              ? ClipRRect(
+                  borderRadius: BorderRadius.circular(AbraRadius.lg),
+                  child: Image.asset(
+                    step.imageAsset!,
+                    package: step.imagePackage,
+                    height: 180,
+                    fit: BoxFit.contain,
+                    errorBuilder: (context, _, _) =>
+                        _PulsingIcon(icon: step.icon, accent: step.accent),
+                  ),
+                )
+              : _PulsingIcon(icon: step.icon, accent: step.accent),
+        ),
         const SizedBox(height: AbraSpacing.xxl),
         Text(
           step.tagline,

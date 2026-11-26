@@ -21,6 +21,7 @@ class SeatGrid extends StatelessWidget {
     required this.chosenIds,
     required this.currencyCode,
     required this.onSeatTap,
+    this.filterPlaceType,
     super.key,
   });
 
@@ -29,6 +30,7 @@ class SeatGrid extends StatelessWidget {
   final List<String> chosenIds;
   final String currencyCode;
   final ValueChanged<Seat> onSeatTap;
+  final SeatPlaceType? filterPlaceType;
 
   static const double _gap = 10;
   static const double _minSize = 36;
@@ -102,12 +104,18 @@ class SeatGrid extends StatelessWidget {
           final status = statusLabel(l10n, state);
           final showsPrice =
               state != SeatTileState.booked && state != SeatTileState.blocked;
-          return SeatTile(
+          final cellIsBerth = seat.isSleeper;
+          final cellWidth = cellIsBerth ? width : size;
+          final cellShape = cellIsBerth ? SeatTileShape.berth : SeatTileShape.seat;
+          final isDimmed = filterPlaceType != null &&
+              (filterPlaceType == SeatPlaceType.sleeper ? !cellIsBerth : cellIsBerth);
+
+          Widget tile = SeatTile(
             id: seat.id,
             state: state,
-            width: width,
+            width: cellWidth,
             height: size,
-            shape: isBerth ? SeatTileShape.berth : SeatTileShape.seat,
+            shape: cellShape,
             price: showsPrice ? price : null,
             semanticsLabel: showsPrice
                 ? l10n.text(CustomerStrings.seatSemantics, <String, Object?>{
@@ -125,6 +133,11 @@ class SeatGrid extends StatelessWidget {
             ),
             onTap: () => onSeatTap(seat),
           );
+
+          if (isDimmed) {
+            tile = Opacity(opacity: 0.35, child: tile);
+          }
+          return tile;
         }
 
         final grid = Column(

@@ -106,5 +106,7 @@
   "driverWelcomeStatTripsToday": "আজকের যাত্রা",
   "driverWelcomeStatPassengersToday": "আজ বুক হওয়া যাত্রী",
   "driverWelcomeStatUpcoming": "আসন্ন যাত্রা",
-  "driverWelcomeBrandName": "Abra Travels"
+  "driverWelcomeBrandName": "Abra Travels",
+  "driverMyBuses": "আমার বাস",
+  "driverBeforeYouStart": "শুরু করার আগে"
 }

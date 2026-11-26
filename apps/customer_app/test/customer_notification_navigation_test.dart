@@ -62,6 +62,8 @@ void main() {
       final center = NotificationCenter(
         repository: NotificationsRepository(client),
         live: fakeLive,
+        // No backup refresh timer in widget tests
+        fallbackInterval: null,
       );
 
       final app = TestApp(
@@ -128,6 +130,7 @@ void main() {
       final center = NotificationCenter(
         repository: NotificationsRepository(client),
         live: _FakeLive(),
+        fallbackInterval: null,
       );
 
       final app = TestApp(
@@ -162,6 +165,7 @@ void main() {
             logger: MemoryLogger(),
           )),
           live: _FakeLive(),
+          fallbackInterval: null,
         ),
       );
 
@@ -191,6 +195,7 @@ void main() {
             logger: MemoryLogger(),
           )),
           live: _FakeLive(),
+          fallbackInterval: null,
         ),
       );
 
@@ -220,6 +225,7 @@ void main() {
             logger: MemoryLogger(),
           )),
           live: _FakeLive(),
+          fallbackInterval: null,
         ),
       );
 
@@ -249,6 +255,7 @@ void main() {
             logger: MemoryLogger(),
           )),
           live: _FakeLive(),
+          fallbackInterval: null,
         ),
       );
 

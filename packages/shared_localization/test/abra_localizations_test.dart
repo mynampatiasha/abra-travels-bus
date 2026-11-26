@@ -83,7 +83,7 @@ void main() {
 
     test('keys follow the naming convention', () {
       final pattern = RegExp(
-        r'^(common|language|state|validation|assistant|intro)[A-Z][A-Za-z]+$',
+        r'^(common|language|state|validation|assistant|intro|busDocs?|seatMap)[A-Z][A-Za-z]+$',
       );
       for (final key in AbraStrings.all) {
         expect(pattern.hasMatch(key), isTrue, reason: key);

@@ -114,7 +114,6 @@ abstract final class PortalStrings {
   static const statusDraft = 'statusDraft';
   static const statusPending = 'statusPending';
   static const statusRejected = 'statusRejected';
-
   static const staffShareTitle = 'staffShareTitle';
   static const staffShareLink = 'staffShareLink';
   static const staffShareWarning = 'staffShareWarning';
@@ -160,6 +159,52 @@ abstract final class PortalStrings {
   static const welcomeStatBookingsToday = 'welcomeStatBookingsToday';
   static const welcomeStatUpcomingTrips = 'welcomeStatUpcomingTrips';
   static const welcomeStatActiveBuses = 'welcomeStatActiveBuses';
+  static const navGroupOverview = 'navGroupOverview';
+  static const navGroupCompany = 'navGroupCompany';
+  static const navGroupFleet = 'navGroupFleet';
+  static const navGroupNetwork = 'navGroupNetwork';
+  static const navGroupSalesSetup = 'navGroupSalesSetup';
+  static const navGroupSales = 'navGroupSales';
+  static const navGroupMoney = 'navGroupMoney';
+  static const navGroupOperations = 'navGroupOperations';
+  static const navGroupSystem = 'navGroupSystem';
+  static const portalTitle = 'portalTitle';
+  static const navKycVerification = 'navKycVerification';
+  static const navCompanyDetails = 'navCompanyDetails';
+  static const navBuses = 'navBuses';
+  static const navSeatLayouts = 'navSeatLayouts';
+  static const navCrew = 'navCrew';
+  static const navDriverReports = 'navDriverReports';
+  static const navDriverRules = 'navDriverRules';
+  static const navRoutes = 'navRoutes';
+  static const navPlaces = 'navPlaces';
+  static const navFares = 'navFares';
+  static const navSchedules = 'navSchedules';
+  static const navTrips = 'navTrips';
+  static const navBookings = 'navBookings';
+  static const navOffers = 'navOffers';
+  static const navEarnings = 'navEarnings';
+  static const navCommission = 'navCommission';
+  static const navLiveTracking = 'navLiveTracking';
+  static const navNotifications = 'navNotifications';
+  static const navStaffRoles = 'navStaffRoles';
+  static const driverLabel = 'driverLabel';
+  static const bookedSeatsLabel = 'bookedSeatsLabel';
+  static const blockedSeatsLabel = 'blockedSeatsLabel';
+  static const baseFareLabel = 'baseFareLabel';
+  static const seatInventoryTitle = 'seatInventoryTitle';
+  static const legendAvailable = 'legendAvailable';
+  static const legendBooked = 'legendBooked';
+  static const legendBlocked = 'legendBlocked';
+  static const legendLadies = 'legendLadies';
+  static const seatsDraftUnavailable = 'seatsDraftUnavailable';
+  static const noSeatLayoutGenerated = 'noSeatLayoutGenerated';
+  static const deckLower = 'deckLower';
+  static const deckUpper = 'deckUpper';
+  static const busFront = 'busFront';
+  static const berthLabel = 'berthLabel';
+  static const downloadManifest = 'downloadManifest';
+  static const manifestDownloadError = 'manifestDownloadError';
 
   static const Set<String> all = <String>{
     accessMfaSetupMessage,
@@ -280,7 +325,7 @@ abstract final class PortalStrings {
     staffShareSubject,
     staffShareClose,
     crewShareMessage,
-      welcomeCaption,
+    welcomeCaption,
     welcomeHeroLine1,
     welcomeHeroLine2,
     welcomeHeroLine3,
@@ -318,5 +363,51 @@ abstract final class PortalStrings {
     welcomeStatBookingsToday,
     welcomeStatUpcomingTrips,
     welcomeStatActiveBuses,
-};
+    navGroupOverview,
+    navGroupCompany,
+    navGroupFleet,
+    navGroupNetwork,
+    navGroupSalesSetup,
+    navGroupSales,
+    navGroupMoney,
+    navGroupOperations,
+    navGroupSystem,
+    portalTitle,
+    navKycVerification,
+    navCompanyDetails,
+    navBuses,
+    navSeatLayouts,
+    navCrew,
+    navDriverReports,
+    navDriverRules,
+    navRoutes,
+    navPlaces,
+    navFares,
+    navSchedules,
+    navTrips,
+    navBookings,
+    navOffers,
+    navEarnings,
+    navCommission,
+    navLiveTracking,
+    navNotifications,
+    navStaffRoles,
+    driverLabel,
+    bookedSeatsLabel,
+    blockedSeatsLabel,
+    baseFareLabel,
+    seatInventoryTitle,
+    legendAvailable,
+    legendBooked,
+    legendBlocked,
+    legendLadies,
+    seatsDraftUnavailable,
+    noSeatLayoutGenerated,
+    deckLower,
+    deckUpper,
+    busFront,
+    berthLabel,
+    downloadManifest,
+    manifestDownloadError,
+  };
 }

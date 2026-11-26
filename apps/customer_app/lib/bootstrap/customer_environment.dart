@@ -51,6 +51,7 @@ class CustomerEnvironment {
   AppConfig toAppConfig({
     TargetPlatform? platform,
     bool isReleaseBuild = kReleaseMode,
+    bool isWeb = kIsWeb,
   }) {
     final environment = AppEnvironment.values
         .where((value) => value.name == environmentName.trim().toLowerCase())
@@ -92,6 +93,9 @@ class CustomerEnvironment {
         environment: environment,
         appKind: AppKind.customer,
         apiBaseUrl: baseUrl,
+        // In a browser the refresh token lives in the app's own HttpOnly
+        // cookie, never in page storage (documentation/authentication.md §2).
+        clientType: isWeb ? ClientType.web : ClientType.mobile,
       );
     } on ArgumentError catch (error) {
       throw ConfigurationException('ABRA_API_BASE_URL ${error.message}');

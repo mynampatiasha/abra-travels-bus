@@ -277,8 +277,9 @@ describe('Assistant on WhatsApp e2e (abra_whatsapp_assistant_test)', () => {
       const stranger = `+9195${randomInt(10_000_000, 99_999_999)}`;
       const onWhatsApp = await say(stranger, 'నమస్కారం');
       expect(onWhatsApp?.startsWith('[te marker] ')).toBe(true);
-      // Hindi has no text for the key: English
-      expect((await w.ask(w.ben, 'नमस्ते')).reply).toContain('This is the development assistant');
+      // Hindi has no staff override: the bundled Hindi text (English if Hindi had none)
+      const hindiStart = bundledLookup('hi')('assistantDevHelpExamples', { examples: '' }).slice(0, 20);
+      expect((await w.ask(w.ben, 'नमस्ते')).reply).toContain(hindiStart);
     });
   });
 });

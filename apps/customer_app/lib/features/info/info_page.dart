@@ -6,7 +6,6 @@ import 'package:shared_ui/shared_ui.dart';
 
 import '../../app/app_info.dart';
 import '../../core/async_value_view.dart';
-import '../../core/ui/gradient_header.dart';
 import '../../l10n/customer_strings.dart';
 import 'info_repository.dart';
 
@@ -22,16 +21,18 @@ class InfoPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AbraLocalizations.of(context);
-    final title = l10n.text(switch (kind) {
-      InfoPageKind.terms => CustomerStrings.infoTermsTitle,
-      InfoPageKind.privacy => CustomerStrings.infoPrivacyTitle,
-      InfoPageKind.about => CustomerStrings.infoAboutTitle,
-    });
+    final pageAsync = ref.watch(infoPageProvider(kind));
+    final title = pageAsync.value?.title ??
+        l10n.text(switch (kind) {
+          InfoPageKind.terms => CustomerStrings.infoTermsTitle,
+          InfoPageKind.privacy => CustomerStrings.infoPrivacyTitle,
+          InfoPageKind.about => CustomerStrings.infoAboutTitle,
+        });
 
     return Scaffold(
-      appBar: GradientAppBar(title: title),
+      appBar: AbraTopBar(title: title),
       body: AsyncValueView<InfoPageContent>(
-        value: ref.watch(infoPageProvider(kind)),
+        value: pageAsync,
         onRetry: () => ref.invalidate(infoPageProvider(kind)),
         data: (context, page) => _PageBody(kind: kind, page: page),
       ),
@@ -63,10 +64,6 @@ class _PageBody extends StatelessWidget {
                 const Center(child: AbraLogo(size: 88)),
                 const SizedBox(height: AbraSpacing.lg),
               ],
-              Semantics(
-                header: true,
-                child: Text(page.title, style: textTheme.titleLarge),
-              ),
               if (updated != null) ...<Widget>[
                 const SizedBox(height: AbraSpacing.xs),
                 Text(

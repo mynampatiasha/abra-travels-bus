@@ -199,6 +199,7 @@
   "routeProfileEditTitle": "Edit profile",
   "routeNotificationSettingsTitle": "Notification settings",
   "routeNotificationsTitle": "Notifications",
+  "messagesArchiveTitle": "Messages sent to me",
   "tripSelectSeats": "Select seats",
   "tripPointSelected": "Selected",
   "seatSelectTitle": "Select seats",
@@ -645,5 +646,13 @@
   "refundShareMessage": "Abra Travels refund for ticket {pnr}: {amount}. Bank reference (UTR): {utr}",
   "@refundShareMessage": {"description": "Prefilled message when sharing a refund's bank reference. Keep {utr}."},
   "refundShareSubject": "Abra Travels refund for ticket {pnr}",
-  "@refundShareSubject": {"description": "Prefilled email subject when sharing a refund's bank reference."}
+  "@refundShareSubject": {"description": "Prefilled email subject when sharing a refund's bank reference."},
+  "refundNoPayable": "No refund payable under cancellation rules (0% slab)",
+  "refundProcessingNotice": "Your cancellation request is being processed. If you recently cancelled, refund details will appear here shortly.\n\nNote: For cancellations under 0% refund rules, no refund is payable according to the cancellation policy.",
+  "refundCheckStatus": "Check status",
+  "seatFilterAll": "All",
+  "seatFilterSeat": "Seat",
+  "seatFilterSleeper": "Sleeper",
+  "seatFilterSeatFare": "Seat ({fare})",
+  "seatFilterSleeperFare": "Sleeper ({fare})"
 }

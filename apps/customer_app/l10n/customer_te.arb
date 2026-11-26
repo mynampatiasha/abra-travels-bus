@@ -200,6 +200,7 @@
   "routeProfileEditTitle": "ప్రొఫైల్ మార్చండి",
   "routeNotificationSettingsTitle": "నోటిఫికేషన్ సెట్టింగ్‌లు",
   "routeNotificationsTitle": "నోటిఫికేషన్‌లు",
+  "messagesArchiveTitle": "నాకు పంపిన సందేశాలు",
   "tripSelectSeats": "సీట్లు ఎంచుకోండి",
   "tripPointSelected": "ఎంచుకున్నది",
   "seatSelectTitle": "సీట్లు ఎంచుకోండి",
@@ -637,5 +638,13 @@
   "shareRouteMessage": "నేను Abra Travelsతో {from} నుండి {to}కి ప్రయాణిస్తున్నాను. నా బస్సును లైవ్‌లో ట్రాక్ చేయండి: {url}",
   "shareSubject": "నా Abra Travels బస్సును లైవ్‌లో ట్రాక్ చేయండి",
   "refundShareMessage": "టికెట్ {pnr} కోసం Abra Travels రీఫండ్: {amount}. బ్యాంక్ రిఫరెన్స్ (UTR): {utr}",
-  "refundShareSubject": "టికెట్ {pnr} కోసం Abra Travels రీఫండ్"
+  "refundShareSubject": "టికెట్ {pnr} కోసం Abra Travels రీఫండ్",
+  "refundCheckStatus": "స్థితిని తనిఖీ చేయండి",
+  "refundNoPayable": "రద్దు నిబంధనల ప్రకారం (0% స్లాబ్) ఎలాంటి వాపసు చెల్లించబడదు",
+  "refundProcessingNotice": "మీ రద్దు అభ్యర్థన ప్రాసెస్ చేయబడుతోంది. మీరు ఇటీవల రద్దు చేసి ఉంటే, వాపసు వివరాలు త్వరలో ఇక్కడ కనిపిస్తాయి.\n\nగమనిక: 0% వాపసు నిబంధనల క్రింద రద్దుల కోసం, రద్దు విధానం ప్రకారం ఎటువంటి వాపసు చెల్లించబడదు.",
+  "seatFilterAll": "అన్నీ",
+  "seatFilterSeat": "సీటు",
+  "seatFilterSeatFare": "సీటు ({fare})",
+  "seatFilterSleeper": "స్లీపర్",
+  "seatFilterSleeperFare": "స్లీపర్ ({fare})"
 }

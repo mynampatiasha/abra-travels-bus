@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -13,7 +14,6 @@ import '../../app/providers.dart';
 import '../../core/async_value_view.dart';
 import '../../core/format/rupees.dart';
 import '../../core/ui/chips.dart';
-import '../../core/ui/gradient_header.dart';
 import '../../core/ui/responsive.dart';
 import '../../core/ui/state_views.dart';
 import '../../core/ui/sticky_action_bar.dart';
@@ -227,7 +227,7 @@ class _SeatSelectionScreenState extends ConsumerState<SeatSelectionScreen> {
       child: Focus(
         autofocus: true,
         child: Scaffold(
-          appBar: GradientAppBar(
+          appBar: AbraTopBar(
             title: l10n.text(CustomerStrings.seatSelectTitle),
             subtitle: trip == null
                 ? null
@@ -257,7 +257,7 @@ class _SeatSelectionScreenState extends ConsumerState<SeatSelectionScreen> {
 
 /// The scrolling content: trip card, deck tabs, legend and the seat map,
 /// with the summary card beside it on wider screens.
-class _SeatBody extends StatelessWidget {
+class _SeatBody extends StatefulWidget {
   const _SeatBody({
     required this.trip,
     required this.mapValue,
@@ -281,17 +281,72 @@ class _SeatBody extends StatelessWidget {
   final Widget? sideSummary;
 
   @override
+  State<_SeatBody> createState() => _SeatBodyState();
+}
+
+class _SeatBodyState extends State<_SeatBody> {
+  SeatPlaceType? _filterPlaceType;
+
+  @override
   Widget build(BuildContext context) {
     final l10n = AbraLocalizations.of(context);
-    final map = mapValue.value;
+    final map = widget.mapValue.value;
     final isSleeper = map == null
-        ? SeatLayoutKind.fromBerthType(trip.bus.berthType) ==
+        ? SeatLayoutKind.fromBerthType(widget.trip.bus.berthType) ==
               SeatLayoutKind.sleeper
         : map.hasDecks;
 
+    final hasSeater = map != null && map.seats.any((s) => !s.isSleeper);
+    final hasSleeperSeat = map != null && map.seats.any((s) => s.isSleeper);
+    final int? minSeaterFare = (hasSeater && map != null)
+        ? map.seats
+            .where((s) => !s.isSleeper && s.farePaise > 0)
+            .map((s) => s.farePaise)
+            .fold<int?>(null, (a, b) => a == null ? b : math.min(a, b))
+        : null;
+    final int? minSleeperFare = (hasSleeperSeat && map != null)
+        ? map.seats
+            .where((s) => s.isSleeper && s.farePaise > 0)
+            .map((s) => s.farePaise)
+            .fold<int?>(null, (a, b) => a == null ? b : math.min(a, b))
+        : null;
+
     final content = <Widget>[
-      TripSummaryCard(trip: trip),
-      if (isSleeper) _DeckTabs(deck: deck, onChanged: onDeck),
+      TripSummaryCard(trip: widget.trip),
+      if (hasSeater && hasSleeperSeat)
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: <Widget>[
+              FilterChip(
+                label: Text(l10n.text(CustomerStrings.seatFilterAll)),
+                selected: _filterPlaceType == null,
+                onSelected: (_) => setState(() => _filterPlaceType = null),
+              ),
+              const SizedBox(width: 8),
+              FilterChip(
+                label: Text(minSeaterFare != null
+                    ? l10n.text(CustomerStrings.seatFilterSeatFare, <String, Object?>{
+                        'fare': formatRupees(l10n, minSeaterFare, currencyCode: widget.trip.currency),
+                      })
+                    : l10n.text(CustomerStrings.seatFilterSeat)),
+                selected: _filterPlaceType == SeatPlaceType.seat,
+                onSelected: (_) => setState(() => _filterPlaceType = SeatPlaceType.seat),
+              ),
+              const SizedBox(width: 8),
+              FilterChip(
+                label: Text(minSleeperFare != null
+                    ? l10n.text(CustomerStrings.seatFilterSleeperFare, <String, Object?>{
+                        'fare': formatRupees(l10n, minSleeperFare, currencyCode: widget.trip.currency),
+                      })
+                    : l10n.text(CustomerStrings.seatFilterSleeper)),
+                selected: _filterPlaceType == SeatPlaceType.sleeper,
+                onSelected: (_) => setState(() => _filterPlaceType = SeatPlaceType.sleeper),
+              ),
+            ],
+          ),
+        ),
+      if (isSleeper) _DeckTabs(deck: widget.deck, onChanged: widget.onDeck),
       AbraCard(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -301,7 +356,7 @@ class _SeatBody extends StatelessWidget {
             Text(
               l10n.text(CustomerStrings.seatChosenCount, <String, Object?>{
                 'max': SeatSelectionRules.maxSeats,
-                'count': chosen.length,
+                'count': widget.chosen.length,
               }),
               style: Theme.of(context).textTheme.bodySmall,
             ),
@@ -312,14 +367,14 @@ class _SeatBody extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
-            _DeckHeader(showDeck: isSleeper, deck: deck),
+            _DeckHeader(showDeck: isSleeper, deck: widget.deck),
             const SizedBox(height: AbraSpacing.sm),
-            if (mapValue.isLoading && map == null)
+            if (widget.mapValue.isLoading && map == null)
               SeatGridSkeleton(berths: isSleeper)
             else
               AsyncValueView<SeatMap>(
-                value: mapValue,
-                onRetry: onRetry,
+                value: widget.mapValue,
+                onRetry: widget.onRetry,
                 data: (context, map) => map.seats.isEmpty
                     ? Center(
                         child: Padding(
@@ -336,10 +391,11 @@ class _SeatBody extends StatelessWidget {
                       )
                     : SeatGrid(
                         map: map,
-                        deck: map.hasDecks ? deck : SeatDeck.lower,
-                        chosenIds: chosenIds,
-                        currencyCode: trip.currency,
-                        onSeatTap: onSeatTap,
+                        deck: map.hasDecks ? widget.deck : SeatDeck.lower,
+                        chosenIds: widget.chosenIds,
+                        currencyCode: widget.trip.currency,
+                        onSeatTap: widget.onSeatTap,
+                        filterPlaceType: _filterPlaceType,
                       ),
               ),
           ],
@@ -350,7 +406,7 @@ class _SeatBody extends StatelessWidget {
     final gutter = AbraResponsive.gutter(context);
     final list = ListView.separated(
       padding: EdgeInsets.symmetric(
-        horizontal: sideSummary == null ? gutter : 0,
+        horizontal: widget.sideSummary == null ? gutter : 0,
         vertical: AbraSpacing.lg,
       ),
       itemCount: content.length,
@@ -358,7 +414,7 @@ class _SeatBody extends StatelessWidget {
       itemBuilder: (_, index) => content[index],
     );
 
-    if (sideSummary == null) {
+    if (widget.sideSummary == null) {
       return Align(
         alignment: Alignment.topCenter,
         child: ConstrainedBox(
@@ -386,7 +442,7 @@ class _SeatBody extends StatelessWidget {
                 // phone with large text).
                 child: SingleChildScrollView(
                   padding: const EdgeInsets.only(top: AbraSpacing.lg),
-                  child: sideSummary,
+                  child: widget.sideSummary,
                 ),
               ),
             ],
@@ -446,20 +502,36 @@ class _DeckHeader extends StatelessWidget {
                         : CustomerStrings.seatDeckUpper,
                   )
                 : '',
-            style: style,
+            style: style?.copyWith(fontWeight: FontWeight.w700),
           ),
         ),
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            Text(l10n.text(CustomerStrings.seatFront), style: style),
-            const SizedBox(width: AbraSpacing.xs),
-            const Icon(
-              Icons.directions_bus_rounded,
-              size: AbraSizes.icon,
-              color: AbraColors.textSecondary,
-            ),
-          ],
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          decoration: BoxDecoration(
+            color: AbraColors.navy.withValues(alpha: 0.06),
+            borderRadius: BorderRadius.circular(6),
+            border: Border.all(color: AbraColors.border),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              const Icon(
+                Icons.drive_eta_rounded,
+                size: 16,
+                color: AbraColors.navy,
+              ),
+              const SizedBox(width: 6),
+              Text(
+                l10n.text(CustomerStrings.seatFront).toUpperCase(),
+                style: const TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w800,
+                  color: AbraColors.navy,
+                  letterSpacing: 0.5,
+                ),
+              ),
+            ],
+          ),
         ),
       ],
     );

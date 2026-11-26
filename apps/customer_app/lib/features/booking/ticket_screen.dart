@@ -10,7 +10,6 @@ import 'package:shared_ui/shared_ui.dart';
 import '../../core/async_value_view.dart';
 import '../../core/format/dates.dart';
 import '../../core/format/rupees.dart';
-import '../../core/ui/gradient_header.dart';
 import '../../core/ui/responsive.dart';
 import '../../core/ui/tonal_button.dart';
 import '../../l10n/customer_strings.dart';
@@ -86,7 +85,7 @@ class BookingConfirmedScreen extends ConsumerWidget {
         if (!didPop) context.go(AppRoutes.home);
       },
       child: Scaffold(
-        appBar: GradientAppBar(
+        appBar: AbraTopBar(
           title: l10n.text(CustomerStrings.ticketConfirmedTitle),
           automaticallyImplyLeading: false,
           leading: IconButton(
@@ -398,7 +397,7 @@ class _TicketScreenState extends ConsumerState<TicketScreen> {
     final ticket = value.value;
     final gutter = AbraResponsive.gutter(context);
     return Scaffold(
-      appBar: GradientAppBar(
+      appBar: AbraTopBar(
         title: l10n.text(CustomerStrings.ticketBarTitle),
         subtitle: ticket == null
             ? null

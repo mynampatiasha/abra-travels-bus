@@ -525,4 +525,22 @@ describe('Cancellation and refunds e2e (abra_phase34_test)', () => {
     ).reduce((s, r) => s + (r.amountPaise as number), 0);
     expect(total).toBeLessThanOrEqual(stored?.amountPaise as number);
   }, 120_000);
+
+  it('never creates a ₹0 refund record when a 0% cancellation is processed', async () => {
+    const zeroTrip = new Types.ObjectId();
+    await addTrip(zeroTrip, 2); // 2 hours ahead -> 0% refund
+    const zeroBookingId = await bookAndPay(anna, ['1'], zeroTrip);
+
+    const cancelResult = dataOf<CancelResultView>(
+      await client(context)
+        .post(`${API}/customer/bookings/${zeroBookingId}/cancel`)
+        .set(...auth(anna))
+        .send({ seatIds: ['1'], reason: 'Change of plans' })
+        .expect(201),
+    );
+
+    expect(cancelResult.refund).toBeNull();
+    const createdRefunds = await refunds().find({ bookingId: new Types.ObjectId(zeroBookingId) }).toArray();
+    expect(createdRefunds).toHaveLength(0);
+  }, 120_000);
 });

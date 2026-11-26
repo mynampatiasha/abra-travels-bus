@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_theme/shared_theme.dart';
+import 'package:shared_ui/shared_ui.dart';
 
 import '../../../core/async_value_view.dart';
-import '../../../core/ui/gradient_header.dart';
 import '../../../core/ui/skeletons.dart';
 import '../../../routing/app_routes.dart';
 import '../controllers/booking_context.dart';
@@ -45,7 +45,7 @@ class BookingStepLoader extends ConsumerWidget {
       }
     }
     return Scaffold(
-      appBar: GradientAppBar(title: title),
+      appBar: AbraTopBar(title: title),
       body: value.isLoading || booking != null
           ? const SingleChildScrollView(
               padding: EdgeInsets.all(AbraSpacing.lg),

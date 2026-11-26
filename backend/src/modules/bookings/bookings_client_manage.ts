@@ -1,6 +1,7 @@
 import { Controller, Get, Param, Query, Res, StreamableFile } from '@nestjs/common';
 import { type Response } from 'express';
 import { csvOf, rupees } from '../reports/report_ranges';
+import { formatIndiaYmdHm } from '../../common/format/india-time';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CurrentActor } from '../../common/decorators/current-actor.decorator';
 import { type PaginatedResult } from '../../common/interceptors/response-envelope.interceptor';
@@ -83,11 +84,11 @@ export class BookingsClientController {
         r.customerPhone,
         r.customerEmail,
         r.route,
-        r.departureAt ?? '',
+        r.departureAt ? formatIndiaYmdHm(r.departureAt) : '',
         r.seats,
         rupees(r.amountPaise),
         r.paymentStatus,
-        r.createdAt,
+        r.createdAt ? formatIndiaYmdHm(r.createdAt) : '',
       ]),
     );
     response.setHeader('Content-Disposition', 'attachment; filename="bookings.csv"');

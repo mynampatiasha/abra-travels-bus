@@ -79,6 +79,8 @@ class AppDependencies {
       permissions: PermissionsController(PermissionsRepository(apiClient)),
       notifications: NotificationCenter(
         repository: NotificationsRepository(apiClient),
+        // A short automatic refresh whenever the live connection is down
+        fallbackInterval: NotificationCenter.recommendedFallback,
         live: SocketLiveNotificationSource(config.apiBaseUrl.origin),
         // Push when the page is closed needs a browser; the admin app is a web app
         push: kIsWeb ? FirebaseDevicePush() : null,
