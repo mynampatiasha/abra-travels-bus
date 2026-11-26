@@ -161,7 +161,7 @@ class ClientSeatItem {
       deck: (json['deck'] as String? ?? 'LOWER').toUpperCase(),
       seatType: json['seatType'] as String? ?? json['type'] as String? ?? 'SEATER',
       status: json['status'] as String? ?? 'AVAILABLE',
-      farePaise: (json['pricePaise'] ?? json['farePaise'] as num?)?.toInt() ?? 0,
+      farePaise: (json['pricePaise'] as num? ?? json['farePaise'] as num?)?.toInt() ?? 0,
       blockReason: json['blockReason'] as String?,
     );
   }

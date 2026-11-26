@@ -263,18 +263,6 @@ export const CORE_EVENT_RULES: readonly EventRule[] = [
         data: ['tripId', 'status'],
       },
     ],
-    messages: [
-      {
-        template: 'trip_cancelled_driver',
-        channels: PHONE_CHANNELS,
-        contact: DRIVER_CONTACT,
-      },
-      {
-        template: 'trip_cancelled_operator',
-        channels: ALL_CHANNELS,
-        contact: OPERATOR_CONTACT,
-      },
-    ],
   },
   {
     event: 'trip.delayed',
@@ -303,18 +291,6 @@ export const CORE_EVENT_RULES: readonly EventRule[] = [
         type: 'trip.delayed',
         to: [{ topic: 'trip', idField: 'tripId' }, 'staff', 'operator'],
         data: ['tripId', 'minutes'],
-      },
-    ],
-    messages: [
-      {
-        template: 'trip_delayed_driver',
-        channels: PHONE_CHANNELS,
-        contact: DRIVER_CONTACT,
-      },
-      {
-        template: 'trip_delayed_operator',
-        channels: ALL_CHANNELS,
-        contact: OPERATOR_CONTACT,
       },
     ],
   },

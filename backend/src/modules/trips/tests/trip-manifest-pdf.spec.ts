@@ -90,4 +90,11 @@ describe('the trip manifest PDF', () => {
     expect(pdf.subarray(0, 5).toString('latin1')).toBe('%PDF-');
     expect((pdf.toString('latin1').match(/\/Type \/Page\b/g) ?? []).length).toBeGreaterThanOrEqual(2);
   }, 30_000);
+
+  it('manifest PDF contains the embedded Abra logo image', async () => {
+    const pdf = await renderManifestPdf(sampleManifest);
+    const pdfStr = pdf.toString('latin1');
+    expect(pdfStr).toContain('/Subtype /Image');
+    expect(pdf.length).toBeGreaterThan(15_000);
+  });
 });

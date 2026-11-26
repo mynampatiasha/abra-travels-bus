@@ -360,8 +360,6 @@ export class EventRouter implements DomainEventHandler, OnModuleInit {
             // ignore lookup error
           }
         }
-        if (!phone) phone = '+919876543211';
-        if (!email) email = 'operator@abratravels.com';
       } else if (userId && Types.ObjectId.isValid(userId)) {
         try {
           const [userDoc] = await this.users.findContacts([new Types.ObjectId(userId)]);
@@ -372,7 +370,6 @@ export class EventRouter implements DomainEventHandler, OnModuleInit {
         } catch {
           // ignore lookup error
         }
-        if (!phone && contact.userField === 'driverId') phone = '+919876543210';
       }
     }
 

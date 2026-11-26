@@ -26,6 +26,19 @@ void main() {
       expect(formatIndiaDate(utc), '25 Nov 2026');
     });
 
+    test('trip scheduled at 16:00 India time stays 16:00 (10:30 UTC or +05:30 offset)', () {
+      const isoIst = '2026-11-26T16:00:00+05:30';
+      const isoUtc = '2026-11-26T10:30:00.000Z';
+      expect(formatIndiaTime24(isoIst), '16:00');
+      expect(formatIndiaTime24(isoUtc), '16:00');
+      expect(formatIndiaTime12(isoIst), '4:00 pm');
+      expect(formatIndiaTime12(isoUtc), '4:00 pm');
+      expect(formatIndiaYmdHm(isoIst), '2026-11-26 16:00');
+      expect(formatIndiaYmdHm(isoUtc), '2026-11-26 16:00');
+      expect(formatIndiaDayTime(isoIst), '26 Nov 2026, 4:00 pm');
+      expect(formatIndiaDayTime(isoUtc), '26 Nov 2026, 4:00 pm');
+    });
+
     test('handles null and invalid inputs gracefully', () {
       expect(formatIndiaYmdHm(null), '-');
       expect(formatIndiaDayTime(null), '-');

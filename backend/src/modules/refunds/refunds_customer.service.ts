@@ -556,35 +556,36 @@ export class RefundsCoreService {
               ? `Cancelled by operator: ${reason}`
               : reason;
 
-      const [refund] = await this.refunds.create(
-        [
-          {
-            refundNo: newRefundNo(),
-            bookingId: before._id,
-            customerId: before.customerId,
-            tripId: before.tripId,
-            ...(before.operatorId ? { operatorId: before.operatorId } : {}),
-            pnr: before.pnr,
-            seatIds: seats,
-            cancelledBy: input.cancelledBy,
-            bearer: isAdmin ? 'PLATFORM' : 'OPERATOR',
-            reason: refundReason,
-            refundPercent: percent,
-            farePaise: sums.farePaise,
-            chargePaise: sums.chargePaise,
-            taxAndFeePaise: sums.taxAndFeePaise,
-            amountPaise,
-            currency: before.currency,
-            status: amountPaise > 0 ? 'INITIATED' : 'COMPLETED',
-            ...(amountPaise === 0 ? { completedAt: now } : {}),
-            ...(payment ? { paymentId: payment._id } : {}),
-            attempts: 0,
-            ...(actor ? { createdBy: new Types.ObjectId(actor.userId) } : {}),
-          },
-        ],
-        { session },
-      );
-      refundId = refund?._id;
+      if (amountPaise > 0) {
+        const [refund] = await this.refunds.create(
+          [
+            {
+              refundNo: newRefundNo(),
+              bookingId: before._id,
+              customerId: before.customerId,
+              tripId: before.tripId,
+              ...(before.operatorId ? { operatorId: before.operatorId } : {}),
+              pnr: before.pnr,
+              seatIds: seats,
+              cancelledBy: input.cancelledBy,
+              bearer: isAdmin ? 'PLATFORM' : 'OPERATOR',
+              reason: refundReason,
+              refundPercent: percent,
+              farePaise: sums.farePaise,
+              chargePaise: sums.chargePaise,
+              taxAndFeePaise: sums.taxAndFeePaise,
+              amountPaise,
+              currency: before.currency,
+              status: 'INITIATED',
+              ...(payment ? { paymentId: payment._id } : {}),
+              attempts: 0,
+              ...(actor ? { createdBy: new Types.ObjectId(actor.userId) } : {}),
+            },
+          ],
+          { session },
+        );
+        refundId = refund?._id;
+      }
       if (refundId && input.proofFileIds && input.proofFileIds.length > 0) {
         await this.proofFiles.attach(
           input.proofFileIds,
