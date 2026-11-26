@@ -1,8 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_localization/shared_localization.dart';
 import 'package:shared_notifications/shared_notifications.dart';
+import 'package:shared_theme/shared_theme.dart';
+import 'package:shared_ui/shared_ui.dart';
 import '../../app/providers.dart';
 import 'driver_notification_opener.dart';
+import '../../core/l10n/driver_strings.dart';
 
 final driverNotificationsProvider =
     FutureProvider.autoDispose<List<NotificationItem>>((ref) async {
@@ -24,14 +28,13 @@ class NotificationsDriverScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AbraLocalizations.of(context);
     final asyncList = ref.watch(driverNotificationsProvider);
     final repo = ref.read(driverNotificationsRepositoryProvider);
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Notifications', style: TextStyle(fontWeight: FontWeight.w700)),
-        backgroundColor: const Color(0xFF12304A),
-        foregroundColor: Colors.white,
+      appBar: AbraTopBar(
+        title: l10n.text(DriverStrings.notificationsTitle),
         actions: [
           asyncList.maybeWhen(
             data: (list) {
@@ -42,12 +45,16 @@ class NotificationsDriverScreen extends ConsumerWidget {
                   await repo.markAllRead();
                   ref.invalidate(driverNotificationsProvider);
                 },
-                child: const Text('Mark all read', style: TextStyle(color: Color(0xFF36BDF5))),
+                child: Text(
+                  l10n.text(DriverStrings.markAllRead),
+                  style: const TextStyle(color: AbraColors.sky),
+                ),
               );
             },
             orElse: () => const SizedBox.shrink(),
           ),
         ],
+        onRefresh: () => ref.refresh(driverNotificationsProvider.future),
       ),
       body: RefreshIndicator(
         onRefresh: () => ref.refresh(driverNotificationsProvider.future),

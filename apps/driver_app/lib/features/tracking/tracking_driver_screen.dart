@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_theme/shared_theme.dart';
 import '../../app/providers.dart';
 
 // ===== ROUTE MAP PAINTER (matches demo SVG map) =====
@@ -96,7 +97,7 @@ class _RouteMapPainter extends CustomPainter {
         Paint()..color = Colors.black26,
       );
       canvas.drawCircle(busPos, 14,
-          Paint()..color = isDelayed ? const Color(0xFFF59E0B) : const Color(0xFF12304A));
+          Paint()..color = isDelayed ? const Color(0xFFF59E0B) : AbraColors.navy);
       final busRect = RRect.fromRectAndRadius(
         Rect.fromCenter(center: busPos, width: 14, height: 10),
         const Radius.circular(2),
@@ -104,7 +105,7 @@ class _RouteMapPainter extends CustomPainter {
       canvas.drawRRect(busRect, Paint()..color = Colors.white);
       for (final dx in [-4.0, 4.0]) {
         canvas.drawCircle(Offset(busPos.dx + dx, busPos.dy + 6), 2,
-            Paint()..color = isDelayed ? const Color(0xFF92400E) : const Color(0xFF12304A));
+            Paint()..color = isDelayed ? const Color(0xFF92400E) : AbraColors.navy);
       }
     }
   }

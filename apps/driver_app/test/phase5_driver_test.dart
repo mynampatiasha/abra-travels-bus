@@ -10,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_core/shared_core.dart';
 import 'package:shared_network/shared_network.dart';
+import 'test_localizations.dart';
 
 class _SignedIn implements AuthTokenSource {
   @override
@@ -43,7 +44,10 @@ Future<(FakeHttpAdapter, Widget)> _screen(
     adapter,
     ProviderScope(
       overrides: [driverApiClientProvider.overrideWithValue(client)],
-      child: MaterialApp(home: Scaffold(body: home)),
+      child: MaterialApp(
+        localizationsDelegates: driverTestLocalizationsDelegates,
+        home: Scaffold(body: home),
+      ),
     ),
   );
 }
@@ -165,7 +169,10 @@ void main() {
       ]);
       await tester.pumpWidget(ProviderScope(
         overrides: [driverApiClientProvider.overrideWithValue(client)],
-        child: MaterialApp.router(routerConfig: router),
+        child: MaterialApp.router(
+        localizationsDelegates: driverTestLocalizationsDelegates,
+        routerConfig: router,
+      ),
       ));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));

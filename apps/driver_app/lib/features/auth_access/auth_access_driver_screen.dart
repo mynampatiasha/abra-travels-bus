@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_core/shared_core.dart';
+import 'package:shared_theme/shared_theme.dart';
 import '../../app/providers.dart';
 import '../../routing/driver_routes.dart';
 
@@ -377,7 +378,7 @@ class _AuthAccessDriverScreenState extends ConsumerState<AuthAccessDriverScreen>
           gradient: LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: [Color(0xFF12304A), Color(0xFF1677C8)],
+            colors: [AbraColors.navy, AbraColors.blue],
           ),
         ),
         child: SafeArea(
@@ -432,7 +433,7 @@ class _AuthAccessDriverScreenState extends ConsumerState<AuthAccessDriverScreen>
                               style: TextStyle(
                                 fontSize: 18,
                                 fontWeight: FontWeight.w700,
-                                color: Color(0xFF12304A),
+                                color: AbraColors.navy,
                               ),
                             ),
                             const SizedBox(height: 6),
