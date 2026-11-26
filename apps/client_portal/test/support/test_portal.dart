@@ -837,7 +837,7 @@ class TestPortal {
       permissions: PermissionsController(PermissionsRepository(client)),
       notifications: NotificationCenter(
         repository: NotificationsRepository(client),
-        live: const _SilentLive(),
+        live: _SilentLive(liveEvents),
       ),
     );
   }
@@ -854,6 +854,10 @@ class TestPortal {
   );
 
   final FakeBackend backend;
+
+  /// Live socket messages (`{type, data}`) as the server would push them; tests add to it.
+  final StreamController<Map<String, dynamic>> liveEvents =
+      StreamController<Map<String, dynamic>>.broadcast();
   final InMemorySecureStore secureStore;
   final InMemoryPreferencesStore preferences = InMemoryPreferencesStore();
   final MemoryLogger logger = MemoryLogger();
@@ -910,12 +914,17 @@ Future<void> open(WidgetTester tester, String location) async {
 }
 
 /// No live channel in tests: a stream that never has anything to say.
-class _SilentLive implements LiveNotificationSource {
-  const _SilentLive();
+class _SilentLive implements LiveNotificationSource, LiveChannelSource {
+  _SilentLive(this._events);
+
+  final StreamController<Map<String, dynamic>> _events;
 
   @override
   Stream<NotificationItem> connect(Future<String?> Function() accessToken) =>
       StreamController<NotificationItem>.broadcast().stream;
+
+  @override
+  Stream<Map<String, dynamic>> get liveEvents => _events.stream;
 
   @override
   Future<void> disconnect() async {}

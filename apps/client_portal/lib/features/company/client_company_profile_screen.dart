@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_localization/shared_localization.dart';
@@ -104,11 +106,48 @@ class _ClientCompanyProfileScreenState extends State<ClientCompanyProfileScreen>
   }
 }
 
-class _ProfileSectionView extends ConsumerWidget {
+/// Live messages that mean the company's bank account, its check or its payout mode changed.
+bool isCompanyBankEvent(Map<String, dynamic> event) {
+  final type = '${event['type'] ?? ''}';
+  return type.startsWith('operator.bank-') || type == 'operator.payout-mode-changed';
+}
+
+/// The Profile section. It updates by itself when Abra verifies (or fails) the bank account,
+/// or the account is changed from another device, and when the person comes back to the app:
+/// no reload needed. (Only the operator's own events reach this portal.)
+class _ProfileSectionView extends ConsumerStatefulWidget {
   const _ProfileSectionView();
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) => AsyncValueView<JsonMap>(
+  ConsumerState<_ProfileSectionView> createState() => _ProfileSectionViewState();
+}
+
+class _ProfileSectionViewState extends ConsumerState<_ProfileSectionView> {
+  StreamSubscription<Map<String, dynamic>>? _live;
+  AppLifecycleListener? _lifecycle;
+
+  @override
+  void initState() {
+    super.initState();
+    _live = ref.read(appDependenciesProvider).notifications.liveEvents.listen((event) {
+      if (mounted && isCompanyBankEvent(event)) ref.invalidate(companyProvider);
+    });
+    _lifecycle = AppLifecycleListener(
+      onResume: () {
+        if (mounted) ref.invalidate(companyProvider);
+      },
+    );
+  }
+
+  @override
+  void dispose() {
+    unawaited(_live?.cancel());
+    _lifecycle?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AsyncValueView<JsonMap>(
     value: ref.watch(companyProvider),
     onRetry: () => ref.invalidate(companyProvider),
     data: (context, company) => _CompanyProfileBody(company: company),

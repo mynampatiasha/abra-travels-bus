@@ -2,6 +2,9 @@
 //
 // [PayoutCfgPage] connects the page to the admin app: [PayoutSend] goes through the app's
 // API client (the `data` of the answer; errors throw) and editing follows payout.manage.
+import 'dart:async';
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -12,6 +15,8 @@ import 'package:shared_ui/shared_ui.dart';
 import '../../app/providers.dart';
 import '../../core/browser_files.dart';
 import '../../core/failure_text.dart';
+import '../../l10n/admin_strings.dart';
+import '../operators/bank_verify_dialog.dart';
 
 /// The page as the router opens it: the app's API client, and Super Admin editing only
 /// (payout.manage); Admin and Accounts see it read-only.
@@ -40,9 +45,12 @@ class PayoutCfgPage extends ConsumerWidget {
       return answer.data;
     }
 
+    final deps = ref.watch(appDependenciesProvider);
     return PayoutCfgAdminManageScreen(
       send: send,
       canEdit: ref.watch(accessProvider).can('payout.manage'),
+      fileBytes: (path) => api.getBytes(path),
+      liveEvents: deps.notifications.liveEvents,
     );
   }
 }
@@ -151,7 +159,8 @@ class PayoutOperator {
     final bank = j['bank'] is Map ? j['bank'] as Map : null;
     return PayoutOperator(
       id: j['id'] as String,
-      name: (j['displayName'] ?? j['companyName'] ?? '') as String,
+      // The one name rule (display name, else company name), as the server sends it
+      name: '${j['name'] ?? j['displayName'] ?? j['companyName'] ?? ''}',
       mode: (j['payoutMode'] ?? 'MANUAL') as String,
       account: bank == null ? '' : 'XXXXXX${bank['accountLast4']}',
       ifsc: '${bank?['ifsc'] ?? ''}',
@@ -168,9 +177,21 @@ class PayoutCfgAdminManageScreen extends StatefulWidget {
     super.key,
     required this.send,
     required this.canEdit,
+    this.fileBytes,
+    this.liveEvents,
+    this.openFile,
   });
 
   final PayoutSend send;
+
+  /// The bytes of an uploaded file (the bank proof the Verify window opens).
+  final Future<Uint8List> Function(String path)? fileBytes;
+
+  /// The live channel: a bank account added, checked or verified anywhere updates the list.
+  final Stream<Map<String, dynamic>>? liveEvents;
+
+  /// Opens a file for the person (the browser's viewer); tests pass their own.
+  final void Function(Uint8List bytes, String mimeType)? openFile;
 
   /// Super Admin only. Admin and Accounts get false: fields disabled, buttons hidden.
   /// Support never reaches this page (route guard, Session A).
@@ -217,14 +238,24 @@ class _PayoutCfgAdminManageScreenState
   final _search = TextEditingController();
   int _opPage = 1;
 
+  StreamSubscription<Map<String, dynamic>>? _live;
+
   @override
   void initState() {
     super.initState();
     _load();
+    // Bank details saved in the client portal, or verified on another screen, show at once
+    _live = widget.liveEvents?.listen((event) {
+      final type = '${event['type'] ?? ''}';
+      if (type.startsWith('operator.bank-') || type == 'operator.payout-mode-changed') {
+        if (mounted && !_loading) unawaited(_reloadOperators());
+      }
+    });
   }
 
   @override
   void dispose() {
+    unawaited(_live?.cancel());
     for (final c in [_cycle, _minPayout, _hold, _gst, _fee, _search]) {
       c.dispose();
     }
@@ -551,22 +582,29 @@ class _PayoutCfgAdminManageScreenState
     }
   }
 
+  /// The Verify bank account window: proof, names, automatic check, tick, note, confirmation.
   Future<void> _verifyBank(PayoutOperator o) async {
-    try {
-      // One click as in the demo; the operator page can also record a failed check
-      await widget.send(
-        'POST',
-        '/admin/operators/${o.id}/bank/verify',
-        body: {
-          'outcome': 'VERIFIED',
-          'note': 'Checked on the Payout and fees page',
-        },
-      );
-      await _reloadOperators();
-      _toast('Bank verification updated');
-    } catch (e) {
-      _toast(_err(e));
-    }
+    final outcome = await showBankVerifyDialog(
+      context,
+      operatorId: o.id,
+      openFile: widget.openFile,
+      api: BankVerifyApi(
+        get: (path) => widget.send('GET', '/$path'),
+        post: (path, body) => widget.send('POST', '/$path', body: body),
+        bytes: (path) =>
+            widget.fileBytes?.call(path) ??
+            Future<Uint8List>.error(StateError('Files cannot be opened here')),
+      ),
+    );
+    if (outcome == null || !mounted) return;
+    await _reloadOperators();
+    _toast(
+      AbraLocalizations.of(context).text(
+        outcome == 'VERIFIED'
+            ? AdminStrings.opdBankMarkedVerified
+            : AdminStrings.opdBankMarkedFailed,
+      ),
+    );
   }
 
   Future<void> _reloadOperators() async {

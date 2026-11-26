@@ -63,10 +63,11 @@ class ClientDashboardScreen extends ConsumerWidget {
       ),
       data: (data) {
         final company = data.company;
+        // The one name rule, as the server sends it (display name, else company name); no made-up name
         final companyName =
             company?['companyName']?.toString() ??
             company?['name']?.toString() ??
-            'Partner Fleet';
+            '';
         final owner = user?.name ?? 'Partner';
         final firstName = owner.split(' ').first;
         final isVerified =
@@ -200,6 +201,7 @@ class ClientDashboardScreen extends ConsumerWidget {
                                       fontWeight: FontWeight.w500,
                                     ),
                               ),
+                              if (isVerified) ...[
                               const SizedBox(width: 6),
                               const Text(
                                 '·',
@@ -216,6 +218,7 @@ class ClientDashboardScreen extends ConsumerWidget {
                                   fontSize: 13,
                                 ),
                               ),
+                              ],
                             ],
                           ),
                         ],

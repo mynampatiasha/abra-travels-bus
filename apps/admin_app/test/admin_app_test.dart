@@ -81,6 +81,39 @@ Future<void> save(WidgetTester tester, [String label = 'Save']) async {
   await settle(tester);
 }
 
+/// What `GET admin/operators/:id/bank/check` answers (the development gateway).
+Map<String, Object?> bankCheckJson(
+  String id, {
+  List<Map<String, Object?>> proofs = const [
+    {'id': '66f0c0ffee00000000009999', 'name': 'cancelled-cheque.pdf', 'mimeType': 'application/pdf', 'sizeBytes': 2048},
+  ],
+}) => <String, Object?>{
+  'operatorId': id,
+  'operatorName': 'Alpha',
+  'companyName': 'Alpha Lines Private Limited',
+  'ownerName': 'Asha Rao',
+  'bank': <String, Object?>{
+    'holderName': 'Alpha Lines Pvt Ltd',
+    'accountLast4': '9012',
+    'maskedAccountNumber': 'XXXX XXXX 9012',
+    'ifsc': 'HDFC0001234',
+    'ifscBankCode': 'HDFC',
+    'ifscBranchCode': '001234',
+    'bankNameTyped': null,
+    'status': 'PENDING',
+    'note': null,
+    'addedAt': '2026-11-20T10:00:00.000Z',
+  },
+  'ifscLookup': <String, Object?>{'available': false},
+  'proofFiles': proofs,
+  'automaticCheck': <String, Object?>{
+    'available': false,
+    'gateway': 'development',
+    'reason': 'DEVELOPMENT_GATEWAY',
+    'result': null,
+  },
+};
+
 /// A catalogue with two operators, as the backend would hold it.
 FakeBackend seeded(Persona persona) {
   final backend = FakeBackend(persona);
@@ -1137,21 +1170,129 @@ void main() {
       final mode = app.requestsTo('admin/operators/$operatorAId/payout-mode');
       expect(mode.single.body, {'mode': 'AUTO_SPLIT'});
 
+      app.backend.overrides['GET admin/operators/$operatorAId/bank/check'] =
+          (_) => FakeResponse.ok(bankCheckJson(operatorAId));
       await tapOn(tester, find.text('Verify bank'));
       await settle(tester);
+      // Everything to compare: masked number, IFSC codes, the proof, the names
+      expect(find.text('XXXX XXXX 9012'), findsOneWidget);
+      expect(find.textContaining('Bank code HDFC'), findsOneWidget);
+      expect(find.text('cancelled-cheque.pdf'), findsOneWidget);
+      expect(find.text('Alpha Lines Private Limited'), findsOneWidget);
+      // The development gateway: it says no automatic check ran
+      expect(find.byKey(const Key('bankVerifyNoAutomatic')), findsOneWidget);
+      FilledButton save() => tester.widget<FilledButton>(find.byKey(const Key('bankVerifySave')));
+      expect(save().onPressed, isNull, reason: 'no tick, no note');
       await tester.enterText(
-        find.widgetWithText(
-          TextFormField,
-          'What you checked (a failure reason is shown to the owner)',
-        ),
+        find.byKey(const Key('bankVerifyNote')),
         'Matches the cancelled cheque',
       );
-      await tapOn(tester, find.widgetWithText(FilledButton, 'Record result'));
+      await tester.pump();
+      expect(save().onPressed, isNull, reason: 'the tick is still missing');
+      await tapOn(tester, find.byKey(const Key('bankVerifyProofChecked')));
+      expect(save().onPressed, isNotNull);
+      await tapOn(tester, find.byKey(const Key('bankVerifySave')));
+      // A confirmation before anything is saved
+      expect(find.text('Mark this bank account as verified?'), findsOneWidget);
+      expect(app.requestsTo('admin/operators/$operatorAId/bank/verify'), isEmpty);
+      await tapOn(tester, find.byKey(const Key('bankVerifyConfirm')));
       await settle(tester);
       final check = app.requestsTo('admin/operators/$operatorAId/bank/verify');
       expect(check.single.body, {
         'outcome': 'VERIFIED',
         'note': 'Matches the cancelled cheque',
+        'proofChecked': true,
+      });
+    });
+
+    testWidgets('the payout tab updates by itself when the bank changes elsewhere', (
+      tester,
+    ) async {
+      final app = TestAdmin.signedIn(seeded(Persona.superAdmin));
+      final operator = app.backend.of('operators').first;
+      operator.addAll({
+        'payout': {
+          'mode': 'MANUAL',
+          'bank': {
+            'holderName': 'Alpha Lines Pvt Ltd',
+            'accountLast4': '9012',
+            'ifsc': 'HDFC0001234',
+            'status': 'VERIFIED',
+          },
+        },
+      });
+      await app.pump(tester);
+      await open(tester, AdminRoutes.operatorOf(operatorAId));
+      await tapOn(tester, find.text('Commission and payout'));
+      expect(find.text('Verified'), findsWidgets);
+      expect(find.text('Verify bank'), findsNothing);
+      // The owner saves a new account in the client portal
+      operator['payout'] = {
+        'mode': 'MANUAL',
+        'bank': {
+          'holderName': 'Alpha Lines Pvt Ltd',
+          'accountLast4': '4321',
+          'ifsc': 'SBIN0004321',
+          'status': 'PENDING',
+        },
+      };
+      app.liveEvents.add(<String, dynamic>{
+        'type': 'operator.bank-changed',
+        'data': <String, dynamic>{'operatorId': operatorAId, 'bankStatus': 'PENDING'},
+      });
+      await settle(tester);
+      expect(find.text('XXXXXX4321'), findsOneWidget);
+      expect(find.text('Pending'), findsOneWidget);
+      expect(find.text('Verify bank'), findsOneWidget);
+    });
+
+    testWidgets('Verify stays off without a bank proof; Failed needs a reason the owner reads', (
+      tester,
+    ) async {
+      final app = TestAdmin.signedIn(seeded(Persona.superAdmin));
+      app.backend.of('operators').first.addAll({
+        'payout': {
+          'mode': 'MANUAL',
+          'bank': {
+            'holderName': 'Alpha Lines Pvt Ltd',
+            'accountLast4': '9012',
+            'ifsc': 'HDFC0001234',
+            'status': 'PENDING',
+          },
+        },
+      });
+      app.backend.overrides['GET admin/operators/$operatorAId/bank/check'] =
+          (_) => FakeResponse.ok(bankCheckJson(operatorAId, proofs: const []));
+      await app.pump(tester);
+      await open(tester, AdminRoutes.operatorOf(operatorAId));
+      await tapOn(tester, find.text('Commission and payout'));
+      await tapOn(tester, find.text('Verify bank'));
+      await settle(tester);
+      expect(find.byKey(const Key('bankVerifyNoProof')), findsOneWidget);
+      await tester.enterText(find.byKey(const Key('bankVerifyNote')), 'Looks fine');
+      await tester.pump();
+      FilledButton save() => tester.widget<FilledButton>(find.byKey(const Key('bankVerifySave')));
+      expect(save().onPressed, isNull, reason: 'no proof: cannot be verified');
+      expect(
+        tester.widget<CheckboxListTile>(find.byKey(const Key('bankVerifyProofChecked'))).onChanged,
+        isNull,
+      );
+
+      await tapOn(tester, find.text('Failed - it does not match'));
+      await tester.enterText(
+        find.byKey(const Key('bankVerifyNote')),
+        'No bank proof uploaded',
+      );
+      await tester.pump();
+      expect(save().onPressed, isNotNull);
+      await tapOn(tester, find.byKey(const Key('bankVerifySave')));
+      expect(find.text('Mark this bank account as failed?'), findsOneWidget);
+      expect(find.textContaining('No bank proof uploaded'), findsWidgets);
+      await tapOn(tester, find.byKey(const Key('bankVerifyConfirm')));
+      await settle(tester);
+      expect(app.requestsTo('admin/operators/$operatorAId/bank/verify').single.body, {
+        'outcome': 'FAILED',
+        'note': 'No bank proof uploaded',
       });
     });
 

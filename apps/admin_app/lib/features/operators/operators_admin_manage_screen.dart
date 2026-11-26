@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -17,6 +19,7 @@ import '../../routing/admin_routes.dart';
 import '../catalogue/catalogue_repository.dart';
 import '../catalogue/widgets/catalogue_common.dart';
 import '../reviews/reviews_page.dart';
+import 'bank_verify_dialog.dart';
 
 // ===== 1. DATA =====
 
@@ -74,8 +77,13 @@ AbraStatusTone _statusTone(String status) => switch (status) {
   _ => AbraStatusTone.neutral,
 };
 
-String _nameOf(JsonMap operator) =>
-    '${operator['displayName'] ?? operator['companyName']}';
+/// The one name rule: the display name when set, else the company name (the server sends it as `name`).
+String _nameOf(JsonMap operator) {
+  final name = '${operator['name'] ?? ''}'.trim();
+  if (name.isNotEmpty) return name;
+  final display = '${operator['displayName'] ?? ''}'.trim();
+  return display.isNotEmpty ? display : '${operator['companyName'] ?? ''}';
+}
 
 // ===== 2. WINDOWS =====
 
@@ -933,147 +941,23 @@ class _PayoutModeDialogState extends ConsumerState<_PayoutModeDialog> {
   }
 }
 
-/// "Verify bank": records the result of checking the account by hand.
-/// Returns 'VERIFIED' or 'FAILED' when saved, null when closed.
-Future<String?> showVerifyBankDialog(BuildContext context, JsonMap operator) =>
-    showDialog<String>(
-      context: context,
-      builder: (context) => _VerifyBankDialog(operator: operator),
-    );
-
-class _VerifyBankDialog extends ConsumerStatefulWidget {
-  const _VerifyBankDialog({required this.operator});
-
-  final JsonMap operator;
-
-  @override
-  ConsumerState<_VerifyBankDialog> createState() => _VerifyBankDialogState();
+/// The Verify bank account window talks to the API through the app's client.
+BankVerifyApi bankVerifyApiOf(WidgetRef ref) {
+  final api = ref.read(appDependenciesProvider).apiClient;
+  return BankVerifyApi(
+    get: (path) async => (await api.get(path)).data,
+    post: (path, body) async => (await api.post(path, body: body)).data,
+    bytes: api.getBytes,
+  );
 }
 
-class _VerifyBankDialogState extends ConsumerState<_VerifyBankDialog> {
-  final _note = TextEditingController();
-  var _outcome = 'VERIFIED';
-  var _showError = false;
-  var _saving = false;
-  String? _failure;
-
-  @override
-  void dispose() {
-    _note.dispose();
-    super.dispose();
-  }
-
-  Future<void> _submit() async {
-    final l10n = AbraLocalizations.of(context);
-    final note = _note.text.trim();
-    if (note.length < 3) {
-      setState(() => _showError = true);
-      return;
-    }
-    setState(() {
-      _saving = true;
-      _failure = null;
-    });
-    try {
-      await ref.read(catalogueRepositoryProvider).post(
-        'admin/operators/${widget.operator['id']}/bank/verify',
-        <String, Object?>{'outcome': _outcome, 'note': note},
-      );
-      if (mounted) Navigator.of(context).pop(_outcome);
-    } on Object catch (error) {
-      if (!mounted) return;
-      setState(() {
-        _saving = false;
-        _failure = failureText(l10n, error);
-      });
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AbraLocalizations.of(context);
-    return AlertDialog(
-      title: Text(
-        l10n.text(AdminStrings.opdVerifyTitle, <String, Object?>{
-          'name': _nameOf(widget.operator),
-        }),
-      ),
-      content: SizedBox(
-        width: 480,
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              Text(
-                l10n.text(AdminStrings.opdVerifyHint),
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: AbraColors.textSecondary,
-                ),
-              ),
-              const SizedBox(height: AbraSpacing.md),
-              if (_failure != null)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: AbraSpacing.md),
-                  child: Semantics(
-                    liveRegion: true,
-                    child: Text(
-                      _failure!,
-                      style: TextStyle(
-                        color: Theme.of(context).colorScheme.error,
-                      ),
-                    ),
-                  ),
-                ),
-              DropdownButtonFormField<String>(
-                initialValue: _outcome,
-                isExpanded: true,
-                decoration: InputDecoration(
-                  labelText: l10n.text(AdminStrings.opdVerifyOutcome),
-                ),
-                items: <DropdownMenuItem<String>>[
-                  DropdownMenuItem<String>(
-                    value: 'VERIFIED',
-                    child: Text(l10n.text(AdminStrings.opdVerifyPassed)),
-                  ),
-                  DropdownMenuItem<String>(
-                    value: 'FAILED',
-                    child: Text(l10n.text(AdminStrings.opdVerifyFailedOption)),
-                  ),
-                ],
-                onChanged: _saving
-                    ? null
-                    : (value) => setState(() => _outcome = value ?? _outcome),
-              ),
-              const SizedBox(height: AbraSpacing.md),
-              TextFormField(
-                controller: _note,
-                enabled: !_saving,
-                maxLines: 3,
-                decoration: InputDecoration(
-                  labelText: l10n.text(AdminStrings.opdVerifyNote),
-                  errorText: _showError && _note.text.trim().length < 3
-                      ? l10n.text(AdminStrings.formRequired)
-                      : null,
-                ),
-                onChanged: (_) => setState(() {}),
-              ),
-            ],
-          ),
-        ),
-      ),
-      actions: <Widget>[
-        TextButton(
-          onPressed: _saving ? null : () => Navigator.of(context).pop(),
-          child: Text(l10n.text(AbraStrings.commonCancel)),
-        ),
-        FilledButton(
-          onPressed: _saving ? null : _submit,
-          child: Text(l10n.text(AdminStrings.opdVerifySave)),
-        ),
-      ],
-    );
-  }
+/// Live messages that mean this operator's bank account, its check or its payout mode changed.
+bool isOperatorBankEvent(Map<String, dynamic> event, String operatorId) {
+  final type = '${event['type'] ?? ''}';
+  final data = event['data'];
+  return (type.startsWith('operator.bank-') || type == 'operator.payout-mode-changed') &&
+      data is Map &&
+      data['operatorId'] == operatorId;
 }
 
 class _ActivityTab extends ConsumerWidget {
@@ -1158,6 +1042,22 @@ class _OperatorBody extends ConsumerStatefulWidget {
 class _OperatorBodyState extends ConsumerState<_OperatorBody> {
   var _tab = OperatorTab.overview;
   var _busy = false;
+  StreamSubscription<Map<String, dynamic>>? _live;
+
+  @override
+  void initState() {
+    super.initState();
+    // The owner changed the bank account, or someone verified it elsewhere: show it at once
+    _live = ref.read(appDependenciesProvider).notifications.liveEvents.listen((event) {
+      if (mounted && isOperatorBankEvent(event, widget.id)) _reload();
+    });
+  }
+
+  @override
+  void dispose() {
+    unawaited(_live?.cancel());
+    super.dispose();
+  }
 
   AbraLocalizations get _l10n => AbraLocalizations.of(context);
 
@@ -1215,7 +1115,11 @@ class _OperatorBodyState extends ConsumerState<_OperatorBody> {
 
   Future<void> _verifyBank() async {
     final messenger = ScaffoldMessenger.of(context);
-    final outcome = await showVerifyBankDialog(context, widget.operator);
+    final outcome = await showBankVerifyDialog(
+      context,
+      operatorId: widget.id,
+      api: bankVerifyApiOf(ref),
+    );
     if (outcome == null || !mounted) return;
     _reload();
     messenger.showSnackBar(
