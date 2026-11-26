@@ -54,6 +54,32 @@ Future<void> openAddBus(WidgetTester tester) async {
 Finder inDialog(Finder finder) => find.descendant(of: find.byType(AlertDialog), matching: finder);
 
 void main() {
+  group('bus details pop-up', () {
+    testWidgets("shows the bus's real documents, and the required ones that are missing", (tester) async {
+      final backend = withBuses(<Map<String, Object?>>[bus()]);
+      final soon = DateTime.now().add(const Duration(days: 5)).toIso8601String().substring(0, 10);
+      backend.overrides['GET client/buses/b-1/documents'] = (req) => FakeResponse.ok(<Object?>[
+        <String, Object?>{
+          'id': 'd1', 'docType': 'INSURANCE', 'docName': 'Insurance', 'validTill': soon,
+          'daysLeft': 5, 'status': 'EXPIRING', 'files': <Object?>[<String, Object?>{'id': 'f1', 'originalName': 'p.pdf'}],
+        },
+      ]);
+      tester.view.physicalSize = const Size(2400, 1400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await openBuses(tester, backend);
+      await tester.ensureVisible(find.byTooltip('View details').first);
+      await tester.pump();
+      await tester.tap(find.byTooltip('View details').first);
+      await settle(tester);
+      expect(inDialog(find.text('Compliance and documents')), findsOneWidget);
+      expect(inDialog(find.text('Insurance')), findsOneWidget);
+      expect(inDialog(find.textContaining('5 days left')), findsOneWidget);
+      // RC, permit and fitness were never uploaded
+      expect(inDialog(find.text('Missing: not uploaded yet')), findsNWidgets(3));
+    });
+  });
+
   group('buses client screen', () {
     testWidgets('lists a ready-made name such as "Volvo AC Sleeper"', (tester) async {
       await openBuses(tester, withBuses(<Map<String, Object?>>[bus(make: 'Volvo')]));

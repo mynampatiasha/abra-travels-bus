@@ -4,8 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:shared_notifications/shared_notifications.dart';
+import 'package:shared_authentication/shared_authentication.dart';
 import 'package:shared_localization/shared_localization.dart';
+import 'package:shared_notifications/shared_notifications.dart';
 import 'package:shared_theme/shared_theme.dart';
 import 'package:shared_ui/shared_ui.dart';
 import '../app/providers.dart';
@@ -108,15 +109,21 @@ class _PortalShellState extends ConsumerState<PortalShell> {
   StreamSubscription<NotificationItem>? _toasts;
   StreamSubscription<String>? _pushSub;
 
+  late final NotificationCenter _notificationCenter;
+
   @override
   void initState() {
     super.initState();
+    _notificationCenter = ref.read(notificationCenterProvider);
+    // Live notifications for as long as someone is signed in (the shell is
+    // only shown then): the socket, with a short refresh as a backup.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      final center = ref.read(notificationCenterProvider);
-      unawaited(center.start(ref.read(sessionManagerProvider).accessToken));
-      _toasts = center.arrivals.listen(_toast);
-      _pushSub = center.routeOpens.listen((route) {
+      unawaited(
+        _notificationCenter.start(ref.read(sessionManagerProvider).accessToken),
+      );
+      _toasts = _notificationCenter.arrivals.listen(_toast);
+      _pushSub = _notificationCenter.routeOpens.listen((route) {
         if (mounted) ClientNotificationOpener.openRoute(context, route);
       });
     });
@@ -126,6 +133,7 @@ class _PortalShellState extends ConsumerState<PortalShell> {
   void dispose() {
     _toasts?.cancel();
     _pushSub?.cancel();
+    unawaited(_notificationCenter.stop());
     super.dispose();
   }
 
@@ -453,6 +461,8 @@ class _PortalShellState extends ConsumerState<PortalShell> {
         } else if (value == 'kyc') {
           context.go(PortalRoutes.kycVerification);
         } else if (value == 'logout') {
+          // While the session is still valid, so this device leaves the push list
+          await ref.read(notificationCenterProvider).stop();
           await ref.read(sessionManagerProvider).signOut();
           if (context.mounted) {
             context.go(PortalRoutes.signIn);
@@ -571,6 +581,12 @@ class _PortalShellState extends ConsumerState<PortalShell> {
 
   @override
   Widget build(BuildContext context) {
+    // The session ended (expired, or signed out elsewhere): the live channel stops too
+    ref.listen<AuthState>(authStateProvider, (_, next) {
+      if (next is AuthSignedOut) {
+        unawaited(ref.read(notificationCenterProvider).stop());
+      }
+    });
     final width = MediaQuery.sizeOf(context).width;
     final isMobile = width < 760;
     final isDark = ref.watch(themeModeProvider) == ThemeMode.dark;

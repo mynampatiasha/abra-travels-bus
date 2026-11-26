@@ -9,6 +9,8 @@ import 'package:driver_app/routing/driver_routes.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'support/signed_in_driver.dart';
 import 'package:shared_core/shared_core.dart';
 import 'package:shared_localization/shared_localization.dart';
 import 'package:shared_network/shared_network.dart';
@@ -67,11 +69,11 @@ Future<ProviderContainer> openProfile(
     retry: (_, _) => null,
     overrides: [
       driverApiClientProvider.overrideWithValue(client),
+      signedInDriverOverride,
       driverTranslationsProvider.overrideWithValue(translations ?? filesOnDisk()),
     ],
   );
   addTearDown(container.dispose);
-  container.read(driverTokenSourceProvider).token = 'test-driver-token';
   container.read(driverLanguageProvider.notifier).set(language);
   await tester.pumpWidget(
     UncontrolledProviderScope(container: container, child: const DriverApp()),

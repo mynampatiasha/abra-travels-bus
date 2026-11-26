@@ -20,7 +20,8 @@ import {
   type UpdateBusDto,
 } from './dto/bus.dto';
 import { BusRepository, type StoredBus } from './repositories/bus.repository';
-import { SeatLayoutRepository, defaultSeatMap, parseSeatMapToSeats } from './buses_client_manage.service';
+import { BusDocumentsClientManageService, type BusDocumentView } from './bus_documents_client_manage.service';
+import { SeatLayoutRepository, defaultSeatMap, parseSeatMapToSeats, type ClientSeatLayoutView } from './buses_client_manage.service';
 import { SEAT_LAYOUT_MODEL, type SeatLayout } from './buses_client_manage.service';
 import { type Bus, type BusStatus } from './schemas/bus.schema';
 
@@ -51,6 +52,7 @@ export class BusesAdminManageService {
     private readonly busTypes: BusTypeRepository,
     private readonly operators: OperatorRepository,
     private readonly amenities: AmenitiesService,
+    private readonly documentsService: BusDocumentsClientManageService,
     private readonly changes: AuditedChangeRunner,
     @InjectConnection() private readonly connection: Connection,
   ) {}
@@ -342,6 +344,48 @@ export class BusesAdminManageService {
       statusReason: b.statusReason,
       createdAt: b.createdAt ? b.createdAt.toISOString() : undefined,
     }));
+  }
+
+  async getLayout(busId: string): Promise<ClientSeatLayoutView> {
+    const bus = await this.buses.getById(busId);
+    const layout = bus.activeSeatLayoutVersionId
+      ? await this.layouts.findById(bus.activeSeatLayoutVersionId.toHexString())
+      : await this.layouts.findLatestForBus(busId);
+
+    if (!layout) {
+      const defaultMap = defaultSeatMap(bus.seatLayoutType ?? '2+2 Seater', bus.seatCapacity ?? 40);
+      const parsed = parseSeatMapToSeats(defaultMap);
+      return {
+        id: 'preview',
+        busId,
+        version: 1,
+        name: bus.seatLayoutType ?? '2+2 Seater',
+        layoutType: bus.seatLayoutType ?? '2+2 Seater',
+        decks: 1,
+        map: defaultMap,
+        seats: parsed.seats,
+        totalSeats: parsed.totalSeats,
+        ladiesSeatsCount: parsed.ladiesSeatsCount,
+      };
+    }
+
+    return {
+      id: layout._id.toHexString(),
+      busId: layout.busId.toHexString(),
+      version: layout.version,
+      name: layout.name,
+      layoutType: layout.layoutType,
+      decks: layout.decks,
+      map: layout.map,
+      upperDeckMap: layout.upperDeckMap,
+      seats: layout.seats,
+      totalSeats: layout.totalSeats,
+      ladiesSeatsCount: layout.ladiesSeatsCount,
+    };
+  }
+
+  async getDocuments(busId: string): Promise<BusDocumentView[]> {
+    return this.documentsService.listForAdmin(busId);
   }
 
   private async activeBusType(id: string): Promise<Types.ObjectId> {

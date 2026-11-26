@@ -483,7 +483,21 @@ export class BusesClientManageService {
   ): Promise<ClientSeatLayoutView> {
     const bus = await this.buses.getById(busId);
     this.assertOwnsBus(actor, bus);
+    return this.layoutOfBus(bus);
+  }
 
+  /**
+   * For Abra staff (admin app, `buses.read`): the seat map the operator saved for any bus, exactly
+   * as drawn. `saved` is false when the operator has not drawn one yet; the default map is then
+   * returned for the bus's layout type.
+   */
+  async getLayoutForBusAsStaff(busId: string): Promise<ClientSeatLayoutView & { saved: boolean }> {
+    const view = await this.layoutOfBus(await this.buses.getById(busId));
+    return { ...view, saved: view.id !== 'preview' };
+  }
+
+  private async layoutOfBus(bus: StoredBus): Promise<ClientSeatLayoutView> {
+    const busId = bus._id.toHexString();
     const layout = bus.activeSeatLayoutVersionId
       ? await this.layouts.findById(bus.activeSeatLayoutVersionId.toHexString())
       : await this.layouts.findLatestForBus(busId);

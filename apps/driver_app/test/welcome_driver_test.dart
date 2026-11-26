@@ -6,16 +6,31 @@ import 'package:driver_app/features/welcome/driver_welcome_stats.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_authentication/shared_authentication.dart';
 import 'package:shared_core/shared_core.dart';
 import 'package:shared_localization/shared_localization.dart';
 import 'package:shared_network/shared_network.dart';
+import 'package:shared_notifications/shared_notifications.dart';
 import 'package:shared_ui/shared_ui.dart';
+
+
+import 'support/signed_in_driver.dart';
 
 String _pathOf(RecordedRequest request) =>
     request.path.replaceFirst(RegExp(r'^/'), '');
 
-ApiClient _client(FakeHttpAdapter adapter, AuthTokenSource tokens) =>
-    ApiClient(
+class _FixedToken implements AuthTokenSource {
+  _FixedToken(this.token);
+  final String? token;
+  @override
+  Future<String?> accessToken() async => token;
+  @override
+  Future<bool> refreshAccessToken() async => false;
+  @override
+  Future<void> onSessionRejected() async {}
+}
+
+ApiClient _client(FakeHttpAdapter adapter, [String? token]) => ApiClient(
       config: AppConfig(
         environment: AppEnvironment.test,
         appKind: AppKind.driver,
@@ -24,28 +39,73 @@ ApiClient _client(FakeHttpAdapter adapter, AuthTokenSource tokens) =>
       ),
       dio: Dio()..httpClientAdapter = adapter,
       logger: DeveloperLogger(),
-    )..attachTokenSource(tokens);
+    )..attachTokenSource(_FixedToken(token));
 
 /// The driver app with its server answered by [trips] (`GET /driver/trips`)
 /// and a driver account that signs in with a password.
-Widget _app(FakeHttpAdapter adapter) => ProviderScope(
+Widget _app(FakeHttpAdapter adapter, {SecureStore? store}) => ProviderScope(
   overrides: [
-    driverApiClientProvider.overrideWith(
-      (ref) => _client(adapter, ref.watch(driverTokenSourceProvider)),
-    ),
+    driverDioProvider.overrideWithValue(Dio()..httpClientAdapter = adapter),
+    driverSecureStoreProvider.overrideWithValue(store ?? InMemorySecureStore()),
+    driverLiveNotificationSourceProvider.overrideWithValue(const SilentLiveNotificationSource()),
   ],
   child: const DriverApp(),
 );
+
+class _Token implements AuthTokenSource {
+  @override
+  Future<String?> accessToken() async => 't';
+  @override
+  Future<bool> refreshAccessToken() async => false;
+  @override
+  Future<void> onSessionRejected() async {}
+}
+
+Map<String, Object?> _ravi() => testDriver(name: 'Ravi').toJson();
 
 FakeHttpAdapter _server(Future<FakeResponse> Function() trips) =>
     FakeHttpAdapter((request) async {
       final path = _pathOf(request);
       if (path == 'auth/login') {
-        return FakeResponse.ok(<String, Object?>{'accessToken': 'token-1'});
+        return FakeResponse.ok(<String, Object?>{
+          'accessToken': 'token-1',
+          'accessTokenExpiresInSeconds': 900,
+          'refreshToken': 'refresh-1',
+          'refreshTokenExpiresAt': '2027-01-01T00:00:00.000Z',
+          'sessionId': '66f0c0ffee00000000000043',
+          'mfaEnrollmentRequired': false,
+          'user': <String, Object?>{
+            'id': '66f0c0ffee00000000000042',
+            'userType': 'DRIVER',
+            'name': 'Ravi',
+            'phone': '+919876543210',
+            'status': 'ACTIVE',
+            'preferredLanguage': 'en',
+            'emailVerified': false,
+            'phoneVerified': true,
+            'hasPassword': true,
+            'mfaEnabled': false,
+          },
+        });
       }
       if (path == 'me') {
         return FakeResponse.ok(<String, Object?>{
-          'user': <String, Object?>{'userType': 'DRIVER', 'name': 'Ravi'},
+          'user': <String, Object?>{
+            'id': '66f0c0ffee00000000000042',
+            'userType': 'DRIVER',
+            'name': 'Ravi',
+            'phone': '+919876543210',
+            'status': 'ACTIVE',
+            'preferredLanguage': 'en',
+            'emailVerified': false,
+            'phoneVerified': true,
+            'hasPassword': true,
+            'mfaEnabled': false,
+          },
+          'session': <String, Object?>{
+            'id': '66f0c0ffee00000000000043',
+            'mfaEnrollmentRequired': false,
+          },
         });
       }
       if (path == 'driver/trips') return trips();
@@ -138,21 +198,9 @@ void main() {
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = const Size(400, 800);
       addTearDown(tester.view.reset);
-      final container = ProviderContainer(
-        overrides: [
-          driverApiClientProvider.overrideWith(
-            (ref) => _client(adapter, ref.watch(driverTokenSourceProvider)),
-          ),
-        ],
-      );
-      addTearDown(container.dispose);
-      container.read(driverTokenSourceProvider).token = 'token-1';
-      await tester.pumpWidget(
-        UncontrolledProviderScope(
-          container: container,
-          child: const DriverApp(),
-        ),
-      );
+      final store = InMemorySecureStore();
+      await AuthTokenStore(store).save(accessToken: 'token-1', refreshToken: 'refresh-1', sessionId: 's');
+      await tester.pumpWidget(_app(adapter, store: store));
       await tester.pumpAndSettle();
       expect(find.byType(DriverWelcomeScreen), findsNothing);
       expect(find.byType(AbraWelcomeBackSplash), findsNothing);
@@ -230,7 +278,7 @@ void main() {
         ],
       );
       final stats = await driverWelcomeStats(
-        _client(adapter, DriverTokenSource()..token = 't'),
+        _client(adapter, 't'),
         l10n,
         clock: () => now,
       );

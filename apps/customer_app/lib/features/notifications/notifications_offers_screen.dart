@@ -18,7 +18,6 @@ import '../../core/ui/skeletons.dart';
 import '../../core/ui/tonal_button.dart';
 import '../../l10n/customer_strings.dart';
 import '../../routing/app_routes.dart';
-import '../authentication/gate/sign_in_intent.dart';
 import '../booking/controllers/ticket_actions.dart';
 import '../booking/repositories/booking_repository.dart';
 import 'controllers/notifications_controller.dart';
@@ -334,10 +333,15 @@ class _NotificationTile extends ConsumerWidget {
                               : FontWeight.w800,
                         ),
                       ),
-                      Text(item.body, style: textTheme.bodySmall),
+                      Text(item.body, style: textTheme.bodyMedium),
                       Padding(
                         padding: const EdgeInsets.only(top: 2),
-                        child: Text(time, style: textTheme.bodySmall),
+                        child: Text(
+                          time,
+                          style: textTheme.bodySmall?.copyWith(
+                            color: AbraColors.textSecondary,
+                          ),
+                        ),
                       ),
                     ],
                   ),

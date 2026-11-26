@@ -3,10 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_localization/shared_localization.dart';
 import 'package:shared_theme/shared_theme.dart';
+import '../app/providers.dart';
 import '../core/l10n/driver_strings.dart';
 import '../features/assistant/assistant_driver_screen.dart';
 import '../features/driver_core/driver_core_driver_screen.dart';
-import '../features/notifications/notifications_driver_screen.dart';
 import '../features/sos/sos_driver_screen.dart';
 import '../routing/driver_routes.dart';
 
@@ -31,15 +31,19 @@ class DriverShell extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AbraLocalizations.of(context);
-    final notifs = ref.watch(driverNotificationsProvider);
-    final unreadNotifs = notifs.value?.where((n) => !n.read).length ?? 0;
+    // Live: the badge changes as soon as a notification is created.
+    final center = ref.watch(driverNotificationCenterProvider);
     final currentTrip = ref.watch(driverCurrentTripProvider);
     final hasActiveTrip = currentTrip != null &&
         ['BOARDING', 'IN_TRANSIT', 'DELAYED'].contains(currentTrip['status']);
 
     final index = _currentIndex(currentPath);
 
-    return Scaffold(
+    return ListenableBuilder(
+      listenable: center,
+      builder: (context, _) {
+        final unreadNotifs = center.unreadCount;
+        return Scaffold(
       body: Stack(
         children: [
           child,
@@ -152,6 +156,8 @@ class DriverShell extends ConsumerWidget {
           }
         },
       ),
+    );
+      },
     );
   }
 }

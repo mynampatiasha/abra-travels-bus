@@ -7,6 +7,7 @@ export 'src/abra_assistant.dart';
 export 'src/abra_assistant_stream.dart';
 export 'src/abra_assistant_voice.dart';
 export 'src/abra_brand.dart';
+export 'src/abra_bus_details.dart';
 export 'src/abra_button.dart';
 export 'src/abra_card.dart';
 export 'src/abra_confirm_dialog.dart';

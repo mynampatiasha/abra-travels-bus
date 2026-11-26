@@ -112,6 +112,30 @@ abstract final class AbraStrings {
   static const introWelcomeBack = 'introWelcomeBack';
   static const introYourDay = 'introYourDay';
   static const introTourLabel = 'introTourLabel';
+  static const busDocsTitle = 'busDocsTitle';
+  static const busDocsNone = 'busDocsNone';
+  static const busDocMissing = 'busDocMissing';
+  static const busDocExpired = 'busDocExpired';
+  static const busDocExpiresToday = 'busDocExpiresToday';
+  static const busDocExpiring = 'busDocExpiring';
+  static const busDocValid = 'busDocValid';
+  static const busDocFiles = 'busDocFiles';
+  static const busDocTypeRc = 'busDocTypeRc';
+  static const busDocTypeInsurance = 'busDocTypeInsurance';
+  static const busDocTypePermit = 'busDocTypePermit';
+  static const busDocTypeFitness = 'busDocTypeFitness';
+  static const busDocTypePollution = 'busDocTypePollution';
+  static const busDocTypeRoadTax = 'busDocTypeRoadTax';
+  static const busDocTypeOther = 'busDocTypeOther';
+  static const seatMapTitle = 'seatMapTitle';
+  static const seatMapNotSaved = 'seatMapNotSaved';
+  static const seatMapLowerDeck = 'seatMapLowerDeck';
+  static const seatMapUpperDeck = 'seatMapUpperDeck';
+  static const seatMapFront = 'seatMapFront';
+  static const seatMapLadies = 'seatMapLadies';
+  static const seatMapSleeper = 'seatMapSleeper';
+  static const seatMapSeat = 'seatMapSeat';
+  static const seatMapBlocked = 'seatMapBlocked';
 
   static const stateNoPermission = 'stateNoPermission';
   static const stateNoLongerAvailable = 'stateNoLongerAvailable';
@@ -200,5 +224,29 @@ abstract final class AbraStrings {
     introTourLabel,
     stateNoPermission,
     stateNoLongerAvailable,
-  };
+    busDocsTitle,
+    busDocsNone,
+    busDocMissing,
+    busDocExpired,
+    busDocExpiresToday,
+    busDocExpiring,
+    busDocValid,
+    busDocFiles,
+    busDocTypeRc,
+    busDocTypeInsurance,
+    busDocTypePermit,
+    busDocTypeFitness,
+    busDocTypePollution,
+    busDocTypeRoadTax,
+    busDocTypeOther,
+    seatMapTitle,
+    seatMapNotSaved,
+    seatMapLowerDeck,
+    seatMapUpperDeck,
+    seatMapFront,
+    seatMapLadies,
+    seatMapSleeper,
+    seatMapSeat,
+    seatMapBlocked,
+};
 }
