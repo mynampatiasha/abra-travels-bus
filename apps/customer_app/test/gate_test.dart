@@ -1,5 +1,3 @@
-import 'dart:ui' show SemanticsFlag;
-
 import 'package:customer_app/app/providers.dart';
 import 'package:customer_app/features/authentication/gate/require_sign_in.dart';
 import 'package:customer_app/features/authentication/gate/sign_in_flow.dart';
@@ -85,7 +83,9 @@ Future<void> signInThroughSheet(WidgetTester tester) async {
     ),
     code,
   );
-  await settle(tester);
+  for (var i = 0; i < 20; i++) {
+    await tester.pump(const Duration(milliseconds: 25));
+  }
 }
 
 /// Opens the trip, chooses the second boarding point and taps "Select
@@ -391,12 +391,8 @@ void main() {
       await app.run(tester, Future<void>.value());
       final semantics = tester.ensureSemantics();
       expect(
-        tester
-            .getSemantics(find.widgetWithText(AbraButton, 'Select seats'))
-            .getSemanticsData()
-            .flagsCollection
-            .contains(SemanticsFlag.isEnabled),
-        isTrue,
+        tester.getSemantics(find.widgetWithText(AbraButton, 'Select seats')),
+        containsSemantics(isEnabled: true),
       );
       semantics.dispose();
     });

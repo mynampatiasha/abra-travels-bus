@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:ui' show SemanticsFlag;
 
 import 'package:customer_app/features/authentication/login_screen.dart';
 import 'package:customer_app/features/discovery/controllers/search_form_controller.dart';
@@ -1313,11 +1312,9 @@ void main() {
       );
       await open(tester, '/trip/66f0c0ffee0000000000abcd');
 
-      bool isSelected(String name) => tester
-          .getSemantics(find.text(name).first)
-          .getSemanticsData()
-          .flagsCollection
-          .contains(SemanticsFlag.isSelected);
+      bool isSelected(String name) => containsSemantics(
+            isSelected: true,
+          ).matches(tester.getSemantics(find.text(name).first), <dynamic, dynamic>{});
       await tester.scrollUntilVisible(
         find.text('Second Stage'),
         120,
