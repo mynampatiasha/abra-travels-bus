@@ -44,5 +44,15 @@
   "validationPasswordContainsIdentifier": "നിങ്ങളുടെ പാസ്‌വേഡിൽ നിങ്ങളുടെ ഇമെയിൽ വിലാസമോ ഫോൺ നമ്പറോ ഉണ്ടാകരുത്.",
   "validationInvalidCode": "ലഭിച്ച കോഡ് അതേപടി നൽകുക.",
   "validationNameTooShort": "നിങ്ങളുടെ മുഴുവൻ പേര് നൽകുക.",
-  "validationNameTooLong": "ഈ പേര് വളരെ നീളമുള്ളതാണ്."
+  "validationNameTooLong": "ഈ പേര് വളരെ നീളമുള്ളതാണ്.",
+  "commonShareCopy": "കോപ്പി ചെയ്യുക",
+  "commonShareCopyLink": "ലിങ്ക് കോപ്പി ചെയ്യുക",
+  "commonShareCopied": "കോപ്പി ചെയ്തു",
+  "commonShareLinkCopied": "ലിങ്ക് കോപ്പി ചെയ്തു",
+  "commonShareWhatsApp": "WhatsApp",
+  "commonShareWhatsAppHint": "WhatsApp-ൽ അയയ്ക്കുക",
+  "commonShareEmail": "ഇമെയിൽ",
+  "commonShareEmailHint": "ഇമെയിൽ വഴി അയയ്ക്കുക",
+  "commonShareWhatsAppFallback": "WhatsApp തുറക്കാനായില്ല. സന്ദേശം കോപ്പി ചെയ്തു: അത് ഒരു ചാറ്റിൽ പേസ്റ്റ് ചെയ്യുക.",
+  "commonShareEmailFallback": "ഇമെയിൽ ആപ്പ് ഒന്നും തുറന്നില്ല. സന്ദേശം കോപ്പി ചെയ്തു: അത് ഒരു ഇമെയിലിൽ പേസ്റ്റ് ചെയ്യുക."
 }

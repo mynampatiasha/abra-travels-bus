@@ -111,5 +111,12 @@
   "statusApproved": "स्वीकृत",
   "statusDraft": "अभी नहीं भेजा गया",
   "statusPending": "जाँच का इंतज़ार",
-  "statusRejected": "ठीक करना है"
+  "statusRejected": "ठीक करना है",
+  "staffShareTitle": "{name} के लिए आमंत्रण लिंक",
+  "staffShareLink": "आमंत्रण लिंक",
+  "staffShareWarning": "जिसके पास यह लिंक है, वह पासवर्ड सेट कर सकता है। इसे केवल इसी व्यक्ति के साथ शेयर करें।",
+  "staffShareMessage": "नमस्ते {name}, आपको Abra Travels ऑपरेटर पोर्टल पर {role} के रूप में आमंत्रित किया गया है। अपना पासवर्ड सेट करने के लिए यह लिंक खोलें: {link}",
+  "staffShareSubject": "आपका Abra Travels ऑपरेटर पोर्टल आमंत्रण",
+  "staffShareClose": "बंद करें",
+  "crewShareMessage": "नमस्ते {name}, आपका Abra Driver ऐप लॉगिन तैयार है।\nफ़ोन नंबर: {phone}\nअस्थायी पासवर्ड: {password}\nइनसे Abra Driver ऐप में साइन इन करें, फिर अपना पासवर्ड चुनें।"
 }

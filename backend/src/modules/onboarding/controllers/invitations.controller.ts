@@ -39,7 +39,8 @@ export class InvitationsController {
       'Requires operators.create. Creates the company (awaiting approval) and its onboarding ' +
       'file, and emails the owner a link valid for 7 days. If the email could not be sent the ' +
       'invitation still exists: `emailStatus` and `emailProblem` say so and it can be resent. ' +
-      'Outside production the response also carries `inviteUrl`. Audited.',
+      'The response carries `inviteUrl` for the inviter to copy or share (WhatsApp, their own ' +
+      'email); it is in no list, export, audit entry or log. Optional `phone` (Indian mobile). Audited.',
   })
   invite(
     @CurrentActor() actor: AuthenticatedUserActor,
@@ -66,7 +67,8 @@ export class InvitationsController {
     summary: 'Resend an invitation',
     description:
       'Requires operators.create. Only while pending. Makes a new link (the old one stops ' +
-      'working) valid for 7 days and emails it. Audited.',
+      'working) valid for 7 days and emails it. The response carries the new `inviteUrl` for the ' +
+      'inviter only. Audited.',
   })
   resend(
     @CurrentActor() actor: AuthenticatedUserActor,

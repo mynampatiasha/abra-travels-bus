@@ -111,5 +111,12 @@
   "statusApproved": "അംഗീകരിച്ചു",
   "statusDraft": "ഇതുവരെ അയച്ചിട്ടില്ല",
   "statusPending": "പരിശോധനയ്ക്കായി കാത്തിരിക്കുന്നു",
-  "statusRejected": "ശരിയാക്കണം"
+  "statusRejected": "ശരിയാക്കണം",
+  "staffShareTitle": "{name}-നുള്ള ക്ഷണ ലിങ്ക്",
+  "staffShareLink": "ക്ഷണ ലിങ്ക്",
+  "staffShareWarning": "ഈ ലിങ്ക് ഉള്ള ആർക്കും പാസ്‌വേഡ് സജ്ജമാക്കാം. ഇത് ഈ വ്യക്തിയുമായി മാത്രം പങ്കിടുക.",
+  "staffShareMessage": "നമസ്കാരം {name}, Abra Travels ഓപ്പറേറ്റർ പോർട്ടലിലേക്ക് {role} ആയി നിങ്ങളെ ക്ഷണിച്ചിരിക്കുന്നു. നിങ്ങളുടെ പാസ്‌വേഡ് സജ്ജമാക്കാൻ ഈ ലിങ്ക് തുറക്കുക: {link}",
+  "staffShareSubject": "നിങ്ങളുടെ Abra Travels ഓപ്പറേറ്റർ പോർട്ടൽ ക്ഷണം",
+  "staffShareClose": "അടയ്ക്കുക",
+  "crewShareMessage": "നമസ്കാരം {name}, നിങ്ങളുടെ Abra Driver ആപ്പ് ലോഗിൻ തയ്യാറാണ്.\nഫോൺ നമ്പർ: {phone}\nതാൽക്കാലിക പാസ്‌വേഡ്: {password}\nഇവ ഉപയോഗിച്ച് Abra Driver ആപ്പിൽ സൈൻ ഇൻ ചെയ്യുക, തുടർന്ന് സ്വന്തം പാസ്‌വേഡ് തിരഞ്ഞെടുക്കുക."
 }

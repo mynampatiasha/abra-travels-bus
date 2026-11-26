@@ -33,10 +33,24 @@ class _TripSharingScreenState extends ConsumerState<TripSharingScreen> {
     );
 
 
-  String _message(AbraLocalizations l10n, ShareState state) => l10n.text(
-    CustomerStrings.shareMessage,
-    <String, Object?>{'url': 'https://${state.url}'},
-  );
+  /// "I'm travelling from … to …" when the ticket is known, else the plain
+  /// "Follow my bus journey live"; both always carry the link.
+  String _message(AbraLocalizations l10n, ShareState state) {
+    final url = 'https://${state.url}';
+    final ticket = ref.read(ticketProvider(widget.bookingId)).value;
+    if (ticket != null &&
+        ticket.originName.isNotEmpty &&
+        ticket.destinationName.isNotEmpty) {
+      return l10n.text(CustomerStrings.shareRouteMessage, <String, Object?>{
+        'from': ticket.originName,
+        'to': ticket.destinationName,
+        'url': url,
+      });
+    }
+    return l10n.text(CustomerStrings.shareMessage, <String, Object?>{
+      'url': url,
+    });
+  }
 
   Future<void> _copy(ShareState state) async {
     final l10n = AbraLocalizations.of(context);
@@ -216,6 +230,8 @@ class _TripSharingScreenState extends ConsumerState<TripSharingScreen> {
   Widget build(BuildContext context) {
     final l10n = AbraLocalizations.of(context);
     final value = ref.watch(shareStateProvider(widget.bookingId));
+    // The ticket gives the route for the shared message (optional)
+    ref.watch(ticketProvider(widget.bookingId));
     final state = value.value;
     final gutter = AbraResponsive.gutter(context);
     final now = ref.read(bookingClockProvider)();
@@ -280,10 +296,16 @@ class _TripSharingScreenState extends ConsumerState<TripSharingScreen> {
                 _LinkCard(
                   state: state,
                   onCopy: () => _copy(state),
-                  onWhatsapp: () => _open(
-                    Uri.https('wa.me', '/', <String, String>{
-                      'text': _message(l10n, state),
-                    }),
+                  onWhatsapp: () => AbraShare.whatsApp(
+                    context,
+                    message: _message(l10n, state),
+                    opener: ref.read(urlLauncherProvider),
+                  ),
+                  onEmail: () => AbraShare.email(
+                    context,
+                    subject: l10n.text(CustomerStrings.shareSubject),
+                    body: _message(l10n, state),
+                    opener: ref.read(urlLauncherProvider),
                   ),
                   onSms: () => _open(
                     Uri(
@@ -369,12 +391,14 @@ class _LinkCard extends StatelessWidget {
     required this.state,
     required this.onCopy,
     required this.onWhatsapp,
+    required this.onEmail,
     required this.onSms,
   });
 
   final ShareState state;
   final VoidCallback onCopy;
   final VoidCallback onWhatsapp;
+  final VoidCallback onEmail;
   final VoidCallback onSms;
 
   @override
@@ -429,6 +453,12 @@ class _LinkCard extends StatelessWidget {
                   label: l10n.text(CustomerStrings.shareSms),
                   icon: Icons.sms_rounded,
                   onPressed: on ? onSms : null,
+                ),
+                TonalButton(
+                  key: const Key('trip-share-email'),
+                  label: l10n.text(AbraStrings.commonShareEmail),
+                  icon: Icons.email_outlined,
+                  onPressed: on ? onEmail : null,
                 ),
                 TonalButton(
                   label: l10n.text(CustomerStrings.shareCopyLink),

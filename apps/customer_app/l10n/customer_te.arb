@@ -613,5 +613,14 @@
   "offersEmptyMessage": "కొత్త ఆఫర్లు ఇక్కడ కనిపిస్తాయి. త్వరలో మళ్లీ చూడండి.",
   "offersCarousel": "ప్రత్యేక ఆఫర్లు",
   "offersCarouselPage": "ఆఫర్ {page} / {total}",
-  "offersCopyCodeSemantics": "కోడ్ {code} కాపీ చేయండి"
+  "offersCopyCodeSemantics": "కోడ్ {code} కాపీ చేయండి",
+  "ticketShareSubject": "Abra Travels టికెట్ {pnr}",
+  "payShareSubject": "దయచేసి నా Abra Travels బస్సు టికెట్‌కు చెల్లించండి",
+  "payShareWhatsApp": "WhatsAppలో అడగండి",
+  "offersShareMessage": "Abra Travelsలో కోడ్ {code} ఉపయోగించి {offer} పొందండి.",
+  "offersShareSubject": "Abra Travels ఆఫర్: కోడ్ {code}",
+  "shareRouteMessage": "నేను Abra Travelsతో {from} నుండి {to}కి ప్రయాణిస్తున్నాను. నా బస్సును లైవ్‌లో ట్రాక్ చేయండి: {url}",
+  "shareSubject": "నా Abra Travels బస్సును లైవ్‌లో ట్రాక్ చేయండి",
+  "refundShareMessage": "టికెట్ {pnr} కోసం Abra Travels రీఫండ్: {amount}. బ్యాంక్ రిఫరెన్స్ (UTR): {utr}",
+  "refundShareSubject": "టికెట్ {pnr} కోసం Abra Travels రీఫండ్"
 }

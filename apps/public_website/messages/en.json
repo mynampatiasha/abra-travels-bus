@@ -39,7 +39,17 @@
     "title": "Offers",
     "subtitle": "Use these codes in the app at checkout.",
     "copy": "Copy",
-    "copied": "Copied"
+    "copied": "Copied",
+    "whatsapp": "WhatsApp",
+    "whatsappLabel": "Send code {code} on WhatsApp",
+    "email": "Email",
+    "emailLabel": "Send code {code} by email",
+    "shareMessage": "Use code {code} on Abra Travels to get {offer}.",
+    "shareSubject": "Abra Travels offer: code {code}",
+    "codeCopied": "Coupon code copied!",
+    "shareFallback": "WhatsApp could not open. The message is copied: paste it into a chat.",
+    "validTill": "Valid till {date}",
+    "none": "No active offers right now. Check back soon!"
   },
   "app": {
     "title": "Get the Abra Travels app",

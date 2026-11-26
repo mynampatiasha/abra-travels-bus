@@ -44,5 +44,15 @@
   "validationPasswordContainsIdentifier": "உங்கள் கடவுச்சொல்லில் உங்கள் மின்னஞ்சல் முகவரியோ தொலைபேசி எண்ணோ இருக்கக்கூடாது.",
   "validationInvalidCode": "உங்களுக்கு வந்த குறியீட்டை அப்படியே உள்ளிடவும்.",
   "validationNameTooShort": "உங்கள் முழுப் பெயரை உள்ளிடவும்.",
-  "validationNameTooLong": "இந்தப் பெயர் மிக நீளமாக உள்ளது."
+  "validationNameTooLong": "இந்தப் பெயர் மிக நீளமாக உள்ளது.",
+  "commonShareCopy": "நகலெடுக்கவும்",
+  "commonShareCopyLink": "இணைப்பை நகலெடுக்கவும்",
+  "commonShareCopied": "நகலெடுக்கப்பட்டது",
+  "commonShareLinkCopied": "இணைப்பு நகலெடுக்கப்பட்டது",
+  "commonShareWhatsApp": "WhatsApp",
+  "commonShareWhatsAppHint": "WhatsApp-இல் அனுப்பவும்",
+  "commonShareEmail": "மின்னஞ்சல்",
+  "commonShareEmailHint": "மின்னஞ்சலில் அனுப்பவும்",
+  "commonShareWhatsAppFallback": "WhatsApp-ஐத் திறக்க முடியவில்லை. செய்தி நகலெடுக்கப்பட்டது: அதை ஒரு அரட்டையில் ஒட்டவும்.",
+  "commonShareEmailFallback": "மின்னஞ்சல் ஆப்ஸ் எதுவும் திறக்கவில்லை. செய்தி நகலெடுக்கப்பட்டது: அதை ஒரு மின்னஞ்சலில் ஒட்டவும்."
 }

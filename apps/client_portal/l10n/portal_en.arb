@@ -109,5 +109,19 @@
   "statusApproved": "Approved",
   "statusDraft": "Not sent yet",
   "statusPending": "Waiting for review",
-  "statusRejected": "Needs fixing"
+  "statusRejected": "Needs fixing",
+  "staffShareTitle": "Invitation link for {name}",
+  "@staffShareTitle": {"description": "Title of the dialog with a portal user's invitation link."},
+  "staffShareLink": "Invitation link",
+  "@staffShareLink": {"description": "Label above the invitation link."},
+  "staffShareWarning": "Whoever has this link can set the password. Share it only with this person.",
+  "@staffShareWarning": {"description": "Warning under an invitation link."},
+  "staffShareMessage": "Hello {name}, you have been invited to the Abra Travels operator portal as {role}. Open this link to set your password: {link}",
+  "@staffShareMessage": {"description": "Prefilled WhatsApp and email message for a portal user's invitation. Keep {link}."},
+  "staffShareSubject": "Your Abra Travels operator portal invitation",
+  "@staffShareSubject": {"description": "Prefilled email subject for a portal user's invitation."},
+  "staffShareClose": "Close",
+  "@staffShareClose": {"description": "Button: close the invitation link dialog."},
+  "crewShareMessage": "Hello {name}, your Abra Driver app login is ready.\nPhone number: {phone}\nTemporary password: {password}\nSign in to the Abra Driver app with these, then choose your own password.",
+  "@crewShareMessage": {"description": "Prefilled WhatsApp message with a driver's first login. Keep {phone} and {password}."}
 }

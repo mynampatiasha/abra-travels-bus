@@ -613,5 +613,14 @@
   "offersEmptyMessage": "പുതിയ ഓഫറുകൾ ഇവിടെ കാണാം. പിന്നീട് വീണ്ടും നോക്കുക.",
   "offersCarousel": "പ്രത്യേക ഓഫറുകൾ",
   "offersCarouselPage": "ഓഫർ {page} / {total}",
-  "offersCopyCodeSemantics": "കോഡ് {code} കോപ്പി ചെയ്യുക"
+  "offersCopyCodeSemantics": "കോഡ് {code} കോപ്പി ചെയ്യുക",
+  "ticketShareSubject": "Abra Travels ടിക്കറ്റ് {pnr}",
+  "payShareSubject": "എന്റെ Abra Travels ബസ് ടിക്കറ്റിന് പണം അടയ്ക്കാമോ",
+  "payShareWhatsApp": "WhatsApp-ൽ ചോദിക്കുക",
+  "offersShareMessage": "Abra Travels-ൽ {code} എന്ന കോഡ് ഉപയോഗിച്ച് {offer} നേടൂ.",
+  "offersShareSubject": "Abra Travels ഓഫർ: കോഡ് {code}",
+  "shareRouteMessage": "ഞാൻ Abra Travels-ൽ {from} മുതൽ {to} വരെ യാത്ര ചെയ്യുകയാണ്. എന്റെ ബസ് ലൈവായി ട്രാക്ക് ചെയ്യൂ: {url}",
+  "shareSubject": "എന്റെ Abra Travels ബസ് ലൈവായി ട്രാക്ക് ചെയ്യൂ",
+  "refundShareMessage": "ടിക്കറ്റ് {pnr}-നുള്ള Abra Travels റീഫണ്ട്: {amount}. ബാങ്ക് റഫറൻസ് (UTR): {utr}",
+  "refundShareSubject": "ടിക്കറ്റ് {pnr}-നുള്ള Abra Travels റീഫണ്ട്"
 }

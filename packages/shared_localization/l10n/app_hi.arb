@@ -44,5 +44,15 @@
   "validationPasswordContainsIdentifier": "आपके पासवर्ड में आपका ईमेल पता या फ़ोन नंबर नहीं होना चाहिए।",
   "validationInvalidCode": "कोड ठीक वैसे ही डालें जैसा आपको मिला है।",
   "validationNameTooShort": "अपना पूरा नाम डालें।",
-  "validationNameTooLong": "यह नाम बहुत लंबा है।"
+  "validationNameTooLong": "यह नाम बहुत लंबा है।",
+  "commonShareCopy": "कॉपी करें",
+  "commonShareCopyLink": "लिंक कॉपी करें",
+  "commonShareCopied": "कॉपी हो गया",
+  "commonShareLinkCopied": "लिंक कॉपी हो गया",
+  "commonShareWhatsApp": "WhatsApp",
+  "commonShareWhatsAppHint": "WhatsApp पर भेजें",
+  "commonShareEmail": "ईमेल",
+  "commonShareEmailHint": "ईमेल से भेजें",
+  "commonShareWhatsAppFallback": "WhatsApp नहीं खुल सका। संदेश कॉपी हो गया है: इसे किसी चैट में पेस्ट करें।",
+  "commonShareEmailFallback": "कोई ईमेल ऐप नहीं खुला। संदेश कॉपी हो गया है: इसे किसी ईमेल में पेस्ट करें।"
 }

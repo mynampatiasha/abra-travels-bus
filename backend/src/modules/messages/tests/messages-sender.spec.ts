@@ -75,6 +75,26 @@ const emailInput = {
 };
 
 describe('MessageSenderService', () => {
+  it('delivers privateBody but keeps only body in the log (an invitation link is never stored)', async () => {
+    const { sender, model, email } = build({});
+    const link = 'https://admin.example.test/staff-invitation?token=secret-token-value';
+    const view = await sender.send({
+      ...emailInput,
+      kind: 'GENERAL',
+      body: 'Set your password: (the link is in the email only)',
+      privateBody: `Set your password: ${link}`,
+    });
+    expect(view.status).toBe('SENT');
+    const sent = (email.send.mock.calls as unknown as unknown[][])[0]![0] as {
+      text: string;
+      html: string;
+    };
+    expect(sent.text).toContain(link);
+    expect(sent.html).toContain('secret-token-value');
+    expect(JSON.stringify(model.docs)).not.toContain('secret-token-value');
+    expect(JSON.stringify(view)).not.toContain('secret-token-value');
+  });
+
   it('sends an email and stores a copy marked SENT', async () => {
     const { sender, model, email } = build({});
     const view = await sender.send(emailInput);

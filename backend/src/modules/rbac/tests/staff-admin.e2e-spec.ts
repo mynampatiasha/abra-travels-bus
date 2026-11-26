@@ -69,6 +69,47 @@ describe('Staff admin manage e2e', () => {
       const url = new URL(staff.inviteUrl!);
       inviteToken = url.searchParams.get('token')!;
       expect(inviteToken).toBeTruthy();
+
+      // The emailed copy in the messages log never holds the link (whoever has it sets the password)
+      const logged = await context.connection
+        .collection('messages')
+        .find({ address: inviteEmail })
+        .toArray();
+      expect(logged.length).toBeGreaterThan(0);
+      expect(JSON.stringify(logged)).not.toContain(inviteToken);
+    });
+
+    it('resending gives the inviter a fresh link, and the old one stops working', async () => {
+      const email = `resend-${Date.now()}@abra.test`;
+      const invited = dataOf<{ id: string; inviteUrl?: string }>(
+        await api()
+          .post('/api/v1/admin/staff')
+          .set(...bearer(superAdminTokens))
+          .send({ name: 'Resend Person', email, role: 'SUPPORT' })
+          .expect(201),
+      );
+      const resent = dataOf<{ resent: boolean; inviteUrl?: string }>(
+        await api()
+          .post(`/api/v1/admin/staff/${invited.id}/resend`)
+          .set(...bearer(superAdminTokens))
+          .expect(200),
+      );
+      expect(resent.inviteUrl).toBeDefined();
+      const tokenIn = (link?: string) => new URL(link!).searchParams.get('token')!;
+      expect(tokenIn(resent.inviteUrl)).not.toBe(tokenIn(invited.inviteUrl));
+      await api()
+        .post('/api/v1/staff-invitations/inspect')
+        .send({ token: tokenIn(invited.inviteUrl) })
+        .expect(404);
+      await api()
+        .post('/api/v1/staff-invitations/inspect')
+        .send({ token: tokenIn(resent.inviteUrl) })
+        .expect(200);
+      const logged = await context.connection
+        .collection('messages')
+        .find({ address: email })
+        .toArray();
+      expect(JSON.stringify(logged)).not.toContain(tokenIn(resent.inviteUrl));
     });
 
     it('refuses to invite with existing email', async () => {

@@ -15,6 +15,7 @@ dependencies:
   shared_localization:
   shared_theme:
   shared_validation:
+  url_launcher: ^6.3.0
 
 dev_dependencies:
   flutter_localizations:

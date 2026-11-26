@@ -613,5 +613,14 @@
   "offersEmptyMessage": "नवीन ऑफर येथे दिसतील. लवकरच पुन्हा पहा.",
   "offersCarousel": "खास ऑफर",
   "offersCarouselPage": "ऑफर {page} / {total}",
-  "offersCopyCodeSemantics": "कोड {code} कॉपी करा"
+  "offersCopyCodeSemantics": "कोड {code} कॉपी करा",
+  "ticketShareSubject": "Abra Travels तिकीट {pnr}",
+  "payShareSubject": "कृपया माझ्या Abra Travels बस तिकिटाचे पैसे भरा",
+  "payShareWhatsApp": "WhatsApp वर विचारा",
+  "offersShareMessage": "Abra Travels वर कोड {code} वापरा आणि {offer} मिळवा.",
+  "offersShareSubject": "Abra Travels ऑफर: कोड {code}",
+  "shareRouteMessage": "मी Abra Travels ने {from} ते {to} प्रवास करत आहे. माझी बस लाइव्ह ट्रॅक करा: {url}",
+  "shareSubject": "माझी Abra Travels बस लाइव्ह ट्रॅक करा",
+  "refundShareMessage": "तिकीट {pnr} साठी Abra Travels परतावा: {amount}. बँक संदर्भ (UTR): {utr}",
+  "refundShareSubject": "तिकीट {pnr} साठी Abra Travels परतावा"
 }

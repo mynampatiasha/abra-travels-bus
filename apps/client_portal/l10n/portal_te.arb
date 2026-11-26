@@ -111,5 +111,12 @@
   "statusApproved": "ఆమోదించబడింది",
   "statusDraft": "ఇంకా పంపలేదు",
   "statusPending": "సమీక్ష కోసం వేచి ఉంది",
-  "statusRejected": "సరిచేయాలి"
+  "statusRejected": "సరిచేయాలి",
+  "staffShareTitle": "{name} కోసం ఆహ్వాన లింక్",
+  "staffShareLink": "ఆహ్వాన లింక్",
+  "staffShareWarning": "ఈ లింక్ ఉన్న ఎవరైనా పాస్‌వర్డ్ సెట్ చేయగలరు. దీన్ని ఈ వ్యక్తితో మాత్రమే షేర్ చేయండి.",
+  "staffShareMessage": "నమస్కారం {name}, మిమ్మల్ని Abra Travels ఆపరేటర్ పోర్టల్‌కు {role}గా ఆహ్వానించారు. మీ పాస్‌వర్డ్ సెట్ చేయడానికి ఈ లింక్ తెరవండి: {link}",
+  "staffShareSubject": "మీ Abra Travels ఆపరేటర్ పోర్టల్ ఆహ్వానం",
+  "staffShareClose": "మూసివేయండి",
+  "crewShareMessage": "నమస్కారం {name}, మీ Abra Driver యాప్ లాగిన్ సిద్ధంగా ఉంది.\nఫోన్ నంబర్: {phone}\nతాత్కాలిక పాస్‌వర్డ్: {password}\nవీటితో Abra Driver యాప్‌లో సైన్ ఇన్ చేసి, ఆపై మీ సొంత పాస్‌వర్డ్ ఎంచుకోండి."
 }

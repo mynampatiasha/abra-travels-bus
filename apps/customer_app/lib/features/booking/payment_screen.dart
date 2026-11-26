@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_localization/shared_localization.dart';
 import 'package:shared_theme/shared_theme.dart';
+import 'package:shared_ui/shared_ui.dart';
 
 import '../../core/format/rupees.dart';
 import '../../core/ui/gradient_header.dart';
@@ -15,6 +16,7 @@ import 'controllers/fare_calculator.dart';
 import 'controllers/payment_controller.dart';
 import 'controllers/seat_hold_controller.dart';
 import 'controllers/ticket_actions.dart';
+import 'controllers/url_launcher_provider.dart';
 import 'models/payment_models.dart';
 import 'models/ticket_models.dart';
 import 'repositories/booking_repository.dart';
@@ -95,7 +97,13 @@ class _PaymentFlow extends ConsumerWidget {
     }
   }
 
-  Future<void> _share(BuildContext context, WidgetRef ref) async {
+  /// Makes the payment link and hands the request to the share sheet, or
+  /// with [whatsApp] opens WhatsApp with it written.
+  Future<void> _share(
+    BuildContext context,
+    WidgetRef ref, {
+    bool whatsApp = false,
+  }) async {
     final l10n = AbraLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
     final amount = _totalPaise(ref);
@@ -126,12 +134,20 @@ class _PaymentFlow extends ConsumerWidget {
         amount,
         currencyCode: booking.trip.currency,
       );
-      await ref.read(shareTextProvider)(
-        l10n.text(CustomerStrings.payShareMessage, <String, Object?>{
-          'amount': total,
-          'link': link,
-        }),
+      final message = l10n.text(
+        CustomerStrings.payShareMessage,
+        <String, Object?>{'amount': total, 'link': link},
       );
+      if (whatsApp) {
+        if (!context.mounted) return;
+        await AbraShare.whatsApp(
+          context,
+          message: message,
+          opener: ref.read(urlLauncherProvider),
+        );
+      } else {
+        await ref.read(shareTextProvider)(message);
+      }
     } on Object {
       messenger.showSnackBar(
         SnackBar(content: Text(l10n.text(CustomerStrings.payShareFailed))),
@@ -232,6 +248,17 @@ class _PaymentFlow extends ConsumerWidget {
           onPressed: () => _share(context, ref),
           icon: const Icon(Icons.share_outlined, size: 18),
           label: Text(l10n.text(CustomerStrings.payShareAction)),
+        ),
+        const SizedBox(height: AbraSpacing.xs),
+        OutlinedButton.icon(
+          key: const Key('pay-share-whatsapp'),
+          style: OutlinedButton.styleFrom(
+            minimumSize: const Size.fromHeight(AbraSizes.minTouchTarget),
+            foregroundColor: const Color(0xFF128C7E),
+          ),
+          onPressed: () => _share(context, ref, whatsApp: true),
+          icon: const Icon(Icons.chat_rounded, size: 18),
+          label: Text(l10n.text(CustomerStrings.payShareWhatsApp)),
         ),
       ],
     );

@@ -96,6 +96,18 @@ abstract final class AbraStrings {
   static const assistantWhatsappLateBody = 'assistantWhatsappLateBody';
 
   /// Every key above.
+  // Sharing (shared_ui AbraShareActions)
+  static const commonShareCopy = 'commonShareCopy';
+  static const commonShareCopyLink = 'commonShareCopyLink';
+  static const commonShareCopied = 'commonShareCopied';
+  static const commonShareLinkCopied = 'commonShareLinkCopied';
+  static const commonShareWhatsApp = 'commonShareWhatsApp';
+  static const commonShareWhatsAppHint = 'commonShareWhatsAppHint';
+  static const commonShareEmail = 'commonShareEmail';
+  static const commonShareEmailHint = 'commonShareEmailHint';
+  static const commonShareWhatsAppFallback = 'commonShareWhatsAppFallback';
+  static const commonShareEmailFallback = 'commonShareEmailFallback';
+
   static const Set<String> all = <String>{
     commonOk,
     commonCancel,
@@ -169,5 +181,15 @@ abstract final class AbraStrings {
     assistantWhatsappTextOnly,
     assistantWhatsappLateTitle,
     assistantWhatsappLateBody,
+    commonShareCopy,
+    commonShareCopyLink,
+    commonShareCopied,
+    commonShareLinkCopied,
+    commonShareWhatsApp,
+    commonShareWhatsAppHint,
+    commonShareEmail,
+    commonShareEmailHint,
+    commonShareWhatsAppFallback,
+    commonShareEmailFallback,
 };
 }

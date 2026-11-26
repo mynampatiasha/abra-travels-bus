@@ -613,5 +613,14 @@
   "offersEmptyMessage": "ಹೊಸ ಆಫರ್‌ಗಳು ಇಲ್ಲಿ ಕಾಣಿಸುತ್ತವೆ. ಸ್ವಲ್ಪ ಸಮಯದ ನಂತರ ಮತ್ತೆ ನೋಡಿ.",
   "offersCarousel": "ವಿಶೇಷ ಆಫರ್‌ಗಳು",
   "offersCarouselPage": "ಆಫರ್ {page} / {total}",
-  "offersCopyCodeSemantics": "ಕೋಡ್ {code} ಕಾಪಿ ಮಾಡಿ"
+  "offersCopyCodeSemantics": "ಕೋಡ್ {code} ಕಾಪಿ ಮಾಡಿ",
+  "ticketShareSubject": "Abra Travels ಟಿಕೆಟ್ {pnr}",
+  "payShareSubject": "ದಯವಿಟ್ಟು ನನ್ನ Abra Travels ಬಸ್ ಟಿಕೆಟ್‌ಗೆ ಪಾವತಿಸಿ",
+  "payShareWhatsApp": "WhatsAppನಲ್ಲಿ ಕೇಳಿ",
+  "offersShareMessage": "Abra Travelsನಲ್ಲಿ ಕೋಡ್ {code} ಬಳಸಿ {offer} ಪಡೆಯಿರಿ.",
+  "offersShareSubject": "Abra Travels ಆಫರ್: ಕೋಡ್ {code}",
+  "shareRouteMessage": "ನಾನು Abra Travels ಮೂಲಕ {from} ನಿಂದ {to} ಗೆ ಪ್ರಯಾಣಿಸುತ್ತಿದ್ದೇನೆ. ನನ್ನ ಬಸ್ ಅನ್ನು ಲೈವ್ ಆಗಿ ಟ್ರ್ಯಾಕ್ ಮಾಡಿ: {url}",
+  "shareSubject": "ನನ್ನ Abra Travels ಬಸ್ ಅನ್ನು ಲೈವ್ ಆಗಿ ಟ್ರ್ಯಾಕ್ ಮಾಡಿ",
+  "refundShareMessage": "ಟಿಕೆಟ್ {pnr} ಗಾಗಿ Abra Travels ಮರುಪಾವತಿ: {amount}. ಬ್ಯಾಂಕ್ ಉಲ್ಲೇಖ (UTR): {utr}",
+  "refundShareSubject": "ಟಿಕೆಟ್ {pnr} ಗಾಗಿ Abra Travels ಮರುಪಾವತಿ"
 }

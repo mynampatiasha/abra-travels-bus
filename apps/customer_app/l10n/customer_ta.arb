@@ -613,5 +613,14 @@
   "offersEmptyMessage": "புதிய சலுகைகள் இங்கே காட்டப்படும். விரைவில் மீண்டும் பார்க்கவும்.",
   "offersCarousel": "சிறப்புச் சலுகைகள்",
   "offersCarouselPage": "சலுகை {page} / {total}",
-  "offersCopyCodeSemantics": "குறியீடு {code}-ஐ நகலெடுக்கவும்"
+  "offersCopyCodeSemantics": "குறியீடு {code}-ஐ நகலெடுக்கவும்",
+  "ticketShareSubject": "Abra Travels டிக்கெட் {pnr}",
+  "payShareSubject": "என் Abra Travels பேருந்து டிக்கெட்டுக்குப் பணம் செலுத்தவும்",
+  "payShareWhatsApp": "WhatsApp-இல் கேளுங்கள்",
+  "offersShareMessage": "Abra Travels-இல் {code} குறியீட்டைப் பயன்படுத்தி {offer} பெறுங்கள்.",
+  "offersShareSubject": "Abra Travels சலுகை: குறியீடு {code}",
+  "shareRouteMessage": "நான் Abra Travels மூலம் {from} முதல் {to} வரை பயணிக்கிறேன். என் பேருந்தை நேரலையில் கண்காணிக்கவும்: {url}",
+  "shareSubject": "என் Abra Travels பேருந்தை நேரலையில் கண்காணிக்கவும்",
+  "refundShareMessage": "டிக்கெட் {pnr}-க்கான Abra Travels பணத்திருப்பம்: {amount}. வங்கி குறிப்பு (UTR): {utr}",
+  "refundShareSubject": "டிக்கெட் {pnr}-க்கான Abra Travels பணத்திருப்பம்"
 }

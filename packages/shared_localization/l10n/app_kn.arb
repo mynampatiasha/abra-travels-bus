@@ -44,5 +44,15 @@
   "validationPasswordContainsIdentifier": "ನಿಮ್ಮ ಪಾಸ್‌ವರ್ಡ್‌ನಲ್ಲಿ ನಿಮ್ಮ ಇಮೇಲ್ ವಿಳಾಸ ಅಥವಾ ಫೋನ್ ಸಂಖ್ಯೆ ಇರಬಾರದು.",
   "validationInvalidCode": "ನಿಮಗೆ ಬಂದ ಕೋಡ್ ಅನ್ನು ಹಾಗೆಯೇ ನಮೂದಿಸಿ.",
   "validationNameTooShort": "ನಿಮ್ಮ ಪೂರ್ಣ ಹೆಸರನ್ನು ನಮೂದಿಸಿ.",
-  "validationNameTooLong": "ಈ ಹೆಸರು ತುಂಬಾ ಉದ್ದವಾಗಿದೆ."
+  "validationNameTooLong": "ಈ ಹೆಸರು ತುಂಬಾ ಉದ್ದವಾಗಿದೆ.",
+  "commonShareCopy": "ಕಾಪಿ ಮಾಡಿ",
+  "commonShareCopyLink": "ಲಿಂಕ್ ಕಾಪಿ ಮಾಡಿ",
+  "commonShareCopied": "ಕಾಪಿ ಆಗಿದೆ",
+  "commonShareLinkCopied": "ಲಿಂಕ್ ಕಾಪಿ ಆಗಿದೆ",
+  "commonShareWhatsApp": "WhatsApp",
+  "commonShareWhatsAppHint": "WhatsAppನಲ್ಲಿ ಕಳುಹಿಸಿ",
+  "commonShareEmail": "ಇಮೇಲ್",
+  "commonShareEmailHint": "ಇಮೇಲ್ ಮೂಲಕ ಕಳುಹಿಸಿ",
+  "commonShareWhatsAppFallback": "WhatsApp ತೆರೆಯಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ. ಸಂದೇಶ ಕಾಪಿ ಆಗಿದೆ: ಅದನ್ನು ಯಾವುದಾದರೂ ಚಾಟ್‌ನಲ್ಲಿ ಪೇಸ್ಟ್ ಮಾಡಿ.",
+  "commonShareEmailFallback": "ಯಾವುದೇ ಇಮೇಲ್ ಆ್ಯಪ್ ತೆರೆಯಲಿಲ್ಲ. ಸಂದೇಶ ಕಾಪಿ ಆಗಿದೆ: ಅದನ್ನು ಇಮೇಲ್‌ನಲ್ಲಿ ಪೇಸ್ಟ್ ಮಾಡಿ."
 }

@@ -44,5 +44,15 @@
   "validationPasswordContainsIdentifier": "మీ పాస్‌వర్డ్‌లో మీ ఈమెయిల్ చిరునామా లేదా ఫోన్ నంబర్ ఉండకూడదు.",
   "validationInvalidCode": "మీకు వచ్చిన కోడ్‌ను అలాగే ఇవ్వండి.",
   "validationNameTooShort": "మీ పూర్తి పేరు ఇవ్వండి.",
-  "validationNameTooLong": "ఈ పేరు చాలా పొడవుగా ఉంది."
+  "validationNameTooLong": "ఈ పేరు చాలా పొడవుగా ఉంది.",
+  "commonShareCopy": "కాపీ చేయండి",
+  "commonShareCopyLink": "లింక్ కాపీ చేయండి",
+  "commonShareCopied": "కాపీ అయింది",
+  "commonShareLinkCopied": "లింక్ కాపీ అయింది",
+  "commonShareWhatsApp": "WhatsApp",
+  "commonShareWhatsAppHint": "WhatsAppలో పంపండి",
+  "commonShareEmail": "ఈమెయిల్",
+  "commonShareEmailHint": "ఈమెయిల్ ద్వారా పంపండి",
+  "commonShareWhatsAppFallback": "WhatsApp తెరవలేకపోయాం. సందేశం కాపీ అయింది: దాన్ని ఏదైనా చాట్‌లో పేస్ట్ చేయండి.",
+  "commonShareEmailFallback": "ఈమెయిల్ యాప్ ఏదీ తెరుచుకోలేదు. సందేశం కాపీ అయింది: దాన్ని ఈమెయిల్‌లో పేస్ట్ చేయండి."
 }

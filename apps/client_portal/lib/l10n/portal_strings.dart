@@ -115,6 +115,13 @@ abstract final class PortalStrings {
   static const statusPending = 'statusPending';
   static const statusRejected = 'statusRejected';
 
+  static const staffShareTitle = 'staffShareTitle';
+  static const staffShareLink = 'staffShareLink';
+  static const staffShareWarning = 'staffShareWarning';
+  static const staffShareMessage = 'staffShareMessage';
+  static const staffShareSubject = 'staffShareSubject';
+  static const staffShareClose = 'staffShareClose';
+  static const crewShareMessage = 'crewShareMessage';
   static const Set<String> all = <String>{
     accessMfaSetupMessage,
     accessMfaSetupTitle,
@@ -227,5 +234,12 @@ abstract final class PortalStrings {
     statusDraft,
     statusPending,
     statusRejected,
+    staffShareTitle,
+    staffShareLink,
+    staffShareWarning,
+    staffShareMessage,
+    staffShareSubject,
+    staffShareClose,
+    crewShareMessage,
   };
 }

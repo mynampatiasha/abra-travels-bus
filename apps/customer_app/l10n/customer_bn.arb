@@ -613,5 +613,14 @@
   "offersEmptyMessage": "নতুন অফার এখানে দেখা যাবে। শীঘ্রই আবার দেখুন।",
   "offersCarousel": "বিশেষ অফার",
   "offersCarouselPage": "অফার {page} / {total}",
-  "offersCopyCodeSemantics": "কোড {code} কপি করুন"
+  "offersCopyCodeSemantics": "কোড {code} কপি করুন",
+  "ticketShareSubject": "Abra Travels টিকিট {pnr}",
+  "payShareSubject": "আমার Abra Travels বাসের টিকিটের পেমেন্ট করে দিন",
+  "payShareWhatsApp": "WhatsApp-এ বলুন",
+  "offersShareMessage": "Abra Travels-এ কোড {code} ব্যবহার করে {offer} পান।",
+  "offersShareSubject": "Abra Travels অফার: কোড {code}",
+  "shareRouteMessage": "আমি Abra Travels-এ {from} থেকে {to} যাচ্ছি। আমার বাস লাইভ ট্র্যাক করুন: {url}",
+  "shareSubject": "আমার Abra Travels বাস লাইভ ট্র্যাক করুন",
+  "refundShareMessage": "টিকিট {pnr}-এর জন্য Abra Travels রিফান্ড: {amount}। ব্যাংক রেফারেন্স (UTR): {utr}",
+  "refundShareSubject": "টিকিট {pnr}-এর জন্য Abra Travels রিফান্ড"
 }
