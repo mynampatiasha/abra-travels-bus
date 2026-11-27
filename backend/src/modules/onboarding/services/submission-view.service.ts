@@ -13,6 +13,7 @@ import {
   startOfToday,
   submissionProblems,
 } from './submission-rules';
+import { operatorName } from '../../operators/operator-name';
 
 export interface SubmissionDocumentView {
   documentTypeId: string;
@@ -105,7 +106,7 @@ export class SubmissionViewService {
       return {
         id: submission._id.toHexString(),
         operatorId: submission.operatorId.toHexString(),
-        companyName: operator?.displayName ?? operator?.companyName ?? '',
+        companyName: operator ? operatorName(operator) : '',
         subjectType: submission.subjectType,
         busId: submission.busId?.toHexString() ?? null,
         busRegistrationNumber: bus?.registrationNumber ?? null,

@@ -2,15 +2,21 @@
 //
 // [PayoutCfgPage] connects the page to the admin app: [PayoutSend] goes through the app's
 // API client (the `data` of the answer; errors throw) and editing follows payout.manage.
+import 'dart:async';
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_localization/shared_localization.dart';
 import 'package:shared_theme/shared_theme.dart';
+import 'package:shared_ui/shared_ui.dart';
 
 import '../../app/providers.dart';
 import '../../core/browser_files.dart';
 import '../../core/failure_text.dart';
+import '../../l10n/admin_strings.dart';
+import '../operators/bank_verify_dialog.dart';
 
 /// The page as the router opens it: the app's API client, and Super Admin editing only
 /// (payout.manage); Admin and Accounts see it read-only.
@@ -39,9 +45,12 @@ class PayoutCfgPage extends ConsumerWidget {
       return answer.data;
     }
 
+    final deps = ref.watch(appDependenciesProvider);
     return PayoutCfgAdminManageScreen(
       send: send,
       canEdit: ref.watch(accessProvider).can('payout.manage'),
+      fileBytes: (path) => api.getBytes(path),
+      liveEvents: deps.notifications.liveEvents,
     );
   }
 }
@@ -150,7 +159,8 @@ class PayoutOperator {
     final bank = j['bank'] is Map ? j['bank'] as Map : null;
     return PayoutOperator(
       id: j['id'] as String,
-      name: (j['displayName'] ?? j['companyName'] ?? '') as String,
+      // The one name rule (display name, else company name), as the server sends it
+      name: '${j['name'] ?? j['displayName'] ?? j['companyName'] ?? ''}',
       mode: (j['payoutMode'] ?? 'MANUAL') as String,
       account: bank == null ? '' : 'XXXXXX${bank['accountLast4']}',
       ifsc: '${bank?['ifsc'] ?? ''}',
@@ -167,9 +177,21 @@ class PayoutCfgAdminManageScreen extends StatefulWidget {
     super.key,
     required this.send,
     required this.canEdit,
+    this.fileBytes,
+    this.liveEvents,
+    this.openFile,
   });
 
   final PayoutSend send;
+
+  /// The bytes of an uploaded file (the bank proof the Verify window opens).
+  final Future<Uint8List> Function(String path)? fileBytes;
+
+  /// The live channel: a bank account added, checked or verified anywhere updates the list.
+  final Stream<Map<String, dynamic>>? liveEvents;
+
+  /// Opens a file for the person (the browser's viewer); tests pass their own.
+  final void Function(Uint8List bytes, String mimeType)? openFile;
 
   /// Super Admin only. Admin and Accounts get false: fields disabled, buttons hidden.
   /// Support never reaches this page (route guard, Session A).
@@ -208,20 +230,32 @@ class _PayoutCfgAdminManageScreenState
   List<RefundSlabModel> _slabs = [];
   List<PayoutOperator> _ops = [];
   String _modeFilter = 'ALL'; // ALL | AUTO_SPLIT | MANUAL
-  bool? _listView; // null = decide by width
+  // The viewer's Table/List choice for each list; null until they pick (then width decides)
+  AbraView? _opView;
+  AbraView? _slabView;
+  double _width = 1200;
   // The demo's list tools: search and paging on operators, a view switch on the slabs
   final _search = TextEditingController();
   int _opPage = 1;
-  bool _slabsAsList = false;
+
+  StreamSubscription<Map<String, dynamic>>? _live;
 
   @override
   void initState() {
     super.initState();
     _load();
+    // Bank details saved in the client portal, or verified on another screen, show at once
+    _live = widget.liveEvents?.listen((event) {
+      final type = '${event['type'] ?? ''}';
+      if (type.startsWith('operator.bank-') || type == 'operator.payout-mode-changed') {
+        if (mounted && !_loading) unawaited(_reloadOperators());
+      }
+    });
   }
 
   @override
   void dispose() {
+    unawaited(_live?.cancel());
     for (final c in [_cycle, _minPayout, _hold, _gst, _fee, _search]) {
       c.dispose();
     }
@@ -548,22 +582,29 @@ class _PayoutCfgAdminManageScreenState
     }
   }
 
+  /// The Verify bank account window: proof, names, automatic check, tick, note, confirmation.
   Future<void> _verifyBank(PayoutOperator o) async {
-    try {
-      // One click as in the demo; the operator page can also record a failed check
-      await widget.send(
-        'POST',
-        '/admin/operators/${o.id}/bank/verify',
-        body: {
-          'outcome': 'VERIFIED',
-          'note': 'Checked on the Payout and fees page',
-        },
-      );
-      await _reloadOperators();
-      _toast('Bank verification updated');
-    } catch (e) {
-      _toast(_err(e));
-    }
+    final outcome = await showBankVerifyDialog(
+      context,
+      operatorId: o.id,
+      openFile: widget.openFile,
+      api: BankVerifyApi(
+        get: (path) => widget.send('GET', '/$path'),
+        post: (path, body) => widget.send('POST', '/$path', body: body),
+        bytes: (path) =>
+            widget.fileBytes?.call(path) ??
+            Future<Uint8List>.error(StateError('Files cannot be opened here')),
+      ),
+    );
+    if (outcome == null || !mounted) return;
+    await _reloadOperators();
+    _toast(
+      AbraLocalizations.of(context).text(
+        outcome == 'VERIFIED'
+            ? AdminStrings.opdBankMarkedVerified
+            : AdminStrings.opdBankMarkedFailed,
+      ),
+    );
   }
 
   Future<void> _reloadOperators() async {
@@ -638,6 +679,7 @@ class _PayoutCfgAdminManageScreenState
     return LayoutBuilder(
       builder: (context, c) {
         final wide = c.maxWidth >= 900;
+        _width = c.maxWidth;
         // As in the demo: Save stays beside the title, and the two cards side by side,
         // until the page is narrow
         final headerRow = c.maxWidth >= 560;
@@ -743,15 +785,18 @@ class _PayoutCfgAdminManageScreenState
     child: Text(text, style: const TextStyle(color: _amber)),
   );
 
-  Widget _card({required Widget child}) => Container(
+  // A Material (not a coloured box) so the switch and radio rows inside can paint
+  // their background and ink; a coloured box hides them (Flutter reports an error).
+  Widget _card({required Widget child}) => SizedBox(
     width: double.infinity,
-    padding: const EdgeInsets.all(16),
-    decoration: BoxDecoration(
+    child: Material(
       color: Theme.of(context).cardColor,
-      border: Border.all(color: _line),
-      borderRadius: BorderRadius.circular(16),
+      shape: RoundedRectangleBorder(
+        side: const BorderSide(color: _line),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Padding(padding: const EdgeInsets.all(16), child: child),
     ),
-    child: child,
   );
 
   Widget _h3(String t) => Text(
@@ -881,6 +926,7 @@ class _PayoutCfgAdminManageScreenState
   );
 
   Widget _slabsCard() {
+    final slabView = AbraViewSwitch.resolve(_slabView, _width);
     final noZero = _slabs.isNotEmpty && !_slabs.any((s) => s.hoursBefore == 0);
     return _card(
       child: Column(
@@ -917,22 +963,16 @@ class _PayoutCfgAdminManageScreenState
               'There is no 0-hour slab. A cancellation later than the smallest '
               'slab gets 0% refund. Add a 0-hour slab if that is not what you want.',
             ),
-          // The demo's list tools (the slabs have no filters, so Clear only resets the view)
+          // The slabs have no filters: only the Table | List switch
           Wrap(
             spacing: 8,
             runSpacing: 8,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              OutlinedButton.icon(
-                key: const Key('slabsClear'),
-                onPressed: () => setState(() => _slabsAsList = false),
-                icon: const Icon(Icons.close, size: 18),
-                label: const Text('Clear'),
-              ),
-              _viewSwitch(
-                const Key('slabsView'),
-                asList: _slabsAsList,
-                onChanged: (asList) => setState(() => _slabsAsList = asList),
+              AbraViewSwitch(
+                key: const Key('slabsView'),
+                view: slabView,
+                onChanged: (v) => setState(() => _slabView = v),
               ),
             ],
           ),
@@ -942,7 +982,7 @@ class _PayoutCfgAdminManageScreenState
               'No slabs. Every cancellation gets a full (100%) refund.',
               style: TextStyle(color: _muted),
             )
-          else if (_slabsAsList)
+          else if (slabView == AbraView.list)
             Column(
               children: [
                 for (final s in _slabs)
@@ -1062,30 +1102,6 @@ class _PayoutCfgAdminManageScreenState
     ),
   ];
 
-  /// The demo's "Table | List" switch.
-  Widget _viewSwitch(
-    Key key, {
-    required bool asList,
-    required ValueChanged<bool> onChanged,
-  }) => SegmentedButton<bool>(
-    key: key,
-    showSelectedIcon: false,
-    segments: const [
-      ButtonSegment(
-        value: false,
-        icon: Icon(Icons.grid_view_outlined, size: 18),
-        label: Text('Table'),
-      ),
-      ButtonSegment(
-        value: true,
-        icon: Icon(Icons.view_list_outlined, size: 18),
-        label: Text('List'),
-      ),
-    ],
-    selected: {asList},
-    onSelectionChanged: (value) => onChanged(value.first),
-  );
-
   Widget _pill(String text, Color color) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
     decoration: BoxDecoration(
@@ -1135,7 +1151,7 @@ class _PayoutCfgAdminManageScreenState
         ];
 
   Widget _operatorsCard(bool wide) {
-    final asList = _listView ?? !wide;
+    final opView = AbraViewSwitch.resolve(_opView, _width);
     final all = _filteredOps;
     final pages = all.isEmpty ? 1 : ((all.length - 1) ~/ _operatorsPerPage) + 1;
     final page = _opPage.clamp(1, pages);
@@ -1203,17 +1219,17 @@ class _PayoutCfgAdminManageScreenState
                 icon: const Icon(Icons.download, size: 18),
                 label: const Text('Export CSV'),
               ),
-              _viewSwitch(
-                const Key('viewSwitch'),
-                asList: asList,
-                onChanged: (value) => setState(() => _listView = value),
+              AbraViewSwitch(
+                key: const Key('viewSwitch'),
+                view: opView,
+                onChanged: (v) => setState(() => _opView = v),
               ),
             ],
           ),
           const SizedBox(height: 12),
           if (ops.isEmpty)
             const Text('No operators to show.', style: TextStyle(color: _muted))
-          else if (asList)
+          else if (opView == AbraView.list)
             Column(
               children: [
                 for (final o in ops)

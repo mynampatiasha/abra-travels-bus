@@ -1475,6 +1475,7 @@ class _RazorpayFormState extends ConsumerState<_RazorpayForm>
 
   final _keyId = TextEditingController();
   final _accountName = TextEditingController();
+  final _payoutAccount = TextEditingController();
   final _webhookSecret = TextEditingController();
   bool _enabled = true;
 
@@ -1485,12 +1486,14 @@ class _RazorpayFormState extends ConsumerState<_RazorpayForm>
     _enabled = view['enabled'] != false;
     _keyId.text = text('keyId') ?? '';
     _accountName.text = text('accountName') ?? '';
+    _payoutAccount.text = text('payoutAccountNumber') ?? '';
   }
 
   @override
   void dispose() {
     _keyId.dispose();
     _accountName.dispose();
+    _payoutAccount.dispose();
     _webhookSecret.dispose();
     disposeSupport();
     super.dispose();
@@ -1535,6 +1538,18 @@ class _RazorpayFormState extends ConsumerState<_RazorpayForm>
         ),
         _gap(),
         TextField(
+          key: const Key('razorpayPayoutAccount'),
+          controller: _payoutAccount,
+          enabled: editable,
+          keyboardType: TextInputType.number,
+          decoration: InputDecoration(
+            labelText: l10n.text(AdminStrings.settingsRazorpayPayoutAccount),
+            helperText: l10n.text(AdminStrings.settingsRazorpayPayoutAccountHelp),
+            helperMaxLines: 3,
+          ),
+        ),
+        _gap(),
+        TextField(
           controller: secret,
           enabled: editable,
           obscureText: true,
@@ -1571,6 +1586,7 @@ class _RazorpayFormState extends ConsumerState<_RazorpayForm>
                   'enabled': _enabled,
                   'keyId': orNull(_keyId),
                   'accountName': orNull(_accountName),
+                  'payoutAccountNumber': orNull(_payoutAccount),
                   if (secret.text.isNotEmpty) 'keySecret': secret.text,
                   if (_webhookSecret.text.isNotEmpty) 'webhookSecret': _webhookSecret.text,
                 })),

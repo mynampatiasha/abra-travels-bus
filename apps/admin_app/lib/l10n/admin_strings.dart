@@ -803,6 +803,40 @@ abstract final class AdminStrings {
   static const opdVerifyNote = 'opdVerifyNote';
   static const opdVerifyHint = 'opdVerifyHint';
   static const opdVerifySave = 'opdVerifySave';
+  static const settingsRazorpayPayoutAccount = 'settingsRazorpayPayoutAccount';
+  static const settingsRazorpayPayoutAccountHelp = 'settingsRazorpayPayoutAccountHelp';
+
+  // The Verify bank account window (bank_verify_dialog.dart)
+  static const bvdAccountSection = 'bvdAccountSection';
+  static const bvdIfscCodes = 'bvdIfscCodes';
+  static const bvdIfscNoLookup = 'bvdIfscNoLookup';
+  static const bvdBankNameTyped = 'bvdBankNameTyped';
+  static const bvdCompareSection = 'bvdCompareSection';
+  static const bvdOperatorName = 'bvdOperatorName';
+  static const bvdCompanyName = 'bvdCompanyName';
+  static const bvdOwnerName = 'bvdOwnerName';
+  static const bvdNotGiven = 'bvdNotGiven';
+  static const bvdProofSection = 'bvdProofSection';
+  static const bvdProofOpen = 'bvdProofOpen';
+  static const bvdProofNone = 'bvdProofNone';
+  static const bvdAutoSection = 'bvdAutoSection';
+  static const bvdAutoDevelopment = 'bvdAutoDevelopment';
+  static const bvdAutoNotConfigured = 'bvdAutoNotConfigured';
+  static const bvdAutoRun = 'bvdAutoRun';
+  static const bvdAutoAgain = 'bvdAutoAgain';
+  static const bvdAutoActive = 'bvdAutoActive';
+  static const bvdAutoInvalid = 'bvdAutoInvalid';
+  static const bvdAutoFailed = 'bvdAutoFailed';
+  static const bvdAutoPending = 'bvdAutoPending';
+  static const bvdAutoRequired = 'bvdAutoRequired';
+  static const bvdProofChecked = 'bvdProofChecked';
+  static const bvdFailReason = 'bvdFailReason';
+  static const bvdCheckedNote = 'bvdCheckedNote';
+  static const bvdConfirmVerifyTitle = 'bvdConfirmVerifyTitle';
+  static const bvdConfirmVerifyBody = 'bvdConfirmVerifyBody';
+  static const bvdConfirmFailTitle = 'bvdConfirmFailTitle';
+  static const bvdConfirmFailBody = 'bvdConfirmFailBody';
+  static const bvdConfirm = 'bvdConfirm';
   static const opdBankMarkedVerified = 'opdBankMarkedVerified';
   static const opdBankMarkedFailed = 'opdBankMarkedFailed';
   static const navAudit = 'navAudit';
@@ -1956,6 +1990,38 @@ abstract final class AdminStrings {
     opdVerifyNote,
     opdVerifyHint,
     opdVerifySave,
+    settingsRazorpayPayoutAccount,
+    settingsRazorpayPayoutAccountHelp,
+    bvdAccountSection,
+    bvdIfscCodes,
+    bvdIfscNoLookup,
+    bvdBankNameTyped,
+    bvdCompareSection,
+    bvdOperatorName,
+    bvdCompanyName,
+    bvdOwnerName,
+    bvdNotGiven,
+    bvdProofSection,
+    bvdProofOpen,
+    bvdProofNone,
+    bvdAutoSection,
+    bvdAutoDevelopment,
+    bvdAutoNotConfigured,
+    bvdAutoRun,
+    bvdAutoAgain,
+    bvdAutoActive,
+    bvdAutoInvalid,
+    bvdAutoFailed,
+    bvdAutoPending,
+    bvdAutoRequired,
+    bvdProofChecked,
+    bvdFailReason,
+    bvdCheckedNote,
+    bvdConfirmVerifyTitle,
+    bvdConfirmVerifyBody,
+    bvdConfirmFailTitle,
+    bvdConfirmFailBody,
+    bvdConfirm,
     opdBankMarkedVerified,
     opdBankMarkedFailed,
     navAudit,

@@ -20,6 +20,11 @@ abstract final class AbraStrings {
   static const commonSignOut = 'commonSignOut';
   static const commonRefresh = 'commonRefresh';
 
+  /// The Table | List view switch (`AbraViewSwitch`).
+  static const commonViewTable = 'commonViewTable';
+  static const commonViewList = 'commonViewList';
+  static const commonViewSwitchLabel = 'commonViewSwitchLabel';
+
   /// Argument: `requestId`.
   static const commonRequestReference = 'commonRequestReference';
 
@@ -162,6 +167,9 @@ abstract final class AbraStrings {
     commonLoading,
     commonSignIn,
     commonSignOut,
+    commonViewTable,
+    commonViewList,
+    commonViewSwitchLabel,
     commonRefresh,
     commonRequestReference,
     commonRetryInSeconds,

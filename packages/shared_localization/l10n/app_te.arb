@@ -117,5 +117,9 @@
   "assistantWhatsappOneAtATime": "మొదటి మార్పును మాత్రమే ఇక్కడ నిర్ధారించవచ్చు. ఒకేసారి ఒక మార్పును అడగండి.",
   "assistantWhatsappProposal": "నేను దీన్ని చేయగలను: {proposal}. మీరు నిర్ధారించే వరకు ఏదీ మారదు.",
   "assistantWhatsappTextOnly": "నేను వచన సందేశాలను మాత్రమే చదవగలను. దయచేసి మీ ప్రశ్నను టైప్ చేయండి.",
-  "assistantWhatsappVoiceNotSupported": "వాయిస్ నోట్‌లకు ఇంకా మద్దతు లేదు. దయచేసి మీ ప్రశ్నను టైప్ చేయండి."
+  "assistantWhatsappVoiceNotSupported": "వాయిస్ నోట్‌లకు ఇంకా మద్దతు లేదు. దయచేసి మీ ప్రశ్నను టైప్ చేయండి.",
+
+  "commonViewTable": "టేబుల్",
+  "commonViewList": "జాబితా",
+  "commonViewSwitchLabel": "ఇలా చూపించు"
 }

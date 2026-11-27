@@ -282,7 +282,8 @@ class AuditAdminManageScreen extends ConsumerStatefulWidget {
 class _AuditAdminManageScreenState
     extends ConsumerState<AuditAdminManageScreen> {
   AuditQuery _query = const AuditQuery();
-  bool _tableView = true;
+  // The viewer's Table/List choice; null until they pick one (then the width decides)
+  AbraView? _view;
   Timer? _searchPause;
 
   /// The filter fields keep their own text; a new key gives them a fresh start.
@@ -346,7 +347,8 @@ class _AuditAdminManageScreenState
     final page = list.value;
     final showFailure = list.hasError && !list.isLoading;
     final isCompact = AbraBreakpoint.of(context) == AbraBreakpoint.phone;
-    final useTable = _tableView && !isCompact;
+    final useTable =
+        AbraViewSwitch.resolveFor(context, _view) == AbraView.table;
 
     final Widget content;
     if (showFailure) {
@@ -376,12 +378,21 @@ class _AuditAdminManageScreenState
         onAction: _query.isFiltered ? _clear : null,
       );
     } else if (useTable) {
-      content = _AuditTable(
+      final table = _AuditTable(
         entries: page.items,
         newestFirst: _query.newestFirst,
         onSort: () =>
             _change((q) => q.copyWith(newestFirst: !q.newestFirst, page: 1)),
         onOpen: (entry) => showAuditEntryDialog(context, entry),
+      );
+      // A narrow window keeps the table readable: it scrolls sideways
+      content = LayoutBuilder(
+        builder: (context, box) => box.maxWidth >= 760
+            ? table
+            : SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: SizedBox(width: 760, child: table),
+              ),
       );
     } else {
       content = _AuditCards(
@@ -436,25 +447,11 @@ class _AuditAdminManageScreenState
                       runSpacing: AbraSpacing.sm,
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: <Widget>[
-                        if (!isCompact)
-                          SegmentedButton<bool>(
-                            showSelectedIcon: false,
-                            segments: <ButtonSegment<bool>>[
-                              ButtonSegment<bool>(
-                                value: true,
-                                icon: const Icon(Icons.table_rows_outlined),
-                                tooltip: l10n.text(AdminStrings.auditViewTable),
-                              ),
-                              ButtonSegment<bool>(
-                                value: false,
-                                icon: const Icon(Icons.view_agenda_outlined),
-                                tooltip: l10n.text(AdminStrings.auditViewList),
-                              ),
-                            ],
-                            selected: <bool>{_tableView},
-                            onSelectionChanged: (value) =>
-                                setState(() => _tableView = value.first),
-                          ),
+                        AbraViewSwitch(
+                          key: const Key('auditViewSwitch'),
+                          view: AbraViewSwitch.resolveFor(context, _view),
+                          onChanged: (v) => setState(() => _view = v),
+                        ),
                         IconButton(
                           icon: const Icon(Icons.refresh),
                           tooltip: l10n.text(AdminStrings.listRefresh),

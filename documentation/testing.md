@@ -25,3 +25,25 @@ Transaction-critical modules (inventory, bookings, payments, refunds, rbac): ≥
 ## Manual checks by the project owner
 
 After each module, a short test checklist is added to `documentation/test-checklists/<module>.md` for hands-on verification.
+
+## Removing old demo data (real data only)
+
+The demo seed (`npm run seed:demo`, file `backend/seed/demo-data.json`: operators such as
+"Krishna Wheels", "Araku Express" and "Malabar Lines", their buses, cities, places and bus types)
+is for automated tests only. It refuses to run unless the MongoDB database name ends with `_test`,
+and never with `NODE_ENV=production`.
+
+If an older run put the sample records into your own local database, remove them like this, in
+`backend`, with the same `MONGODB_URI` your backend uses:
+
+1. Dry run (changes nothing). It lists every record it would remove, and the ones it keeps and why:
+   `npm run demo:remove`
+2. Check the list. Then remove exactly those records:
+   `npm run demo:remove -- --apply`
+   (`--only=companies` removes only the operators and their buses; `--only=catalogue` only the
+   cities, places and bus types.)
+
+A record is removed only when it matches the seed file by its name or number, still has every value
+the seed gave it, was never saved again, and nothing else in the database uses it (a route, a trip,
+a booking, a user, another kept record). Anything else is kept, so real data is never deleted. The
+removal happens in one transaction. `demo:remove` never runs with `NODE_ENV=production`.

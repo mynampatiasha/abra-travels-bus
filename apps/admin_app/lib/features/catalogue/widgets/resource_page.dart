@@ -180,7 +180,8 @@ class _ResourcePageState extends ConsumerState<ResourcePage> {
   Timer? _searchPause;
   late final TextEditingController _searchFieldController;
   int _filterEpoch = 0;
-  bool _isListView = false;
+  // The viewer's Table/List choice; null until they pick one (then the width decides)
+  AbraView? _view;
 
   @override
   void initState() {
@@ -453,6 +454,7 @@ class _ResourcePageState extends ConsumerState<ResourcePage> {
     final page = list.value;
     final showFailure = list.hasError && !list.isLoading;
     final isCompact = AbraBreakpoint.of(context) == AbraBreakpoint.phone;
+    final shownView = AbraViewSwitch.resolveFor(context, _view);
     final shown = widget.columns.where((column) => !column.exportOnly).toList();
     final create = widget.onCreate == null
         ? null
@@ -489,7 +491,7 @@ class _ResourcePageState extends ConsumerState<ResourcePage> {
         columns: shown,
         records: page.items,
         actionsOf: widget.rowActions,
-        isListView: _isListView,
+        isListView: shownView == AbraView.list,
         onAction: (action, record) => _run(() => action.run(context, record)),
         onRowTap: widget.onRowTap,
       );
@@ -650,66 +652,10 @@ class _ResourcePageState extends ConsumerState<ResourcePage> {
                           ),
                         ],
                         const SizedBox(width: AbraSpacing.xs),
-                        Container(
-                          decoration: BoxDecoration(
-                            border: Border.all(color: AbraColors.border),
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: <Widget>[
-                              InkWell(
-                                onTap: () => setState(() => _isListView = false),
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-                                  decoration: BoxDecoration(
-                                    color: !_isListView ? AbraColors.navy : Colors.transparent,
-                                    borderRadius: const BorderRadius.horizontal(left: Radius.circular(5)),
-                                  ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: <Widget>[
-                                      Icon(Icons.grid_view, size: 14, color: !_isListView ? Colors.white : AbraColors.textSecondary),
-                                      const SizedBox(width: 4),
-                                      Text(
-                                        'Table',
-                                        style: TextStyle(
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w600,
-                                          color: !_isListView ? Colors.white : AbraColors.textSecondary,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                              InkWell(
-                                onTap: () => setState(() => _isListView = true),
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-                                  decoration: BoxDecoration(
-                                    color: _isListView ? AbraColors.navy : Colors.transparent,
-                                    borderRadius: const BorderRadius.horizontal(right: Radius.circular(5)),
-                                  ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: <Widget>[
-                                      Icon(Icons.view_list, size: 14, color: _isListView ? Colors.white : AbraColors.textSecondary),
-                                      const SizedBox(width: 4),
-                                      Text(
-                                        'List',
-                                        style: TextStyle(
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w600,
-                                          color: _isListView ? Colors.white : AbraColors.textSecondary,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
+                        AbraViewSwitch(
+                          key: const Key('resourceViewSwitch'),
+                          view: shownView,
+                          onChanged: (v) => setState(() => _view = v),
                         ),
                       ],
                     ),
@@ -873,7 +819,6 @@ class _ResourceTable extends StatefulWidget {
 }
 
 class _ResourceTableState extends State<_ResourceTable> {
-  static const double _compactBelow = 640;
   static const double _actionSize = 40;
 
   final ScrollController _horizontal = ScrollController();
@@ -916,7 +861,8 @@ class _ResourceTableState extends State<_ResourceTable> {
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, constraints) => (constraints.maxWidth < _compactBelow || widget.isListView)
+    // The chosen view at every width: a narrow table scrolls sideways
+    builder: (context, constraints) => widget.isListView
         ? _blocks()
         : _table(constraints.maxWidth),
   );

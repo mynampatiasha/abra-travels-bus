@@ -183,5 +183,12 @@
   "seatMapLadies": "Ladies",
   "seatMapSleeper": "Sleeper",
   "seatMapSeat": "Seat",
-  "seatMapBlocked": "Not for sale"
+  "seatMapBlocked": "Not for sale",
+
+  "commonViewTable": "Table",
+  "@commonViewTable": {"description": "View switch: show the rows as a table."},
+  "commonViewList": "List",
+  "@commonViewList": {"description": "View switch: show the rows as a list of cards."},
+  "commonViewSwitchLabel": "Show as",
+  "@commonViewSwitchLabel": {"description": "Screen-reader label of the Table or List view switch."}
 }

@@ -168,31 +168,18 @@ class PlacesCard extends StatelessWidget {
   );
 }
 
-/// Table or list: two views of the same rows (the demo's toggle).
+/// Table or list: two views of the same rows (the shared Table | List switch).
 class ViewToggle extends StatelessWidget {
   const ViewToggle({required this.asTable, required this.onChanged, super.key});
 
+  /// The view on screen (the same value goes to [PlacesTable.asTable]).
   final bool asTable;
   final ValueChanged<bool> onChanged;
 
   @override
-  Widget build(BuildContext context) => SegmentedButton<bool>(
-    showSelectedIcon: false,
-    style: const ButtonStyle(visualDensity: VisualDensity.compact),
-    segments: const <ButtonSegment<bool>>[
-      ButtonSegment<bool>(
-        value: true,
-        icon: Icon(Icons.table_rows_outlined, size: 18),
-        tooltip: 'Table',
-      ),
-      ButtonSegment<bool>(
-        value: false,
-        icon: Icon(Icons.view_agenda_outlined, size: 18),
-        tooltip: 'List',
-      ),
-    ],
-    selected: <bool>{asTable},
-    onSelectionChanged: (value) => onChanged(value.first),
+  Widget build(BuildContext context) => AbraViewSwitch(
+    view: asTable ? AbraView.table : AbraView.list,
+    onChanged: (view) => onChanged(view == AbraView.table),
   );
 }
 
@@ -204,8 +191,8 @@ class PlacesColumn {
   final Widget Function(JsonMap row) cell;
 }
 
-/// The rows of a list as a table (wide screens) or as cards (phones, or when
-/// the person chose List). Tapping a row opens it.
+/// The rows of a list as a table or as cards, as the Table | List switch shows
+/// (at every width: a narrow table scrolls sideways). Tapping a row opens it.
 class PlacesTable extends StatelessWidget {
   const PlacesTable({
     required this.columns,
@@ -222,8 +209,7 @@ class PlacesTable extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isPhone = AbraBreakpoint.of(context) == AbraBreakpoint.phone;
-    if (!asTable || isPhone) {
+    if (!asTable) {
       return Column(
         children: <Widget>[
           for (final row in rows)
@@ -626,8 +612,13 @@ class _PlacesClientManageScreenState
     extends ConsumerState<PlacesClientManageScreen> {
   int _requestsPage = 1;
   int _placesPage = 1;
-  bool _requestsAsTable = true;
-  bool _placesAsTable = true;
+  // The viewer's Table/List choices; null until they pick (then the width decides)
+  AbraView? _requestsView;
+  AbraView? _placesView;
+  bool get _requestsAsTable =>
+      AbraViewSwitch.resolveFor(context, _requestsView) == AbraView.table;
+  bool get _placesAsTable =>
+      AbraViewSwitch.resolveFor(context, _placesView) == AbraView.table;
   String _search = '';
   String? _cityId;
   Timer? _searchPause;
@@ -739,7 +730,9 @@ class _PlacesClientManageScreenState
             ),
             ViewToggle(
               asTable: _requestsAsTable,
-              onChanged: (value) => setState(() => _requestsAsTable = value),
+              onChanged: (value) => setState(
+                () => _requestsView = value ? AbraView.table : AbraView.list,
+              ),
             ),
           ],
           child: PlacesListBody(
@@ -848,7 +841,9 @@ class _PlacesClientManageScreenState
             ),
             ViewToggle(
               asTable: _placesAsTable,
-              onChanged: (value) => setState(() => _placesAsTable = value),
+              onChanged: (value) => setState(
+                () => _placesView = value ? AbraView.table : AbraView.list,
+              ),
             ),
           ],
           child: PlacesListBody(

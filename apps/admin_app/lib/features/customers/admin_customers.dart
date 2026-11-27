@@ -24,6 +24,10 @@ enum _Sort { name, email, phone, status, bookings, spent, registered }
 /// Remembered while the app runs, so the page opens in the view last used.
 _View _lastView = _View.list;
 
+/// Tests start each case from the first visit's view.
+@visibleForTesting
+void resetRememberedCustomersView() => _lastView = _View.list;
+
 /// Customers (`/admin/customers`): the list with search and filters, one customer with bookings and
 /// devices, block and unblock, sign out of all devices, delete.
 class AdminCustomersPage extends ConsumerStatefulWidget {
@@ -465,25 +469,12 @@ class _AdminCustomersPageState extends ConsumerState<AdminCustomersPage> {
     runSpacing: AbraSpacing.sm,
     crossAxisAlignment: WrapCrossAlignment.center,
     children: [
-      SegmentedButton<_View>(
-        showSelectedIcon: false,
-        style: SegmentedButton.styleFrom(
-          minimumSize: const Size(0, AbraSizes.minTouchTarget),
+      AbraViewSwitch(
+        key: const Key('customersViewSwitch'),
+        view: _view == _View.table ? AbraView.table : AbraView.list,
+        onChanged: (v) => setState(
+          () => _view = _lastView = v == AbraView.table ? _View.table : _View.list,
         ),
-        segments: const [
-          ButtonSegment(
-            value: _View.list,
-            icon: Icon(Icons.view_agenda_outlined),
-            label: Text('List'),
-          ),
-          ButtonSegment(
-            value: _View.table,
-            icon: Icon(Icons.table_rows_outlined),
-            label: Text('Table'),
-          ),
-        ],
-        selected: {_view},
-        onSelectionChanged: (s) => setState(() => _view = _lastView = s.first),
       ),
       TextButton(
         style: TextButton.styleFrom(

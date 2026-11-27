@@ -343,7 +343,10 @@ class _AdminSafetySettingsPageState extends ConsumerState<AdminSafetySettingsPag
                       borderRadius: BorderRadius.circular(10),
                       border: Border.all(color: borderColor),
                     ),
-                    child: Column(
+                    // Transparent Material: the switch rows paint their ink on it, not under the box colour
+                    child: Material(
+                      type: MaterialType.transparency,
+                      child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         const Text('Who is alerted', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
@@ -369,6 +372,7 @@ class _AdminSafetySettingsPageState extends ConsumerState<AdminSafetySettingsPag
                           onChanged: canManage ? (val) => setState(() => _notifyOperator = val) : null,
                         ),
                       ],
+                    ),
                     ),
                   ),
                 ),

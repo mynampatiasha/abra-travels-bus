@@ -43,6 +43,7 @@ import {
   type CycleRange,
   type LineMoney,
 } from './settlement_maths';
+import { operatorName } from '../operators/operator-name';
 
 /*
  * Settlements: generating them, the state machine, holds, adjustments, queries.
@@ -307,11 +308,16 @@ export class SettlementsCoreService {
     now: Date,
   ): Promise<GenerateOperatorResult> {
     const operator = await this.connection
-      .collection<{ _id: Types.ObjectId; companyName?: string; payoutMode?: SettlementMode }>('operators')
+      .collection<{
+        _id: Types.ObjectId;
+        companyName?: string;
+        displayName?: string;
+        payoutMode?: SettlementMode;
+      }>('operators')
       .findOne({ _id: operatorId });
     const base = {
       operatorId: operatorId.toHexString(),
-      operatorName: operator?.companyName ?? 'Unknown operator',
+      operatorName: operator ? operatorName(operator) || 'Unknown operator' : 'Unknown operator',
       skipped: [] as GenerateOperatorResult['skipped'],
       addedBookings: 0,
       addedRefunds: 0,
@@ -512,7 +518,7 @@ export class SettlementsCoreService {
                   settlementNo: `ST-${6000 + seq}`,
                   seq,
                   operatorId,
-                  operatorName: operator.companyName ?? 'Operator',
+                  operatorName: operatorName(operator) || 'Operator',
                   cycleKey: cycle.key,
                   cycleFrom: cycle.from,
                   cycleTo: cycle.to,

@@ -1,6 +1,8 @@
 // Screen test for "Payout modes and fees". Uses a fake server (no network) that answers
 // with the same shapes as the backend (ids as `id`, operators as list rows).
 import 'package:admin_app/features/payout/payout_cfg_admin_manage_screen.dart';
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_core/shared_core.dart';
@@ -88,6 +90,31 @@ class FakeServer {
       slabs.add(s);
       return {};
     }
+    if (method == 'GET' && path.endsWith('/bank/check')) {
+      return {
+        'operatorId': 'o1',
+        'operatorName': 'Kaveri Express',
+        'companyName': 'Kaveri Express Private Limited',
+        'ownerName': null,
+        'bank': {
+          'holderName': 'Kaveri Express Pvt Ltd',
+          'accountLast4': '1234',
+          'maskedAccountNumber': 'XXXX XXXX 1234',
+          'ifsc': 'HDFC0001',
+          'ifscBankCode': 'HDFC',
+          'ifscBranchCode': '01',
+          'status': 'PENDING',
+        },
+        'ifscLookup': {'available': false},
+        'proofFiles': <Object?>[],
+        'automaticCheck': {
+          'available': false,
+          'gateway': 'development',
+          'reason': 'DEVELOPMENT_GATEWAY',
+          'result': null,
+        },
+      };
+    }
     if (method == 'GET' && path.startsWith('/admin/operators')) {
       return operators;
     }
@@ -100,6 +127,7 @@ Future<void> pump(
   FakeServer s, {
   bool canEdit = true,
   Size size = const Size(1200, 2400),
+  Stream<Map<String, dynamic>>? liveEvents,
 }) async {
   t.view.physicalSize = size;
   t.view.devicePixelRatio = 1;
@@ -115,7 +143,11 @@ Future<void> pump(
         DefaultWidgetsLocalizations.delegate,
       ],
       home: Scaffold(
-        body: PayoutCfgAdminManageScreen(send: s.send, canEdit: canEdit),
+        body: PayoutCfgAdminManageScreen(
+          send: s.send,
+          canEdit: canEdit,
+          liveEvents: liveEvents,
+        ),
       ),
     ),
   );
@@ -289,5 +321,48 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('Kaveri Express'), findsOneWidget);
     expect(find.text('3 results'), findsOneWidget);
+  });
+
+  testWidgets('a bank change anywhere updates the list at once, without a reload', (t) async {
+    final s = FakeServer();
+    final live = StreamController<Map<String, dynamic>>.broadcast();
+    addTearDown(live.close);
+    await pump(t, s, liveEvents: live.stream);
+    expect(find.byKey(const Key('verifyBank_o1')), findsOneWidget);
+    // Verified on the operator page (or the owner saved a new account in the portal)
+    (s.operators[0]['bank'] as Map)['status'] = 'VERIFIED';
+    live.add(<String, dynamic>{
+      'type': 'operator.bank-verified',
+      'data': <String, dynamic>{'operatorId': 'o1', 'bankStatus': 'VERIFIED'},
+    });
+    await t.pumpAndSettle();
+    expect(find.byKey(const Key('verifyBank_o1')), findsNothing);
+    (s.operators[0]['bank'] as Map)
+      ..['status'] = 'PENDING'
+      ..['accountLast4'] = '7777';
+    live.add(<String, dynamic>{
+      'type': 'operator.bank-changed',
+      'data': <String, dynamic>{'operatorId': 'o1', 'bankStatus': 'PENDING'},
+    });
+    await t.pumpAndSettle();
+    expect(find.byKey(const Key('verifyBank_o1')), findsOneWidget);
+    expect(find.textContaining('7777'), findsWidgets);
+    // Something unrelated does not reload
+    final before = s.calls.length;
+    live.add(<String, dynamic>{'type': 'sos.raised', 'data': <String, dynamic>{}});
+    await t.pumpAndSettle();
+    expect(s.calls.length, before);
+  });
+
+  testWidgets('Verify bank opens the check window, not a one-click verify', (t) async {
+    final s = FakeServer();
+    await pump(t, s);
+    await t.ensureVisible(find.byKey(const Key('verifyBank_o1')));
+    await t.tap(find.byKey(const Key('verifyBank_o1')));
+    await t.pumpAndSettle();
+    // Nothing saved by opening it; the window asked for what to compare
+    expect(s.calls.where((c) => '${c['p']}'.endsWith('/bank/verify')), isEmpty);
+    expect(s.calls.where((c) => c['p'] == '/admin/operators/o1/bank/check'), hasLength(1));
+    expect(find.byKey(const Key('bankVerifySave')), findsOneWidget);
   });
 }
