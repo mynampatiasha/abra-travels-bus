@@ -397,6 +397,63 @@ void main() {
       expect(find.text('Published.'), findsOneWidget);
     });
 
+    testWidgets('Opens offers only what the customer app can open; an app '
+        'screen banner saves the chosen built screen', (tester) async {
+      final app = await openBanners(tester, staffWith(manage), size: tall);
+
+      await tapOn(tester, find.widgetWithText(AbraButton, 'New banner'));
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Title'),
+        'See all offers',
+      );
+      await tapOn(
+        tester,
+        find.ancestor(
+          of: find.text('Opens'),
+          matching: find.byType(DropdownButtonFormField<String>),
+        ),
+      );
+      expect(find.text('An operator'), findsNothing);
+      for (final choice in const [
+        'An offer',
+        'Route search',
+        'An app screen',
+        'A web link',
+      ]) {
+        expect(find.text(choice), findsWidgets, reason: choice);
+      }
+      await tapOn(tester, find.text('An app screen').last);
+
+      await tapOn(
+        tester,
+        find.ancestor(
+          of: find.text('Screen'),
+          matching: find.byType(DropdownButtonFormField<String>),
+        ),
+      );
+      for (final screen in const [
+        'Home',
+        'Bus search',
+        'Offers',
+        'My trips',
+        'Notifications',
+        'Help',
+        'Profile',
+        'Language',
+      ]) {
+        expect(find.text(screen), findsWidgets, reason: screen);
+      }
+      for (final notBuilt in const ['Settings', 'Women safety', 'Live tracking']) {
+        expect(find.text(notBuilt), findsNothing, reason: notBuilt);
+      }
+      await tapOn(tester, find.text('Offers').last);
+      await tapOn(tester, find.widgetWithText(AbraButton, 'Publish'));
+
+      final body = app.requestsTo('admin/banners', 'POST').single.body! as Map;
+      expect(body['linkType'], 'SCREEN');
+      expect(body['linkValue'], 'offers');
+    });
+
     testWidgets('only the field of the chosen kind of link is shown', (
       tester,
     ) async {
