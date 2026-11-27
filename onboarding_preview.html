@@ -1,0 +1,1264 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Abra Travels — Master Onboarding GIF Preview</title>
+  <style>
+    :root {
+      --bg1: #0A2A66;
+      --bg2: #071A3F;
+      --glow: #36BDF5;
+      --blue: #1677C8;
+      --sky: #36BDF5;
+      --muted: #A9BEE0;
+      --text-main: #FFFFFF;
+      --line: rgba(255, 255, 255, 0.14);
+      --card-bg: rgba(16, 42, 90, 0.45);
+      --card-border: rgba(255, 255, 255, 0.14);
+      --gif-size: 281px;
+      --grad-angle: 160deg;
+      --is-light: 0;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100vh;
+      font-family: Roboto, -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+      color: var(--text-main);
+      background: radial-gradient(circle at 85% 10%, rgba(54, 189, 245, 0.15), transparent 45%),
+                  radial-gradient(circle at 10% 80%, rgba(22, 119, 200, 0.20), transparent 50%),
+                  linear-gradient(var(--grad-angle), var(--bg1), var(--bg2));
+      overflow-x: hidden;
+      transition: background 0.25s ease, color 0.25s ease;
+    }
+
+    /* Top App Navigation Bar */
+    .top-nav {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 18px 20px 0;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 14px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 18px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+    .brand-badge {
+      background: var(--blue);
+      color: #fff;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 6px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+    .app-tabs {
+      display: inline-flex;
+      background: rgba(0, 0, 0, 0.35);
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      padding: 4px;
+      gap: 4px;
+      flex-wrap: wrap;
+    }
+    .app-tab {
+      background: transparent;
+      color: var(--muted);
+      border: 0;
+      padding: 7px 16px;
+      font-size: 13px;
+      font-weight: 600;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .app-tab.active {
+      background: var(--blue);
+      color: #FFFFFF;
+      box-shadow: 0 2px 10px rgba(22, 119, 200, 0.4);
+    }
+
+    /* Controls Toolbar: Size & Gradient Customization */
+    .toolbar-wrap {
+      max-width: 1200px;
+      margin: 14px auto 0;
+      padding: 0 20px;
+    }
+    .toolbar {
+      background: rgba(7, 26, 63, 0.70);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      padding: 14px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      backdrop-filter: blur(16px);
+      box-shadow: 0 8px 24px rgba(0,0,0,0.25);
+    }
+    .tool-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+    }
+    .tool-label {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--sky);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 100px;
+    }
+
+    /* 1px Size Adjuster */
+    .size-controls {
+      display: inline-flex;
+      align-items: center;
+      background: rgba(0, 0, 0, 0.3);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    .size-btn {
+      background: transparent;
+      color: var(--text-main);
+      border: 0;
+      padding: 6px 12px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    .size-btn:hover {
+      background: rgba(54, 189, 245, 0.25);
+      color: var(--sky);
+    }
+    .size-readout {
+      padding: 6px 12px;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--sky);
+      min-width: 62px;
+      text-align: center;
+      border-left: 1px solid var(--line);
+      border-right: 1px solid var(--line);
+    }
+    .size-slider {
+      width: 120px;
+      accent-color: var(--sky);
+      cursor: pointer;
+    }
+
+    /* Card Visibility Mode Toggle */
+    .card-mode-toggle {
+      display: inline-flex;
+      background: rgba(0, 0, 0, 0.3);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    .mode-btn {
+      background: transparent;
+      border: 0;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 6px 12px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .mode-btn.active {
+      background: var(--blue);
+      color: #fff;
+    }
+
+    /* Gradient Presets & Color Pickers */
+    .preset-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+    .preset-btn {
+      background: rgba(0, 0, 0, 0.25);
+      border: 1px solid var(--line);
+      color: var(--muted);
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .preset-btn:hover, .preset-btn.active {
+      border-color: var(--sky);
+      color: #fff;
+      background: rgba(54, 189, 245, 0.2);
+    }
+    .color-swatch {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      border: 1px solid rgba(255,255,255,0.4);
+    }
+    .color-picker-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(0, 0, 0, 0.25);
+      padding: 4px 8px;
+      border-radius: 8px;
+      border: 1px solid var(--line);
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .color-input {
+      -webkit-appearance: none;
+      -moz-appearance: none;
+      appearance: none;
+      width: 22px;
+      height: 22px;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+      background: transparent;
+    }
+    .color-input::-webkit-color-swatch {
+      border: 1px solid var(--line);
+      border-radius: 4px;
+    }
+    .copy-btn {
+      background: rgba(54, 189, 245, 0.15);
+      border: 1px solid rgba(54, 189, 245, 0.4);
+      color: var(--sky);
+      font-size: 12px;
+      font-weight: 700;
+      padding: 5px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .copy-btn:hover {
+      background: var(--blue);
+      color: #fff;
+    }
+
+    /* Main Container */
+    .wrap {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 28px 20px 60px;
+    }
+    .stepper-container {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      margin-bottom: 30px;
+    }
+    .stepper {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 0;
+    }
+    .dot {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      font-weight: 700;
+      font-size: 14px;
+      background: #13294d;
+      border: 1px solid var(--line);
+      color: #c9d6ee;
+      cursor: pointer;
+      transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    .dot.done {
+      background: #1b3c73;
+      color: #fff;
+    }
+    .dot.on {
+      background: var(--blue);
+      color: #fff;
+      box-shadow: 0 0 0 6px rgba(22, 119, 200, 0.3);
+      transform: scale(1.08);
+    }
+    .bar {
+      width: 38px;
+      height: 2px;
+      background: var(--line);
+      transition: background 0.25s;
+    }
+    .bar.done {
+      background: var(--blue);
+    }
+    .of {
+      text-align: center;
+      font-size: 13px;
+      margin-top: 14px;
+      color: var(--muted);
+      font-weight: 500;
+    }
+
+    /* Content Row: Changes dynamically with theme & card toggle */
+    .row {
+      display: flex;
+      align-items: center;
+      gap: 50px;
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 28px;
+      padding: 42px 48px;
+      backdrop-filter: blur(20px);
+      box-shadow: 0 16px 48px rgba(0, 0, 0, 0.24);
+      min-height: 480px;
+      transition: background 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+    }
+    .media {
+      flex: 0 0 auto;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+    }
+    .media-card {
+      width: calc(var(--gif-size) + 16px);
+      height: calc(var(--gif-size) + 16px);
+      display: grid;
+      place-items: center;
+      position: relative;
+      transition: width 0.15s, height 0.15s;
+    }
+    .media img {
+      width: var(--gif-size);
+      height: var(--gif-size);
+      object-fit: contain;
+      display: block;
+      transition: transform 0.2s, width 0.15s, height 0.15s;
+    }
+    .media img:hover {
+      transform: scale(1.03);
+    }
+    .chip {
+      border: 1px solid rgba(54, 189, 245, 0.45);
+      color: var(--sky);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      padding: 6px 16px;
+      border-radius: 999px;
+      background: rgba(22, 119, 200, 0.12);
+      text-transform: uppercase;
+    }
+
+    /* Text Column */
+    .text {
+      flex: 1;
+      min-width: 0;
+    }
+    h1 {
+      font-size: 32px;
+      font-weight: 800;
+      line-height: 1.2;
+      letter-spacing: -0.02em;
+      color: var(--text-main);
+    }
+    .tag {
+      color: var(--sky);
+      font-size: 17px;
+      font-weight: 600;
+      margin-top: 8px;
+    }
+    .body {
+      color: var(--text-main);
+      opacity: 0.9;
+      font-size: 15px;
+      line-height: 1.65;
+      margin-top: 18px;
+      max-width: 540px;
+    }
+    ul {
+      list-style: none;
+      margin-top: 22px;
+      display: grid;
+      gap: 12px;
+    }
+    li {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      font-size: 15px;
+      color: var(--text-main);
+    }
+    li span {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: rgba(22, 119, 200, 0.25);
+      border: 1px solid rgba(54, 189, 245, 0.4);
+      display: grid;
+      place-items: center;
+      font-size: 12px;
+      color: var(--sky);
+      font-weight: 800;
+      flex-shrink: 0;
+    }
+
+    /* Actions */
+    .actions {
+      margin-top: 34px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--blue);
+      color: #fff;
+      border: 0;
+      border-radius: 999px;
+      padding: 12px 28px;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.2s;
+      box-shadow: 0 4px 14px rgba(22, 119, 200, 0.4);
+    }
+    .btn:hover {
+      background: #1c8ae6;
+      transform: translateY(-1px);
+    }
+    .btn-secondary {
+      background: transparent;
+      color: var(--muted);
+      border: 1px solid var(--line);
+      box-shadow: none;
+    }
+    .btn-secondary:hover {
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text-main);
+    }
+    .skip-btn {
+      color: var(--muted);
+      font-size: 14px;
+      text-decoration: none;
+      margin-left: auto;
+      cursor: pointer;
+    }
+    .skip-btn:hover {
+      color: var(--text-main);
+    }
+
+    /* Responsive */
+    @media (max-width: 860px) {
+      .row { flex-direction: column; gap: 28px; padding: 32px 20px; text-align: center; }
+      .media { flex: none; }
+      .actions { justify-content: center; flex-wrap: wrap; }
+      .skip-btn { margin-left: 0; width: 100%; margin-top: 10px; }
+      ul { text-align: left; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Top App Navigation -->
+  <header class="top-nav">
+    <div class="brand">
+      <span>ABRA TRAVELS</span>
+      <span class="brand-badge">Tour Preview</span>
+    </div>
+
+    <!-- App Switcher -->
+    <div class="app-tabs">
+      <button class="app-tab active" onclick="setApp('customer', event)">Customer App</button>
+      <button class="app-tab" onclick="setApp('driver', event)">Driver App</button>
+      <button class="app-tab" onclick="setApp('client', event)">Client Portal</button>
+      <button class="app-tab" onclick="setApp('admin', event)">Admin App</button>
+      <button class="app-tab" style="border:1px solid #36bdf5;color:#36bdf5;" onclick="showHeroLanding(event)">🌟 Hero Logo</button>
+    </div>
+  </header>
+
+  <!-- Size & Gradient Color Adjustment Toolbar -->
+  <div class="toolbar-wrap">
+    <div class="toolbar">
+      
+      <!-- Row 1: 1px Size Controls & Card Background Mode -->
+      <div class="tool-row">
+        <span class="tool-label">🔍 GIF Size:</span>
+        <div class="size-controls">
+          <button class="size-btn" onclick="adjustSize(-5)" title="Decrease 5px">-5px</button>
+          <button class="size-btn" onclick="adjustSize(-1)" title="Decrease 1px">-1px</button>
+          <span class="size-readout" id="sizeValue">281px</span>
+          <button class="size-btn" onclick="adjustSize(1)" title="Increase 1px">+1px</button>
+          <button class="size-btn" onclick="adjustSize(5)" title="Increase 5px">+5px</button>
+        </div>
+        <input type="range" class="size-slider" id="sizeRange" min="200" max="440" value="281" oninput="setSize(this.value)">
+
+        <!-- Card Visibility Mode (Solves "the card won't change") -->
+        <span class="tool-label" style="margin-left: 14px; min-width: auto;">🃏 Card Style:</span>
+        <div class="card-mode-toggle">
+          <button class="mode-btn active" id="modeGlass" onclick="setCardMode('glass')">Frosted Card</button>
+          <button class="mode-btn" id="modeNone" onclick="setCardMode('none')">No Card (Pure BG)</button>
+          <button class="mode-btn" id="modeSolid" onclick="setCardMode('solid')">Solid Card</button>
+        </div>
+      </div>
+
+      <!-- Row 2: All Gradient Color Presets (Including Light Blue, White, Cyan, Emerald, Amber, Violet) -->
+      <div class="tool-row">
+        <span class="tool-label">🎨 Colors:</span>
+        <div class="preset-group">
+          <!-- White Background (Requested) -->
+          <button class="preset-btn" onclick="applyPreset('white', '#FFFFFF', '#F8FAFC', '#0284C7', true, this)">
+            <span class="color-swatch" style="background:#FFFFFF;border:1px solid #cbd5e1"></span> ⚪ Clean White
+          </button>
+          <!-- Light Blue (Requested) -->
+          <button class="preset-btn" onclick="applyPreset('lightblue', '#E0F2FE', '#BAE6FD', '#0284C7', true, this)">
+            <span class="color-swatch" style="background:linear-gradient(135deg,#E0F2FE,#BAE6FD)"></span> 🧊 Light Blue
+          </button>
+          <!-- Luxury Navy (Default) -->
+          <button class="preset-btn active" onclick="applyPreset('navy', '#0A2A66', '#071A3F', '#36BDF5', false, this)">
+            <span class="color-swatch" style="background:linear-gradient(135deg,#0A2A66,#071A3F)"></span> 🔷 Luxury Navy
+          </button>
+          <!-- Electric Cobalt -->
+          <button class="preset-btn" onclick="applyPreset('electric', '#0047AB', '#002266', '#00D2FF', false, this)">
+            <span class="color-swatch" style="background:linear-gradient(135deg,#0047AB,#002266)"></span> ⚡ Electric Blue
+          </button>
+          <!-- Deep Space -->
+          <button class="preset-btn" onclick="applyPreset('space', '#0A1938', '#050D21', '#1677C8', false, this)">
+            <span class="color-swatch" style="background:linear-gradient(135deg,#0A1938,#050D21)"></span> 🌌 Deep Space
+          </button>
+          <!-- Midnight Slate -->
+          <button class="preset-btn" onclick="applyPreset('slate', '#0F172A', '#020617', '#38BDF8', false, this)">
+            <span class="color-swatch" style="background:linear-gradient(135deg,#0F172A,#020617)"></span> 🪨 Midnight Slate
+          </button>
+          <!-- Emerald Mint -->
+          <button class="preset-btn" onclick="applyPreset('emerald', '#064E3B', '#022C22', '#34D399', false, this)">
+            <span class="color-swatch" style="background:linear-gradient(135deg,#064E3B,#022C22)"></span> 🌿 Emerald
+          </button>
+          <!-- Sunset Amber -->
+          <button class="preset-btn" onclick="applyPreset('amber', '#451A03', '#1C0A00', '#FBBF24', false, this)">
+            <span class="color-swatch" style="background:linear-gradient(135deg,#451A03,#1C0A00)"></span> 🌅 Amber Gold
+          </button>
+          <!-- Royal Violet -->
+          <button class="preset-btn" onclick="applyPreset('violet', '#1E1035', '#0C0617', '#C084FC', false, this)">
+            <span class="color-swatch" style="background:linear-gradient(135deg,#1E1035,#0C0617)"></span> 🔮 Violet
+          </button>
+          <!-- Crimson Red -->
+          <button class="preset-btn" onclick="applyPreset('crimson', '#4C0519', '#1F0208', '#FB7185', false, this)">
+            <span class="color-swatch" style="background:linear-gradient(135deg,#4C0519,#1F0208)"></span> 🔴 Crimson
+          </button>
+          <!-- Pure OLED -->
+          <button class="preset-btn" onclick="applyPreset('oled', '#000000', '#05070D', '#36BDF5', false, this)">
+            <span class="color-swatch" style="background:#000000"></span> 🖤 Pure OLED
+          </button>
+        </div>
+      </div>
+
+      <!-- Row 4: Hero Logo Zoom & Pulse Controls -->
+      <div class="tool-row" id="heroControlRow">
+        <span class="tool-label">🌟 Hero Zoom:</span>
+        <div class="card-mode-toggle">
+          <button class="mode-btn active zoom-btn" onclick="setHeroZoom('subtle', this)" title="Micro breathing (1.8%)">Micro (1.8%)</button>
+          <button class="mode-btn zoom-btn" onclick="setHeroZoom('gentle', this)" title="Soft breathing (4%)">Soft (4%)</button>
+          <button class="mode-btn zoom-btn" onclick="setHeroZoom('wide', this)" title="Noticeable (8%)">Medium (8%)</button>
+          <button class="mode-btn zoom-btn" onclick="setHeroZoom('none', this)" title="No zoom, static logo">Static (0%)</button>
+        </div>
+        <span class="tool-label" style="margin-left: 14px; min-width: auto;">📐 Logo Size:</span>
+        <div class="card-mode-toggle">
+          <button class="mode-btn logo-size-btn" onclick="setHeroLogoSize(160, this)">160px</button>
+          <button class="mode-btn active logo-size-btn" onclick="setHeroLogoSize(190, this)">190px</button>
+          <button class="mode-btn logo-size-btn" onclick="setHeroLogoSize(230, this)">230px</button>
+          <button class="mode-btn logo-size-btn" onclick="setHeroLogoSize(280, this)">280px</button>
+        </div>
+        <span class="tool-label" style="margin-left: 14px; min-width: auto;">⏱️ Pace:</span>
+        <div class="card-mode-toggle">
+          <button class="mode-btn active speed-btn" onclick="setHeroSpeed(3.4, this)">Calm (3.4s)</button>
+          <button class="mode-btn speed-btn" onclick="setHeroSpeed(2.4, this)">Normal (2.4s)</button>
+        </div>
+      </div>
+
+      <!-- Row 3: Custom Color Pickers & CSS Exporter -->
+      <div class="tool-row">
+        <span class="tool-label">⚙️ Custom:</span>
+        <div class="color-picker-wrap">
+          <span>Top:</span>
+          <input type="color" class="color-input" id="pickerBg1" value="#0A2A66" oninput="updateCustomGradient()">
+        </div>
+        <div class="color-picker-wrap">
+          <span>Bottom:</span>
+          <input type="color" class="color-input" id="pickerBg2" value="#071A3F" oninput="updateCustomGradient()">
+        </div>
+        <div class="color-picker-wrap">
+          <span>Glow:</span>
+          <input type="color" class="color-input" id="pickerGlow" value="#36BDF5" oninput="updateCustomGradient()">
+        </div>
+        <div class="color-picker-wrap">
+          <span>Card BG:</span>
+          <input type="color" class="color-input" id="pickerCard" value="#102A5A" oninput="updateCustomCard()">
+        </div>
+        <button class="copy-btn" onclick="copyCurrentGradient()" id="copyBtn">📋 Copy CSS</button>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- Main Tour Wrap -->
+  <main class="wrap">
+    <div class="stepper-container">
+      <div class="stepper" id="stepper"></div>
+      <div class="of" id="stepIndicator">Step 2 of 5</div>
+    </div>
+
+    <div class="row" id="tourCard">
+      <div class="media">
+        <div class="media-card">
+          <img id="stepGif" src="" alt="Tour GIF">
+        </div>
+        <div class="chip" id="stepChip">Category</div>
+      </div>
+
+      <div class="text">
+        <h1 id="stepTitle">Step Title</h1>
+        <div class="tag" id="stepTag">Subheading</div>
+        <p class="body" id="stepBody">Step description body.</p>
+        <ul id="stepFeatures"></ul>
+
+        <div class="actions">
+          <button class="btn btn-secondary" onclick="prevStep()" id="prevBtn">← Back</button>
+          <button class="btn" onclick="nextStep()" id="nextBtn">Continue →</button>
+          <a class="skip-btn" onclick="goToStep(4)">✕ Skip Tour</a>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    // App Data & Slides
+    const apps = {
+      customer: {
+        name: "Customer App",
+        steps: [
+          {
+            chip: "SEARCH & DISCOVER",
+            title: "Search & Book Luxury Buses",
+            tag: "Travel anywhere with comfort",
+            body: "Compare top-rated bus operators, sleeper coaches, AC semi-sleepers, and departure times across thousands of intercity routes.",
+            features: ["Verified operator ratings & reviews", "Real-time ticket availability", "Transparent pricing with no hidden fees"],
+            gif: "assets/onboarding/customer_slide1_search.gif",
+            fallback: "abra-travels/apps/customer_app/assets/images/customer_slide1_search.gif"
+          },
+          {
+            chip: "SEAT SELECTION",
+            title: "Interactive 3D Seat Map",
+            tag: "Pick your favorite window or sleeper berth",
+            body: "Choose lower/upper berths, ladies-only reserved seats, or extra-legroom seats with interactive live seat layout previews.",
+            features: ["Live seat availability indicators", "Reserved seats for solo female travelers", "Upper/lower sleeper cabin specifications"],
+            gif: "assets/onboarding/customer_slide2_seat.gif",
+            fallback: "abra-travels/apps/customer_app/assets/images/customer_slide2_seat.gif"
+          },
+          {
+            chip: "PAYMENTS & DISCOUNTS",
+            title: "Secure Instant Checkout",
+            tag: "Pay with UPI, Cards, NetBanking or Wallet",
+            body: "Book your journey with bank-grade encryption, instant confirmation vouchers, and reward point cashbacks on every booking.",
+            features: ["UPI, Credit/Debit cards & Abra Wallet", "Instant WhatsApp ticket confirmation", "Free cancellation & zero-fee rescheduling"],
+            gif: "assets/onboarding/customer_slide3_pay.gif",
+            fallback: "abra-travels/apps/customer_app/assets/images/customer_slide3_pay.gif"
+          },
+          {
+            chip: "LIVE TRACKING",
+            title: "Live GPS Bus Tracking",
+            tag: "Know exactly when your bus arrives",
+            body: "Track your bus in real time on the interactive map, receive boarding point arrival alerts, and share live trip status with family.",
+            features: ["Real-time satellite GPS tracking", "Boarding point distance & ETA counter", "One-click live location sharing with loved ones"],
+            gif: "assets/onboarding/customer_slide4_track.gif",
+            fallback: "abra-travels/apps/customer_app/assets/images/customer_slide4_track.gif"
+          },
+          {
+            chip: "SAFETY & SUPPORT",
+            title: "24/7 Safety & Emergency SOS",
+            tag: "Your safety is our highest priority",
+            body: "Travel with peace of mind knowing all buses have verified emergency kits, active GPS surveillance, and 24/7 dedicated support.",
+            features: ["In-app emergency SOS button", "Direct 24/7 customer care hotline", "Verified drivers with clean driving records"],
+            gif: "assets/onboarding/customer_slide5_safety.gif",
+            fallback: "abra-travels/apps/customer_app/assets/images/customer_slide5_safety.gif"
+          }
+        ]
+      },
+      driver: {
+        name: "Driver App",
+        steps: [
+          {
+            chip: "SCHEDULE & TRIPS",
+            title: "Assigned Trips & Duty Schedule",
+            tag: "Start your day with zero confusion",
+            body: "View your daily routes, assigned bus numbers, scheduled departure timings, and waypoint stops at a glance.",
+            features: [
+              "Real-time schedule synchronization",
+              "One-tap trip departure check-in",
+              "Automated duty hours & route guidance"
+            ],
+            gif: "assets/onboarding/driver_slide1_trips.gif",
+            fallback: "abra-travels/apps/driver_app/assets/images/driver_slide1_trips.gif"
+          },
+          {
+            chip: "PASSENGERS & MANIFEST",
+            title: "Instant QR Ticket Verification",
+            tag: "Seamless, contactless boarding",
+            body: "Scan passenger digital tickets instantly or verify names on your interactive manifest. Keep track of verified, pending, and no-show riders.",
+            features: [
+              "Sub-second QR barcode validation",
+              "Live seat manifest status (Confirmed / Boarded)",
+              "Digital manifest export for trip logs"
+            ],
+            gif: "assets/onboarding/driver_slide2_passengers.gif",
+            fallback: "abra-travels/apps/driver_app/assets/images/driver_slide2_passengers.gif"
+          },
+          {
+            chip: "PRE-TRIP INSPECTION",
+            title: "Digital Vehicle Safety Checklist",
+            tag: "Verify bus health before hitting the road",
+            body: "Complete tire, brake, fuel, and emergency kit verifications right from your phone to ensure complete fleet compliance and passenger safety.",
+            features: [
+              "Mandatory 2-minute safety walkaround checklist",
+              "Instant defect reporting with photo attachments",
+              "Direct dispatch mechanic notification"
+            ],
+            gif: "assets/onboarding/driver_slide3_checklist.gif",
+            fallback: "abra-travels/apps/driver_app/assets/images/driver_slide3_checklist.gif"
+          },
+          {
+            chip: "LIVE TRACKING",
+            title: "GPS Radar & Live Waypoint Navigation",
+            tag: "Stay on route, stay on schedule",
+            body: "Live turn-by-turn guidance optimized for heavy bus routes with real-time waypoint alerts, passenger pickup reminders, and detour updates.",
+            features: [
+              "Heavy-vehicle road clearance navigation",
+              "Upcoming stop passenger alert beacons",
+              "Automated estimated time of arrival (ETA)"
+            ],
+            gif: "assets/onboarding/driver_slide4_live.gif",
+            fallback: "abra-travels/apps/driver_app/assets/images/driver_slide4_live.gif"
+          },
+          {
+            chip: "SAFETY & EMERGENCY",
+            title: "One-Tap SOS Emergency Response",
+            tag: "24/7 dedicated control room monitoring",
+            body: "Direct priority hotline connecting you immediately with Abra Fleet Control Room and local emergency services in case of any incident.",
+            features: [
+              "Instant GPS coordinate broadcast to dispatch",
+              "Priority emergency audio link to control desk",
+              "Passenger incident & mechanical breakdown logging"
+            ],
+            gif: "assets/onboarding/driver_slide5_sos.gif",
+            fallback: "abra-travels/apps/driver_app/assets/images/driver_slide5_sos.gif"
+          }
+        ]
+      },
+      client: {
+        name: "Client Portal",
+        steps: [
+          {
+            chip: "KYC & VERIFICATION",
+            title: "Operator Onboarding & Compliance",
+            tag: "Complete registration in minutes",
+            body: "Submit operator trade licenses, tax identifiers, and fleet operating certificates directly through our streamlined verification portal.",
+            features: [
+              "Automated document validation",
+              "Instant compliance checklist review",
+              "Dedicated corporate account manager"
+            ],
+            gif: "assets/onboarding/client_slide1_kyc.gif",
+            fallback: "abra-travels/apps/client_portal/assets/images/client_slide1_kyc.gif"
+          },
+          {
+            chip: "FLEET & ROUTES",
+            title: "Add Buses, Routes and Fares",
+            tag: "Set up your fleet in minutes",
+            body: "Register buses, define seat layouts, set peak tariffs, and assign recurring route schedules across all regional corridors.",
+            features: [
+              "Visual 2x2 and 2x1 sleeper seat map builder",
+              "Dynamic seasonal & surge pricing controls",
+              "Multi-city corridor scheduling"
+            ],
+            gif: "assets/onboarding/client_slide2_fleet.gif",
+            fallback: "abra-travels/apps/client_portal/assets/images/client_slide2_fleet.gif"
+          },
+          {
+            chip: "DISPATCH & TRIPS",
+            title: "Live Operations & Trip Dispatch",
+            tag: "Full control over every journey",
+            body: "Monitor daily departures, track bus delays, reassign backup vehicles, and manage cancellations with one unified operations dashboard.",
+            features: [
+              "Live fleet telematics & GPS tracker",
+              "Instant passenger SMS delay broadcasting",
+              "Automatic replacement bus dispatch"
+            ],
+            gif: "assets/onboarding/client_slide3_trips.gif",
+            fallback: "abra-travels/apps/client_portal/assets/images/client_slide3_trips.gif"
+          },
+          {
+            chip: "CREW & ROSTER",
+            title: "Driver & Crew Allocation",
+            tag: "Intelligent shift management",
+            body: "Assign certified primary and co-drivers to long-haul trips while monitoring duty hours, rest breaks, and compliance logs.",
+            features: [
+              "Driver license & permit expiry tracking",
+              "Rest period fatigue compliance engine",
+              "Performance & on-time rating metrics"
+            ],
+            gif: "assets/onboarding/client_slide4_crew.gif",
+            fallback: "abra-travels/apps/client_portal/assets/images/client_slide4_crew.gif"
+          },
+          {
+            chip: "EARNINGS & PAYOUTS",
+            title: "Transparent Revenue & Instant Payouts",
+            tag: "Track your bottom line in real time",
+            body: "Access granular financial breakdowns, daily gross ticketing revenue, commission deductions, and automated bank settlements.",
+            features: [
+              "Direct bank account T+1 payout cycles",
+              "Downloadable GST-compliant tax invoices",
+              "Occupancy & revenue per kilometer analytics"
+            ],
+            gif: "assets/onboarding/client_slide5_earnings.gif",
+            fallback: "abra-travels/apps/client_portal/assets/images/client_slide5_earnings.gif"
+          }
+        ]
+      },
+      admin: {
+        name: "Admin App",
+        steps: [
+          {
+            chip: "OPERATOR APPROVALS",
+            title: "Operator Compliance & Verification",
+            tag: "Enforce elite transport standards",
+            body: "Review pending operator registrations, verify trade credentials, and approve bus fleet permits from a unified dashboard.",
+            features: ["Audit trade licenses & permits", "One-click approval or document rejection", "Compliance status tracking"],
+            gif: "assets/onboarding/slide1_circle_approve.gif",
+            fallback: "abra-travels/apps/admin_app/assets/images/slide1_circle_approve.gif"
+          },
+          {
+            chip: "BOOKINGS & TICKETS",
+            title: "System-Wide Booking Control",
+            tag: "Monitor platform ticketing volume",
+            body: "Track real-time passenger reservations, active coach occupancy, boarding rates, and seat inventory across all active routes.",
+            features: ["Real-time platform ticket stream", "Automated refund and dispute processing", "Fraud detection & ticket validation"],
+            gif: "assets/onboarding/slide2_ticket_bookings.gif",
+            fallback: "abra-travels/apps/admin_app/assets/images/slide2_ticket_bookings.gif"
+          },
+          {
+            chip: "COMMISSIONS & TARIFFS",
+            title: "Commission & Tariff Engine",
+            tag: "Configure platform revenue models",
+            body: "Set dynamic operator commission tiers, manage platform convenience fees, and oversee automated operator bank payouts.",
+            features: ["Dynamic commission percentage rules", "Automated settlement reconciliation", "Tax & GST audit ledgers"],
+            gif: "assets/onboarding/slide3_star_commission.gif",
+            fallback: "abra-travels/apps/admin_app/assets/images/slide3_star_commission.gif"
+          },
+          {
+            chip: "SAFETY & SURVEILLANCE",
+            title: "Fleet Safety & Live Surveillance",
+            tag: "Centralized operations command desk",
+            body: "Receive live SOS alerts, track vehicle telemetry and speeding events, and coordinate instant breakdown roadside assistance.",
+            features: ["Priority SOS alert dispatch queue", "Overspeeding & route deviation warnings", "Incident resolution ticketing"],
+            gif: "assets/onboarding/slide4_hexagon_safety.gif",
+            fallback: "abra-travels/apps/admin_app/assets/images/slide4_hexagon_safety.gif"
+          },
+          {
+            chip: "STAFF & PERMISSIONS",
+            title: "Staff Roles & Access Control",
+            tag: "Secure enterprise permission management",
+            body: "Assign role-based access control (RBAC) to support agents, financial auditors, and regional operational supervisors.",
+            features: ["Granular role permissions (Admin, Finance, Support)", "Comprehensive activity audit logs", "Multi-factor authentication enforcement"],
+            gif: "assets/onboarding/slide5_octagon_staff.gif",
+            fallback: "abra-travels/apps/admin_app/assets/images/slide5_octagon_staff.gif"
+          }
+        ]
+      }
+    };
+
+    let currentAppKey = "customer";
+    let currentStepIdx = 1; // Default Step 2 of 5
+    let currentSize = 281;
+    let cardMode = "glass"; // "glass", "none", "solid"
+    let isLightMode = false;
+
+    function setSize(val) {
+      currentSize = parseInt(val);
+      document.documentElement.style.setProperty("--gif-size", currentSize + "px");
+      document.getElementById("sizeValue").textContent = currentSize + "px";
+      document.getElementById("sizeRange").value = currentSize;
+    }
+
+    function adjustSize(delta) {
+      setSize(Math.min(450, Math.max(180, currentSize + delta)));
+    }
+
+    // Card Visibility Mode
+    function setCardMode(mode) {
+      cardMode = mode;
+      document.querySelectorAll(".card-mode-toggle .mode-btn").forEach(b => b.classList.remove("active"));
+      if (mode === "glass") document.getElementById("modeGlass").classList.add("active");
+      if (mode === "none") document.getElementById("modeNone").classList.add("active");
+      if (mode === "solid") document.getElementById("modeSolid").classList.add("active");
+      updateCardStyle();
+    }
+
+    function updateCardStyle() {
+      const card = document.getElementById("tourCard");
+      if (cardMode === "none") {
+        card.style.background = "transparent";
+        card.style.border = "none";
+        card.style.boxShadow = "none";
+        card.style.backdropFilter = "none";
+      } else if (cardMode === "solid") {
+        if (isLightMode) {
+          card.style.background = "#FFFFFF";
+          card.style.border = "1px solid rgba(0,0,0,0.1)";
+          card.style.boxShadow = "0 10px 30px rgba(0,0,0,0.08)";
+        } else {
+          card.style.background = "var(--bg2)";
+          card.style.border = "1px solid var(--line)";
+          card.style.boxShadow = "0 16px 48px rgba(0, 0, 0, 0.4)";
+        }
+        card.style.backdropFilter = "none";
+      } else {
+        // Frosted Glass
+        if (isLightMode) {
+          card.style.background = "rgba(255, 255, 255, 0.75)";
+          card.style.border = "1px solid rgba(0, 0, 0, 0.1)";
+          card.style.boxShadow = "0 14px 40px rgba(0, 0, 0, 0.08)";
+        } else {
+          card.style.background = "var(--card-bg)";
+          card.style.border = "1px solid var(--card-border)";
+          card.style.boxShadow = "0 16px 48px rgba(0, 0, 0, 0.24)";
+        }
+        card.style.backdropFilter = "blur(20px)";
+      }
+    }
+
+    function applyPreset(presetKey, c1, c2, glow, isLight, btn) {
+      isLightMode = isLight;
+      document.documentElement.style.setProperty("--bg1", c1);
+      document.documentElement.style.setProperty("--bg2", c2);
+      document.documentElement.style.setProperty("--glow", glow);
+
+      if (isLight) {
+        document.documentElement.style.setProperty("--text-main", "#0F172A");
+        document.documentElement.style.setProperty("--muted", "#475569");
+        document.documentElement.style.setProperty("--sky", "#0284C7");
+        document.documentElement.style.setProperty("--line", "rgba(15, 23, 42, 0.12)");
+        document.documentElement.style.setProperty("--card-bg", "rgba(255, 255, 255, 0.85)");
+        document.documentElement.style.setProperty("--card-border", "rgba(15, 23, 42, 0.12)");
+        document.body.style.background = `radial-gradient(circle at 85% 10%, ${glow}33, transparent 50%), radial-gradient(circle at 10% 80%, ${c1}33, transparent 55%), linear-gradient(160deg, ${c1}, ${c2})`;
+      } else {
+        document.documentElement.style.setProperty("--text-main", "#FFFFFF");
+        document.documentElement.style.setProperty("--muted", "#A9BEE0");
+        document.documentElement.style.setProperty("--sky", glow);
+        document.documentElement.style.setProperty("--line", "rgba(255, 255, 255, 0.14)");
+        document.documentElement.style.setProperty("--card-bg", "rgba(16, 42, 90, 0.45)");
+        document.documentElement.style.setProperty("--card-border", "rgba(255, 255, 255, 0.14)");
+        document.body.style.background = `radial-gradient(circle at 85% 10%, ${glow}26, transparent 45%), radial-gradient(circle at 10% 80%, ${c1}33, transparent 50%), linear-gradient(160deg, ${c1}, ${c2})`;
+      }
+
+      document.getElementById("pickerBg1").value = c1.length === 7 ? c1 : "#000000";
+      document.getElementById("pickerBg2").value = c2.length === 7 ? c2 : "#000000";
+      document.getElementById("pickerGlow").value = glow.length === 7 ? glow : "#36BDF5";
+
+      document.querySelectorAll(".preset-btn").forEach(b => b.classList.remove("active"));
+      if (btn) btn.classList.add("active");
+
+      updateCardStyle();
+      renderContent();
+    }
+
+    function updateCustomGradient() {
+      const c1 = document.getElementById("pickerBg1").value;
+      const c2 = document.getElementById("pickerBg2").value;
+      const glow = document.getElementById("pickerGlow").value;
+
+      document.documentElement.style.setProperty("--bg1", c1);
+      document.documentElement.style.setProperty("--bg2", c2);
+      document.documentElement.style.setProperty("--glow", glow);
+      document.body.style.background = `radial-gradient(circle at 85% 10%, ${glow}26, transparent 45%), radial-gradient(circle at 10% 80%, ${c1}33, transparent 50%), linear-gradient(160deg, ${c1}, ${c2})`;
+
+      document.querySelectorAll(".preset-btn").forEach(b => b.classList.remove("active"));
+      updateCardStyle();
+    }
+
+    function updateCustomCard() {
+      const cardColor = document.getElementById("pickerCard").value;
+      document.documentElement.style.setProperty("--card-bg", cardColor + "88");
+      document.getElementById("tourCard").style.background = cardColor + "88";
+    }
+
+    function copyCurrentGradient() {
+      const c1 = document.getElementById("pickerBg1").value;
+      const c2 = document.getElementById("pickerBg2").value;
+      const glow = document.getElementById("pickerGlow").value;
+      const css = `background: radial-gradient(circle at 85% 10%, ${glow}26, transparent 45%), radial-gradient(circle at 10% 80%, ${c1}33, transparent 50%), linear-gradient(160deg, ${c1}, ${c2});`;
+      navigator.clipboard.writeText(css).then(() => {
+        const btn = document.getElementById("copyBtn");
+        btn.textContent = "✓ Copied!";
+        setTimeout(() => btn.textContent = "📋 Copy CSS", 2000);
+      });
+    }
+
+    function renderStepper() {
+      const stepper = document.getElementById("stepper");
+      stepper.innerHTML = "";
+      const steps = apps[currentAppKey].steps;
+
+      steps.forEach((step, idx) => {
+        const dot = document.createElement("div");
+        dot.className = `dot ${idx < currentStepIdx ? "done" : ""} ${idx === currentStepIdx ? "on" : ""}`;
+        dot.textContent = idx + 1;
+        dot.onclick = () => goToStep(idx);
+        stepper.appendChild(dot);
+
+        if (idx < steps.length - 1) {
+          const bar = document.createElement("div");
+          bar.className = `bar ${idx < currentStepIdx ? "done" : ""}`;
+          stepper.appendChild(bar);
+        }
+      });
+
+      document.getElementById("stepIndicator").textContent = `Step ${currentStepIdx + 1} of ${steps.length}`;
+    }
+
+    function renderContent() {
+      // Clean up hero logo effects when switching to a normal slide
+      if (window._heroParallax) { document.removeEventListener("mousemove", window._heroParallax); window._heroParallax = null; }
+      const card = document.getElementById("tourCard");
+      if (card && window._heroLeave) { card.removeEventListener("mouseleave", window._heroLeave); window._heroLeave = null; }
+      const img0 = document.getElementById("stepGif");
+      img0.removeAttribute("data-hero-logo");
+      img0.className = "";
+      img0.style.animation = "";
+      img0.style.transform = "";
+      img0.style.filter    = "";
+      img0.style.cursor    = "";
+      img0.style.width     = "";
+      img0.style.height    = "";
+      img0.style.maxWidth  = "";
+      img0.style.maxHeight = "";
+
+      const step = apps[currentAppKey].steps[currentStepIdx];
+      document.getElementById("stepChip").textContent = step.chip;
+      document.getElementById("stepTitle").textContent = step.title;
+      document.getElementById("stepTag").textContent = step.tag;
+      document.getElementById("stepBody").textContent = step.body;
+      
+      const img = document.getElementById("stepGif");
+      img.onerror = function() {
+        if (step.fallback && img.src.indexOf(step.fallback) === -1) {
+          img.src = step.fallback;
+        }
+      };
+      img.src = step.gif;
+
+      const featList = document.getElementById("stepFeatures");
+      featList.innerHTML = "";
+      step.features.forEach(f => {
+        const li = document.createElement("li");
+        li.innerHTML = `<span>✓</span> ${f}`;
+        featList.appendChild(li);
+      });
+
+      document.getElementById("prevBtn").style.visibility = currentStepIdx === 0 ? "hidden" : "visible";
+      document.getElementById("nextBtn").textContent = currentStepIdx === apps[currentAppKey].steps.length - 1 ? "Get Started 🚀" : "Continue →";
+    }
+
+    function goToStep(idx) {
+      currentStepIdx = idx;
+      renderStepper();
+      renderContent();
+    }
+
+    function nextStep() {
+      if (currentStepIdx < apps[currentAppKey].steps.length - 1) {
+        goToStep(currentStepIdx + 1);
+      } else {
+        goToStep(0);
+      }
+    }
+
+    function prevStep() {
+      if (currentStepIdx > 0) {
+        goToStep(currentStepIdx - 1);
+      }
+    }
+
+    function setApp(appKey, evt) {
+      currentAppKey = appKey;
+      currentStepIdx = 1;
+      document.querySelectorAll(".app-tab").forEach(tab => tab.classList.remove("active"));
+      if (evt && evt.target) evt.target.classList.add("active");
+      renderStepper();
+      renderContent();
+    }
+
+    // Hero Zoom State
+    let currentHeroLogoSize = 190; // Decreased from 281px to 190px
+    let currentHeroZoom = 'subtle'; // 'subtle' (1.8%), 'gentle' (4%), 'wide' (8%), 'none' (0%)
+    let currentHeroSpeed = 3.4;
+
+    function setHeroLogoSize(px, btn) {
+      currentHeroLogoSize = px;
+      document.querySelectorAll(".logo-size-btn").forEach(b => b.classList.remove("active"));
+      if (btn) btn.classList.add("active");
+      const img = document.getElementById("stepGif");
+      if (img && img.getAttribute("data-hero-logo") === "true") {
+        img.style.width = px + "px";
+        img.style.height = px + "px";
+        img.style.maxWidth = px + "px";
+        img.style.maxHeight = px + "px";
+      }
+    }
+
+    function updateHeroAnimationStyle() {
+      let minScale = 0.99, maxScale = 1.018;
+      let shadowBlur = 6, shadowSpread = 10;
+      if (currentHeroZoom === 'subtle') {
+        minScale = 0.99; maxScale = 1.018; // Only 1.8% micro-breathing!
+        shadowBlur = 5; shadowSpread = 8;
+      } else if (currentHeroZoom === 'gentle') {
+        minScale = 0.98; maxScale = 1.04; // 4% soft pulse
+        shadowBlur = 8; shadowSpread = 14;
+      } else if (currentHeroZoom === 'wide') {
+        minScale = 0.96; maxScale = 1.08; // 8% medium pulse
+        shadowBlur = 12; shadowSpread = 20;
+      } else if (currentHeroZoom === 'none') {
+        minScale = 1.0; maxScale = 1.0; // 0% static
+        shadowBlur = 4; shadowSpread = 6;
+      }
+
+      let styleEl = document.getElementById("abraHeroStyle");
+      if (!styleEl) {
+        styleEl = document.createElement("style");
+        styleEl.id = "abraHeroStyle";
+        document.head.appendChild(styleEl);
+      }
+
+      styleEl.textContent = `
+        @keyframes abraLogoPulse {
+          0% {
+            transform: scale(${minScale});
+            filter: drop-shadow(0 0 ${Math.round(shadowBlur * 0.5)}px rgba(54, 189, 245, 0.3));
+          }
+          50% {
+            transform: scale(${maxScale});
+            filter: drop-shadow(0 0 ${shadowBlur}px rgba(54, 189, 245, 0.6)) drop-shadow(0 0 ${shadowSpread}px rgba(10, 42, 102, 0.45));
+          }
+          100% {
+            transform: scale(${minScale});
+            filter: drop-shadow(0 0 ${Math.round(shadowBlur * 0.5)}px rgba(54, 189, 245, 0.3));
+          }
+        }
+        .hero-logo-pulsing {
+          animation: abraLogoPulse ${currentHeroSpeed}s ease-in-out infinite !important;
+          will-change: transform, filter;
+          transition: transform 0.2s ease-out;
+        }
+        .media-card:hover .hero-logo-pulsing {
+          animation-duration: ${Math.max(1.2, (currentHeroSpeed * 0.75).toFixed(1))}s !important;
+        }
+      `;
+    }
+
+    function setHeroZoom(depth, btn) {
+      currentHeroZoom = depth;
+      document.querySelectorAll(".zoom-btn").forEach(b => b.classList.remove("active"));
+      if (btn) btn.classList.add("active");
+      updateHeroAnimationStyle();
+    }
+
+    function setHeroSpeed(sec, btn) {
+      currentHeroSpeed = sec;
+      document.querySelectorAll(".speed-btn").forEach(b => b.classList.remove("active"));
+      if (btn) btn.classList.add("active");
+      updateHeroAnimationStyle();
+    }
+
+    // Hero Landing
+    function showHeroLanding(evt) {
+      document.querySelectorAll(".app-tab").forEach(tab => tab.classList.remove("active"));
+      if (evt && evt.target) evt.target.classList.add("active");
+
+      // Update stepper indicator
+      document.getElementById("stepIndicator").textContent = "Official Brand Hero";
+
+      // Update logo — real brand logo with calm, luxury continuous zoom
+      const img = document.getElementById("stepGif");
+      img.src = "assets/onboarding/abra_logo.png";
+      img.style.borderRadius = "0";
+      img.style.background = "transparent";
+      img.style.cursor = "pointer";
+      img.style.transformOrigin = "center center";
+      img.style.width = currentHeroLogoSize + "px";
+      img.style.height = currentHeroLogoSize + "px";
+      img.style.maxWidth = currentHeroLogoSize + "px";
+      img.style.maxHeight = currentHeroLogoSize + "px";
+      img.setAttribute("data-hero-logo", "true");
+
+      updateHeroAnimationStyle();
+      img.className = "hero-logo-pulsing";
+
+      // Update chip
+      document.getElementById("stepChip").textContent = "OFFICIAL BRAND HERO";
+
+      // Update text content
+      document.getElementById("stepTitle").textContent = "Abra Travels";
+      document.getElementById("stepTag").textContent = "Next-Gen Luxury Mobility Platform";
+      document.getElementById("stepBody").textContent = "The official animated 3D Abra emblem — powering Customer, Driver, Client Portal, and Admin apps.";
+
+      // Update feature list
+      const feat = document.getElementById("stepFeatures");
+      feat.innerHTML = "";
+      ["100% Transparent Alpha","24-FPS Hovering Animation","Breathing Glow & Glass Shimmer"].forEach(f => {
+        const li = document.createElement("li");
+        li.innerHTML = `<span>✓</span> ${f}`;
+        feat.appendChild(li);
+      });
+
+      // Update nav buttons
+      const prevBtn = document.getElementById("prevBtn");
+      const nextBtn = document.getElementById("nextBtn");
+      prevBtn.style.visibility = "hidden";
+      nextBtn.textContent = "Explore Customer →";
+      nextBtn.onclick = () => { setApp("customer"); };
+    }
+
+    // Keyboard Navigation
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowRight") nextStep();
+      if (e.key === "ArrowLeft") prevStep();
+    });
+
+    // Initial setup
+    setSize(281);
+    renderStepper();
+    renderContent();
+    updateCardStyle();
+  </script>
+</body>
+</html>
