@@ -182,6 +182,42 @@ describe('Discovery e2e: cities, filters and trip details', () => {
           { key: 'NIGHT', fromMinute: 1080, toMinute: 1440, count: 2 },
         ],
         fare: { minPaise: 45_000, maxPaise: 99_900, currency: 'INR' },
+        // 05:30 + 300 min = 10:30, 19:00 + 320 = 00:20, 23:30 + 280 = 04:10 (next day)
+        arrivalWindows: [
+          { key: 'EARLY_MORNING', fromMinute: 0, toMinute: 360, count: 2 },
+          { key: 'MORNING', fromMinute: 360, toMinute: 720, count: 1 },
+          { key: 'AFTERNOON', fromMinute: 720, toMinute: 1080, count: 0 },
+          { key: 'NIGHT', fromMinute: 1080, toMinute: 1440, count: 0 },
+        ],
+        seatTypes: [
+          { key: 'SEATER', count: 1 },
+          { key: 'SLEEPER', count: 2 },
+        ],
+        // Each trip on sale has its own two boarding points and one dropping point (checked below)
+        boardingPoints: expect.any(Array),
+        droppingPoints: expect.any(Array),
+      });
+      const points = (list: ReadonlyArray<{ id: string; name: string; count: number }>) => ({
+        names: list.map((point) => point.name).sort(),
+        counts: [...new Set(list.map((point) => point.count))],
+        distinctIds: new Set(list.map((point) => point.id)).size,
+      });
+      expect(points(filters.boardingPoints)).toEqual({
+        names: [
+          'Central Bus Stand',
+          'Central Bus Stand',
+          'Central Bus Stand',
+          'Second Stage',
+          'Second Stage',
+          'Second Stage',
+        ],
+        counts: [1],
+        distinctIds: 6,
+      });
+      expect(points(filters.droppingPoints)).toEqual({
+        names: ['Town Hall', 'Town Hall', 'Town Hall'],
+        counts: [1],
+        distinctIds: 3,
       });
     });
 

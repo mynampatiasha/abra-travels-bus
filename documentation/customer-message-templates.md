@@ -42,6 +42,7 @@ Status: **Built** = working today. **Rule exists** = the event router has the ru
 | 21 | `driver_assigned_operator` | Utility | ✅ | ✅ | ✅ | ✅ | Built |
 | 22 | `trip_delayed_operator` | Utility | ✅ | ✅ | ✅ | ✅ | Built |
 | 23 | `trip_delayed_driver` | Utility | ✅ | ✅ | | ✅ | Built |
+| 24 | `welcome_offer` | Marketing | ✅ | | | | New |
 
 Mandatory messages (2–5, 8–11, 14, 15) must reach the customer on at least one channel.
 
@@ -692,6 +693,26 @@ Drive safely and update your status in the driver app.
 
 – Team Abra Travels
 ```
+
+## H. Onboarding and promotions
+
+### 24. `welcome_offer`
+
+**Event:** `customer.signed-up` (first sign-up when admin has set an active welcome offer) · **Category:** Marketing · **Status:** New
+
+**WhatsApp**
+```
+Welcome to Abra Travels! Enjoy {{1}} on your first booking with code *{{2}}*.
+
+Book now: {{3}}
+– Team Abra Travels
+```
+
+| Var | Value |
+|---|---|
+| {{1}} | offer (e.g. Flat Rs 100 off / 15% off up to Rs 150) |
+| {{2}} | coupon code |
+| {{3}} | booking link |
 
 ---
 

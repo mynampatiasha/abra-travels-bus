@@ -299,6 +299,12 @@ abstract final class AdminNavigationRegistry {
           icon: Icons.local_offer_outlined,
         ),
         AdminSection(
+          path: AdminRoutes.ratings,
+          title: 'Ratings',
+          hint: 'Customer trip ratings and follow-up calls',
+          icon: Icons.star_outline_rounded,
+        ),
+        AdminSection(
           path: AdminRoutes.announcements,
           title: 'Announcements',
           hint: 'Broadcast alerts and push messages to passengers',

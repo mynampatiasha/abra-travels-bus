@@ -29,9 +29,10 @@ export class TripDiscoveryController {
     description:
       `Public, limited to 60 requests a minute per client address. ${ON_SALE} ` +
       '`from` and `to` are city ids and must differ; `date` is YYYY-MM-DD in India time, from ' +
-      'today up to 90 days ahead. Filters: departureWindows, busTypes, ac, operatorIds, ' +
-      'amenities (comma-separated lists), minFare / maxFare (paise), passengers. Sorting: ' +
-      'DEPARTURE_EARLIEST (default), DEPARTURE_LATEST, FARE_LOWEST, FARE_HIGHEST, ' +
+      'today up to 90 days ahead. Filters: departureWindows, arrivalWindows, busTypes, seatTypes ' +
+      '(SEATER, SLEEPER), singleSeats (true|false), ac, operatorIds, boardingPointIds, ' +
+      'droppingPointIds, amenities (comma-separated lists), minFare / maxFare (paise), passengers. ' +
+      'Sorting: DEPARTURE_EARLIEST (default), DEPARTURE_LATEST, FARE_LOWEST, FARE_HIGHEST, ' +
       'DURATION_SHORTEST. Paginated (meta.page, pageSize, total).',
   })
   @ApiResponse({ status: 200, description: 'Trips on sale (paginated)' })

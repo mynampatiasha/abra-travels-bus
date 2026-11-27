@@ -214,6 +214,8 @@ export const AUDIT_ACTIONS = [
   'operator-role.renamed',
   'operator-role.changed',
   'operator-role.deleted',
+  'welcome-offer.changed',
+  'rating.follow-up-completed',
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 

@@ -54,17 +54,25 @@ const route = {
 /** `GET /trips/search/filters`: the search itself, without filters, sorting or paging. */
 export class TripSearchCriteriaDto extends createZodDto(z.object(route)) {}
 
+export const SEAT_TYPES = ['SEATER', 'SLEEPER'] as const;
+export type SeatTypeFilter = (typeof SEAT_TYPES)[number];
+
 /** `GET /trips/search`. */
 export class TripSearchQueryDto extends createZodDto(
   z.object({
     ...route,
     sort: z.enum(TRIP_SORTS).default('DEPARTURE_EARLIEST'),
     departureWindows: commaSeparated(z.enum(DEPARTURE_WINDOW_KEYS), 4).optional(),
+    arrivalWindows: commaSeparated(z.enum(DEPARTURE_WINDOW_KEYS), 4).optional(),
     busTypes: commaSeparated(
       z.string().regex(/^[A-Z][A-Z0-9_]{0,39}$/, 'must be a bus type key'),
     ).optional(),
+    seatTypes: commaSeparated(z.enum(SEAT_TYPES), 2).optional(),
+    singleSeats: z.enum(['true', 'false']).optional(),
     ac: z.enum(['true', 'false']).optional(),
     operatorIds: commaSeparated(objectId).optional(),
+    boardingPointIds: commaSeparated(objectId, 40).optional(),
+    droppingPointIds: commaSeparated(objectId, 40).optional(),
     /** Trips whose bus has every listed amenity. */
     amenities: commaSeparated(
       z.string().regex(/^[A-Z][A-Z0-9_]{1,39}$/, 'must be an amenity key'),

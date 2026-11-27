@@ -319,6 +319,37 @@ class _Details extends StatelessWidget {
               ),
             ],
             const SizedBox(height: AbraSpacing.md),
+            if (done ||
+                (booking.status == BookingStatus.confirmed &&
+                    !ticket.arrivalAt.isAfter(now))) ...<Widget>[
+              AbraCard(
+                child: Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: AbraSpacing.md,
+                  runSpacing: AbraSpacing.sm,
+                  children: <Widget>[
+                    Text(
+                      l10n.text(CustomerStrings.ratingStarsPrompt),
+                      style: textTheme.titleSmall,
+                    ),
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 48),
+                      child: FilledButton.icon(
+                        key: Key('rate-booking-${booking.id}'),
+                        onPressed: () =>
+                            context.push(AppRoutes.myTripRate(booking.id)),
+                        icon: const Icon(Icons.star_rate_rounded, size: 18),
+                        label: Text(
+                          l10n.text(CustomerStrings.ratingRateButton),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: AbraSpacing.md),
+            ],
             if (CustomerLayout.shouldStack(context))
               Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,

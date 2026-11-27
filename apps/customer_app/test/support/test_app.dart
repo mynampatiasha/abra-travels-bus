@@ -5,6 +5,7 @@ import 'package:customer_app/app/customer_app.dart';
 import 'package:customer_app/app/providers.dart';
 import 'package:customer_app/bootstrap/app_dependencies.dart';
 import 'package:customer_app/features/authentication/otp_sign_in_controller.dart';
+import 'package:customer_app/features/authentication/welcome_offer_banner.dart';
 import 'package:customer_app/features/booking/repositories/seat_repository.dart';
 import 'package:customer_app/features/discovery/controllers/travel_dates.dart';
 import 'package:customer_app/features/home/home_banners_repository.dart';
@@ -123,6 +124,8 @@ class TestApp {
     InMemoryPreferencesStore? devicePreferences,
     // Providers a test replaces, for example the file chooser.
     this.extraOverrides = const <Override>[],
+    this.stubWelcomeOffer = true,
+    this.welcomeOffer,
     NotificationCenter? notifications,
   }) : banners = banners ?? FakeHomeBannersRepository(),
        homeOffers = homeOffers ?? const _NoOffers(),
@@ -174,6 +177,8 @@ class TestApp {
   /// The banners on Home. None unless a test gives some, so other tests
   /// see no banner requests.
   final List<Override> extraOverrides;
+  final bool stubWelcomeOffer;
+  final WelcomeOffer? welcomeOffer;
   final HomeBannersRepository banners;
 
   /// The offers on Home. None unless a test gives some, so other tests see no offers request.
@@ -205,6 +210,8 @@ class TestApp {
       popularRoutesRepositoryProvider.overrideWithValue(popularRoutes),
       seatRepositoryProvider.overrideWithValue(seats),
       tripsRepositoryProvider.overrideWithValue(trips),
+      if (stubWelcomeOffer)
+        welcomeOfferProvider.overrideWith((ref) async => welcomeOffer),
       ...extraOverrides,
       if (clock != null) signInClockProvider.overrideWithValue(clock),
       if (clock != null) discoveryClockProvider.overrideWithValue(clock),

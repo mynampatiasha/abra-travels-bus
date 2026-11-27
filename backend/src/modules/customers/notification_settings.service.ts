@@ -30,6 +30,32 @@ export class CustomerPreferenceService {
     return (await this.forUsers([userId])).get(userId.toHexString()) ?? settingsFrom(null);
   }
 
+  /**
+   * True when the customer explicitly opted out of WhatsApp notifications or offers.
+   * Used for the one-time welcome offer message on first sign-up (since a brand-new user
+   * hasn't opened settings yet, default null settings do not count as an explicit opt-out).
+   */
+  async claimWelcomeOfferSend(userId: Types.ObjectId): Promise<boolean> {
+    const customer = await this.customers
+      .findOne({ userId }, { notificationPreferences: 1, notificationSettings: 1, welcomeOfferSentAt: 1 })
+      .lean<{
+        notificationPreferences?: { whatsapp?: boolean };
+        notificationSettings?: { offers?: { whatsapp?: boolean } } | null;
+        welcomeOfferSentAt?: Date | null;
+      }>()
+      .exec();
+    if (!customer || customer.welcomeOfferSentAt) return false;
+    if (customer.notificationPreferences?.whatsapp === false) return false;
+    if (customer.notificationSettings?.offers?.whatsapp === false) return false;
+    const claimed = await this.customers
+      .updateOne(
+        { userId, $or: [{ welcomeOfferSentAt: null }, { welcomeOfferSentAt: { $exists: false } }] },
+        { $set: { welcomeOfferSentAt: new Date() } },
+      )
+      .exec();
+    return claimed.modifiedCount > 0;
+  }
+
   /** Saves the whole set of choices; creates the profile if the customer has none yet. */
   async save(userId: Types.ObjectId, settings: NotificationSettings): Promise<void> {
     await this.customers

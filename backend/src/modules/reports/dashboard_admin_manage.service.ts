@@ -57,9 +57,9 @@ const MAX_ROWS = 500;
 export interface NumberCard {
   key: string;
   label: string;
-  value: number;
-  /** 'count', 'paise' or 'percent', so the page formats it. */
-  unit: 'count' | 'paise' | 'percent';
+  value: number | null;
+  /** 'count', 'paise', 'percent' or 'rating', so the page formats it. */
+  unit: 'count' | 'paise' | 'percent' | 'rating';
   /** Change against the previous period in percent, null when there is nothing to compare. */
   changePercent: number | null;
   note: string;
@@ -226,6 +226,7 @@ export class DashboardAdminManageService {
       refundsPending,
       occupancy,
       previousOccupancy,
+      ratingAgg,
     ] = await Promise.all([
       this.salesTotals(soldIn(range)),
       this.salesTotals(soldIn(range, range.previousFrom)),
@@ -242,7 +243,15 @@ export class DashboardAdminManageService {
       this.col('refunds').countDocuments({ status: { $in: ['INITIATED', 'PROCESSING'] } }),
       this.occupancy(range.from, range.to),
       this.occupancy(range.previousFrom, range.from),
+      this.col('booking_ratings')
+        .aggregate<{ avg: number; count: number }>([
+          { $group: { _id: null, avg: { $avg: '$stars' }, count: { $sum: 1 } } },
+        ])
+        .toArray(),
     ]);
+    const ratingStat = ratingAgg[0];
+    const ratingAvg = ratingStat && ratingStat.count > 0 ? Math.round(ratingStat.avg * 10) / 10 : null;
+    const ratingCount = ratingStat?.count ?? 0;
 
     const cards: NumberCard[] = [
       {
@@ -316,6 +325,18 @@ export class DashboardAdminManageService {
         changePercent: previousOccupancy === 0 ? null : occupancy - previousOccupancy,
         note: 'Booked seats of trips that left',
         goTo: '/reports?type=occupancy',
+      },
+      {
+        key: 'rating',
+        label: 'Customer rating',
+        value: ratingAvg,
+        unit: 'rating',
+        changePercent: null,
+        note:
+          ratingAvg != null
+            ? `${ratingAvg} / 5 from ${ratingCount} ${ratingCount === 1 ? 'review' : 'reviews'}`
+            : 'No customer reviews yet',
+        goTo: '/ratings',
       },
     ];
 
@@ -756,8 +777,8 @@ export class DashboardAdminManageService {
     const rows: unknown[][] = [
       ...view.cards.map((c) => [
         c.label,
-        c.unit === 'paise' ? rupees(c.value) : c.value,
-        c.unit === 'paise' ? 'Rs' : c.unit === 'percent' ? '%' : '',
+        c.unit === 'paise' ? rupees(c.value ?? 0) : (c.value ?? '—'),
+        c.unit === 'paise' ? 'Rs' : c.unit === 'percent' ? '%' : c.unit === 'rating' ? '/ 5' : '',
         c.note,
       ]),
       ...view.attention.map((a) => [a.title, a.count, '', 'Needs your attention']),

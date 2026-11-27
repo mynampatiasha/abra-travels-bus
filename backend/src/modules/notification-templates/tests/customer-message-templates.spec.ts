@@ -96,4 +96,16 @@ describe('customer message templates: filling in', () => {
     expect(filled.text).not.toMatch(/\p{Extended_Pictographic}/u);
     expect(filled.sms.startsWith('ALERT: Asha raised an SOS')).toBe(true);
   });
+
+  it('fills the marketing welcome_offer template with offer, code and link', () => {
+    const filled = fillCustomerMessage('welcome_offer', {
+      offer: 'Flat ₹100 off',
+      code: 'WELCOME100',
+      link: 'https://abratravels.com',
+    });
+    expect(filled.kind).toBe('WELCOME_OFFER');
+    expect(filled.text).toContain('Flat ₹100 off');
+    expect(filled.text).toContain('*WELCOME100*');
+    expect(filled.text).toContain('https://abratravels.com');
+  });
 });

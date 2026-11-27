@@ -43,6 +43,8 @@ const _navGroups = [
   _NavGroup('SALES', [
     _NavItem('Bookings', PortalRoutes.bookings, Icons.confirmation_number_outlined, labelKey: PortalStrings.navBookings),
     _NavItem('Offers', PortalRoutes.offers, Icons.discount_outlined, labelKey: PortalStrings.navOffers),
+    _NavItem('My campaigns', PortalRoutes.campaigns, Icons.campaign_outlined, labelKey: PortalStrings.campaignsTitle),
+    _NavItem('Customer ratings', PortalRoutes.ratings, Icons.star_outline_rounded, labelKey: PortalStrings.ratingsTitle),
   ], labelKey: PortalStrings.navGroupSales),
   _NavGroup('MONEY', [
     _NavItem('Earnings', PortalRoutes.earnings, Icons.account_balance_wallet_outlined, labelKey: PortalStrings.navEarnings),

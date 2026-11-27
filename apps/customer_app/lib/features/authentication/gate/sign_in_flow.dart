@@ -14,6 +14,7 @@ import '../../../app/providers.dart';
 import '../../../l10n/customer_strings.dart';
 import '../../../routing/app_routes.dart';
 import '../field_error.dart';
+import '../otp_code_boxes.dart';
 import '../otp_sign_in_controller.dart';
 import '../seconds_ticker.dart';
 import '../sign_in_problem.dart';
@@ -260,7 +261,7 @@ class _PhoneStepState extends ConsumerState<PhoneStep>
         ],
         const SizedBox(height: AbraSpacing.xl),
         AbraButton(
-          label: l10n.text(CustomerStrings.authSendCode),
+          label: l10n.text(CustomerStrings.authGetOtp),
           variant: AbraButtonVariant.callToAction,
           expand: true,
           isLoading: signIn.isSending,
@@ -288,32 +289,32 @@ class CodeStep extends ConsumerStatefulWidget {
 
 class _CodeStepState extends ConsumerState<CodeStep>
     with SecondsTicker<CodeStep> {
-  final TextEditingController _code = TextEditingController();
-  final FocusNode _codeFocus = FocusNode();
-
-  @override
-  void dispose() {
-    _code.dispose();
-    _codeFocus.dispose();
-    super.dispose();
-  }
+  final GlobalKey<OtpCodeBoxesState> _otpBoxesKey =
+      GlobalKey<OtpCodeBoxesState>();
+  String _codeValue = '';
 
   OtpSignInController get _controller =>
       ref.read(otpSignInControllerProvider.notifier);
 
-  Future<void> _verify() async {
-    final code = _code.text;
-    // The code leaves the field as soon as it is submitted.
-    _code.clear();
+  Future<void> _verify([String? overrideCode]) async {
+    final code = overrideCode ?? _codeValue;
+    if (code.isEmpty) return;
     final signedIn = await _controller.verify(code);
     if (!mounted || signedIn) return;
-    _codeFocus.requestFocus();
+    _codeValue = '';
+    _otpBoxesKey.currentState?.clear();
   }
 
   Future<void> _resend() async {
-    _code.clear();
+    _codeValue = '';
+    _otpBoxesKey.currentState?.clear();
     await _controller.resend();
-    if (mounted) _codeFocus.requestFocus();
+  }
+
+  String _formatCountdown(int seconds) {
+    final mins = (seconds ~/ 60).toString().padLeft(2, '0');
+    final secs = (seconds % 60).toString().padLeft(2, '0');
+    return '$mins:$secs';
   }
 
   String _sentMessage(AbraLocalizations l10n, OtpDispatch dispatch, String to) {
@@ -348,7 +349,7 @@ class _CodeStepState extends ConsumerState<CodeStep>
     final isExpired = OtpSignInState.secondsUntil(signIn.expiresAt, now) == 0;
     final problem =
         signIn.problem ?? (isExpired ? SignInProblem.codeExpired : null);
-    final isComplete = _code.text.length == dispatch.codeLength;
+    final isComplete = _codeValue.length == dispatch.codeLength;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -368,40 +369,23 @@ class _CodeStepState extends ConsumerState<CodeStep>
           ),
         ),
         const SizedBox(height: AbraSpacing.xl),
-        TextField(
-          controller: _code,
-          focusNode: _codeFocus,
-          autofocus: true,
+        OtpCodeBoxes(
+          key: _otpBoxesKey,
+          length: dispatch.codeLength,
           enabled: !signIn.isVerifying,
-          keyboardType: TextInputType.number,
-          textInputAction: TextInputAction.done,
-          autofillHints: const <String>[AutofillHints.oneTimeCode],
-          // Pasted text keeps its digits only, so "123 456" works.
-          inputFormatters: <TextInputFormatter>[
-            FilteringTextInputFormatter.digitsOnly,
-            LengthLimitingTextInputFormatter(dispatch.codeLength),
-          ],
-          enableSuggestions: false,
-          autocorrect: false,
-          textAlign: TextAlign.center,
-          style: textTheme.headlineSmall?.copyWith(
-            letterSpacing: AbraSpacing.sm,
-          ),
-          decoration: InputDecoration(
-            labelText: l10n.text(CustomerStrings.authOtpCodeLabel),
-            error: problem == null
-                ? null
-                : FieldError(signInProblemMessage(l10n, problem)),
-          ),
+          hasError: problem != null,
           onChanged: (value) {
             _controller.clearProblem();
-            setState(() {});
-            if (value.length == dispatch.codeLength && !isExpired) {
-              _verify();
-            }
+            setState(() => _codeValue = value);
           },
-          onSubmitted: (_) => isComplete && !isExpired ? _verify() : null,
+          onCompleted: (value) {
+            if (!isExpired) _verify(value);
+          },
         ),
+        if (problem != null) ...<Widget>[
+          const SizedBox(height: AbraSpacing.sm),
+          FieldError(signInProblemMessage(l10n, problem)),
+        ],
         if (signIn.resentNotice) ...<Widget>[
           const SizedBox(height: AbraSpacing.sm),
           Semantics(
@@ -425,8 +409,8 @@ class _CodeStepState extends ConsumerState<CodeStep>
           Padding(
             padding: const EdgeInsets.symmetric(vertical: AbraSpacing.md),
             child: Text(
-              l10n.text(CustomerStrings.authOtpResendIn, <String, Object?>{
-                'count': resendSeconds,
+              l10n.text(CustomerStrings.authOtpResendCountdown, <String, Object?>{
+                'time': _formatCountdown(resendSeconds),
               }),
               textAlign: TextAlign.center,
               style: textTheme.bodyMedium?.copyWith(
@@ -449,6 +433,8 @@ class _CodeStepState extends ConsumerState<CodeStep>
           expand: true,
           onPressed: signIn.isBusy ? null : widget.onChangeNumber,
         ),
+        const SizedBox(height: AbraSpacing.lg),
+        const _TermsLinks(),
       ],
     );
   }

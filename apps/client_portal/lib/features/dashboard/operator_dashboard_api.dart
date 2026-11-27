@@ -29,6 +29,7 @@ String cardText(JsonMap? json, String key) {
   return switch (card['unit']) {
     'paise' => _rupees(value),
     'percent' => '$value%',
+    'rating' => '${value.toStringAsFixed(1)} / 5',
     _ => '$value',
   };
 }

@@ -51,7 +51,7 @@ class NumberCard {
   factory NumberCard.fromJson(JsonMap json) => NumberCard(
     key: _str(json['key']),
     label: _str(json['label']),
-    value: _num(json['value']),
+    value: json['value'] is num ? json['value']! as num : null,
     unit: _str(json['unit']),
     changePercent: json['changePercent'] is num
         ? json['changePercent']! as num
@@ -62,19 +62,24 @@ class NumberCard {
 
   final String key;
   final String label;
-  final num value;
+  final num? value;
 
-  /// count, paise or percent.
+  /// count, paise, percent or rating.
   final String unit;
   final num? changePercent;
   final String note;
   final String goTo;
 
-  String get valueText => switch (unit) {
-    'paise' => rupeesText(value),
-    'percent' => '$value%',
-    _ => '$value',
-  };
+  String get valueText {
+    final v = value;
+    if (v == null) return '—';
+    return switch (unit) {
+      'paise' => rupeesText(v),
+      'percent' => '$v%',
+      'rating' => '${v.toStringAsFixed(1)} / 5',
+      _ => '$v',
+    };
+  }
 }
 
 class AttentionItem {

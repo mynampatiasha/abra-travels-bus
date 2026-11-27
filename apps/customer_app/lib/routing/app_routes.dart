@@ -109,6 +109,7 @@ abstract final class AppRoutes {
   static String myTripTrack(String id) => '${myTrip(id)}/track';
   static String myTripSafety(String id) => '${myTrip(id)}/safety';
   static String myTripShare(String id) => '${myTrip(id)}/share';
+  static String myTripRate(String id) => '${myTrip(id)}/rate';
 
   /// Name of the query parameter that carries the location to return to
   /// after start-up or sign-in.

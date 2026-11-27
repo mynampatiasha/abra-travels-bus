@@ -10,6 +10,7 @@ import '../../core/browser_files.dart';
 import '../../l10n/admin_strings.dart';
 import 'admin_coupons_api.dart';
 import 'admin_offer_requests_tab.dart';
+import 'welcome_offer_section.dart';
 
 /// Offers and Coupons page matching prototypes/admin_demo_model.html.
 class AdminOffersPage extends ConsumerStatefulWidget {
@@ -179,6 +180,8 @@ class _AdminOffersPageState extends ConsumerState<AdminOffersPage>
   Widget _buildAllOffersTab(Color surfaceColor, Color borderColor, bool isDark) {
     return Column(
       children: [
+        const WelcomeOfferSection(),
+        const SizedBox(height: AbraSpacing.md),
         // Filter Bar Card
         Container(
           padding: const EdgeInsets.all(AbraSpacing.md),

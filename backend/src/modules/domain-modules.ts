@@ -25,6 +25,7 @@ import { SchedulesModule } from './schedules/schedules.module';
 import { TripsModule } from './trips/trips.module';
 import { FaresModule } from './fares/fares.module';
 import { BookingsModule } from './bookings/bookings.module';
+import { RatingsModule } from './ratings/ratings.module';
 import { InventoryModule } from './inventory/inventory.module';
 import { PassengersModule } from './passengers/passengers.module';
 import { CouponsModule } from './coupons/coupons.module';
@@ -92,6 +93,7 @@ export const DOMAIN_MODULES = [
   // Inventory & booking
   InventoryModule,
   BookingsModule,
+  RatingsModule,
   PassengersModule,
   CouponsModule,
   TicketsModule,

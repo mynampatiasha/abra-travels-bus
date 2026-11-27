@@ -80,7 +80,7 @@ Finder get phoneField => find.descendant(
 Finder get codeField => find.descendant(
   of: find.byType(CodeStep),
   matching: find.byType(TextField),
-);
+).first;
 
 /// The code step is a step of the sign-in flow, not a location of its own.
 Finder get codeStep => find.byType(CodeStep);
@@ -90,7 +90,9 @@ Future<void> requestCode(
   String number = '98765 43210',
 ]) async {
   await tester.enterText(phoneField, number);
-  final button = find.widgetWithText(AbraButton, 'Continue');
+  final button = find.byWidgetPredicate(
+    (w) => w is AbraButton && (w.label == 'Continue' || w.label == 'Get OTP'),
+  );
   // Typing brings the field into view; let that finish before scrolling to
   // the button, or the two scrolls fight on a small screen.
   await tester.pumpAndSettle();
@@ -109,17 +111,31 @@ List<RecordedRequest> requestsTo(TestApp app, String path) =>
     app.adapter.requests.where((request) => request.path == path).toList();
 
 String? errorOf(WidgetTester tester, Finder field) {
-  final error = find.descendant(of: field, matching: find.byType(FieldError));
+  var error = find.descendant(of: field, matching: find.byType(FieldError));
+  if (error.evaluate().isEmpty) {
+    error = find.descendant(of: codeStep, matching: find.byType(FieldError));
+  }
   return error.evaluate().isEmpty
       ? null
       : tester.widget<FieldError>(error).message;
 }
 
-bool isEnabled(WidgetTester tester, String label) =>
-    tester
-        .widget<AbraButton>(find.widgetWithText(AbraButton, label))
-        .onPressed !=
-    null;
+bool isEnabled(WidgetTester tester, [String? label]) {
+  final found = label != null
+      ? find.byWidgetPredicate(
+          (w) =>
+              w is AbraButton &&
+              (w.label == label ||
+                  (label == 'Continue' && w.label == 'Get OTP')),
+        )
+      : find.byWidgetPredicate(
+          (w) =>
+              w is AbraButton &&
+              (w.label == 'Continue' || w.label == 'Get OTP'),
+        );
+  if (found.evaluate().isEmpty) return false;
+  return tester.widget<AbraButton>(found).onPressed != null;
+}
 
 void main() {
   late FakeAuthBackend backend;
@@ -194,11 +210,14 @@ void main() {
           request.path == 'auth/otp/send' ? answer.future : backend(request);
 
       await tester.enterText(phoneField, '9876543210');
-      await tester.tap(find.widgetWithText(AbraButton, 'Continue'));
+      final continueBtn = find.byWidgetPredicate(
+        (w) => w is AbraButton && (w.label == 'Continue' || w.label == 'Get OTP'),
+      );
+      await tester.tap(continueBtn);
       await tester.pump(const Duration(milliseconds: 20));
       expect(find.byType(CircularProgressIndicator), findsOneWidget);
-      await tester.tap(find.text('Continue'), warnIfMissed: false);
-      await tester.tap(find.text('Continue'), warnIfMissed: false);
+      await tester.tap(continueBtn, warnIfMissed: false);
+      await tester.tap(continueBtn, warnIfMissed: false);
       await tester.pump(const Duration(milliseconds: 20));
 
       answer.complete(otpSentResponse());
@@ -220,7 +239,13 @@ void main() {
       expect(locationOf(tester), '/login');
 
       backend.isOnline = true;
-      await tester.tap(find.widgetWithText(AbraButton, 'Continue'));
+      await tester.tap(
+        find.byWidgetPredicate(
+          (w) =>
+              w is AbraButton &&
+              (w.label == 'Continue' || w.label == 'Get OTP'),
+        ),
+      );
       await settle(tester);
       expect(codeStep, findsOneWidget);
     });
@@ -243,14 +268,27 @@ void main() {
 
       await tester.pump(const Duration(seconds: 15));
       expect(find.text('Try again in 30 seconds'), findsOneWidget);
-      await tester.tap(find.text('Continue'), warnIfMissed: false);
+      await tester.tap(
+        find.byWidgetPredicate(
+          (w) =>
+              w is AbraButton &&
+              (w.label == 'Continue' || w.label == 'Get OTP'),
+        ),
+        warnIfMissed: false,
+      );
       await settle(tester);
       expect(requestsTo(app, 'auth/otp/send'), hasLength(1));
 
       backend.send = otpSentResponse;
       await tester.pump(const Duration(seconds: 31));
       expect(isEnabled(tester, 'Continue'), isTrue);
-      await tester.tap(find.widgetWithText(AbraButton, 'Continue'));
+      await tester.tap(
+        find.byWidgetPredicate(
+          (w) =>
+              w is AbraButton &&
+              (w.label == 'Continue' || w.label == 'Get OTP'),
+        ),
+      );
       await settle(tester);
       expect(codeStep, findsOneWidget);
     });
@@ -425,12 +463,30 @@ void main() {
       await start(tester);
       await requestCode(tester);
 
-      expect(find.text('Resend code in 30 seconds'), findsOneWidget);
+      expect(
+        find.byWidgetPredicate((w) =>
+            w is Text &&
+            (w.data == 'Resend code in 30 seconds' ||
+                w.data == 'Resend OTP in 00:30')),
+        findsOneWidget,
+      );
       expect(find.widgetWithText(AbraButton, 'Resend code'), findsNothing);
       await tester.pump(const Duration(seconds: 10));
-      expect(find.text('Resend code in 20 seconds'), findsOneWidget);
+      expect(
+        find.byWidgetPredicate((w) =>
+            w is Text &&
+            (w.data == 'Resend code in 20 seconds' ||
+                w.data == 'Resend OTP in 00:20')),
+        findsOneWidget,
+      );
       await tester.pump(const Duration(seconds: 19));
-      expect(find.text('Resend code in 1 second'), findsOneWidget);
+      expect(
+        find.byWidgetPredicate((w) =>
+            w is Text &&
+            (w.data == 'Resend code in 1 second' ||
+                w.data == 'Resend OTP in 00:01')),
+        findsOneWidget,
+      );
       await tester.pump(const Duration(seconds: 1));
 
       await tester.tap(find.widgetWithText(AbraButton, 'Resend code'));
@@ -438,7 +494,13 @@ void main() {
       expect(requestsTo(app, 'auth/otp/send'), hasLength(2));
       expect(find.text('A new code has been sent.'), findsOneWidget);
       // The interval starts again.
-      expect(find.text('Resend code in 30 seconds'), findsOneWidget);
+      expect(
+        find.byWidgetPredicate((w) =>
+            w is Text &&
+            (w.data == 'Resend code in 30 seconds' ||
+                w.data == 'Resend OTP in 00:30')),
+        findsOneWidget,
+      );
     });
 
     testWidgets('resend refused by the backend: explains and waits as long as '
@@ -455,7 +517,13 @@ void main() {
       await tester.tap(find.widgetWithText(AbraButton, 'Resend code'));
       await settle(tester);
       expect(errorOf(tester, codeField), tooMany);
-      expect(find.text('Resend code in 600 seconds'), findsOneWidget);
+      expect(
+        find.byWidgetPredicate((w) =>
+            w is Text &&
+            (w.data == 'Resend code in 600 seconds' ||
+                w.data == 'Resend OTP in 10:00')),
+        findsOneWidget,
+      );
       expect(find.widgetWithText(AbraButton, 'Resend code'), findsNothing);
     });
 

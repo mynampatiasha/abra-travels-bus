@@ -12,6 +12,7 @@ import '../../../l10n/customer_strings.dart';
 import '../../../routing/app_routes.dart';
 import '../../../routing/router_location.dart';
 import '../otp_sign_in_controller.dart';
+import '../welcome_offer_banner.dart';
 import 'sign_in_flow.dart';
 import 'sign_in_intent.dart';
 
@@ -141,9 +142,11 @@ class _SignInGateSheetState extends ConsumerState<SignInGateSheet> {
         body: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
+            const WelcomeOfferBanner(),
+            const SizedBox(height: AbraSpacing.md),
             if (step == SignInStepView.phone) ...<Widget>[
               const _GateBrand(),
-              const SizedBox(height: AbraSpacing.lg),
+              const SizedBox(height: AbraSpacing.md),
             ],
             content,
           ],

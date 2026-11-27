@@ -72,9 +72,13 @@ export interface TripDetailView extends Omit<
 export interface TripSearchFiltersView {
   total: number;
   busTypes: { key: string; name: string; isAc: boolean; berthType: string; count: number }[];
+  seatTypes: { key: string; count: number }[];
   operators: { id: string; name: string; count: number }[];
+  boardingPoints: { id: string; name: string; count: number }[];
+  droppingPoints: { id: string; name: string; count: number }[];
   amenities: { key: string; count: number }[];
   departureWindows: { key: DepartureWindow; fromMinute: number; toMinute: number; count: number }[];
+  arrivalWindows: { key: DepartureWindow; fromMinute: number; toMinute: number; count: number }[];
   fare: { minPaise: number; maxPaise: number; currency: string } | null;
 }
 

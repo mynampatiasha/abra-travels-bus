@@ -3,6 +3,7 @@ import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import { CatalogueSharedModule } from '../catalogue-shared/catalogue_shared_manage';
 import { RbacModule } from '../rbac/rbac.module';
+import { CampaignsClientController, CampaignsClientService } from './campaigns_client';
 import {
   CouponsAdminController,
   CouponsCustomerController,
@@ -17,6 +18,12 @@ import {
   offerRequestSchema,
 } from './offer_requests.service';
 import { COUPON_MODEL, CouponsService, couponSchema } from './coupons.service';
+import { WelcomeOfferAdminController } from './welcome_offer';
+import {
+  WELCOME_OFFER_MODEL,
+  WelcomeOfferService,
+  welcomeOfferSettingSchema,
+} from './welcome_offer.service';
 
 /**
  * `coupons`: Inventory and booking domain (documentation/architecture.md section 5). Admin makes
@@ -28,6 +35,7 @@ import { COUPON_MODEL, CouponsService, couponSchema } from './coupons.service';
     MongooseModule.forFeature([
       { name: COUPON_MODEL, schema: couponSchema },
       { name: OFFER_REQUEST_MODEL, schema: offerRequestSchema },
+      { name: WELCOME_OFFER_MODEL, schema: welcomeOfferSettingSchema },
     ]),
     RbacModule,
     CatalogueSharedModule,
@@ -40,8 +48,10 @@ import { COUPON_MODEL, CouponsService, couponSchema } from './coupons.service';
     OfferRequestsClientExtraController,
     OfferRequestsClientController,
     OffersPublicController,
+    WelcomeOfferAdminController,
+    CampaignsClientController,
   ],
-  providers: [CouponsService, OfferRequestsService],
-  exports: [CouponsService],
+  providers: [CouponsService, OfferRequestsService, WelcomeOfferService, CampaignsClientService],
+  exports: [CouponsService, WelcomeOfferService],
 })
 export class CouponsModule {}

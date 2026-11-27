@@ -20,7 +20,9 @@ import '../features/fares/fares_client_manage_screen.dart';
 import '../features/kyc/kyc_client_manage_screen.dart';
 import '../features/live/client_live_tracking_screen.dart';
 import '../features/notifications/client_notification_screen.dart';
+import '../features/offers/client_campaigns_screen.dart';
 import '../features/offers/client_offers_screen.dart';
+import '../features/ratings/client_ratings_screen.dart';
 import '../features/onboarding/onboarding_page.dart';
 import '../features/places/places_client_manage_screen.dart';
 import '../features/routes/routes_client_manage_screen.dart';
@@ -184,6 +186,14 @@ final portalRouterProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: PortalRoutes.offers,
             builder: (context, state) => const ClientOffersScreen(),
+          ),
+          GoRoute(
+            path: PortalRoutes.campaigns,
+            builder: (context, state) => const ClientCampaignsScreen(),
+          ),
+          GoRoute(
+            path: PortalRoutes.ratings,
+            builder: (context, state) => const ClientRatingsScreen(),
           ),
           GoRoute(
             path: PortalRoutes.earnings,

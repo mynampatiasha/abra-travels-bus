@@ -228,6 +228,8 @@ export const AUDIT_ACTION_LABELS: Readonly<Record<AuditAction, string>> = {
   'operator-role.renamed': 'Renamed an operator staff role',
   'operator-role.changed': 'Changed what an operator staff role may do',
   'operator-role.deleted': 'Deleted an operator staff role',
+  'welcome-offer.changed': 'Changed the welcome offer',
+  'rating.follow-up-completed': 'Marked a rating follow-up complete',
 };
 
 /**

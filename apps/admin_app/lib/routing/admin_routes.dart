@@ -53,6 +53,7 @@ abstract final class AdminRoutes {
   // 8. Marketing
   static const banners = '/banners';
   static const offers = '/offers';
+  static const ratings = '/ratings';
   static const announcements = '/announcements';
   static const popularRoutes = '/popular-routes';
 
@@ -135,6 +136,7 @@ abstract final class AdminRoutes {
     content: PermissionKeys.contentRead,
     banners: PermissionKeys.bannersRead,
     offers: PermissionKeys.offersRead,
+    ratings: PermissionKeys.ratingsRead,
     announcements: PermissionKeys.notificationsManage,
     popularRoutes: PermissionKeys.contentRead,
     sos: PermissionKeys.tripsRead,
@@ -182,6 +184,7 @@ abstract final class AdminRoutes {
     content,
     banners,
     offers,
+    ratings,
     announcements,
     popularRoutes,
     sos,

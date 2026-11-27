@@ -29,6 +29,7 @@ import {
   tripSummaryOf,
 } from './trip-discovery.views';
 import { isCalendarDate, searchableDates } from './travel-date';
+import { hasAvailableSingleSeat, type SeatCandidate } from './single-seats';
 
 /** Anonymous search requests allowed per client address (api-architecture.md §1). */
 const SEARCHES_PER_MINUTE = 60;
@@ -80,21 +81,43 @@ export class TripDiscoveryService {
     // The fare filter and the fare sort use the price the customer pays (operator fare plus
     // commission), which the database does not hold: every trip of the day is read, priced here,
     // then filtered, sorted and paged. One route on one day is a short list.
+    const now = new Date();
     const { items: all } = await this.catalogue.search(
       criteria,
       {
         departureWindows: query.departureWindows,
+        arrivalWindows: query.arrivalWindows,
         busTypeKeys: query.busTypes,
+        seatTypes: query.seatTypes,
         isAc: query.ac === undefined ? undefined : query.ac === 'true',
         operatorIds: query.operatorIds?.map((id) => new Types.ObjectId(id)),
+        boardingPointIds: query.boardingPointIds?.map((id) => new Types.ObjectId(id)),
+        droppingPointIds: query.droppingPointIds?.map((id) => new Types.ObjectId(id)),
         amenities: query.amenities,
       },
       query.sort,
       { skip: 0, limit: MAX_TRIPS_PER_SEARCH },
-      new Date(),
+      now,
     );
+    let candidates = all;
+    if (query.singleSeats === 'true' && all.length > 0) {
+      const seatRows = await this.connection
+        .collection<SeatCandidate>('seat_inventory')
+        .find({ tripId: { $in: all.map((t) => t._id) } })
+        .toArray();
+      const byTrip = new Map<string, SeatCandidate[]>();
+      for (const seat of seatRows) {
+        const key = seat.tripId.toHexString();
+        const list = byTrip.get(key) ?? [];
+        list.push(seat);
+        byTrip.set(key, list);
+      }
+      candidates = all.filter((trip) =>
+        hasAvailableSingleSeat(byTrip.get(trip._id.toHexString()) ?? [], trip.bus.berthType, now),
+      );
+    }
     const priced = await Promise.all(
-      all.map(async (trip) => ({
+      candidates.map(async (trip) => ({
         trip,
         startingPaise: (await this.shownFares(trip))(trip.startingFarePaise),
       })),
@@ -151,13 +174,29 @@ export class TripDiscoveryService {
     return {
       total: facets.total,
       busTypes: facets.busTypes,
+      seatTypes: facets.seatTypes,
       operators: facets.operators.map((operator) => ({
         id: operator.id.toHexString(),
         name: operatorName({ _id: operator.id, ...operator }),
         count: operator.count,
       })),
+      boardingPoints: facets.boardingPoints.map((point) => ({
+        id: point.id.toHexString(),
+        name: point.name,
+        count: point.count,
+      })),
+      droppingPoints: facets.droppingPoints.map((point) => ({
+        id: point.id.toHexString(),
+        name: point.name,
+        count: point.count,
+      })),
       amenities: facets.amenities,
       departureWindows: facets.departureWindows.map(({ key, count }) => ({
+        key,
+        ...DEPARTURE_WINDOWS[key],
+        count,
+      })),
+      arrivalWindows: facets.arrivalWindows.map(({ key, count }) => ({
         key,
         ...DEPARTURE_WINDOWS[key],
         count,

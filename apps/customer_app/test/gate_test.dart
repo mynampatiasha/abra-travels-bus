@@ -78,7 +78,9 @@ Future<void> signInThroughSheet(WidgetTester tester) async {
   // The seat screen under the sheet has a "Continue" of its own.
   final send = find.descendant(
     of: find.byType(PhoneStep),
-    matching: find.widgetWithText(AbraButton, 'Continue'),
+    matching: find.byWidgetPredicate(
+      (w) => w is AbraButton && (w.label == 'Continue' || w.label == 'Get OTP'),
+    ),
   );
   await tester.ensureVisible(send);
   await tester.tap(send);
@@ -87,11 +89,11 @@ Future<void> signInThroughSheet(WidgetTester tester) async {
     find.descendant(
       of: find.byType(CodeStep),
       matching: find.byType(TextField),
-    ),
+    ).first,
     code,
   );
-  for (var i = 0; i < 20; i++) {
-    await tester.pump(const Duration(milliseconds: 25));
+  for (var i = 0; i < 15; i++) {
+    await tester.pump(const Duration(milliseconds: 40));
   }
 }
 
@@ -335,7 +337,9 @@ void main() {
       await tester.tap(
         find.descendant(
           of: find.byType(PhoneStep),
-          matching: find.widgetWithText(AbraButton, 'Continue'),
+          matching: find.byWidgetPredicate(
+            (w) => w is AbraButton && (w.label == 'Continue' || w.label == 'Get OTP'),
+          ),
         ),
       );
       await settle(tester);

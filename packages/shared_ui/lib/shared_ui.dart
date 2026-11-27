@@ -14,6 +14,7 @@ export 'src/abra_confirm_dialog.dart';
 export 'src/abra_failure_view.dart';
 export 'src/abra_loading_view.dart';
 export 'src/abra_motion.dart';
+export 'src/abra_ratings_board.dart';
 export 'src/abra_share.dart';
 export 'src/abra_skeleton.dart';
 export 'src/abra_state_view.dart';

@@ -266,6 +266,23 @@ describe('Discovery e2e: trip search', () => {
         { ac: 'true', departureWindows: 'NIGHT', sort: 'FARE_LOWEST' },
         ['Night Sleeper'],
       ],
+      ['seat type sleeper', { seatTypes: 'SLEEPER' }, ['Morning Volvo', 'Night Sleeper']],
+      ['seat type seater', { seatTypes: 'SEATER' }, ['Afternoon Seater']],
+      [
+        'arrival window morning (10:00 IST)',
+        { arrivalWindows: 'MORNING' },
+        ['Morning Volvo'],
+      ],
+      [
+        'arrival window afternoon (16:15 IST)',
+        { arrivalWindows: 'AFTERNOON' },
+        ['Afternoon Seater'],
+      ],
+      [
+        'arrival window early morning next day (02:45 IST)',
+        { arrivalWindows: 'EARLY_MORNING' },
+        ['Night Sleeper'],
+      ],
     ])('%s', async (_name, query, expected) => {
       const response = (await search(query).expect(200)) as Page;
       expect(names(response)).toEqual(expected);

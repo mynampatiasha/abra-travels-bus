@@ -669,6 +669,47 @@ abstract final class CustomerStrings {
 
   static const homeBannerLinkFailed = 'homeBannerLinkFailed';
 
+
+  // Welcome offer, ratings, campaigns, filters and sign-in (feat/zingbus-features)
+  static const authLoginTitle = 'authLoginTitle';
+  static const authGetOtp = 'authGetOtp';
+  static const authOtpResendCountdown = 'authOtpResendCountdown';
+  static const sortCheapestFirst = 'sortCheapestFirst';
+  static const sortFastestFirst = 'sortFastestFirst';
+  static const sortEarlyDeparture = 'sortEarlyDeparture';
+  static const sortLateDeparture = 'sortLateDeparture';
+  static const filterSortTitle = 'filterSortTitle';
+  static const filterSortSection = 'filterSortSection';
+  static const filterSeatType = 'filterSeatType';
+  static const filterSeatSeater = 'filterSeatSeater';
+  static const filterSeatSleeper = 'filterSeatSleeper';
+  static const filterSingleSeats = 'filterSingleSeats';
+  static const filterSingleSeatsHint = 'filterSingleSeatsHint';
+  static const filterBoardingPoints = 'filterBoardingPoints';
+  static const filterDroppingPoints = 'filterDroppingPoints';
+  static const filterViewMore = 'filterViewMore';
+  static const filterArrival = 'filterArrival';
+  static const filterRemoveAll = 'filterRemoveAll';
+  static const filterApplyCount = 'filterApplyCount';
+  static const ratingTitle = 'ratingTitle';
+  static const ratingRateButton = 'ratingRateButton';
+  static const ratingMessageAction = 'ratingMessageAction';
+  static const ratingStarsPrompt = 'ratingStarsPrompt';
+  static const ratingStarSemantics = 'ratingStarSemantics';
+  static const ratingStarsRequired = 'ratingStarsRequired';
+  static const ratingTagsPrompt = 'ratingTagsPrompt';
+  static const ratingTagCleanliness = 'ratingTagCleanliness';
+  static const ratingTagPunctuality = 'ratingTagPunctuality';
+  static const ratingTagStaffBehaviour = 'ratingTagStaffBehaviour';
+  static const ratingTagOverallExperience = 'ratingTagOverallExperience';
+  static const ratingCommentLabel = 'ratingCommentLabel';
+  static const ratingCommentHint = 'ratingCommentHint';
+  static const ratingEditHint = 'ratingEditHint';
+  static const ratingEditClosed = 'ratingEditClosed';
+  static const ratingNotReady = 'ratingNotReady';
+  static const ratingSubmitButton = 'ratingSubmitButton';
+  static const ratingUpdateButton = 'ratingUpdateButton';
+  static const ratingSavedToast = 'ratingSavedToast';
   static const Set<String> all = <String>{
     appName,
     navHome,
@@ -1319,5 +1360,44 @@ abstract final class CustomerStrings {
     seatFilterSleeperFare,
     offersEnded,
     homeBannerLinkFailed,
+    authLoginTitle,
+    authGetOtp,
+    authOtpResendCountdown,
+    sortCheapestFirst,
+    sortFastestFirst,
+    sortEarlyDeparture,
+    sortLateDeparture,
+    filterSortTitle,
+    filterSortSection,
+    filterSeatType,
+    filterSeatSeater,
+    filterSeatSleeper,
+    filterSingleSeats,
+    filterSingleSeatsHint,
+    filterBoardingPoints,
+    filterDroppingPoints,
+    filterViewMore,
+    filterArrival,
+    filterRemoveAll,
+    filterApplyCount,
+    ratingTitle,
+    ratingRateButton,
+    ratingMessageAction,
+    ratingStarsPrompt,
+    ratingStarSemantics,
+    ratingStarsRequired,
+    ratingTagsPrompt,
+    ratingTagCleanliness,
+    ratingTagPunctuality,
+    ratingTagStaffBehaviour,
+    ratingTagOverallExperience,
+    ratingCommentLabel,
+    ratingCommentHint,
+    ratingEditHint,
+    ratingEditClosed,
+    ratingNotReady,
+    ratingSubmitButton,
+    ratingUpdateButton,
+    ratingSavedToast,
   };
 }
