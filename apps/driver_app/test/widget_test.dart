@@ -24,6 +24,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Take the tour'), findsOneWidget);
     expect(find.text('Hello, Driver'), findsNothing);
+    await tester.ensureVisible(find.text('Sign in'));
     await tester.tap(find.text('Sign in'));
     await tester.pumpAndSettle();
     expect(find.text('Driver Login'), findsOneWidget);
@@ -33,6 +34,8 @@ void main() {
   testWidgets('sign-in asks for the mobile number and the password, and shows no verification-code link', (tester) async {
     await tester.pumpWidget(ProviderScope(overrides: _nobodySignedIn, child: const DriverApp()));
     await tester.pumpAndSettle();
+    // The welcome page scrolls: on a short window Sign in is under the hero logo
+    await tester.ensureVisible(find.text('Sign in'));
     await tester.tap(find.text('Sign in'));
     await tester.pumpAndSettle();
     expect(find.text('Mobile Number'), findsOneWidget);
