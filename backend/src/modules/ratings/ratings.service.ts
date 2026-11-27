@@ -5,6 +5,7 @@ import { ApiException } from '../../common/errors/api-exception';
 import { isDuplicateKeyError } from '../../common/errors/duplicate-key';
 import { type ClientRequestInfo } from '../../common/http/client-request-info';
 import { dayRange, skipOf } from '../../common/pipes/list-query';
+import { hasPlatformScope } from '../../common/request-context/operator-scope';
 import { type AuthenticatedUserActor } from '../../common/request-context/request-actor';
 import { AuditedChangeRunner } from '../rbac/services/audited-change.service';
 import {
@@ -403,6 +404,19 @@ export class RatingsService {
       throw new ApiException('PERMISSION_DENIED', 'Only platform staff can view all ratings.');
     }
     const where = this.filterFor(query);
+    const limit = staffOperatorLimit(actor);
+    if (limit) {
+      // Staff limited to selected operators see only those operators' ratings
+      const asked = where.operatorId;
+      where.operatorId =
+        asked instanceof Types.ObjectId
+          ? limit.some((id) => id.equals(asked))
+            ? asked
+            : { $in: [] }
+          : asked === undefined
+            ? { $in: limit }
+            : { $in: [] };
+    }
     return this.listWithSummary(where, query.page, query.pageSize);
   }
 
@@ -422,6 +436,9 @@ export class RatingsService {
       filter.operatorId = new Types.ObjectId(actor.operatorId);
     } else if (actor.userType !== 'STAFF') {
       throw new ApiException('PERMISSION_DENIED', 'Staff account required.');
+    } else {
+      const limit = staffOperatorLimit(actor);
+      if (limit) filter.operatorId = { $in: limit };
     }
     const row = await this.ratings.findOne(filter).lean<StoredRating>().exec();
     if (!row) throw new ApiException('RESOURCE_NOT_FOUND', 'Rating not found.');
@@ -475,4 +492,13 @@ export class RatingsService {
     });
     return (await this.presentMany([updated], now))[0] as RatingView;
   }
+}
+
+/**
+ * The operators a platform staff member may see: undefined for staff who work across all
+ * operators, otherwise the operators of their SELECTED_OPERATORS data scope.
+ */
+function staffOperatorLimit(actor: AuthenticatedUserActor): Types.ObjectId[] | undefined {
+  if (hasPlatformScope(actor)) return undefined;
+  return actor.dataScope.operatorIds.filter((id) => Types.ObjectId.isValid(id)).map((id) => new Types.ObjectId(id));
 }

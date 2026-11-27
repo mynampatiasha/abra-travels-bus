@@ -46,7 +46,9 @@ describe('RatingsService', () => {
           storedRatings.find((r) => {
             if (q.bookingId && !r.bookingId.equals(q.bookingId)) return false;
             if (q._id && !r._id.equals(q._id)) return false;
-            if (q.operatorId && !r.operatorId.equals(q.operatorId)) return false;
+            const op = q.operatorId as Types.ObjectId | { $in: Types.ObjectId[] } | undefined;
+            if (op && '$in' in op && !op.$in.some((id) => r.operatorId.equals(id))) return false;
+            if (op && !('$in' in op) && !r.operatorId.equals(op)) return false;
             return true;
           }) ?? null,
         ),
@@ -226,5 +228,72 @@ describe('RatingsService', () => {
       'operator',
     );
     expect(completed.followUpStatus).toBe('COMPLETED');
+  });
+
+  it('staff limited to selected operators see only those operators\' ratings', async () => {
+    const otherOperator = new Types.ObjectId();
+    const ratingId = new Types.ObjectId();
+    const { service, ratingsModel } = buildService({
+      existingRatings: [
+        {
+          _id: ratingId,
+          bookingId: new Types.ObjectId(),
+          customerId,
+          operatorId,
+          tripId,
+          pnr: 'ABR1',
+          routeName: 'Hyderabad to Bengaluru',
+          customerName: 'Asha',
+          customerPhone: '9876543210',
+          stars: 5,
+          tags: [],
+          followUpStatus: 'PENDING',
+          editableUntil: new Date(Date.now() + 3600_000),
+          createdAt: new Date(),
+        },
+      ],
+    });
+    const staff = (operatorIds: string[]) => ({
+      userId: new Types.ObjectId().toHexString(),
+      userType: 'STAFF' as const,
+      dataScope: { type: 'SELECTED_OPERATORS' as const, operatorIds },
+    });
+    const allStaff = {
+      userId: new Types.ObjectId().toHexString(),
+      userType: 'STAFF' as const,
+      dataScope: { type: 'ALL' as const, operatorIds: [] },
+    };
+
+    // Full-scope staff: no operator limit
+    await service.listForAdmin(allStaff as never, { page: 1, pageSize: 20 });
+    expect(ratingsModel.find).toHaveBeenLastCalledWith({});
+
+    // Limited staff: only their operators, also when no operator is asked for
+    await service.listForAdmin(staff([otherOperator.toHexString()]) as never, { page: 1, pageSize: 20 });
+    expect(ratingsModel.find).toHaveBeenLastCalledWith({ operatorId: { $in: [otherOperator] } });
+
+    // Asking for an operator outside the scope gives nothing
+    await service.listForAdmin(staff([otherOperator.toHexString()]) as never, {
+      operatorId: operatorId.toHexString(),
+      page: 1,
+      pageSize: 20,
+    });
+    expect(ratingsModel.find).toHaveBeenLastCalledWith({ operatorId: { $in: [] } });
+
+    // One record: outside the scope is not found, inside it is shown
+    await expect(
+      service.getOne(staff([otherOperator.toHexString()]) as never, ratingId.toHexString(), 'admin'),
+    ).rejects.toMatchObject({ code: 'RESOURCE_NOT_FOUND' });
+    const shown = await service.getOne(staff([operatorId.toHexString()]) as never, ratingId.toHexString(), 'admin');
+    expect(shown.id).toBe(ratingId.toHexString());
+    await expect(
+      service.markComplete(
+        staff([otherOperator.toHexString()]) as never,
+        { ip: '127.0.0.1' } as never,
+        ratingId.toHexString(),
+        undefined,
+        'admin',
+      ),
+    ).rejects.toMatchObject({ code: 'RESOURCE_NOT_FOUND' });
   });
 });
