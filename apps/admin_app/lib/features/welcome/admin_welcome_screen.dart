@@ -49,13 +49,12 @@ class AdminWelcomeScreen extends StatelessWidget {
           AbraTourStep(
             icon: steps[i].$2,
             imageAsset: const <String>[
-              'assets/slide1_animated_emblem.gif',
-              'assets/slide2_pentagon_bookings.gif',
-              'assets/slide3_star_commission.gif',
-              'assets/slide4_hexagon_safety.gif',
-              'assets/slide5_diamond_staff.gif',
+              'assets/images/slide1_circle_approve.gif',
+              'assets/images/slide2_ticket_bookings.gif',
+              'assets/images/slide3_star_commission.gif',
+              'assets/images/slide4_hexagon_safety.gif',
+              'assets/images/slide5_octagon_staff.gif',
             ][i],
-            imagePackage: 'shared_ui',
             accent: AbraTourAccents.sequence[i],
             title: l10n.text('${steps[i].$1}Title'),
             tagline: l10n.text('${steps[i].$1}Tagline'),
