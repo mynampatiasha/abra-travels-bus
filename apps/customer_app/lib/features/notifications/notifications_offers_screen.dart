@@ -12,14 +12,12 @@ import '../../core/async_value_view.dart';
 import '../../core/format/dates.dart';
 import '../../core/ui/adaptive_sheet.dart';
 import '../../core/ui/chips.dart';
-import '../../core/ui/gradient_header.dart';
 import '../../core/ui/illustration.dart';
 import '../../core/ui/responsive.dart';
 import '../../core/ui/skeletons.dart';
 import '../../core/ui/tonal_button.dart';
 import '../../l10n/customer_strings.dart';
 import '../../routing/app_routes.dart';
-import '../authentication/gate/sign_in_intent.dart';
 import '../booking/controllers/ticket_actions.dart';
 import '../booking/repositories/booking_repository.dart';
 import 'controllers/notifications_controller.dart';
@@ -65,13 +63,14 @@ class NotificationsScreen extends ConsumerWidget {
     final gutter = AbraResponsive.gutter(context);
 
     return Scaffold(
-      appBar: GradientAppBar(
+      appBar: AbraTopBar(
         title: l10n.text(CustomerStrings.notifTitle),
         subtitle: (value.value?.isNotEmpty ?? false)
             ? l10n.text(CustomerStrings.notifUnread, <String, Object?>{
                 'count': unread,
               })
             : null,
+        onRefresh: () => ref.refresh(notificationsProvider.future),
         actions: <Widget>[
           IconButton(
             tooltip: l10n.text(CustomerStrings.notifOffersAction),
@@ -334,10 +333,15 @@ class _NotificationTile extends ConsumerWidget {
                               : FontWeight.w800,
                         ),
                       ),
-                      Text(item.body, style: textTheme.bodySmall),
+                      Text(item.body, style: textTheme.bodyMedium),
                       Padding(
                         padding: const EdgeInsets.only(top: 2),
-                        child: Text(time, style: textTheme.bodySmall),
+                        child: Text(
+                          time,
+                          style: textTheme.bodySmall?.copyWith(
+                            color: AbraColors.textSecondary,
+                          ),
+                        ),
                       ),
                     ],
                   ),
@@ -414,16 +418,61 @@ class _Empty extends ConsumerWidget {
 /// Offers and promotions: a carousel of banners, then the offers with a
 /// code to copy and their terms. Open to guests.
 class OffersScreen extends ConsumerStatefulWidget {
-  const OffersScreen({super.key});
+  const OffersScreen({this.offer, super.key});
+
+  /// The code or id of the offer to show first (a Home banner's link). It
+  /// is scrolled to and highlighted; when it is not among the offers that
+  /// can still be used, the page says the offer has ended.
+  final String? offer;
 
   @override
   ConsumerState<OffersScreen> createState() => _OffersScreenState();
 }
 
+/// The prefilled message for an offer code, in the customer's language.
+String offerShareMessage(AbraLocalizations l10n, String code, String offer) =>
+    l10n.text(CustomerStrings.offersShareMessage, <String, Object?>{
+      'code': code,
+      'offer': offer,
+    });
+
 class _OffersScreenState extends ConsumerState<OffersScreen> {
   final Map<String, GlobalKey> _keys = <String, GlobalKey>{};
   String? _copied;
   Timer? _copiedTimer;
+
+  /// The code of the offer a banner pointed at, once found.
+  String? _highlighted;
+  bool _linkHandled = false;
+
+  /// Shows the offer [OffersScreen.offer] names, once the offers are in.
+  void _handleLink(List<Offer> valid) {
+    final wanted = widget.offer?.trim() ?? '';
+    if (_linkHandled || wanted.isEmpty) return;
+    _linkHandled = true;
+    final match = valid.where((offer) => offer.isNamedBy(wanted)).firstOrNull;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (match != null) {
+        setState(() => _highlighted = match.code);
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _showOffer(match.code);
+        });
+      } else {
+        ScaffoldMessenger.of(context)
+          ..clearSnackBars()
+          ..showSnackBar(
+            SnackBar(
+              content: Text(
+                AbraLocalizations.of(
+                  context,
+                ).text(CustomerStrings.offersEnded),
+              ),
+            ),
+          );
+      }
+    });
+  }
 
   @override
   void dispose() {
@@ -522,9 +571,14 @@ class _OffersScreenState extends ConsumerState<OffersScreen> {
     final gutter = AbraResponsive.gutter(context);
 
     return Scaffold(
-      appBar: GradientAppBar(
+      appBar: AbraTopBar(
         title: l10n.text(CustomerStrings.offersTitle),
         subtitle: l10n.text(CustomerStrings.offersSubtitle),
+        onRefresh: () {
+          ref
+            ..invalidate(offersProvider)
+            ..invalidate(offerBannersProvider);
+        },
       ),
       body: RefreshIndicator(
         onRefresh: () async {
@@ -554,6 +608,7 @@ class _OffersScreenState extends ConsumerState<OffersScreen> {
                         final valid = all
                             .where((offer) => offer.isValidOn(now))
                             .toList();
+                        _handleLink(valid);
                         if (valid.isEmpty) return const _NoOffers();
                         return Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -573,6 +628,7 @@ class _OffersScreenState extends ConsumerState<OffersScreen> {
                               offers: valid,
                               keys: _keys,
                               copied: _copied,
+                              highlighted: _highlighted,
                               now: now,
                               onCopy: _copy,
                               onTerms: _terms,
@@ -812,11 +868,13 @@ class _OfferGrid extends StatelessWidget {
     required this.now,
     required this.onCopy,
     required this.onTerms,
+    this.highlighted,
   });
 
   final List<Offer> offers;
   final Map<String, GlobalKey> keys;
   final String? copied;
+  final String? highlighted;
   final DateTime now;
   final ValueChanged<Offer> onCopy;
   final ValueChanged<Offer> onTerms;
@@ -839,6 +897,7 @@ class _OfferGrid extends StatelessWidget {
                 key: keys.putIfAbsent(offer.code, GlobalKey.new),
                 offer: offer,
                 copied: copied == offer.code,
+                highlighted: highlighted == offer.code,
                 onCopy: () => onCopy(offer),
                 onTerms: () => onTerms(offer),
               ),
@@ -855,11 +914,15 @@ class _OfferCard extends StatelessWidget {
     required this.copied,
     required this.onCopy,
     required this.onTerms,
+    this.highlighted = false,
     super.key,
   });
 
   final Offer offer;
   final bool copied;
+
+  /// The offer a Home banner opened: outlined in the brand blue.
+  final bool highlighted;
   final VoidCallback onCopy;
   final VoidCallback onTerms;
 
@@ -867,7 +930,7 @@ class _OfferCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AbraLocalizations.of(context);
     final textTheme = Theme.of(context).textTheme;
-    return AbraCard(
+    final card = AbraCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
@@ -918,6 +981,16 @@ class _OfferCard extends StatelessWidget {
                   onPressed: onCopy,
                 ),
               ),
+              // Next to Copy: send the code on WhatsApp or by email
+              AbraShareActions(
+                keyPrefix: 'offer-${offer.code}',
+                compact: true,
+                message: offerShareMessage(l10n, offer.code, offer.description),
+                emailSubject: l10n.text(
+                  CustomerStrings.offersShareSubject,
+                  <String, Object?>{'code': offer.code},
+                ),
+              ),
             ],
           ),
           const SizedBox(height: AbraSpacing.sm),
@@ -944,6 +1017,16 @@ class _OfferCard extends StatelessWidget {
           ),
         ],
       ),
+    );
+    if (!highlighted) return card;
+    return DecoratedBox(
+      key: const Key('offer-highlighted'),
+      position: DecorationPosition.foreground,
+      decoration: BoxDecoration(
+        borderRadius: AbraRadius.large,
+        border: Border.all(color: AbraColors.deepBlue, width: 2),
+      ),
+      child: card,
     );
   }
 }

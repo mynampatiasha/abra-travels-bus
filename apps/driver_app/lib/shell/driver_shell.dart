@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:shared_localization/shared_localization.dart';
+import 'package:shared_theme/shared_theme.dart';
+import '../app/providers.dart';
+import '../core/l10n/driver_strings.dart';
 import '../features/assistant/assistant_driver_screen.dart';
 import '../features/driver_core/driver_core_driver_screen.dart';
-import '../features/notifications/notifications_driver_screen.dart';
 import '../features/sos/sos_driver_screen.dart';
 import '../routing/driver_routes.dart';
 
@@ -27,15 +30,20 @@ class DriverShell extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final notifs = ref.watch(driverNotificationsProvider);
-    final unreadNotifs = notifs.value?.where((n) => !n.read).length ?? 0;
+    final l10n = AbraLocalizations.of(context);
+    // Live: the badge changes as soon as a notification is created.
+    final center = ref.watch(driverNotificationCenterProvider);
     final currentTrip = ref.watch(driverCurrentTripProvider);
     final hasActiveTrip = currentTrip != null &&
         ['BOARDING', 'IN_TRANSIT', 'DELAYED'].contains(currentTrip['status']);
 
     final index = _currentIndex(currentPath);
 
-    return Scaffold(
+    return ListenableBuilder(
+      listenable: center,
+      builder: (context, _) {
+        final unreadNotifs = center.unreadCount;
+        return Scaffold(
       body: Stack(
         children: [
           child,
@@ -76,7 +84,7 @@ class DriverShell extends ConsumerWidget {
               height: 50,
               child: FloatingActionButton(
                 heroTag: 'driver_ai_fab',
-                backgroundColor: const Color(0xFF12304A),
+                backgroundColor: AbraColors.navy,
                 elevation: 6,
                 shape: const CircleBorder(),
                 onPressed: () {
@@ -90,24 +98,24 @@ class DriverShell extends ConsumerWidget {
       ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: index,
-        backgroundColor: Colors.white,
+        backgroundColor: AbraColors.white,
         elevation: 8,
-        indicatorColor: const Color(0xFFE0F2FE),
+        indicatorColor: AbraColors.skyContainer,
         destinations: [
-          const NavigationDestination(
-            icon: Icon(Icons.home_outlined),
-            selectedIcon: Icon(Icons.home, color: Color(0xFF1677C8)),
-            label: 'Home',
+          NavigationDestination(
+            icon: const Icon(Icons.home_outlined),
+            selectedIcon: const Icon(Icons.home, color: AbraColors.blue),
+            label: l10n.text(DriverStrings.tabHome),
           ),
-          const NavigationDestination(
-            icon: Icon(Icons.directions_bus_outlined),
-            selectedIcon: Icon(Icons.directions_bus, color: Color(0xFF1677C8)),
-            label: 'Your trip',
+          NavigationDestination(
+            icon: const Icon(Icons.directions_bus_outlined),
+            selectedIcon: const Icon(Icons.directions_bus, color: AbraColors.blue),
+            label: l10n.text(DriverStrings.tabTrip),
           ),
-          const NavigationDestination(
-            icon: Icon(Icons.calendar_today_outlined),
-            selectedIcon: Icon(Icons.calendar_today, color: Color(0xFF1677C8)),
-            label: 'Reports',
+          NavigationDestination(
+            icon: const Icon(Icons.calendar_today_outlined),
+            selectedIcon: const Icon(Icons.calendar_today, color: AbraColors.blue),
+            label: l10n.text(DriverStrings.tabReports),
           ),
           NavigationDestination(
             icon: Badge(
@@ -118,14 +126,14 @@ class DriverShell extends ConsumerWidget {
             selectedIcon: Badge(
               isLabelVisible: unreadNotifs > 0,
               label: Text('$unreadNotifs'),
-              child: const Icon(Icons.notifications, color: Color(0xFF1677C8)),
+              child: const Icon(Icons.notifications, color: AbraColors.blue),
             ),
-            label: 'Alerts',
+            label: l10n.text(DriverStrings.tabAlerts),
           ),
-          const NavigationDestination(
-            icon: Icon(Icons.person_outline),
-            selectedIcon: Icon(Icons.person, color: Color(0xFF1677C8)),
-            label: 'Profile',
+          NavigationDestination(
+            icon: const Icon(Icons.person_outline),
+            selectedIcon: const Icon(Icons.person, color: AbraColors.blue),
+            label: l10n.text(DriverStrings.tabProfile),
           ),
         ],
         onDestinationSelected: (idx) {
@@ -148,6 +156,8 @@ class DriverShell extends ConsumerWidget {
           }
         },
       ),
+    );
+      },
     );
   }
 }

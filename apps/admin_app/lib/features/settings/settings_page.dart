@@ -142,7 +142,6 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
   @override
   Widget build(BuildContext context) {
     final l10n = AbraLocalizations.of(context);
-    final theme = Theme.of(context);
     final needle = _query.trim().toLowerCase();
     final shown = <_Section>[
       for (final section in _sections)
@@ -158,33 +157,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     return ListView(
       padding: EdgeInsets.all(isCompact ? AbraSpacing.md : AbraSpacing.xl),
       children: <Widget>[
-        // Header
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Text(
-                    l10n.text(AdminStrings.settingsPageTitle),
-                    style: theme.textTheme.headlineSmall?.copyWith(
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  const SizedBox(height: AbraSpacing.xs),
-                  Text(
-                    l10n.text(AdminStrings.settingsPageSubtitle),
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: Colors.grey.shade600,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: AbraSpacing.lg),
+
 
         // Read-only banner if user lacks update permission
 
@@ -1502,6 +1475,7 @@ class _RazorpayFormState extends ConsumerState<_RazorpayForm>
 
   final _keyId = TextEditingController();
   final _accountName = TextEditingController();
+  final _payoutAccount = TextEditingController();
   final _webhookSecret = TextEditingController();
   bool _enabled = true;
 
@@ -1512,12 +1486,14 @@ class _RazorpayFormState extends ConsumerState<_RazorpayForm>
     _enabled = view['enabled'] != false;
     _keyId.text = text('keyId') ?? '';
     _accountName.text = text('accountName') ?? '';
+    _payoutAccount.text = text('payoutAccountNumber') ?? '';
   }
 
   @override
   void dispose() {
     _keyId.dispose();
     _accountName.dispose();
+    _payoutAccount.dispose();
     _webhookSecret.dispose();
     disposeSupport();
     super.dispose();
@@ -1562,6 +1538,18 @@ class _RazorpayFormState extends ConsumerState<_RazorpayForm>
         ),
         _gap(),
         TextField(
+          key: const Key('razorpayPayoutAccount'),
+          controller: _payoutAccount,
+          enabled: editable,
+          keyboardType: TextInputType.number,
+          decoration: InputDecoration(
+            labelText: l10n.text(AdminStrings.settingsRazorpayPayoutAccount),
+            helperText: l10n.text(AdminStrings.settingsRazorpayPayoutAccountHelp),
+            helperMaxLines: 3,
+          ),
+        ),
+        _gap(),
+        TextField(
           controller: secret,
           enabled: editable,
           obscureText: true,
@@ -1598,6 +1586,7 @@ class _RazorpayFormState extends ConsumerState<_RazorpayForm>
                   'enabled': _enabled,
                   'keyId': orNull(_keyId),
                   'accountName': orNull(_accountName),
+                  'payoutAccountNumber': orNull(_payoutAccount),
                   if (secret.text.isNotEmpty) 'keySecret': secret.text,
                   if (_webhookSecret.text.isNotEmpty) 'webhookSecret': _webhookSecret.text,
                 })),
@@ -1848,8 +1837,6 @@ final platformRulesProvider = FutureProvider.autoDispose<JsonMap>((ref) async {
   return (await client.get('admin/platform-rules')).decodeObject((JsonMap json) => json);
 });
 
-const _rulesNote = 'Set on the server for everyone. They change only with a new release.';
-
 class _RulesCard extends StatelessWidget {
   const _RulesCard({required this.title, required this.rows});
 
@@ -1875,7 +1862,7 @@ class _RulesCard extends StatelessWidget {
             Text(title, style: theme.textTheme.titleLarge),
             const SizedBox(height: AbraSpacing.xs),
             Text(
-              _rulesNote,
+              AbraLocalizations.of(context).text(AdminStrings.settingsRulesNote),
               style: theme.textTheme.bodySmall?.copyWith(color: AbraColors.textSecondary),
             ),
             const SizedBox(height: AbraSpacing.lg),
@@ -1945,11 +1932,11 @@ class _SecurityTab extends ConsumerWidget {
               l10n.text(AdminStrings.settingsMfaRequired),
               l10n.text(mfa ? AdminStrings.formYes : AdminStrings.formNo),
             ),
-            ('Staff sign in again after (days)', '${value('staffSessionDays')}'),
-            ('Customers sign in again after (days)', '${value('customerSessionDays')}'),
-            ('Wrong passwords in a row before a pause', '${value('maxFailedSignIns')}'),
-            ('Pause after wrong passwords (minutes)', '${value('lockoutMinutes')}'),
-            ('Sign-in code valid for (minutes)', '${value('otpValidMinutes')}'),
+            (l10n.text(AdminStrings.settingsStaffSessionDays), '${value('staffSessionDays')}'),
+            (l10n.text(AdminStrings.settingsCustomerSessionDays), '${value('customerSessionDays')}'),
+            (l10n.text(AdminStrings.settingsMaxFailedSignIns), '${value('maxFailedSignIns')}'),
+            (l10n.text(AdminStrings.settingsLockoutMinutes), '${value('lockoutMinutes')}'),
+            (l10n.text(AdminStrings.settingsOtpValidMinutes), '${value('otpValidMinutes')}'),
           ],
         );
       },

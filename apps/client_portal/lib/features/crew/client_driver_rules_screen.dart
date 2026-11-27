@@ -1,13 +1,16 @@
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import '../../shell/portal_refresh_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_core/shared_core.dart';
 import 'package:shared_network/shared_network.dart';
 import 'package:shared_permissions/shared_permissions.dart';
+import 'package:shared_localization/shared_localization.dart';
 import 'package:shared_theme/shared_theme.dart';
 
 import '../../app/providers.dart';
+import '../../l10n/portal_strings.dart';
 import '../../core/browser_files.dart';
 
 /// Driver rules (bus owner side): the checklists drivers answer and the reports they send.
@@ -315,10 +318,10 @@ class _State extends ConsumerState<ClientDriverRulesScreen> with SingleTickerPro
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
                 Flexible(child: Text('${item['label']}', style: const TextStyle(fontWeight: FontWeight.w700))),
-                if (locked) const Padding(padding: EdgeInsets.only(left: 8), child: Tooltip(message: 'Abra minimum: cannot be turned off or removed', child: Icon(Icons.lock, size: 16, color: Color(0xFF64748B)))),
+                if (locked) const Padding(padding: EdgeInsets.only(left: 8), child: Tooltip(message: 'Abra minimum: cannot be turned off or removed', child: Icon(Icons.lock, size: 16, color: AbraColors.textSecondary))),
               ]),
               const SizedBox(height: 2),
-              Text('${_typeWords['${item['type']}'] ?? item['type']} · ${_scopeWords['${item['scope']}'] ?? item['scope']}${item['photo'] == true ? ' · photo' : ''}', style: const TextStyle(color: Color(0xFF64748B), fontSize: 12)),
+              Text('${_typeWords['${item['type']}'] ?? item['type']} · ${_scopeWords['${item['scope']}'] ?? item['scope']}${item['photo'] == true ? ' · photo' : ''}', style: const TextStyle(color: AbraColors.textSecondary, fontSize: 12)),
             ]),
           ),
           SizedBox(
@@ -416,17 +419,18 @@ class _State extends ConsumerState<ClientDriverRulesScreen> with SingleTickerPro
     final access = ref.watch(accessProvider);
     final canManage = access.can(PermissionKeys.driverRulesManage);
     final canExport = access.can(PermissionKeys.driverRulesExport);
-    return SingleChildScrollView(
+    return PortalPageRefreshHook(
+      onRefresh: _load,
+      child: SingleChildScrollView(
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(24, 24, 24, 8),
           child: Row(children: [
-            const Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('Driver rules', style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: AbraColors.navy)),
-                SizedBox(height: 4),
-                Text('The checklists your drivers answer and the reports they send. Locked items are the Abra minimum.', style: TextStyle(color: Color(0xFF64748B))),
-              ]),
+            Expanded(
+              child: Text(
+                AbraLocalizations.of(context).text(PortalStrings.crewRulesPageSubtitle),
+                style: const TextStyle(color: AbraColors.textSecondary),
+              ),
             ),
             if (canExport) OutlinedButton.icon(key: const Key('export-csv'), icon: const Icon(Icons.download, size: 18), label: const Text('Export CSV'), onPressed: _export),
             if (canManage) ...[
@@ -457,6 +461,6 @@ class _State extends ConsumerState<ClientDriverRulesScreen> with SingleTickerPro
             },
           ),
       ]),
-    );
+    ));
   }
 }

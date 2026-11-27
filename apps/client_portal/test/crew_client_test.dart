@@ -177,17 +177,13 @@ void main() {
 
     test('the WhatsApp share opens the driver chat with the login details written', () {
       final address = whatsAppShareAddress(
-        'Test Meena',
+        'Hello Test Meena, password AbCdEfGh2345',
         CrewCredentials(username: '+919000000002', temporaryPassword: 'AbCdEfGh2345'),
       );
-      final uri = Uri.parse(address);
-      expect(uri.host, 'wa.me');
-      expect(uri.path, '/919000000002');
-      final text = uri.queryParameters['text'] ?? '';
-      expect(text, contains('Test Meena'));
-      expect(text, contains('+919000000002'));
-      expect(text, contains('AbCdEfGh2345'));
-      expect(text, contains('choose your own password'));
+      expect(
+        address.toString(),
+        'https://wa.me/919000000002?text=Hello%20Test%20Meena%2C%20password%20AbCdEfGh2345',
+      );
     });
 
     testWidgets('Add person offers to create the driver app login for a driver, not for a manager', (tester) async {

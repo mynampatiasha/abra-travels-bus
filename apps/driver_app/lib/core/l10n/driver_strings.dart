@@ -114,6 +114,8 @@ abstract final class DriverStrings {
   static const welcomeStatUpcoming = 'driverWelcomeStatUpcoming';
 
   static const welcomeBrandName = 'driverWelcomeBrandName';
+  static const myBuses = 'driverMyBuses';
+  static const beforeYouStart = 'driverBeforeYouStart';
 
   static const Set<String> all = <String>{
     tabHome,
@@ -222,5 +224,7 @@ abstract final class DriverStrings {
     welcomeStatPassengersToday,
     welcomeStatUpcoming,
     welcomeBrandName,
+    myBuses,
+    beforeYouStart,
 };
 }

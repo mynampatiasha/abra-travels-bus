@@ -204,5 +204,56 @@ void main() {
         findsNothing,
       );
     });
+    testWidgets('the bank status updates by itself when Abra verifies or fails it', (
+      tester,
+    ) async {
+      final app = TestPortal.signedIn(FakeBackend(Persona.owner));
+      app.backend.company = <String, Object?>{
+        ...app.backend.company,
+        'bank': <String, Object?>{
+          'holderName': 'Kaveri Express Pvt Ltd',
+          'accountLast4': '9012',
+          'ifsc': 'HDFC0001234',
+          'status': 'PENDING',
+          'note': null,
+        },
+      };
+      await app.pump(tester);
+      await open(tester, PortalRoutes.company);
+      expect(find.text('Pending'), findsOneWidget);
+
+      // Abra verifies it in the admin portal: the page changes without a reload
+      app.backend.company = <String, Object?>{
+        ...app.backend.company,
+        'bank': <String, Object?>{
+          ...(app.backend.company['bank']! as Map<String, Object?>),
+          'status': 'VERIFIED',
+        },
+      };
+      app.liveEvents.add(<String, dynamic>{
+        'type': 'operator.bank-verified',
+        'data': <String, dynamic>{'operatorId': operatorAId, 'bankStatus': 'VERIFIED'},
+      });
+      await settle(tester);
+      expect(find.text('Verified'), findsOneWidget);
+      expect(find.text('Pending'), findsNothing);
+
+      // A failed check shows the reason Abra gave
+      app.backend.company = <String, Object?>{
+        ...app.backend.company,
+        'bank': <String, Object?>{
+          ...(app.backend.company['bank']! as Map<String, Object?>),
+          'status': 'FAILED',
+          'note': 'Holder name does not match the cheque',
+        },
+      };
+      app.liveEvents.add(<String, dynamic>{
+        'type': 'operator.bank-failed',
+        'data': <String, dynamic>{'operatorId': operatorAId, 'bankStatus': 'FAILED'},
+      });
+      await settle(tester);
+      expect(find.text('Failed'), findsOneWidget);
+      expect(find.textContaining('Holder name does not match the cheque'), findsOneWidget);
+    });
   });
 }

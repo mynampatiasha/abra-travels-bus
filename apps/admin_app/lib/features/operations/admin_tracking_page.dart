@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_core/shared_core.dart';
 import 'package:shared_theme/shared_theme.dart';
 
 import '../../app/providers.dart';
@@ -168,13 +169,13 @@ class _AdminTrackingPageState extends ConsumerState<AdminTrackingPage> {
     // Extract operator options
     final operatorSet = <String>{};
     for (final t in allTrips) {
-      final op = t['operator'] ?? t['operatorName'];
-      if (op != null && '$op'.isNotEmpty) operatorSet.add('$op');
+      final op = displayText(t['operator'] ?? t['operatorName']);
+      if (op.isNotEmpty) operatorSet.add(op);
     }
 
     // Filter trips
     final filtered = allTrips.where((t) {
-      final op = '${t['operator'] ?? t['operatorName'] ?? ''}';
+      final op = displayText(t['operator'] ?? t['operatorName']);
       final st = '${t['state'] ?? t['status'] ?? 'LIVE'}';
       if (_selectedOperator != 'ALL' && op != _selectedOperator) return false;
       if (_selectedState != 'ALL' && st != _selectedState) return false;
@@ -484,8 +485,8 @@ class _AdminTrackingPageState extends ConsumerState<AdminTrackingPage> {
                           final progress = ((trip['progress'] as num?)?.toDouble() ?? 0.0).clamp(0.0, 100.0);
                           final st = '${trip['state'] ?? 'LIVE'}';
                           final speed = trip['speed'] ?? 0;
-                          final route = '${trip['route'] ?? trip['routeName'] ?? ''}';
-                          final op = '${trip['operator'] ?? trip['operatorName'] ?? ''}';
+                          final route = displayText(trip['route'] ?? trip['routeName']);
+                          final op = displayText(trip['operator'] ?? trip['operatorName']);
 
                           return InkWell(
                             onTap: () {
@@ -587,7 +588,7 @@ class _AdminTrackingPageState extends ConsumerState<AdminTrackingPage> {
                       children: [
                         Expanded(
                           child: Text(
-                            '${selectedTrip['busRegistration'] ?? selectedTrip['bus'] ?? 'Bus'} - ${selectedTrip['route'] ?? 'Route'}',
+                            '${displayText(selectedTrip['busRegistration'] ?? selectedTrip['bus'], fallback: 'Bus')} - ${displayText(selectedTrip['route'], fallback: 'Route')}',
                             style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                             overflow: TextOverflow.ellipsis,
                           ),
@@ -634,8 +635,8 @@ class _AdminTrackingPageState extends ConsumerState<AdminTrackingPage> {
                       spacing: 24,
                       runSpacing: 8,
                       children: [
-                        _buildKv('Operator', '${selectedTrip['operator'] ?? selectedTrip['operatorName'] ?? '-'}'),
-                        _buildKv('Driver', '${selectedTrip['driverName'] ?? selectedTrip['driver'] ?? '-'}'),
+                        _buildKv('Operator', displayText(selectedTrip['operator'] ?? selectedTrip['operatorName'], fallback: '-')),
+                        _buildKv('Driver', displayText(selectedTrip['driverName'] ?? selectedTrip['driver'], fallback: '-')),
                         _buildKv('State', '${selectedTrip['state'] ?? selectedTrip['status'] ?? 'LIVE'}'),
                         _buildKv('Last signal', '${selectedTrip['lastSignal'] ?? selectedTrip['ping'] ?? 'Just now'}'),
                       ],

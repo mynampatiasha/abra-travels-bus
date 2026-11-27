@@ -182,7 +182,6 @@ abstract final class AdminStrings {
   static const checkByServer = 'checkByServer';
   static const tripSeatsValue = 'tripSeatsValue';
   static const tripFareValue = 'tripFareValue';
-
   static const brandName = 'brandName';
   static const brandCaption = 'brandCaption';
   static const signInBrandHeadline = 'signInBrandHeadline';
@@ -225,9 +224,97 @@ abstract final class AdminStrings {
   static const fieldEnabled = 'fieldEnabled';
   static const fieldBusinessAccountId = 'fieldBusinessAccountId';
   static const navKycConfiguration = 'navKycConfiguration';
+  static const hintKycConfiguration = 'hintKycConfiguration';
+  static const kycQuestions = 'kycQuestions';
+  static const kycRules = 'kycRules';
+  static const kycActiveRules = 'kycActiveRules';
+  static const kycCompany = 'kycCompany';
+  static const kycBus = 'kycBus';
+  static const kycIntro = 'kycIntro';
+  static const kycAddQuestion = 'kycAddQuestion';
+  static const kycAddRule = 'kycAddRule';
+  static const kycEditQuestion = 'kycEditQuestion';
+  static const kycEditRule = 'kycEditRule';
+  static const kycPreview = 'kycPreview';
+  static const kycExport = 'kycExport';
+  static const kycImport = 'kycImport';
+  static const kycRefresh = 'kycRefresh';
+  static const kycReadOnly = 'kycReadOnly';
+  static const kycDocumentHelp = 'kycDocumentHelp';
+  static const kycManageDocuments = 'kycManageDocuments';
   static const navCustomers = 'navCustomers';
   static const hintCustomers = 'hintCustomers';
-  static const hintKycConfiguration = 'hintKycConfiguration';
+  static const kycSearch = 'kycSearch';
+  static const kycSubject = 'kycSubject';
+  static const kycAllSubjects = 'kycAllSubjects';
+  static const kycStatus = 'kycStatus';
+  static const kycAllStatuses = 'kycAllStatuses';
+  static const kycActive = 'kycActive';
+  static const kycInactive = 'kycInactive';
+  static const kycRequirement = 'kycRequirement';
+  static const kycAllRequirements = 'kycAllRequirements';
+  static const kycRequired = 'kycRequired';
+  static const kycOptional = 'kycOptional';
+  static const kycDocument = 'kycDocument';
+  static const kycAllDocuments = 'kycAllDocuments';
+  static const kycClearFilters = 'kycClearFilters';
+  static const kycResults = 'kycResults';
+  static const kycEmpty = 'kycEmpty';
+  static const kycNoMatches = 'kycNoMatches';
+  static const kycPrevious = 'kycPrevious';
+  static const kycNext = 'kycNext';
+  static const kycEdit = 'kycEdit';
+  static const kycDelete = 'kycDelete';
+  static const kycDeleteTitle = 'kycDeleteTitle';
+  static const kycDeleteHelp = 'kycDeleteHelp';
+  static const kycAlways = 'kycAlways';
+  static const kycOr = 'kycOr';
+  static const kycAnd = 'kycAnd';
+  static const kycDocumentInactive = 'kycDocumentInactive';
+  static const kycKey = 'kycKey';
+  static const kycKeyHelp = 'kycKeyHelp';
+  static const kycKeyInvalid = 'kycKeyInvalid';
+  static const kycQuestionText = 'kycQuestionText';
+  static const kycFieldRequired = 'kycFieldRequired';
+  static const kycHelpText = 'kycHelpText';
+  static const kycAnswerType = 'kycAnswerType';
+  static const kycSingleChoice = 'kycSingleChoice';
+  static const kycMultiChoice = 'kycMultiChoice';
+  static const kycYesNo = 'kycYesNo';
+  static const kycAnswerOptions = 'kycAnswerOptions';
+  static const kycOptionsHelp = 'kycOptionsHelp';
+  static const kycOptionsInvalid = 'kycOptionsInvalid';
+  static const kycSortOrder = 'kycSortOrder';
+  static const kycOrderInvalid = 'kycOrderInvalid';
+  static const kycAnswerRequired = 'kycAnswerRequired';
+  static const kycCancel = 'kycCancel';
+  static const kycSave = 'kycSave';
+  static const kycRuleName = 'kycRuleName';
+  static const kycRuleInvalid = 'kycRuleInvalid';
+  static const kycNoDocuments = 'kycNoDocuments';
+  static const kycDocumentRequired = 'kycDocumentRequired';
+  static const kycRequiredWins = 'kycRequiredWins';
+  static const kycConditionsHelp = 'kycConditionsHelp';
+  static const kycMatch = 'kycMatch';
+  static const kycMatchAll = 'kycMatchAll';
+  static const kycMatchAny = 'kycMatchAny';
+  static const kycAddCondition = 'kycAddCondition';
+  static const kycRemoveCondition = 'kycRemoveCondition';
+  static const kycQuestion = 'kycQuestion';
+  static const kycImportHelp = 'kycImportHelp';
+  static const kycChooseFile = 'kycChooseFile';
+  static const kycSample = 'kycSample';
+  static const kycJson = 'kycJson';
+  static const kycFileInvalid = 'kycFileInvalid';
+  static const kycValidImport = 'kycValidImport';
+  static const kycReplaceConfirm = 'kycReplaceConfirm';
+  static const kycValidate = 'kycValidate';
+  static const kycNoQuestions = 'kycNoQuestions';
+  static const kycApplicableDocuments = 'kycApplicableDocuments';
+  static const kycMissingAnswers = 'kycMissingAnswers';
+  static const kycNoApplicableDocuments = 'kycNoApplicableDocuments';
+  static const kycClose = 'kycClose';
+  static const kycShowChecklist = 'kycShowChecklist';
   static const fieldPhoneDisplay = 'fieldPhoneDisplay';
   static const fieldWebhookVerifyToken = 'fieldWebhookVerifyToken';
   static const settingsWhatsAppConnection = 'settingsWhatsAppConnection';
@@ -378,8 +465,8 @@ abstract final class AdminStrings {
   static const fieldNotificationLanguage = 'fieldNotificationLanguage';
   static const settingsNotificationHelp = 'settingsNotificationHelp';
   static const settingsApprovedTemplates = 'settingsApprovedTemplates';
-  static const settingsApprovedTemplatesHelp = 'settingsApprovedTemplatesHelp';
   static const settingsTemplateLanguage = 'settingsTemplateLanguage';
+  static const settingsApprovedTemplatesHelp = 'settingsApprovedTemplatesHelp';
   static const listEmptyMessage = 'listEmptyMessage';
   static const listEmptyAction = 'listEmptyAction';
   static const listClearFilters = 'listClearFilters';
@@ -387,6 +474,7 @@ abstract final class AdminStrings {
   static const tripSeatsNotOnSale = 'tripSeatsNotOnSale';
   static const tripSeatsClosed = 'tripSeatsClosed';
   static const userMenuSignedInAs = 'userMenuSignedInAs';
+  static const listEmptyFilteredTitle = 'listEmptyFilteredTitle';
   static const navContent = 'navContent';
   static const navBanners = 'navBanners';
   static const hintBanners = 'hintBanners';
@@ -473,9 +561,6 @@ abstract final class AdminStrings {
   static const exportDesktopImageUrl = 'exportDesktopImageUrl';
   static const linkOfferSoon = 'linkOfferSoon';
   static const linkScreenSoon = 'linkScreenSoon';
-
-  static const listEmptyFilteredTitle = 'listEmptyFilteredTitle';
-
   static const deleteTitle = 'deleteTitle';
   static const deleteMessage = 'deleteMessage';
   static const deleteDone = 'deleteDone';
@@ -680,6 +765,7 @@ abstract final class AdminStrings {
   static const opdActivityBy = 'opdActivityBy';
   static const opdLoadFailed = 'opdLoadFailed';
   static const opNameColumn = 'opNameColumn';
+  static const opNoOwnerYet = 'opNoOwnerYet';
   static const opKycColumn = 'opKycColumn';
   static const opJoinedColumn = 'opJoinedColumn';
   static const opSearch = 'opSearch';
@@ -717,6 +803,40 @@ abstract final class AdminStrings {
   static const opdVerifyNote = 'opdVerifyNote';
   static const opdVerifyHint = 'opdVerifyHint';
   static const opdVerifySave = 'opdVerifySave';
+  static const settingsRazorpayPayoutAccount = 'settingsRazorpayPayoutAccount';
+  static const settingsRazorpayPayoutAccountHelp = 'settingsRazorpayPayoutAccountHelp';
+
+  // The Verify bank account window (bank_verify_dialog.dart)
+  static const bvdAccountSection = 'bvdAccountSection';
+  static const bvdIfscCodes = 'bvdIfscCodes';
+  static const bvdIfscNoLookup = 'bvdIfscNoLookup';
+  static const bvdBankNameTyped = 'bvdBankNameTyped';
+  static const bvdCompareSection = 'bvdCompareSection';
+  static const bvdOperatorName = 'bvdOperatorName';
+  static const bvdCompanyName = 'bvdCompanyName';
+  static const bvdOwnerName = 'bvdOwnerName';
+  static const bvdNotGiven = 'bvdNotGiven';
+  static const bvdProofSection = 'bvdProofSection';
+  static const bvdProofOpen = 'bvdProofOpen';
+  static const bvdProofNone = 'bvdProofNone';
+  static const bvdAutoSection = 'bvdAutoSection';
+  static const bvdAutoDevelopment = 'bvdAutoDevelopment';
+  static const bvdAutoNotConfigured = 'bvdAutoNotConfigured';
+  static const bvdAutoRun = 'bvdAutoRun';
+  static const bvdAutoAgain = 'bvdAutoAgain';
+  static const bvdAutoActive = 'bvdAutoActive';
+  static const bvdAutoInvalid = 'bvdAutoInvalid';
+  static const bvdAutoFailed = 'bvdAutoFailed';
+  static const bvdAutoPending = 'bvdAutoPending';
+  static const bvdAutoRequired = 'bvdAutoRequired';
+  static const bvdProofChecked = 'bvdProofChecked';
+  static const bvdFailReason = 'bvdFailReason';
+  static const bvdCheckedNote = 'bvdCheckedNote';
+  static const bvdConfirmVerifyTitle = 'bvdConfirmVerifyTitle';
+  static const bvdConfirmVerifyBody = 'bvdConfirmVerifyBody';
+  static const bvdConfirmFailTitle = 'bvdConfirmFailTitle';
+  static const bvdConfirmFailBody = 'bvdConfirmFailBody';
+  static const bvdConfirm = 'bvdConfirm';
   static const opdBankMarkedVerified = 'opdBankMarkedVerified';
   static const opdBankMarkedFailed = 'opdBankMarkedFailed';
   static const navAudit = 'navAudit';
@@ -877,6 +997,14 @@ abstract final class AdminStrings {
   static const settingsMfaRequired = 'settingsMfaRequired';
   static const settingsSessionMinutes = 'settingsSessionMinutes';
   static const settingsPasswordDays = 'settingsPasswordDays';
+  static const settingsRulesNote = 'settingsRulesNote';
+  static const settingsStaffSessionDays = 'settingsStaffSessionDays';
+  static const settingsCustomerSessionDays = 'settingsCustomerSessionDays';
+  static const settingsMaxFailedSignIns = 'settingsMaxFailedSignIns';
+  static const settingsLockoutMinutes = 'settingsLockoutMinutes';
+  static const settingsOtpValidMinutes = 'settingsOtpValidMinutes';
+  static const offersTabTestCoupon = 'offersTabTestCoupon';
+  static const offersTabUsageReport = 'offersTabUsageReport';
   static const settingsTplColMessage = 'settingsTplColMessage';
   static const settingsTplColChannels = 'settingsTplColChannels';
   static const settingsTplColLanguages = 'settingsTplColLanguages';
@@ -950,6 +1078,19 @@ abstract final class AdminStrings {
   static const msgSentAgainToast = 'msgSentAgainToast';
   static const msgEmptyTitle = 'msgEmptyTitle';
   static const msgEmptyMessage = 'msgEmptyMessage';
+  static const invShareTitle = 'invShareTitle';
+  static const invShareWarning = 'invShareWarning';
+  static const invShareNoPhone = 'invShareNoPhone';
+  static const invShareMessage = 'invShareMessage';
+  static const invShareSubject = 'invShareSubject';
+  static const invActionShare = 'invActionShare';
+  static const invShareConfirmTitle = 'invShareConfirmTitle';
+  static const invShareConfirmMessage = 'invShareConfirmMessage';
+  static const invShareConfirm = 'invShareConfirm';
+  static const invPhoneHelp = 'invPhoneHelp';
+  static const staffShareTitle = 'staffShareTitle';
+  static const staffShareMessage = 'staffShareMessage';
+  static const staffShareSubject = 'staffShareSubject';
   static const welcomeCaption = 'welcomeCaption';
   static const welcomeHeroLine1 = 'welcomeHeroLine1';
   static const welcomeHeroLine2 = 'welcomeHeroLine2';
@@ -1021,6 +1162,80 @@ abstract final class AdminStrings {
   static const ratingsTagPunctuality = 'ratingsTagPunctuality';
   static const ratingsTagStaffBehaviour = 'ratingsTagStaffBehaviour';
   static const ratingsTagOverallExperience = 'ratingsTagOverallExperience';
+  static const navOverview = 'navOverview';
+  static const navCommercial = 'navCommercial';
+  static const navOperations = 'navOperations';
+  static const navSales = 'navSales';
+  static const navMarketing = 'navMarketing';
+  static const navSafety = 'navSafety';
+  static const navInsights = 'navInsights';
+  static const navSystem = 'navSystem';
+  static const navDashboard = 'navDashboard';
+  static const hintDashboard = 'hintDashboard';
+  static const navKycReviews = 'navKycReviews';
+  static const navDriverReports = 'navDriverReports';
+  static const hintDriverReports = 'hintDriverReports';
+  static const navDriverRules = 'navDriverRules';
+  static const hintDriverRules = 'hintDriverRules';
+  static const navPayout = 'navPayout';
+  static const hintPayout = 'hintPayout';
+  static const navInventory = 'navInventory';
+  static const hintInventory = 'hintInventory';
+  static const navTracking = 'navTracking';
+  static const hintTracking = 'hintTracking';
+  static const navBookings = 'navBookings';
+  static const hintBookings = 'hintBookings';
+  static const navPayments = 'navPayments';
+  static const hintPayments = 'hintPayments';
+  static const navRefunds = 'navRefunds';
+  static const hintRefunds = 'hintRefunds';
+  static const navSettlements = 'navSettlements';
+  static const hintSettlements = 'hintSettlements';
+  static const navPartners = 'navPartners';
+  static const hintPartners = 'hintPartners';
+  static const navTickets = 'navTickets';
+  static const hintTickets = 'hintTickets';
+  static const navMessages = 'navMessages';
+  static const hintMessages = 'hintMessages';
+  static const hintContent = 'hintContent';
+  static const navOffers = 'navOffers';
+  static const hintOffers = 'hintOffers';
+  static const navAnnouncements = 'navAnnouncements';
+  static const hintAnnouncements = 'hintAnnouncements';
+  static const navPopularRoutes = 'navPopularRoutes';
+  static const hintPopularRoutes = 'hintPopularRoutes';
+  static const navSos = 'navSos';
+  static const hintSos = 'hintSos';
+  static const navIncidents = 'navIncidents';
+  static const hintIncidents = 'hintIncidents';
+  static const navSafetySettings = 'navSafetySettings';
+  static const hintSafetySettings = 'hintSafetySettings';
+  static const navReports = 'navReports';
+  static const hintReports = 'hintReports';
+  static const navAssistantInsights = 'navAssistantInsights';
+  static const hintAssistantInsights = 'hintAssistantInsights';
+  static const navStaff = 'navStaff';
+  static const hintStaff = 'hintStaff';
+  static const navFeatureFlags = 'navFeatureFlags';
+  static const hintFeatureFlags = 'hintFeatureFlags';
+  static const navTranslations = 'navTranslations';
+  static const hintTranslations = 'hintTranslations';
+  static const berthLabel = 'berthLabel';
+
+  static const drvReportsPageSubtitle = 'drvReportsPageSubtitle';
+  static const drvRulesPageSubtitle = 'drvRulesPageSubtitle';
+  static const navHintDriverReports = 'navHintDriverReports';
+  static const navHintDriverRules = 'navHintDriverRules';
+
+  static const bnFieldScreen = 'bnFieldScreen';
+  static const bnScreenHome = 'bnScreenHome';
+  static const bnScreenMyTrips = 'bnScreenMyTrips';
+  static const bnScreenSupport = 'bnScreenSupport';
+  static const bnScreenProfile = 'bnScreenProfile';
+  static const bnScreenSearch = 'bnScreenSearch';
+  static const bnScreenLanguage = 'bnScreenLanguage';
+  static const bnScreenOffers = 'bnScreenOffers';
+  static const bnScreenNotifications = 'bnScreenNotifications';
 
   static const Set<String> all = <String>{
     appName,
@@ -1244,9 +1459,97 @@ abstract final class AdminStrings {
     fieldEnabled,
     fieldBusinessAccountId,
     navKycConfiguration,
+    hintKycConfiguration,
+    kycQuestions,
+    kycRules,
+    kycActiveRules,
+    kycCompany,
+    kycBus,
+    kycIntro,
+    kycAddQuestion,
+    kycAddRule,
+    kycEditQuestion,
+    kycEditRule,
+    kycPreview,
+    kycExport,
+    kycImport,
+    kycRefresh,
+    kycReadOnly,
+    kycDocumentHelp,
+    kycManageDocuments,
     navCustomers,
     hintCustomers,
-    hintKycConfiguration,
+    kycSearch,
+    kycSubject,
+    kycAllSubjects,
+    kycStatus,
+    kycAllStatuses,
+    kycActive,
+    kycInactive,
+    kycRequirement,
+    kycAllRequirements,
+    kycRequired,
+    kycOptional,
+    kycDocument,
+    kycAllDocuments,
+    kycClearFilters,
+    kycResults,
+    kycEmpty,
+    kycNoMatches,
+    kycPrevious,
+    kycNext,
+    kycEdit,
+    kycDelete,
+    kycDeleteTitle,
+    kycDeleteHelp,
+    kycAlways,
+    kycOr,
+    kycAnd,
+    kycDocumentInactive,
+    kycKey,
+    kycKeyHelp,
+    kycKeyInvalid,
+    kycQuestionText,
+    kycFieldRequired,
+    kycHelpText,
+    kycAnswerType,
+    kycSingleChoice,
+    kycMultiChoice,
+    kycYesNo,
+    kycAnswerOptions,
+    kycOptionsHelp,
+    kycOptionsInvalid,
+    kycSortOrder,
+    kycOrderInvalid,
+    kycAnswerRequired,
+    kycCancel,
+    kycSave,
+    kycRuleName,
+    kycRuleInvalid,
+    kycNoDocuments,
+    kycDocumentRequired,
+    kycRequiredWins,
+    kycConditionsHelp,
+    kycMatch,
+    kycMatchAll,
+    kycMatchAny,
+    kycAddCondition,
+    kycRemoveCondition,
+    kycQuestion,
+    kycImportHelp,
+    kycChooseFile,
+    kycSample,
+    kycJson,
+    kycFileInvalid,
+    kycValidImport,
+    kycReplaceConfirm,
+    kycValidate,
+    kycNoQuestions,
+    kycApplicableDocuments,
+    kycMissingAnswers,
+    kycNoApplicableDocuments,
+    kycClose,
+    kycShowChecklist,
     fieldPhoneDisplay,
     fieldWebhookVerifyToken,
     settingsWhatsAppConnection,
@@ -1397,8 +1700,8 @@ abstract final class AdminStrings {
     fieldNotificationLanguage,
     settingsNotificationHelp,
     settingsApprovedTemplates,
-    settingsApprovedTemplatesHelp,
     settingsTemplateLanguage,
+    settingsApprovedTemplatesHelp,
     listEmptyMessage,
     listEmptyAction,
     listClearFilters,
@@ -1470,94 +1773,6 @@ abstract final class AdminStrings {
     bannerPreviewCaption,
     bannerNoImage,
     formClearDate,
-    'kycQuestions',
-    'kycRules',
-    'kycActiveRules',
-    'kycCompany',
-    'kycBus',
-    'kycIntro',
-    'kycAddQuestion',
-    'kycAddRule',
-    'kycEditQuestion',
-    'kycEditRule',
-    'kycPreview',
-    'kycExport',
-    'kycImport',
-    'kycRefresh',
-    'kycReadOnly',
-    'kycDocumentHelp',
-    'kycManageDocuments',
-    'kycSearch',
-    'kycSubject',
-    'kycAllSubjects',
-    'kycStatus',
-    'kycAllStatuses',
-    'kycActive',
-    'kycInactive',
-    'kycRequirement',
-    'kycAllRequirements',
-    'kycRequired',
-    'kycOptional',
-    'kycDocument',
-    'kycAllDocuments',
-    'kycClearFilters',
-    'kycResults',
-    'kycEmpty',
-    'kycNoMatches',
-    'kycPrevious',
-    'kycNext',
-    'kycEdit',
-    'kycDelete',
-    'kycDeleteTitle',
-    'kycDeleteHelp',
-    'kycAlways',
-    'kycOr',
-    'kycAnd',
-    'kycDocumentInactive',
-    'kycKey',
-    'kycKeyHelp',
-    'kycKeyInvalid',
-    'kycQuestionText',
-    'kycFieldRequired',
-    'kycHelpText',
-    'kycAnswerType',
-    'kycSingleChoice',
-    'kycMultiChoice',
-    'kycYesNo',
-    'kycAnswerOptions',
-    'kycOptionsHelp',
-    'kycOptionsInvalid',
-    'kycSortOrder',
-    'kycOrderInvalid',
-    'kycAnswerRequired',
-    'kycCancel',
-    'kycSave',
-    'kycRuleName',
-    'kycRuleInvalid',
-    'kycNoDocuments',
-    'kycDocumentRequired',
-    'kycRequiredWins',
-    'kycConditionsHelp',
-    'kycMatch',
-    'kycMatchAll',
-    'kycMatchAny',
-    'kycAddCondition',
-    'kycRemoveCondition',
-    'kycQuestion',
-    'kycImportHelp',
-    'kycChooseFile',
-    'kycSample',
-    'kycJson',
-    'kycFileInvalid',
-    'kycValidImport',
-    'kycReplaceConfirm',
-    'kycValidate',
-    'kycNoQuestions',
-    'kycApplicableDocuments',
-    'kycMissingAnswers',
-    'kycNoApplicableDocuments',
-    'kycClose',
-    'kycShowChecklist',
     bannerImagesTitle,
     bannerImageMobile,
     bannerImageMobileHint,
@@ -1785,6 +2000,7 @@ abstract final class AdminStrings {
     opdActivityBy,
     opdLoadFailed,
     opNameColumn,
+    opNoOwnerYet,
     opKycColumn,
     opJoinedColumn,
     opSearch,
@@ -1822,6 +2038,38 @@ abstract final class AdminStrings {
     opdVerifyNote,
     opdVerifyHint,
     opdVerifySave,
+    settingsRazorpayPayoutAccount,
+    settingsRazorpayPayoutAccountHelp,
+    bvdAccountSection,
+    bvdIfscCodes,
+    bvdIfscNoLookup,
+    bvdBankNameTyped,
+    bvdCompareSection,
+    bvdOperatorName,
+    bvdCompanyName,
+    bvdOwnerName,
+    bvdNotGiven,
+    bvdProofSection,
+    bvdProofOpen,
+    bvdProofNone,
+    bvdAutoSection,
+    bvdAutoDevelopment,
+    bvdAutoNotConfigured,
+    bvdAutoRun,
+    bvdAutoAgain,
+    bvdAutoActive,
+    bvdAutoInvalid,
+    bvdAutoFailed,
+    bvdAutoPending,
+    bvdAutoRequired,
+    bvdProofChecked,
+    bvdFailReason,
+    bvdCheckedNote,
+    bvdConfirmVerifyTitle,
+    bvdConfirmVerifyBody,
+    bvdConfirmFailTitle,
+    bvdConfirmFailBody,
+    bvdConfirm,
     opdBankMarkedVerified,
     opdBankMarkedFailed,
     navAudit,
@@ -1982,6 +2230,14 @@ abstract final class AdminStrings {
     settingsMfaRequired,
     settingsSessionMinutes,
     settingsPasswordDays,
+    settingsRulesNote,
+    settingsStaffSessionDays,
+    settingsCustomerSessionDays,
+    settingsMaxFailedSignIns,
+    settingsLockoutMinutes,
+    settingsOtpValidMinutes,
+    offersTabTestCoupon,
+    offersTabUsageReport,
     settingsTplColMessage,
     settingsTplColChannels,
     settingsTplColLanguages,
@@ -2055,7 +2311,20 @@ abstract final class AdminStrings {
     msgSentAgainToast,
     msgEmptyTitle,
     msgEmptyMessage,
-      welcomeCaption,
+    invShareTitle,
+    invShareWarning,
+    invShareNoPhone,
+    invShareMessage,
+    invShareSubject,
+    invActionShare,
+    invShareConfirmTitle,
+    invShareConfirmMessage,
+    invShareConfirm,
+    invPhoneHelp,
+    staffShareTitle,
+    staffShareMessage,
+    staffShareSubject,
+    welcomeCaption,
     welcomeHeroLine1,
     welcomeHeroLine2,
     welcomeHeroLine3,
@@ -2127,4 +2396,77 @@ abstract final class AdminStrings {
     ratingsTagStaffBehaviour,
     ratingsTagOverallExperience,
 };
+    navOverview,
+    navCommercial,
+    navOperations,
+    navSales,
+    navMarketing,
+    navSafety,
+    navInsights,
+    navSystem,
+    navDashboard,
+    hintDashboard,
+    navKycReviews,
+    navDriverReports,
+    hintDriverReports,
+    navDriverRules,
+    hintDriverRules,
+    navPayout,
+    hintPayout,
+    navInventory,
+    hintInventory,
+    navTracking,
+    hintTracking,
+    navBookings,
+    hintBookings,
+    navPayments,
+    hintPayments,
+    navRefunds,
+    hintRefunds,
+    navSettlements,
+    hintSettlements,
+    navPartners,
+    hintPartners,
+    navTickets,
+    hintTickets,
+    navMessages,
+    hintMessages,
+    hintContent,
+    navOffers,
+    hintOffers,
+    navAnnouncements,
+    hintAnnouncements,
+    navPopularRoutes,
+    hintPopularRoutes,
+    navSos,
+    hintSos,
+    navIncidents,
+    hintIncidents,
+    navSafetySettings,
+    hintSafetySettings,
+    navReports,
+    hintReports,
+    navAssistantInsights,
+    hintAssistantInsights,
+    navStaff,
+    hintStaff,
+    navFeatureFlags,
+    hintFeatureFlags,
+    navTranslations,
+    hintTranslations,
+    berthLabel,
+    drvReportsPageSubtitle,
+    drvRulesPageSubtitle,
+    navHintDriverReports,
+    navHintDriverRules,
+    bnFieldScreen,
+    bnScreenHome,
+    bnScreenMyTrips,
+    bnScreenSupport,
+    bnScreenProfile,
+    bnScreenSearch,
+    bnScreenLanguage,
+    bnScreenOffers,
+    bnScreenNotifications,
+  };
 }

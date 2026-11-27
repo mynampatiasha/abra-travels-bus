@@ -24,6 +24,7 @@ import {
   RefundsCoreService,
   refundView,
 } from './refunds_customer.service';
+import { operatorName } from '../operators/operator-name';
 
 /*
  * The admin Refunds page (plan D.19): number cards, the list with Search, Status and Paid by,
@@ -194,7 +195,7 @@ export class RefundsAdminService {
         ...refundView(row),
         customerName: user?.name ?? '',
         customerPhone: user?.phone ?? '',
-        operatorName: operator?.displayName ?? operator?.companyName ?? '',
+        operatorName: operator ? operatorName(operator) : '',
         route: trip
           ? [city(trip.originCityId), city(trip.destinationCityId)].filter(Boolean).join(' to ')
           : '',

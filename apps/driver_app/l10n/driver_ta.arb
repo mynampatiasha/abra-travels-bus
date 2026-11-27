@@ -106,5 +106,7 @@
   "driverWelcomeStatTripsToday": "இன்றைய பயணங்கள்",
   "driverWelcomeStatPassengersToday": "இன்று முன்பதிவு செய்த பயணிகள்",
   "driverWelcomeStatUpcoming": "வரவிருக்கும் பயணங்கள்",
-  "driverWelcomeBrandName": "Abra Travels"
+  "driverWelcomeBrandName": "Abra Travels",
+  "driverMyBuses": "எனது பேருந்துகள்",
+  "driverBeforeYouStart": "தொடங்குவதற்கு முன்"
 }

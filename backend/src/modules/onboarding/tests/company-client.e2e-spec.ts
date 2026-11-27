@@ -1,4 +1,6 @@
+import { type AddressInfo } from 'node:net';
 import { Types } from 'mongoose';
+import { io, type Socket } from 'socket.io-client';
 import {
   type AuthTestContext,
   bearer,
@@ -16,6 +18,7 @@ import {
   type Network,
 } from '../../trips/tests/catalogue-e2e.support';
 import { runId } from '../../trips/tests/discovery-e2e.fixture';
+import { addBankProof } from '../../operators/tests/bank-proof.e2e-support';
 
 const API = '/api/v1';
 
@@ -187,6 +190,7 @@ describe('Company profile (client portal) e2e', () => {
         ifsc: 'HDFC0001234',
         status: 'PENDING',
         note: null,
+        verifiedAt: null,
       });
       expect(JSON.stringify(saved)).not.toContain('123456789012');
       const row = await stored();
@@ -204,12 +208,21 @@ describe('Company profile (client portal) e2e', () => {
 
     it('goes back to pending, and payouts to manual, when the account is replaced', async () => {
       const id = network.operator.id;
+      await addBankProof(context.connection, id);
       await call(admin)
-        .post(`/admin/operators/${id}/bank/verify`, { outcome: 'VERIFIED', note: 'Checked' })
+        .post(`/admin/operators/${id}/bank/verify`, {
+          outcome: 'VERIFIED',
+          note: 'Checked',
+          proofChecked: true,
+        })
         .expect(200);
       // Automatic payouts need Razorpay Route switched on in Payout and fees
       const settings = context.connection.collection('payout_settings');
-      await settings.updateOne({ key: 'platform' }, { $set: { razorpayRoute: true } }, { upsert: true });
+      await settings.updateOne(
+        { key: 'platform' },
+        { $set: { razorpayRoute: true } },
+        { upsert: true },
+      );
       await call(admin)
         .put(`/admin/operators/${id}/payout-mode`, { mode: 'AUTO_SPLIT' })
         .expect(200);
@@ -238,6 +251,114 @@ describe('Company profile (client portal) e2e', () => {
         status: 'FAILED',
         note: 'Holder name does not match',
       });
+    });
+  });
+
+  describe('live updates (no reload needed)', () => {
+    const sockets: Socket[] = [];
+    afterAll(() => {
+      for (const socket of sockets) socket.close();
+    });
+
+    const listen = async (
+      caller: Caller,
+    ): Promise<Array<{ type: string; data: Record<string, unknown> }>> => {
+      const server = context.app.getHttpServer();
+      if (!server.listening)
+        await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+      const socket = io(`http://127.0.0.1:${(server.address() as AddressInfo).port}`, {
+        auth: { token: caller.tokens.accessToken },
+        transports: ['websocket'],
+        reconnection: false,
+      });
+      sockets.push(socket);
+      await new Promise<void>((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error('socket not ready')), 5000);
+        socket.once('ready', () => {
+          clearTimeout(timer);
+          resolve();
+        });
+      });
+      const seen: Array<{ type: string; data: Record<string, unknown> }> = [];
+      socket.on('live', (message: { type: string; data: Record<string, unknown> }) =>
+        seen.push(message),
+      );
+      return seen;
+    };
+    const arrives = async (
+      seen: Array<{ type: string; data: Record<string, unknown> }>,
+      type: string,
+    ): Promise<Record<string, unknown>> => {
+      for (let i = 0; i < 50; i++) {
+        const found = seen.find((message) => message.type === type);
+        if (found) return found.data;
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      }
+      throw new Error(`No live "${type}"`);
+    };
+
+    it('the admin screens and the owner portal hear about a new bank account and its check at once', async () => {
+      const id = network.operator.id;
+      const adminHears = await listen(admin);
+      const ownerHears = await listen(owner);
+
+      await call(owner)
+        .put('/client/company/bank', { ...BANK, accountNumber: '112233445566' })
+        .expect(200);
+      for (const seen of [adminHears, ownerHears]) {
+        const data = await arrives(seen, 'operator.bank-changed');
+        expect(data).toEqual({ operatorId: id, bankStatus: 'PENDING', payoutMode: 'MANUAL' });
+        // Never the account number on the live channel
+        expect(JSON.stringify(seen)).not.toContain('112233445566');
+      }
+
+      await addBankProof(context.connection, id);
+      await call(admin)
+        .post(`/admin/operators/${id}/bank/verify`, {
+          outcome: 'VERIFIED',
+          note: 'Name matches the cheque',
+          proofChecked: true,
+        })
+        .expect(200);
+      for (const seen of [adminHears, ownerHears]) {
+        expect(await arrives(seen, 'operator.bank-verified')).toMatchObject({
+          operatorId: id,
+          bankStatus: 'VERIFIED',
+        });
+      }
+      // The portal shows the new status straight away
+      const company = dataOf<Company>(await call(owner).get('/client/company').expect(200));
+      expect(company.bank).toMatchObject({ status: 'VERIFIED', accountLast4: '5566' });
+    });
+
+    it('one name everywhere: the display name when set, else the company name', async () => {
+      const id = network.operator.id;
+      await operators().updateOne(
+        { _id: new Types.ObjectId(id) },
+        {
+          $set: {
+            companyName: 'Corporate Travels Private Limited',
+            displayName: 'Corporate Travels',
+          },
+        },
+      );
+      const portal = dataOf<Company & { name: string }>(
+        await call(owner).get('/client/company').expect(200),
+      );
+      const adminRow = dataOf<Array<{ id: string; name: string }>>(
+        await call(admin).get('/admin/operators?pageSize=100').expect(200),
+      ).find((row) => row.id === id);
+      const check = dataOf<{ operatorName: string }>(
+        await call(admin).get(`/admin/operators/${id}/bank/check`).expect(200),
+      );
+      expect(portal.name).toBe('Corporate Travels');
+      expect(adminRow?.name).toBe('Corporate Travels');
+      expect(check.operatorName).toBe('Corporate Travels');
+      await operators().updateOne({ _id: new Types.ObjectId(id) }, { $unset: { displayName: '' } });
+      const plain = dataOf<Company & { name: string }>(
+        await call(owner).get('/client/company').expect(200),
+      );
+      expect(plain.name).toBe('Corporate Travels Private Limited');
     });
   });
 });

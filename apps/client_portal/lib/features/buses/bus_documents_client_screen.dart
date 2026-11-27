@@ -104,6 +104,17 @@ final busDocumentsProvider = FutureProvider.autoDispose.family<List<BusDocItem>,
   ];
 });
 
+/// The same documents as the server sends them, for the shared document list.
+final busDocumentJsonProvider = FutureProvider.autoDispose.family<List<Map<String, Object?>>, String>((ref, busId) async {
+  final client = ref.watch(appDependenciesProvider).apiClient;
+  final data = (await client.get('client/buses/$busId/documents')).data;
+  return [
+    if (data is List)
+      for (final raw in data)
+        if (raw is Map) Map<String, Object?>.from(raw),
+  ];
+});
+
 final busDocTypesProvider = FutureProvider.autoDispose<List<BusDocTypeItem>>((ref) async {
   final client = ref.watch(appDependenciesProvider).apiClient;
   final response = await client.get('client/bus-document-types');

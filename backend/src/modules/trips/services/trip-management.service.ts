@@ -4,6 +4,7 @@ import { type ClientSession, type Connection, Types } from 'mongoose';
 import { OutboxService } from '../../../events/outbox.service';
 import { recordTripEvent } from '../../partner-webhooks/trip_webhook_events';
 import { ApiException } from '../../../common/errors/api-exception';
+import { formatIndiaDayTime } from '../../../common/format/india-time';
 import { type ClientRequestInfo } from '../../../common/http/client-request-info';
 import { PaginatedResult } from '../../../common/interceptors/response-envelope.interceptor';
 import { skipOf } from '../../../common/pipes/list-query';
@@ -332,7 +333,7 @@ export class TripManagementService {
             {
               operatorId: saved.operatorId.toHexString(),
               route: saved.route ?? '',
-              departureText: saved.departureAt ? saved.departureAt.toISOString() : '',
+              departureText: saved.departureAt ? formatIndiaDayTime(saved.departureAt) : '',
               cancelledAt: (saved.cancelledAt ?? new Date()).toISOString(),
               status: 'CANCELLED',
             },

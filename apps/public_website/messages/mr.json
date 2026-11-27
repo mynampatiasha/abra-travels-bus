@@ -39,7 +39,17 @@
     "title": "ऑफर",
     "subtitle": "चेकआउटवर अ‍ॅपमध्ये हे कोड वापरा.",
     "copy": "कॉपी करा",
-    "copied": "कॉपी झाले"
+    "copied": "कॉपी झाले",
+    "whatsapp": "WhatsApp",
+    "whatsappLabel": "कोड {code} WhatsApp वर पाठवा",
+    "email": "ईमेल",
+    "emailLabel": "कोड {code} ईमेलने पाठवा",
+    "shareMessage": "Abra Travels वर कोड {code} वापरा आणि {offer} मिळवा.",
+    "shareSubject": "Abra Travels ऑफर: कोड {code}",
+    "codeCopied": "कूपन कोड कॉपी केला!",
+    "shareFallback": "WhatsApp उघडता आले नाही. संदेश कॉपी केला आहे: तो एखाद्या चॅटमध्ये पेस्ट करा.",
+    "validTill": "{date} पर्यंत वैध",
+    "none": "सध्या कोणतीही ऑफर नाही. नंतर पुन्हा पहा!"
   },
   "app": {
     "title": "अब्रा ट्रॅव्हल्स अ‍ॅप मिळवा",

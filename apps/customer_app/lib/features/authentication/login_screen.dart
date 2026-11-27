@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_localization/shared_localization.dart';
 import 'package:shared_theme/shared_theme.dart';
+import 'package:shared_ui/shared_ui.dart';
 
-import '../../core/ui/gradient_header.dart';
 import '../../l10n/customer_strings.dart';
 import '../../routing/app_routes.dart';
 import 'auth_brand_banner.dart';
@@ -22,7 +22,7 @@ class LoginScreen extends StatelessWidget {
     final l10n = AbraLocalizations.of(context);
     return SignInFlow(
       builder: (context, step, content, onBackToPhone) => Scaffold(
-        appBar: GradientAppBar(
+        appBar: AbraTopBar(
           title: l10n.text(
             step == SignInStepView.phone
                 ? CustomerStrings.authLoginTitle

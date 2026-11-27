@@ -16,6 +16,7 @@ import {
   type Network,
 } from '../../trips/tests/catalogue-e2e.support';
 import { runId } from '../../trips/tests/discovery-e2e.fixture';
+import { addBankProof, removeBankProofs } from './bank-proof.e2e-support';
 
 const API = '/api/v1';
 
@@ -137,26 +138,96 @@ describe('Operators payout e2e', () => {
       expect((await detail(id)).payout.mode).toBe('MANUAL');
     });
 
-    it('verifies the account with a note, audits it and tells the owner; only once', async () => {
+    it('shows the Verify window everything to compare, and never the full number', async () => {
       const id = network.operator.id;
       await reset(bankOf('123456789012'));
-      expect(
-        (await call(admin).post(`/admin/operators/${id}/bank/verify`, { outcome: 'VERIFIED' }))
-          .status,
-      ).toBe(400);
+      await removeBankProofs(context.connection, id);
+      const empty = dataOf<{
+        proofFiles: unknown[];
+        bank: Record<string, unknown>;
+        ifscLookup: { available: boolean };
+        automaticCheck: { available: boolean; gateway: string; reason?: string; result: unknown };
+        operatorName: string;
+        companyName: string;
+      }>(await call(admin).get(`/admin/operators/${id}/bank/check`).expect(200));
+      expect(empty.proofFiles).toEqual([]);
+      expect(empty.bank).toMatchObject({
+        holderName: 'Test Operator Pvt Ltd',
+        accountLast4: '9012',
+        maskedAccountNumber: 'XXXX XXXX 9012',
+        ifsc: 'HDFC0001234',
+        ifscBankCode: 'HDFC',
+        ifscBranchCode: '001234',
+        status: 'PENDING',
+      });
+      expect(empty.ifscLookup).toEqual({ available: false });
+      // The development gateway: no automatic check ran, and it says so
+      expect(empty.automaticCheck).toEqual({
+        available: false,
+        gateway: 'development',
+        reason: 'DEVELOPMENT_GATEWAY',
+        result: null,
+      });
+      expect(JSON.stringify(empty)).not.toContain('123456789012');
+      expect(JSON.stringify(empty)).not.toContain('accountNumberEncrypted');
+      // Nothing to pretend: the automatic check is refused
+      expect((await call(admin).post(`/admin/operators/${id}/bank/check`)).status).toBe(409);
+      // Only approvers may look
+      expect((await call(support).get(`/admin/operators/${id}/bank/check`)).status).toBe(403);
+
+      await addBankProof(context.connection, id, 'cheque.pdf');
+      const withProof = dataOf<{ proofFiles: Array<{ name: string; mimeType: string }> }>(
+        await call(admin).get(`/admin/operators/${id}/bank/check`).expect(200),
+      );
+      expect(withProof.proofFiles).toEqual([
+        expect.objectContaining({ name: 'cheque.pdf', mimeType: 'application/pdf' }),
+      ]);
+    });
+
+    it('refuses Verify without the tick, without a note, or without a bank proof', async () => {
+      const id = network.operator.id;
+      await reset(bankOf('123456789012'));
+      await removeBankProofs(context.connection, id);
+      const verify = (body: object) => call(admin).post(`/admin/operators/${id}/bank/verify`, body);
+      // no note
+      expect((await verify({ outcome: 'VERIFIED', proofChecked: true })).status).toBe(400);
+      // no tick
+      const noTick = await verify({ outcome: 'VERIFIED', note: 'Looks fine' });
+      expect(noTick.status).toBe(400);
+      expect(JSON.stringify(noTick.body)).toContain('checked the bank proof');
+      // no proof uploaded
+      const noProof = await verify({ outcome: 'VERIFIED', note: 'Looks fine', proofChecked: true });
+      expect(noProof.status).toBe(409);
+      expect(JSON.stringify(noProof.body)).toContain('bank proof');
+      expect((await detail(id)).payout.bank?.status).toBe('PENDING');
+    });
+
+    it('verifies the account with the proof, the tick and a note, audits who and when, and tells the owner; only once', async () => {
+      const id = network.operator.id;
+      await reset(bankOf('123456789012'));
+      await removeBankProofs(context.connection, id);
+      const proofId = await addBankProof(context.connection, id);
       const verified = dataOf<OperatorDetail>(
         await call(admin)
           .post(`/admin/operators/${id}/bank/verify`, {
             outcome: 'VERIFIED',
             note: 'Name matches the cancelled cheque',
+            proofChecked: true,
           })
           .expect(200),
       );
       expect(verified.payout.bank).toMatchObject({
         status: 'VERIFIED',
+        // The development gateway ran no automatic check: a person checked it
         method: 'MANUAL',
         note: 'Name matches the cancelled cheque',
       });
+      const stored = await operators().findOne<{
+        bank?: { proofFileId?: Types.ObjectId; verifiedBy?: Types.ObjectId; verifiedAt?: Date };
+      }>({ _id: new Types.ObjectId(id) });
+      expect(String(stored?.bank?.proofFileId)).toBe(proofId);
+      expect(stored?.bank?.verifiedBy).toBeDefined();
+      expect(stored?.bank?.verifiedAt).toBeInstanceOf(Date);
       expect(
         (
           await call(admin).post(`/admin/operators/${id}/bank/verify`, {
@@ -166,7 +237,9 @@ describe('Operators payout e2e', () => {
         ).status,
       ).toBe(409);
       const audit = await auditOf(id);
-      expect(audit.map((entry) => entry.action)).toContain('operator.bank-verified');
+      const entry = audit.find((row) => row.action === 'operator.bank-verified');
+      expect(entry).toMatchObject({ reason: 'Name matches the cancelled cheque' });
+      expect(entry?.after).toMatchObject({ bankStatus: 'VERIFIED', proofFileId: proofId });
       expect((await outboxOf(id)).map((event) => event.type)).toContain('operator.bank-verified');
     });
 

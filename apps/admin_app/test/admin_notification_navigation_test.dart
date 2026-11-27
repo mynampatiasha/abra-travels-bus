@@ -1,14 +1,9 @@
-import 'package:admin_app/bootstrap/admin_environment.dart';
 import 'package:admin_app/features/catalogue/pages/operators_page.dart';
 import 'package:admin_app/features/notifications/admin_notification_opener.dart';
 import 'package:admin_app/features/notifications/admin_notification_screen.dart';
 import 'package:admin_app/features/operators/operators_admin_manage_screen.dart';
 import 'package:admin_app/features/reviews/review_detail_page.dart';
-import 'package:admin_app/features/sales/admin_refunds_page.dart';
-import 'package:admin_app/routing/admin_routes.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_localization/shared_localization.dart';
 import 'package:shared_network/shared_network.dart';
 import 'package:shared_notifications/shared_notifications.dart';
 import 'package:shared_permissions/shared_permissions.dart';

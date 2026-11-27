@@ -10,7 +10,6 @@ import 'package:shared_ui/shared_ui.dart';
 import '../../core/async_value_view.dart';
 import '../../core/format/dates.dart';
 import '../../core/format/rupees.dart';
-import '../../core/ui/gradient_header.dart';
 import '../../core/ui/responsive.dart';
 import '../../core/ui/tonal_button.dart';
 import '../../l10n/customer_strings.dart';
@@ -86,7 +85,7 @@ class BookingConfirmedScreen extends ConsumerWidget {
         if (!didPop) context.go(AppRoutes.home);
       },
       child: Scaffold(
-        appBar: GradientAppBar(
+        appBar: AbraTopBar(
           title: l10n.text(CustomerStrings.ticketConfirmedTitle),
           automaticallyImplyLeading: false,
           leading: IconButton(
@@ -276,9 +275,31 @@ class _ConfirmedBodyState extends ConsumerState<_ConfirmedBody> {
                   Expanded(child: _Stretch(child: calendar)),
                 ],
               ),
+            const SizedBox(height: AbraSpacing.sm),
+            _TicketShareActions(ticket: ticket),
           ],
         ),
       ),
+    );
+  }
+}
+
+/// WhatsApp and Email next to Share, with the ticket's message written.
+class _TicketShareActions extends ConsumerWidget {
+  const _TicketShareActions({required this.ticket});
+
+  final Ticket ticket;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AbraLocalizations.of(context);
+    return AbraShareActions(
+      keyPrefix: 'ticket-share',
+      message: _shareText(l10n, ticket),
+      emailSubject: l10n.text(CustomerStrings.ticketShareSubject, <String, Object?>{
+        'pnr': ticket.pnr,
+      }),
+      opener: ref.read(urlLauncherProvider),
     );
   }
 }
@@ -376,7 +397,7 @@ class _TicketScreenState extends ConsumerState<TicketScreen> {
     final ticket = value.value;
     final gutter = AbraResponsive.gutter(context);
     return Scaffold(
-      appBar: GradientAppBar(
+      appBar: AbraTopBar(
         title: l10n.text(CustomerStrings.ticketBarTitle),
         subtitle: ticket == null
             ? null
@@ -447,6 +468,8 @@ class _TicketScreenState extends ConsumerState<TicketScreen> {
                       ? null
                       : () => _call(ticket),
                 ),
+                const SizedBox(height: AbraSpacing.sm),
+                _TicketShareActions(ticket: ticket),
               ],
             ),
           ),

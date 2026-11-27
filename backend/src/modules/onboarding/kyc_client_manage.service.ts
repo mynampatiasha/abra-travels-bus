@@ -37,6 +37,8 @@ import { ALL_PERMISSIONS_WILDCARD } from '../rbac/permissions/permission-registr
 import { RoleRepository } from '../rbac/repositories/role.repository';
 import { AuditedChangeRunner } from '../rbac/services/audited-change.service';
 import { UsersService } from '../users/services/users.service';
+import { operatorName } from '../operators/operator-name';
+import { LivePublisher } from '../realtime/live_updates_channel.service';
 
 // ===== 1. TYPES =====
 
@@ -45,7 +47,10 @@ type StoredOperator = Operator & { _id: Types.ObjectId };
 /** The Company profile page of the client portal (`GET client/company`). */
 export interface CompanyView {
   id: string;
+  /** The name shown everywhere: the display name when set, else the company name. */
+  name: string;
   companyName: string;
+  displayName: string | null;
   ownerName: string;
   email: string;
   supportPhone: string;
@@ -61,6 +66,8 @@ export interface CompanyView {
     status: 'PENDING' | 'VERIFIED' | 'FAILED';
     /** Why Abra could not verify it. */
     note: string | null;
+    /** When Abra verified it (or found it failed). */
+    verifiedAt: string | null;
   } | null;
 }
 
@@ -94,6 +101,7 @@ export class CompanyClientService {
     private readonly changes: AuditedChangeRunner,
     private readonly outbox: OutboxService,
     private readonly encryption: FieldEncryptionService,
+    private readonly live: LivePublisher,
   ) {}
 
   private get operators(): Model<Operator> {
@@ -172,7 +180,7 @@ export class CompanyClientService {
             aggregateId: record._id.toHexString(),
             payload: {
               operatorId: record._id.toHexString(),
-              companyName: record.displayName ?? record.companyName,
+              companyName: operatorName(record),
             },
           },
           session,
@@ -184,6 +192,15 @@ export class CompanyClientService {
         bankStatus: record.bank?.status,
       }),
     });
+    // The admin Payout and fees and operator pages, and the operator's other open portal
+    // screens, update at once (ids and states only; never the account number)
+    const payload = {
+      operatorId: saved._id.toHexString(),
+      bankStatus: 'PENDING',
+      payoutMode: saved.payoutMode ?? 'MANUAL',
+    };
+    this.live.toStaff('operator.bank-changed', payload);
+    this.live.toOperator(saved._id.toHexString(), 'operator.bank-changed', payload);
     return this.viewOf(saved);
   }
 
@@ -228,7 +245,9 @@ export class CompanyClientService {
       : null;
     return {
       id: operator._id.toHexString(),
+      name: operatorName(operator),
       companyName: operator.companyName,
+      displayName: operator.displayName ?? null,
       ownerName: contact.ownerName ?? owner?.name ?? '',
       email: contact.email ?? owner?.email ?? '',
       supportPhone: contact.supportPhone ?? '',
@@ -243,6 +262,7 @@ export class CompanyClientService {
             status: operator.bank.status,
             note:
               operator.bank.status === 'FAILED' ? (operator.bank.verificationNote ?? null) : null,
+            verifiedAt: operator.bank.verifiedAt?.toISOString() ?? null,
           }
         : null,
     };

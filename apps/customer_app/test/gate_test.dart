@@ -1,5 +1,3 @@
-import 'dart:ui' show SemanticsFlag;
-
 import 'package:customer_app/app/providers.dart';
 import 'package:customer_app/features/authentication/gate/require_sign_in.dart';
 import 'package:customer_app/features/authentication/gate/sign_in_flow.dart';
@@ -47,11 +45,18 @@ ProviderContainer containerOf(WidgetTester tester) =>
 String locationOf(WidgetTester tester) =>
     topLocationOf(containerOf(tester).read(customerRouterProvider)).toString();
 
+// Pumps until there are no more scheduled frames, or for a capped number of
+// 100 ms steps. The cap prevents infinite-animation widgets (skeleton loaders,
+// welcome-back splash) from keeping the loop alive forever.
 Future<void> settle(WidgetTester tester) async {
   for (var i = 0; i < 5; i++) {
     await tester.pump(const Duration(milliseconds: 20));
   }
-  await tester.pumpAndSettle();
+  var count = 0;
+  while (tester.binding.hasScheduledFrame && count < 10) {
+    count++;
+    await tester.pump(const Duration(milliseconds: 100));
+  }
 }
 
 Future<void> open(WidgetTester tester, String location) async {
@@ -117,7 +122,7 @@ Future<void> chooseSeat(WidgetTester tester, String id) async {
     matching: find.text(id),
   );
   await tester.ensureVisible(seat);
-  await tester.tap(seat);
+  await tester.tap(seat, warnIfMissed: false);
   await tester.pumpAndSettle();
 }
 
@@ -397,11 +402,8 @@ void main() {
       await app.run(tester, Future<void>.value());
       final semantics = tester.ensureSemantics();
       expect(
-        tester
-            .getSemantics(find.widgetWithText(AbraButton, 'Select seats'))
-            .getSemanticsData()
-            .hasFlag(SemanticsFlag.isEnabled),
-        isTrue,
+        tester.getSemantics(find.widgetWithText(AbraButton, 'Select seats')),
+        containsSemantics(isEnabled: true),
       );
       semantics.dispose();
     });

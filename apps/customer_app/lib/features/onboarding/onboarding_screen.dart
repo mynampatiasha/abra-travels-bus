@@ -18,13 +18,20 @@ class OnboardingScreen extends StatelessWidget {
   const OnboardingScreen({super.key});
 
   /// The tour: search → seat → pay → track → safety. Each entry is the key
-  /// prefix of its texts (`<prefix>Title`, `Tagline`, `Body`, `Point1..3`).
-  static const List<(String, IconData)> steps = <(String, IconData)>[
-    ('welcomeSearch', Icons.search_rounded),
-    ('welcomeSeat', Icons.event_seat_rounded),
-    ('welcomePay', Icons.verified_user_rounded),
-    ('welcomeTrack', Icons.near_me_rounded),
-    ('welcomeSafety', Icons.health_and_safety_rounded),
+  /// prefix of its texts (`<prefix>Title`, `Tagline`, `Body`, `Point1..3`)
+  /// and the local image asset path.
+  static const List<(String, IconData, String)> steps =
+      <(String, IconData, String)>[
+    ('welcomeSearch', Icons.search_rounded,
+     'assets/images/customer_slide1_search.gif'),
+    ('welcomeSeat', Icons.event_seat_rounded,
+     'assets/images/customer_slide2_seat.gif'),
+    ('welcomePay', Icons.verified_user_rounded,
+     'assets/images/customer_slide3_pay.gif'),
+    ('welcomeTrack', Icons.near_me_rounded,
+     'assets/images/customer_slide4_track.gif'),
+    ('welcomeSafety', Icons.health_and_safety_rounded,
+     'assets/images/customer_slide5_safety.gif'),
   ];
 
   @override
@@ -42,6 +49,7 @@ class OnboardingScreen extends StatelessWidget {
         for (var i = 0; i < steps.length; i++)
           AbraTourStep(
             icon: steps[i].$2,
+            imageAsset: steps[i].$3,
             accent: AbraTourAccents.sequence[i],
             title: l10n.text('${steps[i].$1}Title'),
             tagline: l10n.text('${steps[i].$1}Tagline'),

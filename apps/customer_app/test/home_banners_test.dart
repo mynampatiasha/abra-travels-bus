@@ -336,8 +336,8 @@ void main() {
       expect(search.options.queryParameters['to'], mysuruId);
     });
 
-    testWidgets('tapping the card opens it too; an offer shows the '
-        'not-built screen', (tester) async {
+    testWidgets('tapping the card opens it too; an offer opens the Offers '
+        'page', (tester) async {
       await start(
         tester,
         FakeHomeBannersRepository(<HomeBanner>[
@@ -348,8 +348,10 @@ void main() {
       // The words let the tap through to the card underneath.
       await tester.tap(find.text('Banner title 1'), warnIfMissed: false);
       await tester.pumpAndSettle();
-      expect(find.byType(FeatureUnavailableScreen), findsOneWidget);
-      expect(find.widgetWithText(AppBar, 'Offer'), findsOneWidget);
+      expect(find.byType(FeatureUnavailableScreen), findsNothing);
+      expect(locationOf(tester).path, '/offers');
+      expect(locationOf(tester).queryParameters['offer'], 'MONSOON');
+      expect(find.widgetWithText(AppBar, 'Offers & promotions'), findsOneWidget);
     });
 
     testWidgets('bad route data does nothing', (tester) async {
@@ -588,8 +590,8 @@ void main() {
       expect(find.byType(FeatureUnavailableScreen), findsNothing);
     });
 
-    testWidgets('a web banner says it cannot open yet while no browser is '
-        'wired', (tester) async {
+    testWidgets('a web banner says in place that the link could not be '
+        'opened while no browser is wired', (tester) async {
       await start(
         tester,
         FakeHomeBannersRepository(<HomeBanner>[
@@ -604,7 +606,8 @@ void main() {
 
       await tester.tap(find.widgetWithText(FilledButton, 'Read more'));
       await tester.pumpAndSettle();
-      expect(find.byType(FeatureUnavailableScreen), findsOneWidget);
+      expect(find.byType(FeatureUnavailableScreen), findsNothing);
+      expect(find.text('Could not open the link'), findsOneWidget);
     });
   });
 

@@ -5,6 +5,7 @@ import 'package:shared_localization/shared_localization.dart';
 import 'package:shared_theme/shared_theme.dart';
 import 'package:shared_ui/shared_ui.dart';
 
+import '../../../core/ui/responsive.dart';
 import '../../../l10n/customer_strings.dart';
 import '../../../routing/app_routes.dart';
 import '../../authentication/welcome_offer_banner.dart';
@@ -392,7 +393,9 @@ class SearchFormView extends ConsumerWidget {
     );
 
     final content = ListView(
-      padding: EdgeInsets.zero,
+      // Clear space under the top bar, as on every customer screen: the
+      // blue hero must not touch the navy bar (phones and wide screens).
+      padding: const EdgeInsets.only(top: CustomerLayout.topBarGap),
       children: <Widget>[
         // Hero Header matching the demo model:
         Container(
@@ -622,10 +625,9 @@ class SearchScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      title: Text(
-        AbraLocalizations.of(context).text(CustomerStrings.routeSearchTitle),
-      ),
+    appBar: AbraTopBar(
+      title:
+          AbraLocalizations.of(context).text(CustomerStrings.routeSearchTitle),
     ),
     body: const SearchFormView(showBanners: false),
   );

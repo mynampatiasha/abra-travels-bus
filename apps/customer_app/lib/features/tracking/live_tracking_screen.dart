@@ -4,7 +4,6 @@ import 'package:go_router/go_router.dart';
 import 'package:shared_localization/shared_localization.dart';
 import 'package:shared_theme/shared_theme.dart';
 import 'package:shared_ui/shared_ui.dart';
-import '../../core/ui/gradient_header.dart';
 import '../../core/ui/responsive.dart';
 import '../../core/ui/tonal_button.dart';
 import '../../l10n/customer_strings.dart';
@@ -29,7 +28,7 @@ class LiveTrackingScreen extends ConsumerWidget {
     final value = ref.watch(trackingProvider(bookingId));
     final snapshot = value.value;
     return Scaffold(
-      appBar: GradientAppBar(
+      appBar: AbraTopBar(
         title: l10n.text(CustomerStrings.trackTitle),
         subtitle: snapshot == null
             ? null

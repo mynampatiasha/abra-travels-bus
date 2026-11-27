@@ -5,6 +5,8 @@ import 'package:driver_app/features/assistant/driver_speech.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'support/signed_in_driver.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_core/shared_core.dart';
 import 'package:shared_network/shared_network.dart';
@@ -80,6 +82,7 @@ void main() {
     return ProviderScope(
       overrides: [
         driverApiClientProvider.overrideWithValue(client),
+        signedInDriverOverride,
         if (speech != null) driverSpeechProvider.overrideWithValue(speech),
       ],
       child: Consumer(
@@ -170,6 +173,7 @@ void main() {
     return ProviderScope(
       overrides: [
         driverApiClientProvider.overrideWithValue(client),
+        signedInDriverOverride,
         if (speech != null) driverSpeechProvider.overrideWithValue(speech),
       ],
       child: MaterialApp.router(routerConfig: router),

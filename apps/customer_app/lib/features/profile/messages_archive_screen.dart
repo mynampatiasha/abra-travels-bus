@@ -185,11 +185,13 @@ class MessagesArchiveScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AbraLocalizations.of(context);
     final state = ref.watch(customerMessagesProvider);
 
     return Scaffold(
-      appBar: const GradientAppBar(
-        title: 'Messages sent to me',
+      appBar: AbraTopBar(
+        title: l10n.text(CustomerStrings.messagesArchiveTitle),
+        onRefresh: () => ref.refresh(customerMessagesProvider.future),
       ),
       body: RefreshIndicator(
         onRefresh: () => ref.refresh(customerMessagesProvider.future),

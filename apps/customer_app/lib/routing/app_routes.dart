@@ -62,6 +62,17 @@ abstract final class AppRoutes {
   static const settings = '/settings';
   static const accountDelete = '/account-delete';
 
+  /// The Offers page opened at the offer with this code or id (a Home
+  /// banner's link); just the page when [offer] is empty.
+  static String offersAt(String offer) => offer.trim().isEmpty
+      ? offers
+      : Uri(path: offers, queryParameters: <String, String>{
+          offerParameter: offer.trim(),
+        }).toString();
+
+  /// Query parameter of [offersAt].
+  static const offerParameter = 'offer';
+
   static String bus(String id) => '/bus/${Uri.encodeComponent(id)}';
   static String trip(String id) => '/trip/${Uri.encodeComponent(id)}';
   static String tripSeats(String id) => '${trip(id)}/seats';

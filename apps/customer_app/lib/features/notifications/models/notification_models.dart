@@ -22,12 +22,26 @@ enum NotificationCategory {
 final class Offer {
   const Offer({
     required this.code,
+    this.id = '',
     required this.description,
     required this.validTill,
     required this.terms,
   });
 
   final String code;
+
+  /// The coupon id ('' when the backend did not send one). A Home banner may
+  /// name the offer by it instead of the code.
+  final String id;
+
+  /// Whether a banner's link value names this offer: its code (any case) or
+  /// its id.
+  bool isNamedBy(String value) {
+    final wanted = value.trim();
+    if (wanted.isEmpty) return false;
+    return code.toUpperCase() == wanted.toUpperCase() ||
+        (id.isNotEmpty && id == wanted);
+  }
 
   /// What the offer gives ("Rs 100 off on your first booking"), as the
   /// backend words it.

@@ -5,6 +5,7 @@ import 'package:shared_localization/shared_localization.dart';
 import 'package:shared_models/shared_models.dart';
 import 'package:shared_theme/shared_theme.dart';
 import 'package:shared_ui/shared_ui.dart';
+import 'package:shared_validation/shared_validation.dart';
 
 import '../../../core/failure_text.dart';
 import '../../../l10n/admin_strings.dart';
@@ -45,9 +46,14 @@ class TextSpec extends FieldSpec {
     this.clearable = false,
     this.helpKey,
     this.helpKeyOf,
+    this.isPhone = false,
   });
 
   final int maxLines;
+
+  /// A mobile number: a 10-digit Indian mobile (or +91…), checked like the
+  /// rest of the apps (`PhoneNumbers`), with the phone keyboard.
+  final bool isPhone;
 
   /// When editing, emptying the field sends `null` (the backend clears it).
   final bool clearable;
@@ -304,6 +310,9 @@ class _ResourceFormState extends ConsumerState<_ResourceFormDialog> {
     if (isEmpty) {
       return field.isRequired ? l10n.text(AdminStrings.formRequired) : null;
     }
+    if (field is TextSpec && field.isPhone) {
+      return validationMessage(l10n, PhoneNumbers.validate(text));
+    }
     if (field is NumberSpec) {
       final parsed = num.tryParse(text!);
       if (parsed == null) return l10n.text(AdminStrings.formNumber);
@@ -415,6 +424,8 @@ class _ResourceFormState extends ConsumerState<_ResourceFormDialog> {
           maxLines: field is TextSpec ? field.maxLines : 1,
           keyboardType: field is NumberSpec
               ? const TextInputType.numberWithOptions(decimal: true)
+              : field is TextSpec && field.isPhone
+              ? TextInputType.phone
               : null,
           inputFormatters: <TextInputFormatter>[
             if (field is NumberSpec)

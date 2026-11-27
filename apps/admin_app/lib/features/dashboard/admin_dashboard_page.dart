@@ -221,7 +221,8 @@ class _Body extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
             Flexible(
-              fit: wide ? FlexFit.tight : FlexFit.loose,
+              // Narrow: stacked panels in a scrolling page must not flex (no height to share)
+              flex: wide ? 1 : 0,
               child: _Panel(
                 title: 'Bookings over time',
                 child: _Bars(
@@ -233,7 +234,8 @@ class _Body extends StatelessWidget {
             ),
             const SizedBox(width: 16, height: 16),
             Flexible(
-              fit: wide ? FlexFit.tight : FlexFit.loose,
+              // Narrow: stacked panels in a scrolling page must not flex (no height to share)
+              flex: wide ? 1 : 0,
               child: _Panel(
                 title: 'Revenue and commission',
                 child: _Bars(
@@ -266,7 +268,8 @@ class _Body extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
             Flexible(
-              fit: wide ? FlexFit.tight : FlexFit.loose,
+              // Narrow: stacked panels in a scrolling page must not flex (no height to share)
+              flex: wide ? 1 : 0,
               child: _Panel(
                 title: 'Top routes by bookings',
                 child: _Rows(
@@ -283,7 +286,8 @@ class _Body extends StatelessWidget {
             ),
             const SizedBox(width: 16, height: 16),
             Flexible(
-              fit: wide ? FlexFit.tight : FlexFit.loose,
+              // Narrow: stacked panels in a scrolling page must not flex (no height to share)
+              flex: wide ? 1 : 0,
               child: _Panel(
                 title: 'Top operators by sales',
                 child: _Rows(

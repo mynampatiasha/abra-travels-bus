@@ -1,6 +1,8 @@
 abstract final class DriverRoutes {
   static const welcome = '/welcome';
   static const signIn = '/sign-in';
+  /// Shown while the stored sign-in is checked at start-up.
+  static const starting = '/starting';
   static const home = '/home';
   static const trip = '/trip';
   static const reports = '/reports';

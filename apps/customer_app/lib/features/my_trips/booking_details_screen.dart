@@ -8,7 +8,6 @@ import 'package:shared_ui/shared_ui.dart';
 import '../../core/async_value_view.dart';
 import '../../core/format/dates.dart';
 import '../../core/format/rupees.dart';
-import '../../core/ui/gradient_header.dart';
 import '../../core/ui/responsive.dart';
 import '../../core/ui/sticky_action_bar.dart';
 import '../../core/ui/tonal_button.dart';
@@ -39,13 +38,14 @@ class BookingDetailsScreen extends ConsumerWidget {
     final upcoming = booking?.status == BookingStatus.confirmed;
 
     return Scaffold(
-      appBar: GradientAppBar(
+      appBar: AbraTopBar(
         title: l10n.text(CustomerStrings.tripDetailsTitle),
         subtitle: booking == null
             ? null
             : l10n.text(CustomerStrings.ticketBarSubtitle, <String, Object?>{
                 'pnr': booking.ticket.pnr,
               }),
+        onRefresh: () => ref.refresh(bookingProvider(bookingId).future),
       ),
       bottomNavigationBar: !upcoming
           ? null

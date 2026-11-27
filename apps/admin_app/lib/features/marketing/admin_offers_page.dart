@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_models/shared_models.dart';
 import 'package:shared_network/shared_network.dart';
+import 'package:shared_localization/shared_localization.dart';
 import 'package:shared_theme/shared_theme.dart';
 
 import '../../app/providers.dart';
 import '../../core/browser_files.dart';
+import '../../l10n/admin_strings.dart';
 import 'admin_coupons_api.dart';
 import 'admin_offer_requests_tab.dart';
 import 'welcome_offer_section.dart';
@@ -146,11 +148,11 @@ class _AdminOffersPageState extends ConsumerState<AdminOffersPage>
                 unselectedLabelColor: isDark ? const Color(0xFF8BA2B9) : const Color(0xFF64748B),
                 indicatorColor: AbraColors.blue,
                 indicatorWeight: 2,
-                tabs: const [
-                  Tab(text: 'All offers'),
-                  Tab(text: 'Test a coupon'),
-                  Tab(text: 'Usage report'),
-                  Tab(text: 'Operator requests'),
+                tabs: [
+                  const Tab(text: 'All offers'),
+                  Tab(text: AbraLocalizations.of(context).text(AdminStrings.offersTabTestCoupon)),
+                  Tab(text: AbraLocalizations.of(context).text(AdminStrings.offersTabUsageReport)),
+                  const Tab(text: 'Operator requests'),
                 ],
               ),
             ),
@@ -907,7 +909,10 @@ class _TestCouponTabState extends ConsumerState<_TestCouponTab> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            const Text('Test a coupon', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+            Text(
+              AbraLocalizations.of(context).text(AdminStrings.offersTabTestCoupon),
+              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
+            ),
             const SizedBox(height: AbraSpacing.xs),
             const Text('See what a new customer would get with this code, before you share it.'),
             const SizedBox(height: AbraSpacing.lg),

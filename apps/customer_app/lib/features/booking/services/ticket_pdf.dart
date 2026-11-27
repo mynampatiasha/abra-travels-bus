@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
@@ -51,8 +52,15 @@ class TicketPdfText {
 /// Builds the ticket as a one-page PDF. The fonts come from the printing
 /// package's font service so that the rupee sign prints; when they cannot be
 /// fetched (offline) the built-in fonts are used and [rupeeSafe] turns the
+/// Builds the ticket as a one-page PDF. The fonts come from the printing
+/// package's font service so that the rupee sign prints; when they cannot be
+/// fetched (offline) the built-in fonts are used and [rupeeSafe] turns the
 /// sign into "Rs" so nothing prints as a blank box.
-Future<Uint8List> buildTicketPdf(Ticket ticket, TicketPdfText text) async {
+Future<Uint8List> buildTicketPdf(
+  Ticket ticket,
+  TicketPdfText text, {
+  Uint8List? logoBytes,
+}) async {
   pw.Font? regular;
   pw.Font? bold;
   try {
@@ -66,6 +74,16 @@ Future<Uint8List> buildTicketPdf(Ticket ticket, TicketPdfText text) async {
   String safe(String value) => hasUnicode
       ? value
       : value.replaceAll('₹', 'Rs ').replaceAll('•', '-').replaceAll('–', '-');
+
+  Uint8List? effectiveLogo = logoBytes;
+  if (effectiveLogo == null) {
+    try {
+      final data = await rootBundle.load('packages/shared_ui/assets/abra_logo.png');
+      effectiveLogo = data.buffer.asUint8List();
+    } catch (_) {
+      // In offline / testing environments asset may not be reachable
+    }
+  }
 
   final base = pw.TextStyle(font: regular, fontSize: 11);
   final strong = pw.TextStyle(font: bold, fontSize: 11);
@@ -102,17 +120,59 @@ Future<Uint8List> buildTicketPdf(Ticket ticket, TicketPdfText text) async {
                   children: <pw.Widget>[
                     pw.Row(
                       mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                      crossAxisAlignment: pw.CrossAxisAlignment.center,
                       children: <pw.Widget>[
-                        pw.Text(
-                          safe(ticket.operatorName),
-                          style: strong.copyWith(
-                            color: PdfColors.white,
-                            fontSize: 14,
-                          ),
+                        pw.Row(
+                          children: <pw.Widget>[
+                            if (effectiveLogo != null) ...[
+                              pw.Container(
+                                width: 30,
+                                height: 30,
+                                decoration: const pw.BoxDecoration(
+                                  color: PdfColors.white,
+                                  shape: pw.BoxShape.circle,
+                                ),
+                                padding: const pw.EdgeInsets.all(3),
+                                child: pw.Image(pw.MemoryImage(effectiveLogo)),
+                              ),
+                              pw.SizedBox(width: 8),
+                            ],
+                            pw.Column(
+                              crossAxisAlignment: pw.CrossAxisAlignment.start,
+                              children: <pw.Widget>[
+                                pw.Text(
+                                  'Abra Travels',
+                                  style: strong.copyWith(
+                                    color: PdfColors.white,
+                                    fontSize: 13,
+                                  ),
+                                ),
+                                pw.Text(
+                                  safe(ticket.operatorName),
+                                  style: base.copyWith(
+                                    color: const PdfColor.fromInt(0xFFB9D3E8),
+                                    fontSize: 9,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
                         ),
-                        pw.Text(
-                          safe(text.pnrLine),
-                          style: base.copyWith(color: PdfColors.white),
+                        pw.Column(
+                          crossAxisAlignment: pw.CrossAxisAlignment.end,
+                          children: <pw.Widget>[
+                            pw.Text(
+                              safe(text.pnrLine),
+                              style: strong.copyWith(color: PdfColors.white, fontSize: 12),
+                            ),
+                            pw.Text(
+                              safe(ticket.busTypeName),
+                              style: base.copyWith(
+                                color: const PdfColor.fromInt(0xFFB9D3E8),
+                                fontSize: 9,
+                              ),
+                            ),
+                          ],
                         ),
                       ],
                     ),

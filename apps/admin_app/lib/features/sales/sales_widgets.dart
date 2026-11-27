@@ -15,28 +15,22 @@ class SalesHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final muted = Theme.of(context).brightness == Brightness.dark ? const Color(0xFF8BA2B9) : const Color(0xFF64748B);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: <Widget>[
-        Text('$section / $title', style: TextStyle(fontSize: 13, color: muted)),
-        const SizedBox(height: 12),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Text(title, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
-                  const SizedBox(height: 4),
-                  Text(help, style: TextStyle(fontSize: 14, color: muted)),
-                ],
-              ),
+    final helpText = Text(help, style: TextStyle(fontSize: 14, color: muted));
+    // A narrow (half screen) window puts the buttons under the help line instead of beside it
+    return LayoutBuilder(
+      builder: (context, box) => box.maxWidth < 760 && actions.isNotEmpty
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                helpText,
+                const SizedBox(height: 12),
+                Wrap(spacing: 8, runSpacing: 8, children: actions),
+              ],
+            )
+          : Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[Expanded(child: helpText), ...actions],
             ),
-            ...actions,
-          ],
-        ),
-      ],
     );
   }
 }

@@ -26,6 +26,8 @@ class NotificationBell extends StatelessWidget {
     required this.center,
     required this.onOpen,
     this.color,
+    this.title = 'Notifications',
+    this.unreadLabel,
     super.key,
   });
 
@@ -33,13 +35,23 @@ class NotificationBell extends StatelessWidget {
   final void Function(NotificationItem item) onOpen;
   final Color? color;
 
+  /// The bell's tooltip with nothing unread, and the panel's heading. The
+  /// app passes it in its own language.
+  final String title;
+
+  /// The tooltip with [int] unread notifications, in the app's language
+  /// (English when not given).
+  final String Function(int unread)? unreadLabel;
+
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: center,
     builder: (context, _) {
       final unread = center.unreadCount;
       return IconButton(
-        tooltip: unread == 0 ? 'Notifications' : '$unread unread notifications',
+        tooltip: unread == 0
+            ? title
+            : unreadLabel?.call(unread) ?? '$unread unread notifications',
         onPressed: () => _showPanel(context),
         icon: Badge(
           isLabelVisible: unread > 0,
@@ -65,6 +77,7 @@ class NotificationBell extends StatelessWidget {
             padding: const EdgeInsets.only(top: 56, right: 12, left: 12),
             child: _NotificationPanel(
               center: center,
+              title: title,
               onOpen: (item) {
                 Navigator.of(dialogContext).pop();
                 onOpen(item);
@@ -78,9 +91,14 @@ class NotificationBell extends StatelessWidget {
 }
 
 class _NotificationPanel extends StatelessWidget {
-  const _NotificationPanel({required this.center, required this.onOpen});
+  const _NotificationPanel({
+    required this.center,
+    required this.onOpen,
+    required this.title,
+  });
 
   final NotificationCenter center;
+  final String title;
   final void Function(NotificationItem item) onOpen;
 
   @override
@@ -104,7 +122,7 @@ class _NotificationPanel extends StatelessWidget {
                   children: <Widget>[
                     Expanded(
                       child: Text(
-                        'Notifications',
+                        title,
                         style: theme.textTheme.titleMedium,
                       ),
                     ),

@@ -66,4 +66,10 @@ describe('the ticket PDF', () => {
     // Long terms run on to a second page instead of falling off the first
     expect((pdf.toString('latin1').match(/\/Type \/Page\b/g) ?? []).length).toBeGreaterThanOrEqual(2);
   }, 60_000);
+
+  it('ticket PDF contains the embedded Abra logo image', async () => {
+    const pdf = await renderTicketPdf({ ticket, policy });
+    const pdfStr = pdf.toString('latin1');
+    expect(pdfStr).toContain('/Subtype /Image');
+  }, 60_000);
 });

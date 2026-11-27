@@ -1,7 +1,9 @@
 import 'package:client_portal/routing/portal_routes.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_network/shared_network.dart';
+import 'package:shared_ui/shared_ui.dart';
 
 import 'support/test_portal.dart';
 
@@ -279,6 +281,91 @@ void main() {
       await tapOn(tester, confirmBtn);
 
       expect(find.text('Deactivate successful'), findsOneWidget);
+    });
+  });
+
+  group('portal user invitation link sharing', () {
+    const link = 'http://localhost:5000/accept-invite?token=PORTALTOKEN';
+    const message =
+        'Hello%20Anita%20Accounts%2C%20you%20have%20been%20invited%20to%20the%20'
+        'Abra%20Travels%20operator%20portal%20as%20Booking%20staff.%20Open%20this%20'
+        'link%20to%20set%20your%20password%3A%20http%3A%2F%2Flocalhost%3A5000%2F'
+        'accept-invite%3Ftoken%3DPORTALTOKEN';
+    late List<Uri> opened;
+    String? clipboard;
+
+    Future<void> inviteAnita(WidgetTester tester) async {
+      clipboard = null;
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async {
+          if (call.method == 'Clipboard.setData') {
+            clipboard = (call.arguments as Map<Object?, Object?>)['text'] as String?;
+          }
+          return null;
+        },
+      );
+      final backend = withPortalUsers(Persona.owner);
+      backend.overrides['POST client/users'] = (request) {
+        final body = (request.body as Map?) ?? const {};
+        return FakeResponse.ok(<String, Object?>{
+          ...portalUserRecord(
+            id: 'u-new',
+            name: '${body['name']}',
+            email: '${body['email']}',
+            role: 'SUPPORT',
+            roleName: 'Booking staff',
+            status: 'INVITED',
+          ),
+          'inviteUrl': link,
+        });
+      };
+      await openStaffRoles(tester, backend);
+      await tapOn(tester, find.text('Add user'));
+      final fields = inDialog(find.byType(TextField));
+      await tester.enterText(fields.at(0), 'Anita Accounts');
+      await tester.enterText(fields.at(1), 'anita@kaveriexpress.in');
+      await settle(tester);
+      await tapOn(tester, inDialog(find.text('Send invitation')));
+    }
+
+    setUp(() {
+      opened = <Uri>[];
+      AbraShare.opener = (uri) async {
+        opened.add(uri);
+        return true;
+      };
+    });
+
+    testWidgets('shows the link with Copy link, WhatsApp and Email', (tester) async {
+      await inviteAnita(tester);
+      expect(find.text('Invitation link for Anita Accounts'), findsOneWidget);
+      expect(find.text(link), findsOneWidget);
+      expect(
+        find.text('Whoever has this link can set the password. Share it only with this person.'),
+        findsOneWidget,
+      );
+
+      await tapOn(tester, find.byKey(const Key('invite-copy')));
+      expect(clipboard, link);
+
+      await tapOn(tester, find.byKey(const Key('invite-whatsapp')));
+      expect(opened.last.toString(), 'https://wa.me/?text=$message');
+
+      await tapOn(tester, find.byKey(const Key('invite-email')));
+      expect(
+        opened.last.toString(),
+        'mailto:anita@kaveriexpress.in'
+        '?subject=Your%20Abra%20Travels%20operator%20portal%20invitation'
+        '&body=$message',
+      );
+    });
+
+    testWidgets('when WhatsApp cannot open, the message is copied', (tester) async {
+      AbraShare.opener = (uri) async => false;
+      await inviteAnita(tester);
+      await tapOn(tester, find.byKey(const Key('invite-whatsapp')));
+      expect(clipboard, Uri.decodeComponent(message));
     });
   });
 }

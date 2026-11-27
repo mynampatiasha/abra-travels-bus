@@ -25,6 +25,8 @@ abstract final class AbraTourAccents {
 class AbraTourStep {
   const AbraTourStep({
     required this.icon,
+    this.imageAsset,
+    this.imagePackage,
     required this.accent,
     required this.title,
     required this.tagline,
@@ -33,6 +35,8 @@ class AbraTourStep {
   });
 
   final IconData icon;
+  final String? imageAsset;
+  final String? imagePackage;
   final Color accent;
   final String title;
 
@@ -68,6 +72,8 @@ class AbraWelcomeFlow extends StatefulWidget {
     required this.supporting,
     required this.steps,
     required this.onSignIn,
+    this.heroImageAsset,
+    this.heroImagePackage,
     this.caption,
     this.onSkip,
     this.browseLabel,
@@ -77,6 +83,11 @@ class AbraWelcomeFlow extends StatefulWidget {
   }) : assert(steps.length > 0, 'The tour needs at least one step');
 
   final String appName;
+
+  /// Optional hero image on the first welcome landing page. Defaults to
+  /// the official Abra emblem ('assets/abra_logo.png' from 'shared_ui').
+  final String? heroImageAsset;
+  final String? heroImagePackage;
 
   /// Shown next to the logo, under [appName].
   final String? caption;
@@ -243,6 +254,14 @@ class _WelcomePage extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
+        Center(
+          child: _HeroEmblem(
+            imageAsset: widget.heroImageAsset,
+            imagePackage: widget.heroImagePackage,
+            size: wide ? 190 : 160,
+          ),
+        ),
+        SizedBox(height: wide ? AbraSpacing.xxl : AbraSpacing.xl),
         AbraBrandMark(name: widget.appName, caption: widget.caption),
         SizedBox(height: wide ? AbraSpacing.xxxl : AbraSpacing.xxl),
         Semantics(
@@ -533,7 +552,21 @@ class _TourPage extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        Center(child: _PulsingIcon(icon: step.icon, accent: step.accent)),
+        Center(
+          child: step.imageAsset != null
+              ? ClipRRect(
+                  borderRadius: BorderRadius.circular(AbraRadius.lg),
+                  child: Image.asset(
+                    step.imageAsset!,
+                    package: step.imagePackage,
+                    height: 220,
+                    fit: BoxFit.contain,
+                    errorBuilder: (context, _, _) =>
+                        _PulsingIcon(icon: step.icon, accent: step.accent),
+                  ),
+                )
+              : _PulsingIcon(icon: step.icon, accent: step.accent),
+        ),
         const SizedBox(height: AbraSpacing.xxl),
         Text(
           step.tagline,
@@ -936,6 +969,104 @@ class _ButtonContent extends StatelessWidget {
       children: iconAfter
           ? <Widget>[text, const SizedBox(width: AbraSpacing.sm), glyph]
           : <Widget>[glyph, const SizedBox(width: AbraSpacing.sm), text],
+    );
+  }
+}
+
+/// The official Abra brand emblem on the landing page:
+/// Performs a calm micro-breathing pulse (1.0 to 1.018 scale) with soft dual glow,
+/// resting automatically when reduced motion is requested.
+class _HeroEmblem extends StatefulWidget {
+  const _HeroEmblem({
+    this.imageAsset,
+    this.imagePackage,
+    this.size = 190,
+  });
+
+  final String? imageAsset;
+  final String? imagePackage;
+  final double size;
+
+  static const int pulses = 4;
+  static const Duration pulse = Duration(milliseconds: 3400);
+
+  @override
+  State<_HeroEmblem> createState() => _HeroEmblemState();
+}
+
+class _HeroEmblemState extends State<_HeroEmblem>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: _HeroEmblem.pulse,
+  );
+  bool _started = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_started) return;
+    _started = true;
+    if (!AbraMotion.isReduced(context)) _breathe(_HeroEmblem.pulses);
+  }
+
+  Future<void> _breathe(int times) async {
+    for (var i = 0; i < times && mounted; i++) {
+      await _controller.forward(from: 0).orCancel.catchError((Object _) {});
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final asset = widget.imageAsset ?? 'assets/abra_logo.png';
+    final package = widget.imagePackage ?? 'shared_ui';
+
+    return ExcludeSemantics(
+      child: AnimatedBuilder(
+        animation: _controller,
+        builder: (context, child) {
+          final t = Curves.easeInOut.transform(
+            1 - (2 * _controller.value - 1).abs(),
+          );
+          return Transform.scale(
+            scale: 1 + 0.018 * t,
+            child: Container(
+              width: widget.size,
+              height: widget.size,
+              decoration: BoxDecoration(
+                boxShadow: [
+                  BoxShadow(
+                    color: const Color(0x2636BDF5).withValues(alpha: 0.15 + 0.1 * t),
+                    blurRadius: 14 + 6 * t,
+                    spreadRadius: 2,
+                  ),
+                  BoxShadow(
+                    color: const Color(0x330A2A66),
+                    blurRadius: 20 + 6 * t,
+                    spreadRadius: 3,
+                  ),
+                ],
+              ),
+              child: child,
+            ),
+          );
+        },
+        child: Image.asset(
+          asset,
+          package: package,
+          width: widget.size,
+          height: widget.size,
+          fit: BoxFit.contain,
+          errorBuilder: (context, error, stackTrace) =>
+              const AbraLogo(size: 80),
+        ),
+      ),
     );
   }
 }

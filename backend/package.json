@@ -82,6 +82,7 @@
     "worker:prod": "node dist/worker",
     "bootstrap:super-admin": "nest start --entryFile bootstrap-super-admin",
     "seed:demo": "nest start --entryFile seed-demo-data --",
+    "demo:remove": "nest start --entryFile remove-demo-data --",
     "seed:operator-owner": "nest start --entryFile seed-operator-owner",
     "seed:content": "nest start --entryFile seed-content-pages --",
     "bootstrap:super-admin:prod": "node dist/bootstrap-super-admin"

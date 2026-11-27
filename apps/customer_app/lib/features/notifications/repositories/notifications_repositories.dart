@@ -79,6 +79,7 @@ final offersRepositoryProvider = Provider<OffersRepository>(
 /// and the conditions in words.
 Offer offerFromJson(JsonMap json) => Offer(
   code: '${json['code']}',
+  id: json['id'] is String ? json['id'] as String : '',
   description: '${json['description'] ?? ''}',
   validTill: DateTime.parse('${json['validTill']}').toLocal(),
   terms: <String>[

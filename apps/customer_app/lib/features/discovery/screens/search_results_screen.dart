@@ -105,8 +105,8 @@ class _SearchResultsScreenState extends ConsumerState<SearchResultsScreen> {
 
     if (arguments == null) {
       return Scaffold(
-        appBar: AppBar(
-          title: Text(l10n.text(CustomerStrings.routeSearchResultsTitle)),
+        appBar: AbraTopBar(
+          title: l10n.text(CustomerStrings.routeSearchResultsTitle),
         ),
         body: AbraPageContainer(
           child: AbraStateView(
@@ -141,7 +141,7 @@ class _SearchResultsScreenState extends ConsumerState<SearchResultsScreen> {
         : text.route(arguments.fromName, arguments.toName);
 
     return Scaffold(
-      appBar: AppBar(title: Text(title)),
+      appBar: AbraTopBar(title: title),
       body: Column(
         children: <Widget>[
           _DateBar(

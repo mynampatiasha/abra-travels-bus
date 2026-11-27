@@ -206,6 +206,12 @@ export interface SendMessageInput {
   /** The ticket PDF, sent with the email and as the WhatsApp header. Not stored with the message. */
   attachment?: { filename: string; content: Buffer; contentType: string } | undefined;
   /**
+   * Email only: the text actually delivered when it holds a secret that must not be kept, such as
+   * an invitation link (whoever has it can set the password). `body` is then the copy the log
+   * keeps and shows, written without the secret. Not stored; a resend from the log sends `body`.
+   */
+  privateBody?: string | undefined;
+  /**
    * WhatsApp only: send `body` as a free-text reply instead of a template. Allowed by Meta only
    * inside the 24-hour customer-care window; the caller (the WhatsApp assistant) checks it.
    */
@@ -219,6 +225,7 @@ export interface SendMessageInput {
 interface DeliveryExtras {
   variables?: SendMessageInput['variables'];
   attachment?: SendMessageInput['attachment'];
+  privateBody?: SendMessageInput['privateBody'];
 }
 
 const escapeHtml = (text: string): string =>
@@ -325,7 +332,11 @@ export class MessageSenderService {
           attempts: 0,
         })
       ).toObject() as StoredMessage);
-    return this.attempt(record, { variables: input.variables, attachment: input.attachment });
+    return this.attempt(record, {
+      variables: input.variables,
+      attachment: input.attachment,
+      privateBody: input.privateBody,
+    });
   }
 
   /**
@@ -390,13 +401,14 @@ export class MessageSenderService {
       }
       if (record.channel === 'EMAIL') {
         const branded = extras.variables ? renderEmail(record.kind, extras.variables) : null;
+        const text = extras.privateBody ?? record.body;
         await this.email.send({
           to: record.address,
           subject: branded?.subject ?? record.subject,
-          text: branded?.text ?? record.body,
+          text: branded?.text ?? text,
           html:
             branded?.html ??
-            `<p><strong>${escapeHtml(record.subject)}</strong></p><p>${escapeHtml(record.body).replaceAll('\n', '<br>')}</p>`,
+            `<p><strong>${escapeHtml(record.subject)}</strong></p><p>${escapeHtml(text).replaceAll('\n', '<br>')}</p>`,
           attachments: [
             ...(branded
               ? [

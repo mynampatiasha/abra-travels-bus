@@ -21,6 +21,13 @@ import { MessageSenderService } from '../messages/messages_admin_manage.service'
 import { RoleRepository } from '../rbac/repositories/role.repository';
 import { AuditedChangeRunner } from '../rbac/services/audited-change.service';
 import { UsersService } from '../users/services/users.service';
+import { FieldEncryptionService } from '../../common/crypto/field-encryption.service';
+import { LivePublisher } from '../realtime/live_updates_channel.service';
+import {
+  type AutomaticCheckAvailability,
+  BankAccountCheckService,
+} from './bank_account_check.service';
+import { operatorName } from './operator-name';
 import { type AdminOperatorListQueryDto } from './operators_admin_manage';
 import {
   type BankStatus,
@@ -54,6 +61,8 @@ export interface OperatorOwnerView {
 /** One row of the admin Operators list. */
 export interface AdminOperatorRow {
   id: string;
+  /** The name to show: the display name when set, else the company name (operatorName). */
+  name: string;
   companyName: string;
   displayName: string | null;
   status: OperatorStatus;
@@ -103,6 +112,46 @@ export interface AdminOperatorDetail extends AdminOperatorRow {
   };
 }
 
+/**
+ * Everything the Verify bank account window shows: the account as the operator typed it (never
+ * the full number), what the IFSC says, the operator's bank proof file, the names to compare,
+ * and whether an automatic check (Razorpay penny drop) can run and what it found.
+ */
+export interface BankCheckView {
+  operatorId: string;
+  /** operatorName: the display name when set, else the company name. */
+  operatorName: string;
+  companyName: string;
+  ownerName: string | null;
+  bank: {
+    holderName: string;
+    accountLast4: string;
+    /** Always masked: only the last four digits. */
+    maskedAccountNumber: string;
+    ifsc: string;
+    /** The first four letters of the IFSC, the bank's code. */
+    ifscBankCode: string;
+    /** The last six characters of the IFSC, the branch code. */
+    ifscBranchCode: string;
+    /** The bank name the operator typed, if any (not looked up). */
+    bankNameTyped: string | null;
+    status: BankStatus;
+    note: string | null;
+    addedAt: string | null;
+  } | null;
+  /** No bank and branch lookup is available offline or through the configured gateway. */
+  ifscLookup: { available: false };
+  /** The operator's BANK_PROOF upload(s), newest first. Empty: nothing to compare with. */
+  proofFiles: Array<{ id: string; name: string; mimeType: string; sizeBytes: number }>;
+  automaticCheck: AutomaticCheckAvailability & {
+    result: {
+      status: 'PENDING' | 'ACTIVE' | 'INVALID' | 'FAILED';
+      registeredName: string | null;
+      checkedAt: string;
+    } | null;
+  };
+}
+
 // ===== 2. READING =====
 
 /**
@@ -117,6 +166,9 @@ export class OperatorsAdminService {
     private readonly changes: AuditedChangeRunner,
     private readonly outbox: OutboxService,
     private readonly roles: RoleRepository,
+    private readonly bankChecks: BankAccountCheckService,
+    private readonly encryption: FieldEncryptionService,
+    private readonly live: LivePublisher,
   ) {}
 
   private model<T>(name: string): Model<T> {
@@ -228,6 +280,7 @@ export class OperatorsAdminService {
       const owner = ownerOf.get(key);
       return {
         id: key,
+        name: operatorName(operator),
         companyName: operator.companyName,
         displayName: operator.displayName ?? null,
         status: operator.status,
@@ -407,18 +460,180 @@ export class OperatorsAdminService {
       },
       describe: (record) => ({ payoutMode: record.payoutMode }),
     });
+    this.publishBank(before._id, 'operator.payout-mode-changed', {
+      payoutMode: mode,
+      bankStatus: before.bank?.status ?? null,
+    });
     return this.detail(id);
   }
 
+  // ----- the bank account check -----
+
+  /** What the Verify bank account window shows (see BankCheckView). Never the full number. */
+  async bankCheck(id: string): Promise<BankCheckView> {
+    assertStaffRequest();
+    const operator = await this.require(id);
+    const [row] = await this.rowsOf([operator]);
+    const bank = operator.bank;
+    const availability = await this.bankChecks.availability();
+    const check = bank?.gatewayCheck;
+    return {
+      operatorId: operator._id.toHexString(),
+      operatorName: operatorName(operator),
+      companyName: operator.companyName,
+      ownerName: row?.owner.name ?? operator.contact?.ownerName ?? null,
+      bank: bank
+        ? {
+            holderName: bank.holderName,
+            accountLast4: bank.accountLast4,
+            maskedAccountNumber: `XXXX XXXX ${bank.accountLast4}`,
+            ifsc: bank.ifsc,
+            ifscBankCode: bank.ifsc.slice(0, 4),
+            ifscBranchCode: bank.ifsc.slice(5),
+            bankNameTyped: bank.bankName ?? null,
+            status: bank.status,
+            note: bank.verificationNote ?? null,
+            addedAt: bank.addedAt?.toISOString() ?? null,
+          }
+        : null,
+      ifscLookup: { available: false },
+      proofFiles: await this.bankProofFiles(operator._id),
+      automaticCheck: {
+        ...availability,
+        result: check
+          ? {
+              status: check.status,
+              registeredName: check.registeredName ?? null,
+              checkedAt: check.checkedAt.toISOString(),
+            }
+          : null,
+      },
+    };
+  }
+
+  /** The files of the operator's BANK_PROOF document in its company KYC, newest first. */
+  private async bankProofFiles(operatorId: Types.ObjectId): Promise<BankCheckView['proofFiles']> {
+    const submissions = await this.model<{
+      documents?: Array<{ documentTypeKey?: string; fileIds?: Types.ObjectId[] }>;
+    }>('OnboardingSubmission')
+      .find({ operatorId, subjectType: 'OPERATOR' })
+      .sort({ updatedAt: -1 })
+      .lean<
+        Array<{ documents?: Array<{ documentTypeKey?: string; fileIds?: Types.ObjectId[] }> }>
+      >()
+      .exec();
+    const fileIds = submissions.flatMap((submission) =>
+      (submission.documents ?? [])
+        .filter((document) => document.documentTypeKey === 'BANK_PROOF')
+        .flatMap((document) => document.fileIds ?? []),
+    );
+    if (fileIds.length === 0) return [];
+    const files = await this.model<{
+      originalName: string;
+      mimeType: string;
+      sizeBytes: number;
+      operatorId: Types.ObjectId;
+    }>('StoredFile')
+      .find({ _id: { $in: fileIds }, operatorId })
+      .sort({ createdAt: -1 })
+      .lean<
+        Array<{ _id: Types.ObjectId; originalName: string; mimeType: string; sizeBytes: number }>
+      >()
+      .exec();
+    return files.map((file) => ({
+      id: file._id.toHexString(),
+      name: file.originalName,
+      mimeType: file.mimeType,
+      sizeBytes: file.sizeBytes,
+    }));
+  }
+
   /**
-   * Records the result of checking the operator's bank account by hand (the penny-drop check
-   * arrives with the payment gateway). A pass lets payouts be automatic; a fail tells the owner
-   * why, and an operator paid automatically goes back to manual payouts. Audited.
+   * Runs (or, while it is still running, asks again about) Razorpay's automatic check of the
+   * account: a Re 1 penny drop that says whether the account is active and the name the bank has.
+   * Only with PAYMENT_GATEWAY=razorpay and its settings; otherwise refused, never pretended.
+   * Audited; the full account number goes to Razorpay only.
+   */
+  async checkBankAutomatically(
+    actor: AuthenticatedUserActor,
+    id: string,
+    client: ClientRequestInfo,
+  ): Promise<BankCheckView> {
+    assertStaff(actor);
+    const before = await this.require(id);
+    const bank = before.bank;
+    if (!bank) {
+      throw new ApiException(
+        'INVALID_STATE_TRANSITION',
+        'This operator has not added a bank account.',
+      );
+    }
+    if (bank.status === 'VERIFIED') {
+      throw new ApiException('INVALID_STATE_TRANSITION', 'This bank account is already verified.');
+    }
+    // Refused before anything else (the account number is not even decrypted) when no
+    // automatic check can run: nothing is pretended
+    const automatic = await this.bankChecks.availability();
+    if (!automatic.available) {
+      throw new ApiException(
+        'INVALID_STATE_TRANSITION',
+        automatic.reason === 'DEVELOPMENT_GATEWAY'
+          ? 'No automatic check: this server uses the development payment gateway. Check the bank proof by hand.'
+          : 'The automatic check is not available: Razorpay is not set up for it (Settings, Integrations, Razorpay).',
+      );
+    }
+    const previous = bank.gatewayCheck;
+    const result =
+      previous?.status === 'PENDING'
+        ? await this.bankChecks.refresh(previous.validationId)
+        : await this.bankChecks.start({
+            holderName: bank.holderName,
+            accountNumber: this.encryption.decrypt(bank.accountNumberEncrypted),
+            ifsc: bank.ifsc,
+            contactName: operatorName(before),
+            operatorId: before._id.toHexString(),
+          });
+    await this.changes.run<StoredOperator>({
+      actor,
+      client,
+      action: 'operator.bank-checked',
+      entityType: 'operator',
+      before: { gatewayCheck: previous?.status ?? null },
+      operatorIdOf: (record) => record._id,
+      apply: async (session) => {
+        const saved = await this.model<Operator>(OPERATOR_MODEL)
+          .findOneAndUpdate(
+            // The same account as when the check started (a new account clears the check)
+            { _id: before._id, 'bank.accountNumberEncrypted': bank.accountNumberEncrypted },
+            { $set: { 'bank.gatewayCheck': result } },
+            { returnDocument: 'after', session },
+          )
+          .lean<StoredOperator>()
+          .exec();
+        if (!saved) throw changedMeanwhile();
+        return saved;
+      },
+      describe: (record) => ({
+        gatewayCheck: record.bank?.gatewayCheck?.status ?? null,
+        registeredName: record.bank?.gatewayCheck?.registeredName ?? null,
+      }),
+    });
+    this.publishBank(before._id, 'operator.bank-checked', { bankStatus: bank.status });
+    return this.bankCheck(id);
+  }
+
+  /**
+   * Records the result of checking the operator's bank account. VERIFIED needs: the operator's
+   * bank proof file, the person's confirmation that they checked the proof and the details
+   * match, a note, and (when Razorpay is set up for it) Razorpay's automatic check saying the
+   * account is active. FAILED needs a reason, which the owner reads in the portal. A pass lets
+   * payouts be automatic; a fail returns an automatic operator to manual payouts. Audited (who
+   * and when), and both screens are told at once.
    */
   async verifyBank(
     actor: AuthenticatedUserActor,
     id: string,
-    input: { outcome: 'VERIFIED' | 'FAILED'; note: string },
+    input: { outcome: 'VERIFIED' | 'FAILED'; note: string; proofChecked?: boolean },
     client: ClientRequestInfo,
   ): Promise<AdminOperatorDetail> {
     assertStaff(actor);
@@ -432,8 +647,41 @@ export class OperatorsAdminService {
     if (before.bank.status === 'VERIFIED') {
       throw new ApiException('INVALID_STATE_TRANSITION', 'This bank account is already verified.');
     }
-    const previous = before.bank.status;
     const failed = input.outcome === 'FAILED';
+    let proofFileId: Types.ObjectId | undefined;
+    let method: 'MANUAL' | 'PENNY_DROP' = 'MANUAL';
+    if (!failed) {
+      if (input.proofChecked !== true) {
+        throw new ApiException(
+          'VALIDATION_FAILED',
+          'Confirm that you checked the bank proof and that the details match.',
+        );
+      }
+      const proofs = await this.bankProofFiles(before._id);
+      if (proofs.length === 0) {
+        throw new ApiException(
+          'INVALID_STATE_TRANSITION',
+          'The operator has not uploaded a bank proof (cancelled cheque or bank statement). Ask for it first.',
+        );
+      }
+      proofFileId = new Types.ObjectId(proofs[0]!.id);
+      const automatic = await this.bankChecks.availability();
+      if (automatic.available) {
+        const check = before.bank.gatewayCheck;
+        if (check?.status !== 'ACTIVE') {
+          throw new ApiException(
+            'INVALID_STATE_TRANSITION',
+            check?.status === 'PENDING'
+              ? 'The automatic check is still running. Check again in a moment.'
+              : check
+                ? 'The automatic check did not confirm this account, so it cannot be verified.'
+                : 'Run the automatic check first: it confirms the account with the bank.',
+          );
+        }
+        method = 'PENNY_DROP';
+      }
+    }
+    const previous = before.bank.status;
     const droppedToManual = failed && before.payoutMode === 'AUTO_SPLIT';
     await this.changes.run<StoredOperator>({
       actor,
@@ -450,10 +698,11 @@ export class OperatorsAdminService {
             {
               $set: {
                 'bank.status': input.outcome,
-                'bank.method': 'MANUAL',
+                'bank.method': method,
                 'bank.verificationNote': input.note,
                 'bank.verifiedAt': new Date(),
                 'bank.verifiedBy': new Types.ObjectId(actor.userId),
+                ...(proofFileId ? { 'bank.proofFileId': proofFileId } : {}),
                 ...(droppedToManual ? { payoutMode: 'MANUAL' } : {}),
               },
             },
@@ -475,9 +724,30 @@ export class OperatorsAdminService {
       describe: (record) => ({
         bankStatus: record.bank?.status,
         payoutMode: record.payoutMode,
+        method: record.bank?.method,
+        proofFileId: record.bank?.proofFileId?.toHexString() ?? null,
       }),
     });
+    this.publishBank(before._id, failed ? 'operator.bank-failed' : 'operator.bank-verified', {
+      bankStatus: input.outcome,
+      payoutMode: droppedToManual ? 'MANUAL' : (before.payoutMode ?? 'MANUAL'),
+    });
     return this.detail(id);
+  }
+
+  /**
+   * Tells the admin portal and the operator's own portal at once that the bank account or its
+   * status changed, so the Payout and fees page, the operator page and the Company profile update
+   * without a reload. Only ids and states: the apps fetch the rest with their own permissions.
+   */
+  private publishBank(
+    operatorId: Types.ObjectId,
+    type: string,
+    data: Record<string, unknown>,
+  ): void {
+    const payload = { operatorId: operatorId.toHexString(), ...data };
+    this.live.toStaff(type, payload);
+    this.live.toOperator(operatorId.toHexString(), type, payload);
   }
 
   private async changeStatus(
@@ -574,7 +844,7 @@ function eventOf(
     aggregateId: operator._id.toHexString(),
     payload: {
       operatorId: operator._id.toHexString(),
-      companyName: operator.displayName ?? operator.companyName,
+      companyName: operatorName(operator),
       ...payload,
     },
   };

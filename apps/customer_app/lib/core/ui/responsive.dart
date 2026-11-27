@@ -17,6 +17,10 @@ abstract final class CustomerLayout {
   static const double twoColumnsFrom = 840;
   static const double shortHeight = 560;
 
+  /// The least clear space between the top bar and the first content of a
+  /// screen, on phones and wide screens alike.
+  static const double topBarGap = AbraSpacing.md;
+
   /// A summary and price card beside the form or seat map (instead of a
   /// bar at the bottom) from this width.
   static const double sideSummaryFrom = 600;

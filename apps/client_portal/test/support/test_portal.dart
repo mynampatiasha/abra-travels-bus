@@ -807,8 +807,12 @@ class FakeBackend {
 /// The management app wired as in production, with in-memory storage and
 /// HTTP answered by [backend].
 class TestPortal {
-  TestPortal(this.backend, {Map<String, String> stored = const {}})
-    : secureStore = InMemorySecureStore(stored) {
+  TestPortal(
+    this.backend, {
+    Map<String, String> stored = const {},
+    // The language resources; English unless a test gives others.
+    TranslationSource? translations,
+  }) : secureStore = InMemorySecureStore(stored) {
     adapter = FakeHttpAdapter(backend.call);
     final config = AppConfig(
       environment: AppEnvironment.test,
@@ -830,7 +834,7 @@ class TestPortal {
       logger: logger,
       preferences: preferences,
       localeController: localeController,
-      translations: englishTranslations,
+      translations: translations ?? englishTranslations,
       apiClient: client,
       sessionManager: AuthSessionManager(
         api: AuthApi(client, clientType: config.clientType),
@@ -842,14 +846,19 @@ class TestPortal {
       permissions: PermissionsController(PermissionsRepository(client)),
       notifications: NotificationCenter(
         repository: NotificationsRepository(client),
-        live: const _SilentLive(),
+        live: _SilentLive(liveEvents),
+        fallbackInterval: null,
       ),
     );
   }
 
   /// A device that already holds a session for the backend's persona.
-  factory TestPortal.signedIn(FakeBackend backend) => TestPortal(
+  factory TestPortal.signedIn(
+    FakeBackend backend, {
+    TranslationSource? translations,
+  }) => TestPortal(
     backend,
+    translations: translations,
     stored: <String, String>{
       AuthTokenStore.accessTokenKey: 'access-${backend.persona.roleKey}',
       AuthTokenStore.refreshTokenKey:
@@ -859,6 +868,10 @@ class TestPortal {
   );
 
   final FakeBackend backend;
+
+  /// Live socket messages (`{type, data}`) as the server would push them; tests add to it.
+  final StreamController<Map<String, dynamic>> liveEvents =
+      StreamController<Map<String, dynamic>>.broadcast();
   final InMemorySecureStore secureStore;
   final InMemoryPreferencesStore preferences = InMemoryPreferencesStore();
   final MemoryLogger logger = MemoryLogger();
@@ -922,12 +935,17 @@ Future<void> open(WidgetTester tester, String location) async {
 }
 
 /// No live channel in tests: a stream that never has anything to say.
-class _SilentLive implements LiveNotificationSource {
-  const _SilentLive();
+class _SilentLive implements LiveNotificationSource, LiveChannelSource {
+  _SilentLive(this._events);
+
+  final StreamController<Map<String, dynamic>> _events;
 
   @override
   Stream<NotificationItem> connect(Future<String?> Function() accessToken) =>
       StreamController<NotificationItem>.broadcast().stream;
+
+  @override
+  Stream<Map<String, dynamic>> get liveEvents => _events.stream;
 
   @override
   Future<void> disconnect() async {}

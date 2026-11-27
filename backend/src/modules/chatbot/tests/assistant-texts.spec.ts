@@ -109,7 +109,10 @@ describe('assistant texts from the translation files', () => {
     const texts = new AssistantTexts(translations as never);
     const t = await texts.forLanguage('ta');
     expect(t('assistantDevFullAccess')).toBe('[ta reviewed] full access');
-    expect(t('assistantDevNoUnread')).toBe(ENGLISH.assistantDevNoUnread);
+    // A removed override (null) leaves the bundled Tamil text (English when Tamil has none)
+    expect(t('assistantDevNoUnread')).toBe(
+      SHARED.ta?.assistantDevNoUnread ?? ENGLISH.assistantDevNoUnread,
+    );
     // An unknown language is English
     expect((await texts.forLanguage('xx'))('assistantDevFullAccess')).toBe('You have full access.');
   });

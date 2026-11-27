@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../shell/admin_refresh_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:shared_localization/shared_localization.dart';
@@ -30,7 +31,7 @@ class AdminBusesFilterState {
     this.documents = '',
     this.page = 1,
     this.pageSize = 20,
-    this.viewMode = BusesViewMode.table,
+    this.viewMode,
   });
 
   final String search;
@@ -40,7 +41,8 @@ class AdminBusesFilterState {
   final String documents;
   final int page;
   final int pageSize;
-  final BusesViewMode viewMode;
+  /// The viewer's Table/List choice; null until they pick one (then the width decides).
+  final BusesViewMode? viewMode;
 
   AdminBusesFilterState copyWith({
     String? search,
@@ -76,7 +78,8 @@ class AdminBusesFilterNotifier extends Notifier<AdminBusesFilterState> {
   void setDocuments(String v) => state = state.copyWith(documents: v, page: 1);
   void setPage(int p) => state = state.copyWith(page: p);
   void setViewMode(BusesViewMode m) => state = state.copyWith(viewMode: m);
-  void reset() => state = const AdminBusesFilterState();
+  // Clear resets the filters only: the chosen Table or List view stays
+  void reset() => state = AdminBusesFilterState(viewMode: state.viewMode);
 }
 
 final adminBusesFilterProvider =
@@ -397,9 +400,11 @@ class _BusesAdminManageScreenState
         : const AsyncValue<List<JsonMap>>.data(<JsonMap>[]);
     final busTypesAsync = ref.watch(adminBusTypesOptionsProvider);
 
-    return Scaffold(
-      backgroundColor: AbraColors.lightGray,
-      body: SingleChildScrollView(
+    return AdminPageRefreshHook(
+      onRefresh: () => ref.invalidate(adminBusesListProvider),
+      child: Scaffold(
+        backgroundColor: AbraColors.lightGray,
+        body: SingleChildScrollView(
         padding: EdgeInsets.symmetric(
           horizontal: MediaQuery.of(context).size.width < 600 ? AbraSpacing.md : AbraSpacing.xl,
           vertical: AbraSpacing.lg,
@@ -412,25 +417,7 @@ class _BusesAdminManageScreenState
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    'Operations / Buses',
-                    style: TextStyle(
-                      color: AbraColors.textSecondary.withValues(alpha: 0.8),
-                      fontSize: 13,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  const Text(
-                    'Buses',
-                    style: TextStyle(
-                      color: AbraColors.navy,
-                      fontSize: 26,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -0.5,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
+
                   const Text(
                     'Every bus on the platform. Approval of new buses is done in KYC reviews.',
                     style: TextStyle(
@@ -480,37 +467,13 @@ class _BusesAdminManageScreenState
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Operations / Buses',
-                          style: TextStyle(
-                            color: AbraColors.textSecondary.withValues(alpha: 0.8),
-                            fontSize: 13,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        const Text(
-                          'Buses',
-                          style: TextStyle(
-                            color: AbraColors.navy,
-                            fontSize: 26,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: -0.5,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        const Text(
-                          'Every bus on the platform. Approval of new buses is done in KYC reviews.',
-                          style: TextStyle(
-                            color: AbraColors.textSecondary,
-                            fontSize: 14,
-                          ),
-                        ),
-                      ],
+                  const Expanded(
+                    child: Text(
+                      'Every bus on the platform. Approval of new buses is done in KYC reviews.',
+                      style: TextStyle(
+                        color: AbraColors.textSecondary,
+                        fontSize: 14,
+                      ),
                     ),
                   ),
                   const SizedBox(width: AbraSpacing.md),
@@ -632,7 +595,7 @@ class _BusesAdminManageScreenState
           ],
         ),
       ),
-    );
+    ));
   }
 
   Widget _buildFilterBar(
@@ -942,70 +905,29 @@ class _BusesAdminManageScreenState
           const Divider(color: AbraColors.divider),
           const SizedBox(height: AbraSpacing.xs),
 
-          // Table / List Switch Buttons
-          Row(
-            children: [
-              _buildViewToggleButton(
-                icon: Icons.table_chart_outlined,
-                label: 'Table',
-                isSelected: filter.viewMode == BusesViewMode.table,
-                onTap: () => notifier.setViewMode(BusesViewMode.table),
-              ),
-              const SizedBox(width: 8),
-              _buildViewToggleButton(
-                icon: Icons.format_list_bulleted,
-                label: 'List',
-                isSelected: filter.viewMode == BusesViewMode.list,
-                onTap: () => notifier.setViewMode(BusesViewMode.list),
-              ),
-            ],
+          // Table / List switch
+          AbraViewSwitch(
+            key: const Key('busesViewSwitch'),
+            view: _shownView(context, filter),
+            onChanged: (v) => notifier.setViewMode(
+              v == AbraView.table ? BusesViewMode.table : BusesViewMode.list,
+            ),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildViewToggleButton({
-    required IconData icon,
-    required String label,
-    required bool isSelected,
-    required VoidCallback onTap,
-  }) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(AbraRadius.md),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-        decoration: BoxDecoration(
-          color: isSelected ? AbraColors.skyContainer : Colors.transparent,
-          borderRadius: BorderRadius.circular(AbraRadius.md),
-          border: Border.all(
-            color: isSelected ? AbraColors.blue : AbraColors.border,
-            width: isSelected ? 1.5 : 1,
-          ),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              icon,
-              size: 16,
-              color: isSelected ? AbraColors.deepBlue : AbraColors.textSecondary,
-            ),
-            const SizedBox(width: 6),
-            Text(
-              label,
-              style: TextStyle(
-                color: isSelected ? AbraColors.deepBlue : AbraColors.textSecondary,
-                fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                fontSize: 13,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+  /// The view on screen: the chosen one, else List on narrow windows and Table on wide ones.
+  AbraView _shownView(BuildContext context, AdminBusesFilterState filter) =>
+      AbraViewSwitch.resolveFor(
+        context,
+        switch (filter.viewMode) {
+          BusesViewMode.table => AbraView.table,
+          BusesViewMode.list => AbraView.list,
+          null => null,
+        },
+      );
 
   Widget _buildDataCard(
     BuildContext context,
@@ -1041,8 +963,7 @@ class _BusesAdminManageScreenState
       );
     }
 
-    final isCompact = MediaQuery.of(context).size.width < 600;
-
+    // The chosen view wins at every width (the table scrolls sideways when narrow)
     return Container(
       decoration: BoxDecoration(
         color: AbraColors.white,
@@ -1052,7 +973,7 @@ class _BusesAdminManageScreenState
       ),
       child: Column(
         children: [
-          if (!isCompact && filter.viewMode == BusesViewMode.table)
+          if (_shownView(context, filter) == AbraView.table)
             _buildTableView(context, page.items, canManage)
           else
             _buildListView(context, page.items, canManage),
@@ -1091,7 +1012,6 @@ class _BusesAdminManageScreenState
   }
 
   Widget _buildTableView(BuildContext context, List<JsonMap> items, bool canManage) {
-    final allSelected = items.isNotEmpty && items.every((i) => _selectedBusIds.contains('${i['id']}'));
 
     const double rowHeight = 56.0;
     const double headingHeight = 56.0;
@@ -1105,28 +1025,25 @@ class _BusesAdminManageScreenState
         headingRowColor: WidgetStateProperty.all(AbraColors.lightGray.withValues(alpha: 0.5)),
         horizontalMargin: 16,
         columnSpacing: 20,
-        columns: [
-          DataColumn(
-            label: Checkbox(
-              value: allSelected,
-              onChanged: (v) {
-                setState(() {
-                  if (v == true) {
-                    _selectedBusIds.addAll(items.map((i) => '${i['id']}'));
-                  } else {
-                    _selectedBusIds.clear();
-                  }
-                });
-              },
-            ),
-          ),
-          const DataColumn(label: Text('Registration', style: TextStyle(fontWeight: FontWeight.w700))),
-          const DataColumn(label: Text('Operator', style: TextStyle(fontWeight: FontWeight.w700))),
-          const DataColumn(label: Text('Type', style: TextStyle(fontWeight: FontWeight.w700))),
-          const DataColumn(label: Text('Seats', style: TextStyle(fontWeight: FontWeight.w700))),
-          const DataColumn(label: Text('Layout', style: TextStyle(fontWeight: FontWeight.w700))),
-          const DataColumn(label: Text('Insurance', style: TextStyle(fontWeight: FontWeight.w700))),
-          const DataColumn(label: Text('Status', style: TextStyle(fontWeight: FontWeight.w700))),
+        // One selection checkbox per row and one "select all": DataTable's own
+        showCheckboxColumn: true,
+        onSelectAll: (v) {
+          setState(() {
+            if (v == true) {
+              _selectedBusIds.addAll(items.map((i) => '${i['id']}'));
+            } else {
+              _selectedBusIds.clear();
+            }
+          });
+        },
+        columns: const [
+          DataColumn(label: Text('Registration', style: TextStyle(fontWeight: FontWeight.w700))),
+          DataColumn(label: Text('Operator', style: TextStyle(fontWeight: FontWeight.w700))),
+          DataColumn(label: Text('Type', style: TextStyle(fontWeight: FontWeight.w700))),
+          DataColumn(label: Text('Seats', style: TextStyle(fontWeight: FontWeight.w700))),
+          DataColumn(label: Text('Layout', style: TextStyle(fontWeight: FontWeight.w700))),
+          DataColumn(label: Text('Insurance', style: TextStyle(fontWeight: FontWeight.w700))),
+          DataColumn(label: Text('Status', style: TextStyle(fontWeight: FontWeight.w700))),
         ],
         rows: items.map((bus) {
           final id = '${bus['id']}';
@@ -1153,20 +1070,6 @@ class _BusesAdminManageScreenState
               });
             },
             cells: [
-              DataCell(
-                Checkbox(
-                  value: isSelected,
-                  onChanged: (v) {
-                    setState(() {
-                      if (v == true) {
-                        _selectedBusIds.add(id);
-                      } else {
-                        _selectedBusIds.remove(id);
-                      }
-                    });
-                  },
-                ),
-              ),
               DataCell(
                 Column(
                   mainAxisAlignment: MainAxisAlignment.center,
@@ -1435,21 +1338,34 @@ class _BusDetailsDialog extends ConsumerStatefulWidget {
 
 class _BusDetailsDialogState extends ConsumerState<_BusDetailsDialog> {
   JsonMap? _layout;
+  bool _layoutSaved = false;
   bool _loadingLayout = true;
+  List<JsonMap>? _documents;
+  bool _loadingDocuments = true;
+
+  static const Map<String, String> _requiredDocTypes = {
+    'RC': 'Registration Certificate (RC)',
+    'INSURANCE': 'Insurance Certificate',
+    'PERMIT': 'Stage Carriage Permit',
+    'FITNESS': 'Fitness Certificate',
+  };
 
   @override
   void initState() {
     super.initState();
     _fetchLayout();
+    _fetchDocuments();
   }
 
+  /// The seat map the operator saved for this bus (admin endpoint).
   Future<void> _fetchLayout() async {
     try {
       final client = ref.read(appDependenciesProvider).apiClient;
-      final res = await client.get('client/buses/${widget.bus['id']}/layout');
+      final res = await client.get('catalogue/buses/${widget.bus['id']}/layout');
       if (mounted) {
         setState(() {
           _layout = res.decodeObject<JsonMap>((JsonMap j) => j);
+          _layoutSaved = _layout?['saved'] == true;
           _loadingLayout = false;
         });
       }
@@ -1460,9 +1376,28 @@ class _BusDetailsDialogState extends ConsumerState<_BusDetailsDialog> {
     }
   }
 
+  /// The bus's real documents, as the operator uploaded them.
+  Future<void> _fetchDocuments() async {
+    try {
+      final client = ref.read(appDependenciesProvider).apiClient;
+      final res = await client.get('catalogue/buses/${widget.bus['id']}/documents');
+      if (mounted) {
+        setState(() {
+          _documents = res.decodeList<JsonMap>((JsonMap j) => j);
+          _loadingDocuments = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() => _loadingDocuments = false);
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final bus = widget.bus;
+    final theme = Theme.of(context);
     final reg = '${bus['registrationNumber'] ?? '—'}';
     final name = '${bus['name'] ?? ''}';
     final op = '${bus['operatorName'] ?? bus['operatorId'] ?? '—'}';
@@ -1473,12 +1408,13 @@ class _BusDetailsDialogState extends ConsumerState<_BusDetailsDialog> {
     final insurance = bus['insuranceExpiryDate'] != null
         ? '${bus['insuranceExpiryDate']}'.split('T').first
         : '—';
+    final l10n = AbraLocalizations.of(context);
 
     return AlertDialog(
       title: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text('$reg $name', style: const TextStyle(fontWeight: FontWeight.w800)),
+          Text('$reg $name', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
           IconButton(
             icon: const Icon(Icons.close),
             onPressed: () => Navigator.pop(context),
@@ -1500,70 +1436,52 @@ class _BusDetailsDialogState extends ConsumerState<_BusDetailsDialog> {
                 ),
                 child: Column(
                   children: [
-                    _specRow('Operator', op),
+                    _specRow(theme, 'Operator', op),
                     const Divider(height: 12),
-                    _specRow('Bus Type', type),
+                    _specRow(theme, 'Bus Type', type),
                     const Divider(height: 12),
-                    _specRow('Seat Capacity', '$seats seats'),
+                    _specRow(theme, 'Seat Capacity', '$seats seats'),
                     const Divider(height: 12),
-                    _specRow('Layout Architecture', layoutType),
+                    _specRow(theme, 'Layout Architecture', layoutType),
                     const Divider(height: 12),
-                    _specRow('Insurance Validity', insurance),
+                    _specRow(theme, 'Insurance Validity', insurance),
                     const Divider(height: 12),
-                    _specRow('Operational Status', status),
+                    _specRow(theme, 'Operational Status', status),
                   ],
                 ),
               ),
               const SizedBox(height: 20),
 
-              // Visual Seat Map Section
-              const Text(
-                'Assigned Seat Layout',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AbraColors.navy),
+              // Compliance & Documents
+              Text(
+                l10n.text(AbraStrings.busDocsTitle),
+                style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800, color: AbraColors.navy),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: AbraSpacing.xs),
+              Container(
+                padding: const EdgeInsets.all(AbraSpacing.md),
+                decoration: BoxDecoration(
+                  color: AbraColors.white,
+                  borderRadius: BorderRadius.circular(AbraRadius.md),
+                  border: Border.all(color: AbraColors.border),
+                ),
+                child: _loadingDocuments
+                    ? const Center(child: Padding(padding: EdgeInsets.all(16.0), child: CircularProgressIndicator()))
+                    : AbraBusDocumentList(documents: _documents ?? const []),
+              ),
+              const SizedBox(height: AbraSpacing.lg),
+              // Seat map
+              Text(
+                l10n.text(AbraStrings.seatMapTitle),
+                style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800, color: AbraColors.navy),
+              ),
+              const SizedBox(height: AbraSpacing.xs),
               if (_loadingLayout)
                 const Center(child: Padding(padding: EdgeInsets.all(24.0), child: CircularProgressIndicator()))
-              else if (_layout == null || (_layout!['seats'] as List?)?.isEmpty == true)
-                Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: AbraColors.lightGray,
-                    borderRadius: BorderRadius.circular(AbraRadius.md),
-                  ),
-                  child: const Center(
-                    child: Text(
-                      'No custom seat map drawn yet. Using default 2+2 layout grid.',
-                      style: TextStyle(color: AbraColors.textSecondary),
-                    ),
-                  ),
-                )
+              else if (_layout == null)
+                Text(l10n.text(AbraStrings.stateServerTitle))
               else
-                _buildSeatLayoutGrid(_layout!),
-
-              const SizedBox(height: 20),
-              // Document Status Checklist
-              const Text(
-                'Compliance & Documents',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AbraColors.navy),
-              ),
-              const SizedBox(height: 8),
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  border: Border.all(color: AbraColors.border),
-                  borderRadius: BorderRadius.circular(AbraRadius.md),
-                ),
-                child: Column(
-                  children: [
-                    _docItem('Insurance Certificate', 'Valid until $insurance', true),
-                    const Divider(height: 12),
-                    _docItem('Fitness Certificate', 'Verified on file', true),
-                    const Divider(height: 12),
-                    _docItem('Stage Carriage Permit', 'National Route Permit active', true),
-                  ],
-                ),
-              ),
+                AbraSeatMap(layout: _layout!, saved: _layoutSaved),
             ],
           ),
         ),
@@ -1577,147 +1495,13 @@ class _BusDetailsDialogState extends ConsumerState<_BusDetailsDialog> {
     );
   }
 
-  Widget _specRow(String label, String value) {
+  Widget _specRow(ThemeData theme, String label, String value) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(label, style: const TextStyle(color: AbraColors.textSecondary, fontWeight: FontWeight.w500)),
-        Text(value, style: const TextStyle(fontWeight: FontWeight.w700, color: AbraColors.navy)),
+        Text(label, style: theme.textTheme.bodyMedium?.copyWith(color: AbraColors.textSecondary, fontWeight: FontWeight.w500)),
+        Text(value, style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w700, color: AbraColors.navy)),
       ],
-    );
-  }
-
-  Widget _docItem(String title, String subtitle, bool isValid) {
-    return Row(
-      children: [
-        Icon(
-          isValid ? Icons.check_circle : Icons.warning_amber_rounded,
-          color: isValid ? AbraColors.teal : AbraColors.orange,
-          size: 20,
-        ),
-        const SizedBox(width: 10),
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
-            Text(subtitle, style: const TextStyle(fontSize: 12, color: AbraColors.textSecondary)),
-          ],
-        ),
-      ],
-    );
-  }
-
-  Widget _buildSeatLayoutGrid(JsonMap layout) {
-    final seats = (layout['seats'] as List?)?.cast<JsonMap>() ?? <JsonMap>[];
-    int maxRow = 0;
-    int maxCol = 0;
-    for (final s in seats) {
-      final r = (s['row'] as num?)?.toInt() ?? 0;
-      final c = (s['col'] as num?)?.toInt() ?? 0;
-      if (r > maxRow) maxRow = r;
-      if (c > maxCol) maxCol = c;
-    }
-
-    final grid = List.generate(
-      maxRow + 1,
-      (_) => List<JsonMap?>.filled(maxCol + 1, null),
-    );
-    for (final s in seats) {
-      final r = (s['row'] as num?)?.toInt() ?? 0;
-      final c = (s['col'] as num?)?.toInt() ?? 0;
-      if (r <= maxRow && c <= maxCol) {
-        grid[r][c] = s;
-      }
-    }
-
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AbraColors.white,
-        borderRadius: BorderRadius.circular(AbraRadius.md),
-        border: Border.all(color: AbraColors.border),
-      ),
-      child: Column(
-        children: [
-          // Driver cabin banner
-          Container(
-            padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 12),
-            decoration: BoxDecoration(
-              color: AbraColors.navyContainer,
-              borderRadius: BorderRadius.circular(AbraRadius.sm),
-            ),
-            child: const Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(Icons.airline_seat_recline_normal, size: 16, color: AbraColors.navy),
-                SizedBox(width: 6),
-                Text('Driver Cabin / Front of Bus', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12)),
-              ],
-            ),
-          ),
-          const SizedBox(height: 12),
-          // Seat rows
-          for (int r = 0; r <= maxRow; r++)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 3),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  for (int c = 0; c <= maxCol; c++) ...[
-                    _renderGridCell(grid[r][c]),
-                    if (c < maxCol) const SizedBox(width: 6),
-                  ],
-                ],
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-
-  Widget _renderGridCell(JsonMap? cell) {
-    if (cell == null || cell['seatType'] == 'EMPTY') {
-      return const SizedBox(width: 38, height: 38);
-    }
-    if (cell['seatType'] == 'AISLE') {
-      return Container(
-        width: 38,
-        height: 38,
-        alignment: Alignment.center,
-        child: Container(width: 4, height: 30, color: AbraColors.divider),
-      );
-    }
-
-    final num = '${cell['seatNumber'] ?? ''}';
-    final type = '${cell['seatType'] ?? 'SEATER'}';
-    Color bg = AbraColors.skyContainer;
-    Color border = AbraColors.blue;
-
-    if (type == 'SLEEPER') {
-      bg = AbraColors.navyContainer;
-      border = AbraColors.navy;
-    } else if (type == 'LADIES') {
-      bg = AbraColors.orangeContainer;
-      border = AbraColors.orange;
-    }
-
-    return Container(
-      width: 38,
-      height: 38,
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(AbraRadius.sm),
-        border: Border.all(color: border, width: 1.5),
-      ),
-      alignment: Alignment.center,
-      child: Text(
-        num,
-        style: TextStyle(
-          fontWeight: FontWeight.w800,
-          fontSize: 11,
-          color: border,
-        ),
-      ),
     );
   }
 }
