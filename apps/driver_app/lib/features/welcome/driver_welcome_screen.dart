@@ -13,13 +13,20 @@ class DriverWelcomeScreen extends StatelessWidget {
   const DriverWelcomeScreen({super.key});
 
   /// Trips → passengers → checklist → live → SOS. Each entry is the key
-  /// prefix of its texts (`<prefix>Title`, `Tagline`, `Body`, `Point1..3`).
-  static const List<(String, IconData)> steps = <(String, IconData)>[
-    ('driverWelcomeTrips', Icons.today_rounded),
-    ('driverWelcomePassengers', Icons.how_to_reg_rounded),
-    ('driverWelcomeChecklist', Icons.fact_check_rounded),
-    ('driverWelcomeLive', Icons.my_location_rounded),
-    ('driverWelcomeSos', Icons.sos_rounded),
+  /// prefix of its texts (`<prefix>Title`, `Tagline`, `Body`, `Point1..3`)
+  /// and the local image asset path.
+  static const List<(String, IconData, String)> steps =
+      <(String, IconData, String)>[
+    ('driverWelcomeTrips', Icons.today_rounded,
+     'assets/images/driver_slide1_trips.gif'),
+    ('driverWelcomePassengers', Icons.how_to_reg_rounded,
+     'assets/images/driver_slide2_passengers.gif'),
+    ('driverWelcomeChecklist', Icons.fact_check_rounded,
+     'assets/images/driver_slide3_checklist.gif'),
+    ('driverWelcomeLive', Icons.my_location_rounded,
+     'assets/images/driver_slide4_live.gif'),
+    ('driverWelcomeSos', Icons.sos_rounded,
+     'assets/images/driver_slide5_sos.gif'),
   ];
 
   @override
@@ -39,6 +46,7 @@ class DriverWelcomeScreen extends StatelessWidget {
         for (var i = 0; i < steps.length; i++)
           AbraTourStep(
             icon: steps[i].$2,
+            imageAsset: steps[i].$3,
             accent: AbraTourAccents.sequence[i],
             title: l10n.text('${steps[i].$1}Title'),
             tagline: l10n.text('${steps[i].$1}Tagline'),

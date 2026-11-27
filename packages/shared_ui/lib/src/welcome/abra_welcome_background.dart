@@ -1,13 +1,13 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:shared_theme/shared_theme.dart';
 
 import '../abra_motion.dart';
 
-/// The dark navy background of the welcome page and the "welcome back"
-/// screen: a soft mesh of brand blues that drifts slowly. Decorative only.
-/// When the device asks for reduced motion it stands still.
+/// The dark luxury navy background of the welcome page:
+/// Linear gradient at 160° (#0A2A66 -> #071A3F) with dual radial glows:
+/// - Cyan glow (#36BDF5 at 15%) at 85% X, 10% Y (radius 45%)
+/// - Navy glow (#0A2A66 at 20%) at 10% X, 80% Y (radius 50%)
 class AbraWelcomeBackground extends StatefulWidget {
   const AbraWelcomeBackground({required this.child, super.key});
 
@@ -46,7 +46,13 @@ class _AbraWelcomeBackgroundState extends State<AbraWelcomeBackground>
 
   @override
   Widget build(BuildContext context) => DecoratedBox(
-    decoration: const BoxDecoration(color: AbraColors.navy),
+    decoration: const BoxDecoration(
+      gradient: LinearGradient(
+        begin: Alignment(-0.35, -1.0),
+        end: Alignment(0.35, 1.0),
+        colors: <Color>[Color(0xFF0A2A66), Color(0xFF071A3F)],
+      ),
+    ),
     child: CustomPaint(
       painter: _MeshPainter(_drift),
       child: widget.child,
@@ -54,7 +60,8 @@ class _AbraWelcomeBackgroundState extends State<AbraWelcomeBackground>
   );
 }
 
-/// Three large, blurred brand-blue glows that move on slow circles.
+/// Two brand glows matching exact Abra Luxury Navy background:
+/// Radial glow at 85% 10% (#36BDF5 at 15%) and 10% 80% (#0A2A66 at 20%).
 class _MeshPainter extends CustomPainter {
   _MeshPainter(this.progress) : super(repaint: progress);
 
@@ -62,10 +69,8 @@ class _MeshPainter extends CustomPainter {
 
   static const List<(Color, double, double, double)> _glows =
       <(Color, double, double, double)>[
-        // colour, centre x, centre y, radius (share of the longer side)
-        (Color(0x661677C8), 0.15, 0.2, 0.65),
-        (Color(0x4D36BDF5), 0.85, 0.75, 0.55),
-        (Color(0x590B4EA2), 0.7, 0.1, 0.5),
+        (Color(0x2636BDF5), 0.85, 0.10, 0.45),
+        (Color(0x330A2A66), 0.10, 0.80, 0.50),
       ];
 
   @override
@@ -77,8 +82,8 @@ class _MeshPainter extends CustomPainter {
       final (color, x, y, radius) = _glows[i];
       final phase = turn + i * 2.1;
       final centre = Offset(
-        size.width * x + math.cos(phase) * longer * 0.05,
-        size.height * y + math.sin(phase) * longer * 0.05,
+        size.width * x + math.cos(phase) * longer * 0.03,
+        size.height * y + math.sin(phase) * longer * 0.03,
       );
       final r = longer * radius;
       canvas.drawCircle(
