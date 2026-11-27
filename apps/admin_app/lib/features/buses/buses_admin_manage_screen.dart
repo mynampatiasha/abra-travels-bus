@@ -31,7 +31,7 @@ class AdminBusesFilterState {
     this.documents = '',
     this.page = 1,
     this.pageSize = 20,
-    this.viewMode = BusesViewMode.table,
+    this.viewMode,
   });
 
   final String search;
@@ -41,7 +41,8 @@ class AdminBusesFilterState {
   final String documents;
   final int page;
   final int pageSize;
-  final BusesViewMode viewMode;
+  /// The viewer's Table/List choice; null until they pick one (then the width decides).
+  final BusesViewMode? viewMode;
 
   AdminBusesFilterState copyWith({
     String? search,
@@ -77,7 +78,8 @@ class AdminBusesFilterNotifier extends Notifier<AdminBusesFilterState> {
   void setDocuments(String v) => state = state.copyWith(documents: v, page: 1);
   void setPage(int p) => state = state.copyWith(page: p);
   void setViewMode(BusesViewMode m) => state = state.copyWith(viewMode: m);
-  void reset() => state = const AdminBusesFilterState();
+  // Clear resets the filters only: the chosen Table or List view stays
+  void reset() => state = AdminBusesFilterState(viewMode: state.viewMode);
 }
 
 final adminBusesFilterProvider =
@@ -903,70 +905,29 @@ class _BusesAdminManageScreenState
           const Divider(color: AbraColors.divider),
           const SizedBox(height: AbraSpacing.xs),
 
-          // Table / List Switch Buttons
-          Row(
-            children: [
-              _buildViewToggleButton(
-                icon: Icons.table_chart_outlined,
-                label: 'Table',
-                isSelected: filter.viewMode == BusesViewMode.table,
-                onTap: () => notifier.setViewMode(BusesViewMode.table),
-              ),
-              const SizedBox(width: 8),
-              _buildViewToggleButton(
-                icon: Icons.format_list_bulleted,
-                label: 'List',
-                isSelected: filter.viewMode == BusesViewMode.list,
-                onTap: () => notifier.setViewMode(BusesViewMode.list),
-              ),
-            ],
+          // Table / List switch
+          AbraViewSwitch(
+            key: const Key('busesViewSwitch'),
+            view: _shownView(context, filter),
+            onChanged: (v) => notifier.setViewMode(
+              v == AbraView.table ? BusesViewMode.table : BusesViewMode.list,
+            ),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildViewToggleButton({
-    required IconData icon,
-    required String label,
-    required bool isSelected,
-    required VoidCallback onTap,
-  }) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(AbraRadius.md),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-        decoration: BoxDecoration(
-          color: isSelected ? AbraColors.skyContainer : Colors.transparent,
-          borderRadius: BorderRadius.circular(AbraRadius.md),
-          border: Border.all(
-            color: isSelected ? AbraColors.blue : AbraColors.border,
-            width: isSelected ? 1.5 : 1,
-          ),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              icon,
-              size: 16,
-              color: isSelected ? AbraColors.deepBlue : AbraColors.textSecondary,
-            ),
-            const SizedBox(width: 6),
-            Text(
-              label,
-              style: TextStyle(
-                color: isSelected ? AbraColors.deepBlue : AbraColors.textSecondary,
-                fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                fontSize: 13,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+  /// The view on screen: the chosen one, else List on narrow windows and Table on wide ones.
+  AbraView _shownView(BuildContext context, AdminBusesFilterState filter) =>
+      AbraViewSwitch.resolveFor(
+        context,
+        switch (filter.viewMode) {
+          BusesViewMode.table => AbraView.table,
+          BusesViewMode.list => AbraView.list,
+          null => null,
+        },
+      );
 
   Widget _buildDataCard(
     BuildContext context,
@@ -1002,8 +963,7 @@ class _BusesAdminManageScreenState
       );
     }
 
-    final isCompact = MediaQuery.of(context).size.width < 600;
-
+    // The chosen view wins at every width (the table scrolls sideways when narrow)
     return Container(
       decoration: BoxDecoration(
         color: AbraColors.white,
@@ -1013,7 +973,7 @@ class _BusesAdminManageScreenState
       ),
       child: Column(
         children: [
-          if (!isCompact && filter.viewMode == BusesViewMode.table)
+          if (_shownView(context, filter) == AbraView.table)
             _buildTableView(context, page.items, canManage)
           else
             _buildListView(context, page.items, canManage),

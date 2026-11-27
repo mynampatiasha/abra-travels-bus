@@ -9,6 +9,7 @@ import 'package:shared_models/shared_models.dart';
 import 'package:shared_network/shared_network.dart';
 import 'package:shared_permissions/shared_permissions.dart';
 import 'package:shared_theme/shared_theme.dart';
+import 'package:shared_ui/shared_ui.dart';
 
 import '../../app/providers.dart';
 import '../../core/async_value_view.dart';
@@ -242,7 +243,8 @@ class _AdminRefundsPageState extends ConsumerState<AdminRefundsPage> {
   final _search = TextEditingController();
   RefundQuery _query = const RefundQuery();
   final Set<String> _selected = <String>{};
-  bool _asList = false;
+  // The viewer's Table/List choice; null until they pick one (then the width decides)
+  AbraView? _shown;
   bool _busy = false;
 
   @override
@@ -395,13 +397,10 @@ class _AdminRefundsPageState extends ConsumerState<AdminRefundsPage> {
                   },
                   child: const Text('Clear'),
                 ),
-                SegmentedButton<bool>(
-                  segments: const <ButtonSegment<bool>>[
-                    ButtonSegment<bool>(value: false, icon: Icon(Icons.table_rows_outlined), label: Text('Table')),
-                    ButtonSegment<bool>(value: true, icon: Icon(Icons.view_agenda_outlined), label: Text('List')),
-                  ],
-                  selected: <bool>{_asList},
-                  onSelectionChanged: (value) => setState(() => _asList = value.first),
+                AbraViewSwitch(
+                  key: const Key('refundsViewSwitch'),
+                  view: AbraViewSwitch.resolveFor(context, _shown),
+                  onChanged: (v) => setState(() => _shown = v),
                 ),
               ],
             ),
@@ -443,7 +442,7 @@ class _AdminRefundsPageState extends ConsumerState<AdminRefundsPage> {
                   : Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: <Widget>[
-                        if (_asList)
+                        if (AbraViewSwitch.resolveFor(context, _shown) == AbraView.list)
                           for (final row in data.items) _RefundCard(row: row, actions: _actions(row, canManage))
                         else
                           SalesTableCard(

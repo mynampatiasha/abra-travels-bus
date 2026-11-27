@@ -39,7 +39,17 @@
     "title": "ఆఫర్లు",
     "subtitle": "చెక్‌అవుట్ వద్ద యాప్‌లో ఈ కోడ్‌లను ఉపయోగించండి.",
     "copy": "కాపీ చేయండి",
-    "copied": "కాపీ చేయబడింది"
+    "copied": "కాపీ చేయబడింది",
+    "whatsapp": "WhatsApp",
+    "whatsappLabel": "కోడ్ {code}ని WhatsAppలో పంపండి",
+    "email": "ఈమెయిల్",
+    "emailLabel": "కోడ్ {code}ని ఈమెయిల్ ద్వారా పంపండి",
+    "shareMessage": "Abra Travelsలో కోడ్ {code} ఉపయోగించి {offer} పొందండి.",
+    "shareSubject": "Abra Travels ఆఫర్: కోడ్ {code}",
+    "codeCopied": "కూపన్ కోడ్ కాపీ అయింది!",
+    "shareFallback": "WhatsApp తెరవలేకపోయాం. సందేశం కాపీ అయింది: దాన్ని ఏదైనా చాట్‌లో పేస్ట్ చేయండి.",
+    "validTill": "{date} వరకు చెల్లుతుంది",
+    "none": "ప్రస్తుతం ఆఫర్‌లు ఏవీ లేవు. తర్వాత మళ్లీ చూడండి!"
   },
   "app": {
     "title": "అబ్రా ట్రావెల్స్ యాప్ పొందండి",

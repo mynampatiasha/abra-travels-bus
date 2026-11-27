@@ -10,6 +10,7 @@ import { type AuthenticatedUserActor } from '../../common/request-context/reques
 import { AuditedChangeRunner } from '../rbac/services/audited-change.service';
 import { UsersService } from '../users/services/users.service';
 import { DEFAULT_FEE_RATES } from '../bookings/booking_pricing';
+import { operatorName } from '../operators/operator-name';
 
 /*
  * Commission rules (admin): what Abra earns on each booking. A rule belongs to one operator, one
@@ -1170,7 +1171,7 @@ export class CommissionService {
 }
 
 function nameOf(scope: CommissionScope, record: Record<string, unknown>): string {
-  const value = scope === 'OPERATOR' ? (record.displayName ?? record.companyName) : record.name;
+  const value = scope === 'OPERATOR' ? operatorName(record as { displayName?: string | null; companyName?: string | null }) : record.name;
   return typeof value === 'string' && value ? value : 'Unnamed';
 }
 

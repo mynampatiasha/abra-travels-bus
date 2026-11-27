@@ -4,13 +4,38 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
+import 'package:shared_localization/shared_localization.dart';
 import 'package:shared_network/shared_network.dart';
 import 'package:shared_theme/shared_theme.dart';
 
 import '../../app/providers.dart';
 import '../../core/browser_files.dart';
+import '../../l10n/admin_strings.dart';
 import '../../routing/admin_routes.dart';
+import '../common/invite_share_dialog.dart';
 import 'staff_access_tabs.dart';
+
+/// A staff member's invitation link with Copy link, WhatsApp and Email, the
+/// message written in the admin's language.
+Future<void> showStaffInviteShare(
+  BuildContext context,
+  StaffMember member,
+  String link,
+) {
+  final l10n = AbraLocalizations.of(context);
+  return showInviteShareDialog(
+    context,
+    title: l10n.text(AdminStrings.staffShareTitle),
+    link: link,
+    message: l10n.text(AdminStrings.staffShareMessage, <String, Object?>{
+      'name': member.name,
+      'role': member.roleLabel,
+      'link': link,
+    }),
+    emailSubject: l10n.text(AdminStrings.staffShareSubject),
+    emailTo: member.email,
+  );
+}
 
 // ===== 1. MODELS ====================================================================
 
@@ -25,6 +50,7 @@ class StaffMember {
     required this.mfa,
     this.lastSeen,
     this.overrides = 0,
+    this.inviteUrl,
   });
 
   factory StaffMember.fromJson(Map<String, dynamic> json) => StaffMember(
@@ -39,6 +65,9 @@ class StaffMember {
         lastSeen: json['lastSeen'] != null
             ? DateTime.tryParse('${json['lastSeen']}')?.toLocal()
             : null,
+        inviteUrl: json['inviteUrl'] is String
+            ? json['inviteUrl'] as String
+            : null,
       );
 
   final String id;
@@ -50,6 +79,9 @@ class StaffMember {
   bool mfa;
   DateTime? lastSeen;
   int overrides;
+
+  /// The set-password link, only in the answer to an invite (never listed).
+  final String? inviteUrl;
 
   String get roleLabel => roleName.isNotEmpty ? roleName : role;
 }
@@ -218,8 +250,11 @@ class StaffAdminApi {
     );
   }
 
-  Future<void> resend(String id) async {
-    await _client.post('admin/staff/$id/resend');
+  /// Makes a fresh link (the old one stops working); returns it.
+  Future<String?> resend(String id) async {
+    final response = await _client.post('admin/staff/$id/resend');
+    final link = response.decodeObject((json) => json['inviteUrl']);
+    return link is String && link.isNotEmpty ? link : null;
   }
 
   Future<StaffMember> deactivate(String id, {String? reason}) async {
@@ -938,7 +973,7 @@ class _StaffAdminManageScreenState extends ConsumerState<StaffAdminManageScreen>
 
                       setMdlState(() => submitting = true);
                       try {
-                        await ref.read(staffApiProvider).invite(
+                        final invited = await ref.read(staffApiProvider).invite(
                               name: name,
                               email: email,
                               role: role,
@@ -950,6 +985,10 @@ class _StaffAdminManageScreenState extends ConsumerState<StaffAdminManageScreen>
                             SnackBar(
                                 content: Text('Invitation sent to $email')),
                           );
+                          final link = invited.inviteUrl;
+                          if (link != null) {
+                            await showStaffInviteShare(context, invited, link);
+                          }
                         }
                       } catch (e) {
                         setMdlState(() => submitting = false);
@@ -1164,11 +1203,12 @@ class _StaffAdminManageScreenState extends ConsumerState<StaffAdminManageScreen>
 
   Future<void> _resendInvite(BuildContext context, StaffMember member) async {
     try {
-      await ref.read(staffApiProvider).resend(member.id);
+      final link = await ref.read(staffApiProvider).resend(member.id);
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Invitation resent to ${member.email}')),
         );
+        if (link != null) await showStaffInviteShare(context, member, link);
       }
     } catch (e) {
       if (context.mounted) {

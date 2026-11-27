@@ -5,9 +5,11 @@ import 'package:shared_localization/shared_localization.dart';
 import 'package:shared_models/shared_models.dart';
 import 'package:shared_network/shared_network.dart';
 import 'package:shared_theme/shared_theme.dart';
+import 'package:shared_ui/shared_ui.dart';
 
 import '../../../app/providers.dart';
 import '../../../l10n/customer_strings.dart';
+import '../../notifications/notifications_offers_screen.dart' show offerShareMessage;
 
 /// One offer a customer can use (`GET /offers`).
 @immutable
@@ -280,6 +282,15 @@ class OfferCard extends StatelessWidget {
                       ],
                     ),
                   ),
+                ),
+              ),
+              AbraShareActions(
+                keyPrefix: 'home-offer-${offer.code}',
+                compact: true,
+                message: offerShareMessage(
+                  l10n,
+                  offer.code,
+                  offer.description.isNotEmpty ? offer.description : offer.title,
                 ),
               ),
               const SizedBox(width: AbraSpacing.sm),

@@ -67,6 +67,7 @@ export const AUDIT_ACTIONS = [
   'operator.payout-mode-changed',
   'operator.bank-verified',
   'operator.bank-failed',
+  'operator.bank-checked',
   'operator.profile-updated',
   'operator.bank-changed',
   'commission.rule.created',

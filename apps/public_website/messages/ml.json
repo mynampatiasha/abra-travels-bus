@@ -39,7 +39,17 @@
     "title": "ഓഫറുകൾ",
     "subtitle": "ചെക്ക്ഔട്ടിൽ ആപ്പിൽ ഈ കോഡുകൾ ഉപയോഗിക്കുക.",
     "copy": "പകർത്തുക",
-    "copied": "പകർത്തി"
+    "copied": "പകർത്തി",
+    "whatsapp": "WhatsApp",
+    "whatsappLabel": "{code} എന്ന കോഡ് WhatsApp-ൽ അയയ്ക്കുക",
+    "email": "ഇമെയിൽ",
+    "emailLabel": "{code} എന്ന കോഡ് ഇമെയിൽ വഴി അയയ്ക്കുക",
+    "shareMessage": "Abra Travels-ൽ {code} എന്ന കോഡ് ഉപയോഗിച്ച് {offer} നേടൂ.",
+    "shareSubject": "Abra Travels ഓഫർ: കോഡ് {code}",
+    "codeCopied": "കൂപ്പൺ കോഡ് കോപ്പി ചെയ്തു!",
+    "shareFallback": "WhatsApp തുറക്കാനായില്ല. സന്ദേശം കോപ്പി ചെയ്തു: അത് ഒരു ചാറ്റിൽ പേസ്റ്റ് ചെയ്യുക.",
+    "validTill": "{date} വരെ സാധുവാണ്",
+    "none": "ഇപ്പോൾ ഓഫറുകളൊന്നുമില്ല. പിന്നീട് വീണ്ടും നോക്കൂ!"
   },
   "app": {
     "title": "അബ്രാ ട്രാവൽസ് ആപ്പ് നേടൂ",

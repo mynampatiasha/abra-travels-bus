@@ -609,6 +609,15 @@ abstract final class CustomerStrings {
   static const offersCarouselPage = 'offersCarouselPage';
   static const offersCopyCodeSemantics = 'offersCopyCodeSemantics';
 
+  static const ticketShareSubject = 'ticketShareSubject';
+  static const payShareSubject = 'payShareSubject';
+  static const payShareWhatsApp = 'payShareWhatsApp';
+  static const offersShareMessage = 'offersShareMessage';
+  static const offersShareSubject = 'offersShareSubject';
+  static const shareRouteMessage = 'shareRouteMessage';
+  static const shareSubject = 'shareSubject';
+  static const refundShareMessage = 'refundShareMessage';
+  static const refundShareSubject = 'refundShareSubject';
   static const welcomeHeroLine1 = 'welcomeHeroLine1';
   static const welcomeHeroLine2 = 'welcomeHeroLine2';
   static const welcomeHeroLine3 = 'welcomeHeroLine3';
@@ -1253,6 +1262,15 @@ abstract final class CustomerStrings {
     homeOfferCopied,
     homeOfferValidTill,
     homePopularRoutesTitle,
+    ticketShareSubject,
+    payShareSubject,
+    payShareWhatsApp,
+    offersShareMessage,
+    offersShareSubject,
+    shareRouteMessage,
+    shareSubject,
+    refundShareMessage,
+    refundShareSubject,
     welcomeHeroLine1,
     welcomeHeroLine2,
     welcomeHeroLine3,

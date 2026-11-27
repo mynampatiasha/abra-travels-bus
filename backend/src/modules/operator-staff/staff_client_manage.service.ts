@@ -143,7 +143,9 @@ export class StaffClientManageService {
   }
 
   /** The roles the invite and edit forms offer: the three system roles and the company's own. */
-  async roles(actor?: AuthenticatedUserActor): Promise<Array<{ key: string; name: string; custom?: true }>> {
+  async roles(
+    actor?: AuthenticatedUserActor,
+  ): Promise<Array<{ key: string; name: string; custom?: true }>> {
     const system: Array<{ key: string; name: string; custom?: true }> = [
       { key: 'ADMIN', name: 'Manager' },
       { key: 'SUPPORT', name: 'Booking staff' },
@@ -405,7 +407,13 @@ export class StaffClientManageService {
         recipientName: input.name.trim(),
         address: email,
         subject: 'Invitation to Abra Travels Operator Portal',
+        // The log keeps the message without the link: whoever has it can set the password
         body:
+          `Hello ${input.name.trim()},\n\n` +
+          `You have been invited to join the operator portal as ${CLIENT_ROLE_NAMES[role.key] ?? role.name}.\n\n` +
+          `Please set your password using this link (valid for 7 days):\n(the link is in the email only)\n\n` +
+          `Abra Travels Team`,
+        privateBody:
           `Hello ${input.name.trim()},\n\n` +
           `You have been invited to join the operator portal as ${CLIENT_ROLE_NAMES[role.key] ?? role.name}.\n\n` +
           `Please set your password using this link (valid for 7 days):\n${inviteUrl}\n\n` +

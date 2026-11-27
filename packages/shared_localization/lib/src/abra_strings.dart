@@ -20,6 +20,11 @@ abstract final class AbraStrings {
   static const commonSignOut = 'commonSignOut';
   static const commonRefresh = 'commonRefresh';
 
+  /// The Table | List view switch (`AbraViewSwitch`).
+  static const commonViewTable = 'commonViewTable';
+  static const commonViewList = 'commonViewList';
+  static const commonViewSwitchLabel = 'commonViewSwitchLabel';
+
   /// Argument: `requestId`.
   static const commonRequestReference = 'commonRequestReference';
 
@@ -98,6 +103,17 @@ abstract final class AbraStrings {
   static const assistantWhatsappLateBody = 'assistantWhatsappLateBody';
 
   /// Every key above.
+  // Sharing (shared_ui AbraShareActions)
+  static const commonShareCopy = 'commonShareCopy';
+  static const commonShareCopyLink = 'commonShareCopyLink';
+  static const commonShareCopied = 'commonShareCopied';
+  static const commonShareLinkCopied = 'commonShareLinkCopied';
+  static const commonShareWhatsApp = 'commonShareWhatsApp';
+  static const commonShareWhatsAppHint = 'commonShareWhatsAppHint';
+  static const commonShareEmail = 'commonShareEmail';
+  static const commonShareEmailHint = 'commonShareEmailHint';
+  static const commonShareWhatsAppFallback = 'commonShareWhatsAppFallback';
+  static const commonShareEmailFallback = 'commonShareEmailFallback';
 
   // The welcome page, the tour and the "welcome back" screen of every app.
   static const introTakeTour = 'introTakeTour';
@@ -158,6 +174,9 @@ abstract final class AbraStrings {
     commonLoading,
     commonSignIn,
     commonSignOut,
+    commonViewTable,
+    commonViewList,
+    commonViewSwitchLabel,
     commonRefresh,
     commonRequestReference,
     commonRetryInSeconds,
@@ -221,6 +240,16 @@ abstract final class AbraStrings {
     assistantWhatsappTextOnly,
     assistantWhatsappLateTitle,
     assistantWhatsappLateBody,
+    commonShareCopy,
+    commonShareCopyLink,
+    commonShareCopied,
+    commonShareLinkCopied,
+    commonShareWhatsApp,
+    commonShareWhatsAppHint,
+    commonShareEmail,
+    commonShareEmailHint,
+    commonShareWhatsAppFallback,
+    commonShareEmailFallback,
     introTakeTour,
     introSkip,
     introNext,

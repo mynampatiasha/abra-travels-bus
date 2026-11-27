@@ -72,6 +72,7 @@ export interface StaffView {
   overrides: number;
   lastSeen: string | null;
   createdAt: string | null;
+  /** The set-password link: only in the answer to whoever just invited or resent (users.create). */
   inviteUrl?: string;
 }
 
@@ -365,7 +366,13 @@ export class StaffAdminManageService {
         recipientName: input.name.trim(),
         address: email,
         subject: 'Your Abra Travels staff invitation',
+        // The log keeps the message without the link: whoever has it can set the password
         body:
+          `Hello ${input.name.trim()},\n\n` +
+          `You have been invited to join the Abra Travels admin portal as ${role.name}.\n\n` +
+          `Please set your password using this link (valid for 7 days):\n(the link is in the email only)\n\n` +
+          `Abra Travels Team`,
+        privateBody:
           `Hello ${input.name.trim()},\n\n` +
           `You have been invited to join the Abra Travels admin portal as ${role.name}.\n\n` +
           `Please set your password using this link (valid for 7 days):\n${inviteUrl}\n\n` +
@@ -387,7 +394,8 @@ export class StaffAdminManageService {
       overrides: 0,
       lastSeen: null,
       createdAt: created.createdAt ? created.createdAt.toISOString() : new Date().toISOString(),
-      ...(!this.config.isProduction ? { inviteUrl } : {}),
+      // For the inviter only (they hold users.create): no list, view, log or export has it
+      inviteUrl,
     };
 
     return view;
@@ -531,7 +539,13 @@ export class StaffAdminManageService {
         recipientName: user.name ?? 'Staff member',
         address: user.email!,
         subject: 'Your Abra Travels staff invitation (resent)',
+        // The log keeps the message without the link: whoever has it can set the password
         body:
+          `Hello ${user.name ?? ''},\n\n` +
+          `Your invitation to join the Abra Travels admin portal as ${roleName} has been resent.\n\n` +
+          `Please set your password using this link (valid for 7 days):\n(the link is in the email only)\n\n` +
+          `Abra Travels Team`,
+        privateBody:
           `Hello ${user.name ?? ''},\n\n` +
           `Your invitation to join the Abra Travels admin portal as ${roleName} has been resent.\n\n` +
           `Please set your password using this link (valid for 7 days):\n${inviteUrl}\n\n` +
@@ -544,7 +558,8 @@ export class StaffAdminManageService {
 
     return {
       resent: true,
-      ...(!this.config.isProduction ? { inviteUrl } : {}),
+      // For the inviter only (they hold users.create): no list, view, log or export has it
+      inviteUrl,
     };
   }
 

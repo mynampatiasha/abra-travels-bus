@@ -803,6 +803,40 @@ abstract final class AdminStrings {
   static const opdVerifyNote = 'opdVerifyNote';
   static const opdVerifyHint = 'opdVerifyHint';
   static const opdVerifySave = 'opdVerifySave';
+  static const settingsRazorpayPayoutAccount = 'settingsRazorpayPayoutAccount';
+  static const settingsRazorpayPayoutAccountHelp = 'settingsRazorpayPayoutAccountHelp';
+
+  // The Verify bank account window (bank_verify_dialog.dart)
+  static const bvdAccountSection = 'bvdAccountSection';
+  static const bvdIfscCodes = 'bvdIfscCodes';
+  static const bvdIfscNoLookup = 'bvdIfscNoLookup';
+  static const bvdBankNameTyped = 'bvdBankNameTyped';
+  static const bvdCompareSection = 'bvdCompareSection';
+  static const bvdOperatorName = 'bvdOperatorName';
+  static const bvdCompanyName = 'bvdCompanyName';
+  static const bvdOwnerName = 'bvdOwnerName';
+  static const bvdNotGiven = 'bvdNotGiven';
+  static const bvdProofSection = 'bvdProofSection';
+  static const bvdProofOpen = 'bvdProofOpen';
+  static const bvdProofNone = 'bvdProofNone';
+  static const bvdAutoSection = 'bvdAutoSection';
+  static const bvdAutoDevelopment = 'bvdAutoDevelopment';
+  static const bvdAutoNotConfigured = 'bvdAutoNotConfigured';
+  static const bvdAutoRun = 'bvdAutoRun';
+  static const bvdAutoAgain = 'bvdAutoAgain';
+  static const bvdAutoActive = 'bvdAutoActive';
+  static const bvdAutoInvalid = 'bvdAutoInvalid';
+  static const bvdAutoFailed = 'bvdAutoFailed';
+  static const bvdAutoPending = 'bvdAutoPending';
+  static const bvdAutoRequired = 'bvdAutoRequired';
+  static const bvdProofChecked = 'bvdProofChecked';
+  static const bvdFailReason = 'bvdFailReason';
+  static const bvdCheckedNote = 'bvdCheckedNote';
+  static const bvdConfirmVerifyTitle = 'bvdConfirmVerifyTitle';
+  static const bvdConfirmVerifyBody = 'bvdConfirmVerifyBody';
+  static const bvdConfirmFailTitle = 'bvdConfirmFailTitle';
+  static const bvdConfirmFailBody = 'bvdConfirmFailBody';
+  static const bvdConfirm = 'bvdConfirm';
   static const opdBankMarkedVerified = 'opdBankMarkedVerified';
   static const opdBankMarkedFailed = 'opdBankMarkedFailed';
   static const navAudit = 'navAudit';
@@ -1044,6 +1078,19 @@ abstract final class AdminStrings {
   static const msgSentAgainToast = 'msgSentAgainToast';
   static const msgEmptyTitle = 'msgEmptyTitle';
   static const msgEmptyMessage = 'msgEmptyMessage';
+  static const invShareTitle = 'invShareTitle';
+  static const invShareWarning = 'invShareWarning';
+  static const invShareNoPhone = 'invShareNoPhone';
+  static const invShareMessage = 'invShareMessage';
+  static const invShareSubject = 'invShareSubject';
+  static const invActionShare = 'invActionShare';
+  static const invShareConfirmTitle = 'invShareConfirmTitle';
+  static const invShareConfirmMessage = 'invShareConfirmMessage';
+  static const invShareConfirm = 'invShareConfirm';
+  static const invPhoneHelp = 'invPhoneHelp';
+  static const staffShareTitle = 'staffShareTitle';
+  static const staffShareMessage = 'staffShareMessage';
+  static const staffShareSubject = 'staffShareSubject';
   static const welcomeCaption = 'welcomeCaption';
   static const welcomeHeroLine1 = 'welcomeHeroLine1';
   static const welcomeHeroLine2 = 'welcomeHeroLine2';
@@ -1958,6 +2005,38 @@ abstract final class AdminStrings {
     opdVerifyNote,
     opdVerifyHint,
     opdVerifySave,
+    settingsRazorpayPayoutAccount,
+    settingsRazorpayPayoutAccountHelp,
+    bvdAccountSection,
+    bvdIfscCodes,
+    bvdIfscNoLookup,
+    bvdBankNameTyped,
+    bvdCompareSection,
+    bvdOperatorName,
+    bvdCompanyName,
+    bvdOwnerName,
+    bvdNotGiven,
+    bvdProofSection,
+    bvdProofOpen,
+    bvdProofNone,
+    bvdAutoSection,
+    bvdAutoDevelopment,
+    bvdAutoNotConfigured,
+    bvdAutoRun,
+    bvdAutoAgain,
+    bvdAutoActive,
+    bvdAutoInvalid,
+    bvdAutoFailed,
+    bvdAutoPending,
+    bvdAutoRequired,
+    bvdProofChecked,
+    bvdFailReason,
+    bvdCheckedNote,
+    bvdConfirmVerifyTitle,
+    bvdConfirmVerifyBody,
+    bvdConfirmFailTitle,
+    bvdConfirmFailBody,
+    bvdConfirm,
     opdBankMarkedVerified,
     opdBankMarkedFailed,
     navAudit,
@@ -2199,6 +2278,19 @@ abstract final class AdminStrings {
     msgSentAgainToast,
     msgEmptyTitle,
     msgEmptyMessage,
+    invShareTitle,
+    invShareWarning,
+    invShareNoPhone,
+    invShareMessage,
+    invShareSubject,
+    invActionShare,
+    invShareConfirmTitle,
+    invShareConfirmMessage,
+    invShareConfirm,
+    invPhoneHelp,
+    staffShareTitle,
+    staffShareMessage,
+    staffShareSubject,
     welcomeCaption,
     welcomeHeroLine1,
     welcomeHeroLine2,

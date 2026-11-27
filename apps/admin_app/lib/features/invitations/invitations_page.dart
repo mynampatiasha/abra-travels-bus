@@ -14,6 +14,7 @@ import '../catalogue/widgets/catalogue_common.dart';
 import '../catalogue/widgets/record_actions.dart';
 import '../catalogue/widgets/resource_form.dart';
 import '../catalogue/widgets/resource_page.dart';
+import '../common/invite_share_dialog.dart';
 
 const _statuses = <String, String>{
   'PENDING': AdminStrings.invStatusPending,
@@ -38,7 +39,13 @@ class InvitationsPage extends ConsumerWidget {
     TextSpec('companyName', AdminStrings.invCompany, isRequired: true),
     TextSpec('ownerName', AdminStrings.invOwner, isRequired: true),
     TextSpec('email', AdminStrings.invEmail, isRequired: true),
-    TextSpec('phone', AdminStrings.invPhone, clearable: true),
+    TextSpec(
+      'phone',
+      AdminStrings.invPhone,
+      clearable: true,
+      isPhone: true,
+      helpKey: AdminStrings.invPhoneHelp,
+    ),
     DateSpec('expiresAt', AdminStrings.invFieldExpires),
   ];
 
@@ -72,7 +79,12 @@ class InvitationsPage extends ConsumerWidget {
     TextSpec('displayName', AdminStrings.invDisplayName),
     TextSpec('ownerName', AdminStrings.invOwner, isRequired: true),
     TextSpec('email', AdminStrings.invEmail, isRequired: true),
-    TextSpec('phone', AdminStrings.invPhone),
+    TextSpec(
+      'phone',
+      AdminStrings.invPhone,
+      isPhone: true,
+      helpKey: AdminStrings.invPhoneHelp,
+    ),
   ];
 
   /// Adds a company and sends its owner the invitation in one step; shows
@@ -100,48 +112,81 @@ class InvitationsPage extends ConsumerWidget {
     return saved;
   }
 
-  /// What happened to the email, and (outside production) the link to use.
+  /// What happened to the email, then the link with Copy link, WhatsApp and
+  /// Email. The server gives the link only to the staff member who just
+  /// invited or resent (they hold the invite permission).
   static Future<void> _showOutcome(BuildContext context, JsonMap result) {
     final l10n = AbraLocalizations.of(context);
     final sent = result['emailStatus'] == 'SENT';
     final link = result['inviteUrl'];
-    return showDialog<void>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(
-          sent
-              ? l10n.text(AdminStrings.invSent, <String, Object?>{
-                  'email': result['email'],
-                })
-              : l10n.text(AdminStrings.invNotSent, <String, Object?>{
-                  'reason': result['emailProblem'] ?? '',
-                }),
+    final outcome = sent
+        ? l10n.text(AdminStrings.invSent, <String, Object?>{
+            'email': result['email'],
+          })
+        : l10n.text(AdminStrings.invNotSent, <String, Object?>{
+            'reason': result['emailProblem'] ?? '',
+          });
+    if (link is! String || link.isEmpty) {
+      return showDialog<void>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text(outcome),
+          actions: <Widget>[
+            FilledButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: Text(l10n.text(AdminStrings.importClose)),
+            ),
+          ],
         ),
-        content: link == null
-            ? null
-            : SizedBox(
-                width: 520,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Text(
-                      l10n.text(AdminStrings.invLink),
-                      style: Theme.of(dialogContext).textTheme.labelLarge,
-                    ),
-                    const SizedBox(height: AbraSpacing.xs),
-                    SelectableText('$link'),
-                  ],
-                ),
-              ),
-        actions: <Widget>[
-          FilledButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: Text(l10n.text(AdminStrings.importClose)),
-          ),
-        ],
-      ),
+      );
+    }
+    final company = '${result['companyName'] ?? ''}';
+    final phone = result['phone'];
+    return showInviteShareDialog(
+      context,
+      title: outcome,
+      link: link,
+      message: shareMessage(l10n, result, link),
+      emailSubject: l10n.text(AdminStrings.invShareSubject, <String, Object?>{
+        'company': company,
+      }),
+      emailTo: '${result['email'] ?? ''}',
+      phone: phone is String && phone.isNotEmpty ? phone : null,
     );
+  }
+
+  /// The prefilled WhatsApp and email message, in the admin's language.
+  @visibleForTesting
+  static String shareMessage(AbraLocalizations l10n, JsonMap r, String link) =>
+      l10n.text(AdminStrings.invShareMessage, <String, Object?>{
+        'owner': '${r['ownerName'] ?? ''}',
+        'company': '${r['companyName'] ?? ''}',
+        'link': link,
+      });
+
+  /// Makes a fresh link (the server emails it again and the old one stops
+  /// working) and shows it with the share buttons.
+  static Future<bool> _resendAndShare(
+    BuildContext context,
+    CatalogueRepository repository,
+    JsonMap record, {
+    bool confirm = false,
+  }) async {
+    if (confirm) {
+      final l10n = AbraLocalizations.of(context);
+      final confirmed = await showAbraConfirmDialog(
+        context,
+        title: l10n.text(AdminStrings.invShareConfirmTitle),
+        message: l10n.text(AdminStrings.invShareConfirmMessage),
+        confirmLabel: l10n.text(AdminStrings.invShareConfirm),
+      );
+      if (!confirmed || !context.mounted) return false;
+    }
+    final result = await repository.post(
+      'onboarding/invitations/${record['id']}/resend',
+    );
+    if (context.mounted) await _showOutcome(context, result);
+    return true;
   }
 
   @override
@@ -211,9 +256,8 @@ class InvitationsPage extends ConsumerWidget {
         ),
         ColumnSpec(
           AdminStrings.invColExpires,
-          (_, r) => Text(
-            r['status'] == 'PENDING' ? dateOf(r['expiresAt']) : '-',
-          ),
+          (_, r) =>
+              Text(r['status'] == 'PENDING' ? dateOf(r['expiresAt']) : '-'),
           text: (r) => dateOf(r['expiresAt']),
         ),
       ],
@@ -264,15 +308,15 @@ class InvitationsPage extends ConsumerWidget {
           ),
         if (canEdit && '${record['status']}' == 'PENDING') ...<RowAction>[
           RowAction(
+            AdminStrings.invActionShare,
+            Icons.share_outlined,
+            (context, record) =>
+                _resendAndShare(context, repository, record, confirm: true),
+          ),
+          RowAction(
             AdminStrings.invActionResend,
             Icons.forward_to_inbox_outlined,
-            (context, record) async {
-              final result = await repository.post(
-                'onboarding/invitations/${record['id']}/resend',
-              );
-              if (context.mounted) await _showOutcome(context, result);
-              return true;
-            },
+            (context, record) => _resendAndShare(context, repository, record),
           ),
           RowAction(AdminStrings.invActionRevoke, Icons.block, (
             context,

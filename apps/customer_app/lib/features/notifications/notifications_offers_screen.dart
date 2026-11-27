@@ -429,6 +429,13 @@ class OffersScreen extends ConsumerStatefulWidget {
   ConsumerState<OffersScreen> createState() => _OffersScreenState();
 }
 
+/// The prefilled message for an offer code, in the customer's language.
+String offerShareMessage(AbraLocalizations l10n, String code, String offer) =>
+    l10n.text(CustomerStrings.offersShareMessage, <String, Object?>{
+      'code': code,
+      'offer': offer,
+    });
+
 class _OffersScreenState extends ConsumerState<OffersScreen> {
   final Map<String, GlobalKey> _keys = <String, GlobalKey>{};
   String? _copied;
@@ -972,6 +979,16 @@ class _OfferCard extends StatelessWidget {
                       ? Icons.check_rounded
                       : Icons.content_copy_rounded,
                   onPressed: onCopy,
+                ),
+              ),
+              // Next to Copy: send the code on WhatsApp or by email
+              AbraShareActions(
+                keyPrefix: 'offer-${offer.code}',
+                compact: true,
+                message: offerShareMessage(l10n, offer.code, offer.description),
+                emailSubject: l10n.text(
+                  CustomerStrings.offersShareSubject,
+                  <String, Object?>{'code': offer.code},
                 ),
               ),
             ],

@@ -16,6 +16,7 @@ import { copyApprovedBusPapers } from './bus-papers-from-kyc';
 import { OnboardingAuditor } from './onboarding-auditor';
 import { approvalProblems, startOfToday } from './submission-rules';
 import { type SubmissionView, SubmissionViewService } from './submission-view.service';
+import { operatorName } from '../../operators/operator-name';
 
 function wrongState(message: string): ApiException {
   return new ApiException('INVALID_STATE_TRANSITION', message);
@@ -330,7 +331,7 @@ export class SubmissionReviewService {
       operatorId: submission.operatorId.toHexString(),
       subjectType: submission.subjectType,
       busId: submission.busId?.toHexString() ?? null,
-      companyName: operator.displayName ?? operator.companyName,
+      companyName: operatorName(operator),
       busRegistrationNumber: bus?.registrationNumber ?? null,
     };
   }

@@ -21,6 +21,7 @@ import {
   type KycHistoryEntryView,
   KycHistoryService,
 } from './kyc_client_manage.service';
+import { RealtimeModule } from '../realtime/live_updates_channel';
 
 // ===== 1. REQUESTS =====
 
@@ -216,7 +217,7 @@ export class KycHistoryController {
 
 /** The client portal Company profile page, bus KYC, and the KYC history. */
 @Module({
-  imports: [RbacModule, UsersModule, NotificationsModule],
+  imports: [RbacModule, UsersModule, NotificationsModule, RealtimeModule],
   controllers: [CompanyClientController, BusKycClientController, KycHistoryController],
   providers: [
     CompanyClientService,

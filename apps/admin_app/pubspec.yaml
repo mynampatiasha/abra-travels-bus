@@ -31,6 +31,7 @@ dependencies:
   shared_storage:
   shared_theme:
   shared_ui:
+  shared_validation:
   web: ^1.1.1
 
 dev_dependencies:

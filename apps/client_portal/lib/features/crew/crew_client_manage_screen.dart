@@ -6,15 +6,18 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_core/shared_core.dart';
+import 'package:shared_localization/shared_localization.dart';
 import 'package:shared_models/shared_models.dart';
 import 'package:shared_network/shared_network.dart';
 import 'package:shared_theme/shared_theme.dart';
+import 'package:shared_ui/shared_ui.dart';
 import '../../app/providers.dart';
 import '../../core/async_value_view.dart';
 import '../../core/browser_files.dart';
 import '../../core/widgets/portal_kpi_card.dart';
 import '../../core/widgets/portal_section_title.dart';
 import '../../core/widgets/portal_status_chip.dart';
+import '../../l10n/portal_strings.dart';
 
 // ===== 1. MODELS =====
 
@@ -296,7 +299,8 @@ class CrewClientManageScreen extends ConsumerStatefulWidget {
 class _CrewClientManageScreenState extends ConsumerState<CrewClientManageScreen> {
   String _roleFilter = 'ALL';
   String _statusFilter = 'ALL';
-  bool _asTable = true;
+  // The viewer's Table/List choice; null until they pick one (then the width decides)
+  AbraView? _shown;
   final _searchCtrl = TextEditingController();
 
   (String, String, String) get _queryArgs => (_roleFilter, _statusFilter, _searchCtrl.text);
@@ -515,15 +519,10 @@ class _CrewClientManageScreenState extends ConsumerState<CrewClientManageScreen>
             label: const Text('Export CSV'),
             onPressed: () => _exportCsv(crewList),
           ),
-          SegmentedButton<bool>(
-            showSelectedIcon: false,
-            style: const ButtonStyle(visualDensity: VisualDensity.compact),
-            segments: const <ButtonSegment<bool>>[
-              ButtonSegment<bool>(value: true, icon: Icon(Icons.table_rows_outlined, size: 18), tooltip: 'Table'),
-              ButtonSegment<bool>(value: false, icon: Icon(Icons.view_agenda_outlined, size: 18), tooltip: 'List'),
-            ],
-            selected: <bool>{_asTable},
-            onSelectionChanged: (value) => setState(() => _asTable = value.first),
+          AbraViewSwitch(
+            key: const Key('crewViewSwitch'),
+            view: AbraViewSwitch.resolveFor(context, _shown),
+            onChanged: (v) => setState(() => _shown = v),
           ),
         ],
       ),
@@ -566,7 +565,7 @@ class _CrewClientManageScreenState extends ConsumerState<CrewClientManageScreen>
           const Divider(height: 1, color: AbraColors.divider, thickness: 2),
           if (crewList.isEmpty)
             _emptyState()
-          else if (_asTable)
+          else if (AbraViewSwitch.resolveFor(context, _shown) == AbraView.table)
             _CrewGrid(
               rows: crewList,
               compact: isNarrow,
@@ -2248,16 +2247,18 @@ class CrewCredentials {
       );
 }
 
+/// The login message for the driver, in the operator's language.
+String crewLoginMessage(AbraLocalizations l10n, String name, CrewCredentials credentials) =>
+    l10n.text(PortalStrings.crewShareMessage, <String, Object?>{
+      'name': name,
+      'phone': credentials.username,
+      'password': credentials.temporaryPassword,
+    });
+
 /// The WhatsApp chat with the driver, with the login details already written. The operator
 /// presses send; nothing is sent by the system.
-String whatsAppShareAddress(String name, CrewCredentials credentials) {
-  final number = credentials.username.replaceAll(RegExp(r'\D'), '');
-  final text = 'Hello $name, your Abra Driver app login is ready.\n'
-      'Phone number: ${credentials.username}\n'
-      'Temporary password: ${credentials.temporaryPassword}\n'
-      'Sign in to the Abra Driver app with these, then choose your own password.';
-  return 'https://wa.me/$number?text=${Uri.encodeComponent(text)}';
-}
+Uri whatsAppShareAddress(String message, CrewCredentials credentials) =>
+    AbraShareLinks.whatsApp(message, phone: credentials.username);
 
 /// The phone number and the temporary password, shown once, with a button to copy each.
 Future<void> showCrewCredentials(BuildContext context, String name, CrewCredentials credentials) {
@@ -2317,11 +2318,10 @@ Future<void> showCrewCredentials(BuildContext context, String name, CrewCredenti
         ),
       ),
       actions: [
-        OutlinedButton.icon(
-          icon: const Icon(Icons.chat_outlined, size: 16),
-          label: const Text('Share on WhatsApp'),
-          style: OutlinedButton.styleFrom(foregroundColor: const Color(0xFF128C7E)),
-          onPressed: () => openWebAddress(whatsAppShareAddress(name, credentials)),
+        AbraShareActions(
+          keyPrefix: 'crew-login',
+          message: crewLoginMessage(AbraLocalizations.of(ctx), name, credentials),
+          phone: credentials.username,
         ),
         FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('Done')),
       ],

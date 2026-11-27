@@ -3,6 +3,7 @@ import 'package:admin_app/routing/admin_routes.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_network/shared_network.dart';
+import 'package:shared_ui/shared_ui.dart';
 
 import 'support/test_admin.dart';
 
@@ -320,6 +321,78 @@ void main() {
       await tester.tap(find.byKey(const Key('signout-s1')), warnIfMissed: false);
       await settle(tester);
       expect(app.requestsTo('admin/staff/sessions/s1', 'DELETE'), hasLength(1));
+    });
+  });
+
+  group('staff invitation link sharing', () {
+    const link = 'http://localhost:5002/staff-invitation?token=STAFFTOKEN';
+    late List<Uri> opened;
+    setUp(() {
+      opened = <Uri>[];
+      AbraShare.opener = (uri) async {
+        opened.add(uri);
+        return true;
+      };
+    });
+
+    testWidgets('after inviting, the link is shown with WhatsApp and Email ready', (
+      tester,
+    ) async {
+      final backend = withStaff(Persona.superAdmin);
+      backend.overrides['POST admin/staff'] = (request) {
+        final body = (request.body as Map?) ?? const {};
+        return FakeResponse.ok(<String, Object?>{
+          ...staffRecord(
+            id: 'staff-new',
+            name: '${body['name']}',
+            email: '${body['email']}',
+            role: 'SUPPORT',
+            roleName: 'Support',
+            status: 'INVITED',
+          ),
+          'inviteUrl': link,
+        });
+      };
+      await openStaff(tester, backend);
+      await tapOn(tester, find.text('Add staff'));
+      await tester.enterText(
+        inDialog(find.widgetWithText(TextField, 'Full name')),
+        'Kavita Manager',
+      );
+      await tester.enterText(
+        inDialog(find.widgetWithText(TextField, 'Email')),
+        'kavita@abratravels.com',
+      );
+      await settle(tester);
+      await tapOn(tester, inDialog(find.text('Send invitation')));
+
+      expect(find.text('Staff invitation link'), findsOneWidget);
+      expect(find.text(link), findsOneWidget);
+      const message =
+          'Hello%20Kavita%20Manager%2C%20you%20have%20been%20invited%20to%20the%20'
+          'Abra%20Travels%20admin%20portal%20as%20Support.%20Open%20this%20link%20'
+          'to%20set%20your%20password%3A%20http%3A%2F%2Flocalhost%3A5002%2F'
+          'staff-invitation%3Ftoken%3DSTAFFTOKEN';
+      await tapOn(tester, find.byKey(const Key('invite-whatsapp')));
+      expect(opened.last.toString(), 'https://wa.me/?text=$message');
+      await tapOn(tester, find.byKey(const Key('invite-email')));
+      expect(
+        opened.last.toString(),
+        'mailto:kavita@abratravels.com'
+        '?subject=Your%20Abra%20Travels%20admin%20portal%20invitation'
+        '&body=$message',
+      );
+    });
+
+    testWidgets('resending gives a fresh link to share', (tester) async {
+      final backend = withStaff(Persona.superAdmin);
+      backend.overrides['POST admin/staff/staff-3/resend'] = (_) =>
+          FakeResponse.ok(<String, Object?>{'resent': true, 'inviteUrl': link});
+      await openStaff(tester, backend);
+      await tapOn(tester, find.text('Resend invite'));
+      expect(find.text(link), findsOneWidget);
+      await tapOn(tester, find.byKey(const Key('invite-whatsapp')));
+      expect(opened.single.toString(), startsWith('https://wa.me/?text=Hello%20Farah'));
     });
   });
 }

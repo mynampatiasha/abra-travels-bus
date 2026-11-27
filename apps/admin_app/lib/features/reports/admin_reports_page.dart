@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_models/shared_models.dart';
 import 'package:shared_theme/shared_theme.dart';
+import 'package:shared_ui/shared_ui.dart';
 
 import '../../core/browser_files.dart';
 import '../dashboard/insights_api.dart';
@@ -100,7 +101,8 @@ class AdminReportsPage extends ConsumerStatefulWidget {
 class _AdminReportsPageState extends ConsumerState<AdminReportsPage> {
   int _tab = 0;
   String _range = '30d';
-  bool _table = true;
+  // The viewer's Table/List choice; null until they pick one (then the width decides)
+  AbraView? _shown;
   final TextEditingController _search = TextEditingController();
   Future<ReportData>? _future;
   JsonMap? _open;
@@ -225,14 +227,10 @@ class _AdminReportsPageState extends ConsumerState<AdminReportsPage> {
                   onSubmitted: (_) => _reload(),
                 ),
               ),
-              SegmentedButton<bool>(
-                segments: const <ButtonSegment<bool>>[
-                  ButtonSegment<bool>(value: true, label: Text('Table')),
-                  ButtonSegment<bool>(value: false, label: Text('List')),
-                ],
-                selected: <bool>{_table},
-                onSelectionChanged: (value) =>
-                    setState(() => _table = value.first),
+              AbraViewSwitch(
+                key: const Key('reportsViewSwitch'),
+                view: AbraViewSwitch.resolveFor(context, _shown),
+                onChanged: (v) => setState(() => _shown = v),
               ),
               OutlinedButton.icon(
                 key: const Key('export-csv'),
@@ -298,7 +296,7 @@ class _AdminReportsPageState extends ConsumerState<AdminReportsPage> {
                       padding: EdgeInsets.all(24),
                       child: Text('Nothing in this period.'),
                     )
-                  else if (_table)
+                  else if (AbraViewSwitch.resolveFor(context, _shown) == AbraView.table)
                     SingleChildScrollView(
                       scrollDirection: Axis.horizontal,
                       child: DataTable(

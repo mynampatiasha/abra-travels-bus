@@ -515,7 +515,8 @@ class _CommissionAdminManageScreenState
   String _sort = 'id';
   bool _descending = false;
   int _pageNo = 1;
-  bool _tableView = true;
+  // The viewer's Table/List choice; null until they pick one (then the width decides)
+  AbraView? _view;
   String? _busyId;
   bool _exporting = false;
   Timer? _debounce;
@@ -909,7 +910,8 @@ class _CommissionAdminManageScreenState
     final l10n = _l10n;
     final theme = Theme.of(context);
     final d = _default;
-    final useTable = _tableView && !compact;
+    final useTable =
+        AbraViewSwitch.resolveFor(context, _view) == AbraView.table;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -1067,24 +1069,11 @@ class _CommissionAdminManageScreenState
             icon: Icons.add,
             onPressed: () => unawaited(_openRuleDialog()),
           ),
-        if (!compact)
-          SegmentedButton<bool>(
-            showSelectedIcon: false,
-            segments: [
-              ButtonSegment<bool>(
-                value: true,
-                icon: const Icon(Icons.grid_view, size: 16),
-                label: Text(l10n.text(AdminStrings.commTableView)),
-              ),
-              ButtonSegment<bool>(
-                value: false,
-                icon: const Icon(Icons.view_list, size: 16),
-                label: Text(l10n.text(AdminStrings.commListView)),
-              ),
-            ],
-            selected: {_tableView},
-            onSelectionChanged: (s) => setState(() => _tableView = s.first),
-          ),
+        AbraViewSwitch(
+          key: const Key('commissionViewSwitch'),
+          view: AbraViewSwitch.resolveFor(context, _view),
+          onChanged: (v) => setState(() => _view = v),
+        ),
       ],
     );
   }
