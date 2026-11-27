@@ -6,7 +6,6 @@ import 'package:shared_theme/shared_theme.dart';
 import 'package:shared_ui/shared_ui.dart';
 
 import '../../app/providers.dart';
-import '../../core/ui/gradient_header.dart';
 import '../../l10n/customer_strings.dart';
 import '../../routing/app_routes.dart';
 

@@ -1129,39 +1129,6 @@ abstract final class AdminStrings {
   static const welcomeStatBookingsToday = 'welcomeStatBookingsToday';
   static const welcomeStatKyc = 'welcomeStatKyc';
   static const welcomeStatSos = 'welcomeStatSos';
-  static const welcomeOfferTitle = 'welcomeOfferTitle';
-  static const welcomeOfferSubtitle = 'welcomeOfferSubtitle';
-  static const welcomeOfferNone = 'welcomeOfferNone';
-  static const welcomeOfferSelectLabel = 'welcomeOfferSelectLabel';
-  static const welcomeOfferSave = 'welcomeOfferSave';
-  static const welcomeOfferSaved = 'welcomeOfferSaved';
-  static const welcomeOfferInactiveNote = 'welcomeOfferInactiveNote';
-  static const ratingsTitle = 'ratingsTitle';
-  static const ratingsSubtitle = 'ratingsSubtitle';
-  static const ratingsAverageTitle = 'ratingsAverageTitle';
-  static const ratingsNoRatings = 'ratingsNoRatings';
-  static const ratingsCountLabel = 'ratingsCountLabel';
-  static const ratingsFromDate = 'ratingsFromDate';
-  static const ratingsToDate = 'ratingsToDate';
-  static const ratingsClearFilters = 'ratingsClearFilters';
-  static const ratingsEmptyTitle = 'ratingsEmptyTitle';
-  static const ratingsEmptyMessage = 'ratingsEmptyMessage';
-  static const ratingsView = 'ratingsView';
-  static const ratingsMarkComplete = 'ratingsMarkComplete';
-  static const ratingsFollowUpCompleted = 'ratingsFollowUpCompleted';
-  static const ratingsFollowUpPending = 'ratingsFollowUpPending';
-  static const ratingsFollowUpDialogTitle = 'ratingsFollowUpDialogTitle';
-  static const ratingsFollowUpNoteLabel = 'ratingsFollowUpNoteLabel';
-  static const ratingsFollowUpConfirm = 'ratingsFollowUpConfirm';
-  static const ratingsFollowUpSaved = 'ratingsFollowUpSaved';
-  static const ratingsCustomerLabel = 'ratingsCustomerLabel';
-  static const ratingsPnrLabel = 'ratingsPnrLabel';
-  static const ratingsCommentLabel = 'ratingsCommentLabel';
-  static const ratingsNoteLabel = 'ratingsNoteLabel';
-  static const ratingsTagCleanliness = 'ratingsTagCleanliness';
-  static const ratingsTagPunctuality = 'ratingsTagPunctuality';
-  static const ratingsTagStaffBehaviour = 'ratingsTagStaffBehaviour';
-  static const ratingsTagOverallExperience = 'ratingsTagOverallExperience';
   static const navOverview = 'navOverview';
   static const navCommercial = 'navCommercial';
   static const navOperations = 'navOperations';
@@ -1237,6 +1204,41 @@ abstract final class AdminStrings {
   static const bnScreenOffers = 'bnScreenOffers';
   static const bnScreenNotifications = 'bnScreenNotifications';
 
+
+  // Welcome offer, ratings, campaigns, filters and sign-in (feat/zingbus-features)
+  static const welcomeOfferTitle = 'welcomeOfferTitle';
+  static const welcomeOfferSubtitle = 'welcomeOfferSubtitle';
+  static const welcomeOfferNone = 'welcomeOfferNone';
+  static const welcomeOfferSelectLabel = 'welcomeOfferSelectLabel';
+  static const welcomeOfferSave = 'welcomeOfferSave';
+  static const welcomeOfferSaved = 'welcomeOfferSaved';
+  static const welcomeOfferInactiveNote = 'welcomeOfferInactiveNote';
+  static const ratingsTitle = 'ratingsTitle';
+  static const ratingsSubtitle = 'ratingsSubtitle';
+  static const ratingsAverageTitle = 'ratingsAverageTitle';
+  static const ratingsNoRatings = 'ratingsNoRatings';
+  static const ratingsCountLabel = 'ratingsCountLabel';
+  static const ratingsFromDate = 'ratingsFromDate';
+  static const ratingsToDate = 'ratingsToDate';
+  static const ratingsClearFilters = 'ratingsClearFilters';
+  static const ratingsEmptyTitle = 'ratingsEmptyTitle';
+  static const ratingsEmptyMessage = 'ratingsEmptyMessage';
+  static const ratingsView = 'ratingsView';
+  static const ratingsMarkComplete = 'ratingsMarkComplete';
+  static const ratingsFollowUpCompleted = 'ratingsFollowUpCompleted';
+  static const ratingsFollowUpPending = 'ratingsFollowUpPending';
+  static const ratingsFollowUpDialogTitle = 'ratingsFollowUpDialogTitle';
+  static const ratingsFollowUpNoteLabel = 'ratingsFollowUpNoteLabel';
+  static const ratingsFollowUpConfirm = 'ratingsFollowUpConfirm';
+  static const ratingsFollowUpSaved = 'ratingsFollowUpSaved';
+  static const ratingsCustomerLabel = 'ratingsCustomerLabel';
+  static const ratingsPnrLabel = 'ratingsPnrLabel';
+  static const ratingsCommentLabel = 'ratingsCommentLabel';
+  static const ratingsNoteLabel = 'ratingsNoteLabel';
+  static const ratingsTagCleanliness = 'ratingsTagCleanliness';
+  static const ratingsTagPunctuality = 'ratingsTagPunctuality';
+  static const ratingsTagStaffBehaviour = 'ratingsTagStaffBehaviour';
+  static const ratingsTagOverallExperience = 'ratingsTagOverallExperience';
   static const Set<String> all = <String>{
     appName,
     signInTitle,
@@ -2362,40 +2364,6 @@ abstract final class AdminStrings {
     welcomeStatBookingsToday,
     welcomeStatKyc,
     welcomeStatSos,
-    welcomeOfferTitle,
-    welcomeOfferSubtitle,
-    welcomeOfferNone,
-    welcomeOfferSelectLabel,
-    welcomeOfferSave,
-    welcomeOfferSaved,
-    welcomeOfferInactiveNote,
-    ratingsTitle,
-    ratingsSubtitle,
-    ratingsAverageTitle,
-    ratingsNoRatings,
-    ratingsCountLabel,
-    ratingsFromDate,
-    ratingsToDate,
-    ratingsClearFilters,
-    ratingsEmptyTitle,
-    ratingsEmptyMessage,
-    ratingsView,
-    ratingsMarkComplete,
-    ratingsFollowUpCompleted,
-    ratingsFollowUpPending,
-    ratingsFollowUpDialogTitle,
-    ratingsFollowUpNoteLabel,
-    ratingsFollowUpConfirm,
-    ratingsFollowUpSaved,
-    ratingsCustomerLabel,
-    ratingsPnrLabel,
-    ratingsCommentLabel,
-    ratingsNoteLabel,
-    ratingsTagCleanliness,
-    ratingsTagPunctuality,
-    ratingsTagStaffBehaviour,
-    ratingsTagOverallExperience,
-};
     navOverview,
     navCommercial,
     navOperations,
@@ -2468,5 +2436,38 @@ abstract final class AdminStrings {
     bnScreenLanguage,
     bnScreenOffers,
     bnScreenNotifications,
+    welcomeOfferTitle,
+    welcomeOfferSubtitle,
+    welcomeOfferNone,
+    welcomeOfferSelectLabel,
+    welcomeOfferSave,
+    welcomeOfferSaved,
+    welcomeOfferInactiveNote,
+    ratingsTitle,
+    ratingsSubtitle,
+    ratingsAverageTitle,
+    ratingsNoRatings,
+    ratingsCountLabel,
+    ratingsFromDate,
+    ratingsToDate,
+    ratingsClearFilters,
+    ratingsEmptyTitle,
+    ratingsEmptyMessage,
+    ratingsView,
+    ratingsMarkComplete,
+    ratingsFollowUpCompleted,
+    ratingsFollowUpPending,
+    ratingsFollowUpDialogTitle,
+    ratingsFollowUpNoteLabel,
+    ratingsFollowUpConfirm,
+    ratingsFollowUpSaved,
+    ratingsCustomerLabel,
+    ratingsPnrLabel,
+    ratingsCommentLabel,
+    ratingsNoteLabel,
+    ratingsTagCleanliness,
+    ratingsTagPunctuality,
+    ratingsTagStaffBehaviour,
+    ratingsTagOverallExperience,
   };
 }

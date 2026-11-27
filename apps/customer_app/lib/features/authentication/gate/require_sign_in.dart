@@ -11,7 +11,6 @@ import '../../../core/ui/adaptive_sheet.dart';
 import '../../../l10n/customer_strings.dart';
 import '../../../routing/app_routes.dart';
 import '../../../routing/router_location.dart';
-import '../auth_brand_banner.dart';
 import '../otp_sign_in_controller.dart';
 import '../welcome_offer_banner.dart';
 import 'sign_in_flow.dart';

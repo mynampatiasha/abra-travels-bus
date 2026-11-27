@@ -655,6 +655,22 @@ abstract final class CustomerStrings {
   static const welcomeSafetyPoint3 = 'welcomeSafetyPoint3';
   static const welcomeStatUpcoming = 'welcomeStatUpcoming';
   static const welcomeStatCompleted = 'welcomeStatCompleted';
+  static const refundNoPayable = 'refundNoPayable';
+  static const refundProcessingNotice = 'refundProcessingNotice';
+  static const refundCheckStatus = 'refundCheckStatus';
+  static const seatFilterAll = 'seatFilterAll';
+  static const seatFilterSeat = 'seatFilterSeat';
+  static const seatFilterSleeper = 'seatFilterSleeper';
+  static const seatFilterSeatFare = 'seatFilterSeatFare';
+  static const seatFilterSleeperFare = 'seatFilterSleeperFare';
+
+
+  static const offersEnded = 'offersEnded';
+
+  static const homeBannerLinkFailed = 'homeBannerLinkFailed';
+
+
+  // Welcome offer, ratings, campaigns, filters and sign-in (feat/zingbus-features)
   static const authLoginTitle = 'authLoginTitle';
   static const authGetOtp = 'authGetOtp';
   static const authOtpResendCountdown = 'authOtpResendCountdown';
@@ -694,20 +710,6 @@ abstract final class CustomerStrings {
   static const ratingSubmitButton = 'ratingSubmitButton';
   static const ratingUpdateButton = 'ratingUpdateButton';
   static const ratingSavedToast = 'ratingSavedToast';
-  static const refundNoPayable = 'refundNoPayable';
-  static const refundProcessingNotice = 'refundProcessingNotice';
-  static const refundCheckStatus = 'refundCheckStatus';
-  static const seatFilterAll = 'seatFilterAll';
-  static const seatFilterSeat = 'seatFilterSeat';
-  static const seatFilterSleeper = 'seatFilterSleeper';
-  static const seatFilterSeatFare = 'seatFilterSeatFare';
-  static const seatFilterSleeperFare = 'seatFilterSleeperFare';
-
-
-  static const offersEnded = 'offersEnded';
-
-  static const homeBannerLinkFailed = 'homeBannerLinkFailed';
-
   static const Set<String> all = <String>{
     appName,
     navHome,
@@ -1347,6 +1349,17 @@ abstract final class CustomerStrings {
     welcomeSafetyPoint3,
     welcomeStatUpcoming,
     welcomeStatCompleted,
+  
+    refundNoPayable,
+    refundProcessingNotice,
+    refundCheckStatus,
+    seatFilterAll,
+    seatFilterSeat,
+    seatFilterSleeper,
+    seatFilterSeatFare,
+    seatFilterSleeperFare,
+    offersEnded,
+    homeBannerLinkFailed,
     authLoginTitle,
     authGetOtp,
     authOtpResendCountdown,
@@ -1386,16 +1399,5 @@ abstract final class CustomerStrings {
     ratingSubmitButton,
     ratingUpdateButton,
     ratingSavedToast,
-  
-    refundNoPayable,
-    refundProcessingNotice,
-    refundCheckStatus,
-    seatFilterAll,
-    seatFilterSeat,
-    seatFilterSleeper,
-    seatFilterSeatFare,
-    seatFilterSleeperFare,
-    offersEnded,
-    homeBannerLinkFailed,
   };
 }
