@@ -3,14 +3,86 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_localization/shared_localization.dart';
+import 'package:shared_models/shared_models.dart';
+import 'package:shared_network/shared_network.dart';
 import 'package:shared_permissions/shared_permissions.dart';
 import 'package:shared_theme/shared_theme.dart';
+import 'package:shared_ui/shared_ui.dart';
 
 import '../../app/providers.dart';
 import '../../core/browser_files.dart';
 import '../../core/widgets/portal_section_title.dart';
 import '../../core/widgets/portal_status_chip.dart';
+import '../../l10n/portal_strings.dart';
 import 'operator_roles_panel.dart';
+
+/// A new portal user's set-password link with Copy link, WhatsApp and Email,
+/// the message written in the owner's language. Only the person who invited
+/// sees the link; it is in no list or export.
+Future<void> showPortalInviteShare(
+  BuildContext context, {
+  required String name,
+  required String role,
+  required String email,
+  required String link,
+}) {
+  return showDialog<void>(
+    context: context,
+    builder: (dialogContext) {
+      final l10n = AbraLocalizations.of(dialogContext);
+      final textTheme = Theme.of(dialogContext).textTheme;
+      return AlertDialog(
+        title: Text(
+          l10n.text(PortalStrings.staffShareTitle, <String, Object?>{
+            'name': name,
+          }),
+        ),
+        content: SizedBox(
+          width: 480,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text(
+                l10n.text(PortalStrings.staffShareLink),
+                style: textTheme.labelLarge,
+              ),
+              const SizedBox(height: AbraSpacing.xs),
+              SelectableText(link, key: const Key('invite-link')),
+              const SizedBox(height: AbraSpacing.sm),
+              Text(
+                l10n.text(PortalStrings.staffShareWarning),
+                style: textTheme.bodySmall?.copyWith(
+                  color: AbraColors.orangeDark,
+                ),
+              ),
+              const SizedBox(height: AbraSpacing.md),
+              AbraShareActions(
+                keyPrefix: 'invite',
+                message: l10n.text(
+                  PortalStrings.staffShareMessage,
+                  <String, Object?>{'name': name, 'role': role, 'link': link},
+                ),
+                copyText: link,
+                copyLabel: l10n.text(AbraStrings.commonShareCopyLink),
+                copiedMessage: l10n.text(AbraStrings.commonShareLinkCopied),
+                emailSubject: l10n.text(PortalStrings.staffShareSubject),
+                emailTo: email,
+              ),
+            ],
+          ),
+        ),
+        actions: <Widget>[
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: Text(l10n.text(PortalStrings.staffShareClose)),
+          ),
+        ],
+      );
+    },
+  );
+}
 
 // ===== 1. HELPERS & MODEL ===========================================================
 
@@ -794,7 +866,7 @@ class _ClientStaffRolesScreenState
                       final nav = Navigator.of(ctx);
 
                       try {
-                        await ref
+                        final response = await ref
                             .read(appDependenciesProvider)
                             .apiClient
                             .post(
@@ -805,6 +877,7 @@ class _ClientStaffRolesScreenState
                                 'role': role,
                               },
                             );
+                        final created = response.decodeObject((JsonMap json) => json);
 
                         nav.pop();
                         messenger.showSnackBar(
@@ -812,6 +885,19 @@ class _ClientStaffRolesScreenState
                         );
                         if (mounted) {
                           unawaited(_loadUsers());
+                          // The set-password link, for this owner only: copy or share it
+                          final link = created['inviteUrl'];
+                          if (link is String && link.isNotEmpty) {
+                            unawaited(
+                              showPortalInviteShare(
+                                this.context,
+                                name: '${created['name'] ?? name}',
+                                role: '${created['roleName'] ?? role}',
+                                email: '${created['email'] ?? email}',
+                                link: link,
+                              ),
+                            );
+                          }
                         }
                       } catch (e) {
                         setDState(() {

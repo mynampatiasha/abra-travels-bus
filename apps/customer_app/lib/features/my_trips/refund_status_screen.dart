@@ -12,6 +12,7 @@ import '../../core/ui/sticky_action_bar.dart';
 import '../../l10n/customer_strings.dart';
 import '../../routing/app_routes.dart';
 import '../booking/controllers/ticket_actions.dart';
+import '../booking/controllers/url_launcher_provider.dart';
 import '../discovery/controllers/travel_dates.dart';
 import '../discovery/widgets/discovery_text.dart';
 import 'controllers/trips_controller.dart';
@@ -243,6 +244,29 @@ class _Refund extends ConsumerWidget {
                             );
                         },
                         icon: const Icon(Icons.content_copy_rounded),
+                      ),
+                    // Next to Copy UTR: send the bank reference on WhatsApp or by email
+                    if (done && refund.utr != null)
+                      AbraShareActions(
+                        keyPrefix: 'refund-utr',
+                        compact: true,
+                        message: l10n.text(
+                          CustomerStrings.refundShareMessage,
+                          <String, Object?>{
+                            'pnr': ticket.pnr,
+                            'amount': formatRupees(
+                              l10n,
+                              refund.amountPaise,
+                              currencyCode: ticket.currency,
+                            ),
+                            'utr': refund.utr,
+                          },
+                        ),
+                        emailSubject: l10n.text(
+                          CustomerStrings.refundShareSubject,
+                          <String, Object?>{'pnr': ticket.pnr},
+                        ),
+                        opener: ref.read(urlLauncherProvider),
                       ),
                   ],
                 ),

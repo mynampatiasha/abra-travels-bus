@@ -275,9 +275,31 @@ class _ConfirmedBodyState extends ConsumerState<_ConfirmedBody> {
                   Expanded(child: _Stretch(child: calendar)),
                 ],
               ),
+            const SizedBox(height: AbraSpacing.sm),
+            _TicketShareActions(ticket: ticket),
           ],
         ),
       ),
+    );
+  }
+}
+
+/// WhatsApp and Email next to Share, with the ticket's message written.
+class _TicketShareActions extends ConsumerWidget {
+  const _TicketShareActions({required this.ticket});
+
+  final Ticket ticket;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AbraLocalizations.of(context);
+    return AbraShareActions(
+      keyPrefix: 'ticket-share',
+      message: _shareText(l10n, ticket),
+      emailSubject: l10n.text(CustomerStrings.ticketShareSubject, <String, Object?>{
+        'pnr': ticket.pnr,
+      }),
+      opener: ref.read(urlLauncherProvider),
     );
   }
 }
@@ -446,6 +468,8 @@ class _TicketScreenState extends ConsumerState<TicketScreen> {
                       ? null
                       : () => _call(ticket),
                 ),
+                const SizedBox(height: AbraSpacing.sm),
+                _TicketShareActions(ticket: ticket),
               ],
             ),
           ),

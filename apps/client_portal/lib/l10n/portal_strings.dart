@@ -114,6 +114,13 @@ abstract final class PortalStrings {
   static const statusDraft = 'statusDraft';
   static const statusPending = 'statusPending';
   static const statusRejected = 'statusRejected';
+  static const staffShareTitle = 'staffShareTitle';
+  static const staffShareLink = 'staffShareLink';
+  static const staffShareWarning = 'staffShareWarning';
+  static const staffShareMessage = 'staffShareMessage';
+  static const staffShareSubject = 'staffShareSubject';
+  static const staffShareClose = 'staffShareClose';
+  static const crewShareMessage = 'crewShareMessage';
   static const welcomeCaption = 'welcomeCaption';
   static const welcomeHeroLine1 = 'welcomeHeroLine1';
   static const welcomeHeroLine2 = 'welcomeHeroLine2';
@@ -311,6 +318,13 @@ abstract final class PortalStrings {
     statusDraft,
     statusPending,
     statusRejected,
+    staffShareTitle,
+    staffShareLink,
+    staffShareWarning,
+    staffShareMessage,
+    staffShareSubject,
+    staffShareClose,
+    crewShareMessage,
     welcomeCaption,
     welcomeHeroLine1,
     welcomeHeroLine2,

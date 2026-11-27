@@ -1044,6 +1044,19 @@ abstract final class AdminStrings {
   static const msgSentAgainToast = 'msgSentAgainToast';
   static const msgEmptyTitle = 'msgEmptyTitle';
   static const msgEmptyMessage = 'msgEmptyMessage';
+  static const invShareTitle = 'invShareTitle';
+  static const invShareWarning = 'invShareWarning';
+  static const invShareNoPhone = 'invShareNoPhone';
+  static const invShareMessage = 'invShareMessage';
+  static const invShareSubject = 'invShareSubject';
+  static const invActionShare = 'invActionShare';
+  static const invShareConfirmTitle = 'invShareConfirmTitle';
+  static const invShareConfirmMessage = 'invShareConfirmMessage';
+  static const invShareConfirm = 'invShareConfirm';
+  static const invPhoneHelp = 'invPhoneHelp';
+  static const staffShareTitle = 'staffShareTitle';
+  static const staffShareMessage = 'staffShareMessage';
+  static const staffShareSubject = 'staffShareSubject';
   static const welcomeCaption = 'welcomeCaption';
   static const welcomeHeroLine1 = 'welcomeHeroLine1';
   static const welcomeHeroLine2 = 'welcomeHeroLine2';
@@ -2184,6 +2197,19 @@ abstract final class AdminStrings {
     msgSentAgainToast,
     msgEmptyTitle,
     msgEmptyMessage,
+    invShareTitle,
+    invShareWarning,
+    invShareNoPhone,
+    invShareMessage,
+    invShareSubject,
+    invActionShare,
+    invShareConfirmTitle,
+    invShareConfirmMessage,
+    invShareConfirm,
+    invPhoneHelp,
+    staffShareTitle,
+    staffShareMessage,
+    staffShareSubject,
     welcomeCaption,
     welcomeHeroLine1,
     welcomeHeroLine2,

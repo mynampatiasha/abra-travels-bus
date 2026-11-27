@@ -241,4 +241,70 @@ describe('Onboarding e2e: invitations', () => {
       await call(superAdmin, 'get', '/onboarding/invitations?from=31-12-2026').expect(400);
     });
   });
+
+  describe('sharing the link (copy, WhatsApp, email)', () => {
+    const create = (body: Record<string, unknown>) =>
+      call(superAdmin, 'post', '/onboarding/invitations', {
+        companyName: 'Share Lines',
+        ownerName: 'Share Owner',
+        email: uniqueEmail(),
+        ...body,
+      });
+
+    it('takes an optional Indian mobile number, stores it in E.164 and audits it', async () => {
+      const without = dataOf<InvitationView>(await create({}).expect(201));
+      expect(without.phone).toBeNull();
+      expect(without.inviteUrl).toContain('/accept-invite?token=');
+
+      const withPhone = dataOf<InvitationView>(await create({ phone: '9876543210' }).expect(201));
+      expect(withPhone.phone).toBe('+919876543210');
+      const audit = await context.connection
+        .collection('audit_logs')
+        .findOne({ action: 'onboarding.invited', entityId: new Types.ObjectId(withPhone.id) });
+      expect(JSON.stringify(audit)).toContain('+919876543210');
+    });
+
+    it('refuses a mobile number that is not a valid Indian mobile', async () => {
+      for (const phone of ['12345', '5876543210', 'abcdefghij']) {
+        await create({ phone }).expect(400);
+      }
+    });
+
+    it('gives the link only to the inviter: not in the list, the record, the export or the audit', async () => {
+      const created = dataOf<InvitationView>(await create({ phone: '9876500000' }).expect(201));
+      const token = tokenOf(created);
+      expect(token.length).toBeGreaterThan(20);
+      const listed = await call(superAdmin, 'get', '/onboarding/invitations?pageSize=100').expect(
+        200,
+      );
+      expect(JSON.stringify(listed.body)).not.toContain(token);
+      expect(JSON.stringify(listed.body)).not.toContain('inviteUrl');
+      const one = await call(superAdmin, 'get', `/onboarding/invitations/${created.id}`).expect(
+        200,
+      );
+      expect(JSON.stringify(one.body)).not.toContain(token);
+      const exported = await call(superAdmin, 'get', '/onboarding/invitations/export').expect(200);
+      expect(exported.text).not.toContain(token);
+      const audits = await context.connection
+        .collection('audit_logs')
+        .find({ entityId: new Types.ObjectId(created.id) })
+        .toArray();
+      expect(JSON.stringify(audits)).not.toContain(token);
+    });
+
+    it('resending gives the inviter a fresh link and the old one stops working', async () => {
+      const created = dataOf<InvitationView>(await create({}).expect(201));
+      const resent = dataOf<InvitationView>(
+        await call(superAdmin, 'post', `/onboarding/invitations/${created.id}/resend`).expect(200),
+      );
+      expect(resent.inviteUrl).toBeTruthy();
+      expect(tokenOf(resent)).not.toBe(tokenOf(created));
+      await call(undefined, 'post', '/onboarding/invitations/inspect', {
+        token: tokenOf(created),
+      }).expect(404);
+      await call(undefined, 'post', '/onboarding/invitations/inspect', {
+        token: tokenOf(resent),
+      }).expect(200);
+    });
+  });
 });
