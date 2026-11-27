@@ -29,10 +29,15 @@ describe('Ratings e2e', () => {
     opB = await seedAndSignIn(context, { roleKeys: ['OPERATOR_ADMIN'], operatorId: opBId });
     customer = await seedAndSignIn(context, { roleKeys: ['CUSTOMER'] });
 
-    await context.connection.collection('operators').insertMany([
-      { _id: opAId, companyName: 'Operator A', status: 'ACTIVE' },
-      { _id: opBId, companyName: 'Operator B', status: 'ACTIVE' },
-    ]);
+    // seedAndSignIn already created both operators as ACTIVE companies; give them their names
+    for (const [id, companyName] of [
+      [opAId, 'Operator A'],
+      [opBId, 'Operator B'],
+    ] as const) {
+      await context.connection
+        .collection('operators')
+        .updateOne({ _id: id }, { $set: { companyName, status: 'ACTIVE' } }, { upsert: true });
+    }
     await context.connection.collection('trips').insertOne({
       _id: tripId,
       operatorId: opAId,
