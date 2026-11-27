@@ -638,5 +638,6 @@
   "seatFilterSeatFare": "సీటు ({fare})",
   "seatFilterSleeper": "స్లీపర్",
   "seatFilterSleeperFare": "స్లీపర్ ({fare})",
-  "offersEnded": "ఈ ఆఫర్ ముగిసింది"
+  "offersEnded": "ఈ ఆఫర్ ముగిసింది",
+  "homeBannerLinkFailed": "లింక్ తెరవలేకపోయాము"
 }

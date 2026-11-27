@@ -638,5 +638,6 @@
   "seatFilterSeatFare": "सीट ({fare})",
   "seatFilterSleeper": "स्लीपर",
   "seatFilterSleeperFare": "स्लीपर ({fare})",
-  "offersEnded": "ही ऑफर संपली आहे"
+  "offersEnded": "ही ऑफर संपली आहे",
+  "homeBannerLinkFailed": "लिंक उघडता आली नाही"
 }

@@ -34,7 +34,6 @@ import '../features/support/support_screen.dart';
 import '../features/tracking/live_tracking_screen.dart';
 import '../features/tracking/trip_sharing_screen.dart';
 import '../features/tracking/women_safety_screen.dart';
-import '../features/unavailable/feature_unavailable_screen.dart';
 import '../features/unavailable/page_not_found_screen.dart';
 import '../l10n/customer_strings.dart';
 import '../shell/app_shell.dart';
@@ -103,12 +102,6 @@ final customerRouterProvider = Provider<GoRouter>((ref) {
               _page(
                 AppRoutes.support,
                 (_) => const SupportScreen(),
-                routes: <RouteBase>[
-                  _notBuilt(
-                    'contact',
-                    CustomerStrings.routeSupportContactTitle,
-                  ),
-                ],
               ),
             ],
           ),
@@ -203,23 +196,6 @@ final customerRouterProvider = Provider<GoRouter>((ref) {
           ),
         ],
       ),
-      // Not built yet. Each entry is replaced by its real screen in the
-      // milestone that delivers the feature; until then the screen says so.
-      _notBuilt(AppRoutes.busPattern, CustomerStrings.routeBusTitle),
-      _notBuilt(AppRoutes.seats, CustomerStrings.routeSeatsTitle),
-      _notBuilt(
-        AppRoutes.passengerDetails,
-        CustomerStrings.routePassengerDetailsTitle,
-      ),
-      _notBuilt(
-        AppRoutes.bookingReview,
-        CustomerStrings.routeBookingReviewTitle,
-      ),
-      _notBuilt(AppRoutes.payment, CustomerStrings.routePaymentTitle),
-      _notBuilt(
-        AppRoutes.bookingSuccess,
-        CustomerStrings.routeBookingSuccessTitle,
-      ),
       // A booking and what can be done with it. Above the tabs, so it has
       // its own bar and Back returns to the list.
       _page(
@@ -272,16 +248,14 @@ final customerRouterProvider = Provider<GoRouter>((ref) {
             BookingConfirmedScreen(bookingId: state.pathParameters['id'] ?? ''),
         titleKey: CustomerStrings.ticketConfirmedTitle,
       ),
-      _notBuilt(
-        AppRoutes.cancelBooking,
-        CustomerStrings.routeCancelBookingTitle,
-      ),
-      _notBuilt(AppRoutes.liveTracking, CustomerStrings.routeLiveTrackingTitle),
-      _notBuilt(AppRoutes.womenSafety, CustomerStrings.routeWomenSafetyTitle),
       _page(AppRoutes.notifications, (_) => const NotificationsScreen()),
       // Offers are open to guests.
-      _page(AppRoutes.offers, (_) => const OffersScreen()),
-      _notBuilt(AppRoutes.settings, CustomerStrings.routeSettingsTitle),
+      _page(
+        AppRoutes.offers,
+        (state) => OffersScreen(
+          offer: state.uri.queryParameters[AppRoutes.offerParameter],
+        ),
+      ),
       _page(AppRoutes.accountDelete, (_) => const DeleteAccountScreen()),
     ],
   );
@@ -309,12 +283,6 @@ GoRoute _page(
       child: screen,
     );
   },
-);
-
-GoRoute _notBuilt(String path, String titleKey) => _page(
-  path,
-  (_) => FeatureUnavailableScreen(titleKey: titleKey),
-  titleKey: titleKey,
 );
 
 class _ChangeSignal extends ChangeNotifier {

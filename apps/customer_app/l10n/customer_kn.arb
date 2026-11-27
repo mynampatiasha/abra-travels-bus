@@ -638,5 +638,6 @@
   "seatFilterSeatFare": "ಸೀಟು ({fare})",
   "seatFilterSleeper": "ಸ್ಲೀಪರ್",
   "seatFilterSleeperFare": "ಸ್ಲೀಪರ್ ({fare})",
-  "offersEnded": "ಈ ಆಫರ್ ಮುಗಿದಿದೆ"
+  "offersEnded": "ಈ ಆಫರ್ ಮುಗಿದಿದೆ",
+  "homeBannerLinkFailed": "ಲಿಂಕ್ ತೆರೆಯಲಾಗಲಿಲ್ಲ"
 }

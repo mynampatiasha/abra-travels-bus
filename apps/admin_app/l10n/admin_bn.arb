@@ -1142,5 +1142,14 @@
   "drvReportsPageSubtitle": "সব অপারেটর: দৈনিক, সাপ্তাহিক ও ঘটনার রিপোর্ট, ড্রাইভার পাঠানোর সময় সিস্টেম যে সংখ্যা রেখেছিল তা সহ",
   "drvRulesPageSubtitle": "প্রতিটি অপারেটরের জন্য Abra-র ডিফল্ট। লক করা বিষয়গুলি ন্যূনতম, কেউ বন্ধ করতে পারে না।",
   "navHintDriverReports": "প্রতিটি অপারেটরের ড্রাইভারদের দৈনিক, সাপ্তাহিক ও ঘটনার রিপোর্ট",
-  "navHintDriverRules": "Abra-র ডিফল্ট চেকলিস্ট এবং লক করা ন্যূনতম"
+  "navHintDriverRules": "Abra-র ডিফল্ট চেকলিস্ট এবং লক করা ন্যূনতম",
+  "bnFieldScreen": "স্ক্রিন",
+  "bnScreenHome": "হোম",
+  "bnScreenMyTrips": "আমার যাত্রা",
+  "bnScreenSupport": "সাহায্য",
+  "bnScreenProfile": "প্রোফাইল",
+  "bnScreenSearch": "বাস খোঁজা",
+  "bnScreenLanguage": "ভাষা",
+  "bnScreenOffers": "অফার",
+  "bnScreenNotifications": "বিজ্ঞপ্তি"
 }

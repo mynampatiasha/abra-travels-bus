@@ -14,7 +14,6 @@ import '../../shell/app_shell.dart';
 import '../discovery/controllers/search_form_controller.dart';
 import '../discovery/controllers/travel_dates.dart';
 import '../discovery/models/discovery_models.dart';
-import '../unavailable/feature_unavailable_screen.dart';
 import 'home_banners_repository.dart';
 
 /// The promotional banners at the top of Home: one banner at a time, moving
@@ -126,8 +125,8 @@ class _BannerLayout {
   double get pageHeight => cardHeight + AbraSpacing.xxs + AbraSpacing.sm;
 }
 
-/// Opens what [banner] links to. Bad or unknown link data does nothing (or
-/// shows the not-built screen); it never throws.
+/// Opens what [banner] links to. Bad or unknown link data does nothing; it
+/// never throws and never shows a not-built screen.
 Future<void> openBannerLink(
   BuildContext context,
   WidgetRef ref,
@@ -139,17 +138,16 @@ Future<void> openBannerLink(
     case BannerLinkType.routeSearch:
       await _searchRoute(context, ref, banner.linkValue);
     case BannerLinkType.screen:
-      final path = _screens[_screenKey(banner.linkValue)];
-      if (path == null) {
-        _showUnavailable(context, CustomerStrings.homeBannerLinkTitle);
-      } else if (AppShell.tabs.any((tab) => tab.path == path)) {
+      final path = bannerScreens[_screenKey(banner.linkValue)];
+      if (path == null) return;
+      if (AppShell.tabs.any((tab) => tab.path == path)) {
         context.go(path);
       } else {
         await context.push(path);
       }
     case BannerLinkType.offer:
-      // Offers are not built yet.
-      _showUnavailable(context, CustomerStrings.homeBannerOfferTitle);
+      // The Offers page scrolls to the offer, or says it has ended.
+      await context.push(AppRoutes.offersAt(banner.linkValue));
     case BannerLinkType.url:
       final url = Uri.tryParse(banner.linkValue.trim());
       if (url == null || !url.isScheme('https') || url.host.isEmpty) return;
@@ -159,16 +157,27 @@ Future<void> openBannerLink(
       } on Object {
         opened = false;
       }
-      // No browser could be opened (none is wired yet): say so.
       if (!opened && context.mounted) {
-        _showUnavailable(context, CustomerStrings.homeBannerLinkTitle);
+        ScaffoldMessenger.maybeOf(context)
+          ?..clearSnackBars()
+          ..showSnackBar(
+            SnackBar(
+              content: Text(
+                AbraLocalizations.of(
+                  context,
+                ).text(CustomerStrings.homeBannerLinkFailed),
+              ),
+            ),
+          );
       }
   }
 }
 
 /// Screens a SCREEN banner may open, by route name. `myTrips`,
-/// `my-trips`, `MY_TRIPS` and `/my-trips` all name the same screen.
-final Map<String, String> _screens = <String, String>{
+/// `my-trips`, `MY_TRIPS` and `/my-trips` all name the same screen. Only
+/// screens that are built: the admin app offers the same list
+/// (`BannerLabels.screens`).
+final Map<String, String> bannerScreens = <String, String>{
   for (final path in const <String>[
     AppRoutes.home,
     AppRoutes.myTrips,
@@ -176,26 +185,14 @@ final Map<String, String> _screens = <String, String>{
     AppRoutes.profile,
     AppRoutes.search,
     AppRoutes.language,
-    AppRoutes.settings,
-    AppRoutes.womenSafety,
-    AppRoutes.liveTracking,
+    AppRoutes.offers,
+    AppRoutes.notifications,
   ])
     _screenKey(path): path,
 };
 
 String _screenKey(String name) =>
     name.trim().toLowerCase().replaceAll(RegExp('[^a-z0-9]'), '');
-
-void _showUnavailable(BuildContext context, String titleKey) {
-  // Above the shell, like every other not-built screen.
-  unawaited(
-    Navigator.of(context, rootNavigator: true).push(
-      MaterialPageRoute<void>(
-        builder: (context) => FeatureUnavailableScreen(titleKey: titleKey),
-      ),
-    ),
-  );
-}
 
 /// Runs the search for `fromCityId:toCityId` on the date chosen in the
 /// form (today when that date can no longer be searched). City names the

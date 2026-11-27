@@ -637,5 +637,6 @@
   "seatFilterSleeper": "Sleeper",
   "seatFilterSeatFare": "Seat ({fare})",
   "seatFilterSleeperFare": "Sleeper ({fare})",
-  "offersEnded": "This offer has ended"
+  "offersEnded": "This offer has ended",
+  "homeBannerLinkFailed": "Could not open the link"
 }

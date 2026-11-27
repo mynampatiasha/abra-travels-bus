@@ -638,5 +638,6 @@
   "seatFilterSeatFare": "இருக்கை ({fare})",
   "seatFilterSleeper": "ஸ்லீப்பர்",
   "seatFilterSleeperFare": "ஸ்லீப்பர் ({fare})",
-  "offersEnded": "இந்தச் சலுகை முடிந்துவிட்டது"
+  "offersEnded": "இந்தச் சலுகை முடிந்துவிட்டது",
+  "homeBannerLinkFailed": "இணைப்பைத் திறக்க முடியவில்லை"
 }

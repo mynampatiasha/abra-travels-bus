@@ -1141,5 +1141,14 @@
   "drvReportsPageSubtitle": "All operators: daily, weekly and event reports, with the numbers the system froze when the driver sent them",
   "drvRulesPageSubtitle": "Abra defaults for every operator. Locked items are the minimum nobody can turn off.",
   "navHintDriverReports": "Daily, weekly and event reports from every operator's drivers",
-  "navHintDriverRules": "Abra default checklists and the locked minimum"
+  "navHintDriverRules": "Abra default checklists and the locked minimum",
+  "bnFieldScreen": "Screen",
+  "bnScreenHome": "Home",
+  "bnScreenMyTrips": "My trips",
+  "bnScreenSupport": "Help",
+  "bnScreenProfile": "Profile",
+  "bnScreenSearch": "Bus search",
+  "bnScreenLanguage": "Language",
+  "bnScreenOffers": "Offers",
+  "bnScreenNotifications": "Notifications"
 }
