@@ -16,13 +16,20 @@ class PortalWelcomeScreen extends StatelessWidget {
   final String? from;
 
   /// KYC → fleet → trips → crew → earnings. Each entry is the key prefix of
-  /// its texts (`<prefix>Title`, `Tagline`, `Body`, `Point1..3`).
-  static const List<(String, IconData)> steps = <(String, IconData)>[
-    ('welcomeKyc', Icons.verified_rounded),
-    ('welcomeFleet', Icons.directions_bus_rounded),
-    ('welcomeTrips', Icons.event_available_rounded),
-    ('welcomeCrew', Icons.share_location_rounded),
-    ('welcomeEarnings', Icons.account_balance_wallet_rounded),
+  /// its texts (`<prefix>Title`, `Tagline`, `Body`, `Point1..3`)
+  /// and the local image asset path.
+  static const List<(String, IconData, String)> steps =
+      <(String, IconData, String)>[
+    ('welcomeKyc', Icons.verified_rounded,
+     'assets/images/client_slide1_kyc.gif'),
+    ('welcomeFleet', Icons.directions_bus_rounded,
+     'assets/images/client_slide2_fleet.gif'),
+    ('welcomeTrips', Icons.event_available_rounded,
+     'assets/images/client_slide3_trips.gif'),
+    ('welcomeCrew', Icons.share_location_rounded,
+     'assets/images/client_slide4_crew.gif'),
+    ('welcomeEarnings', Icons.account_balance_wallet_rounded,
+     'assets/images/client_slide5_earnings.gif'),
   ];
 
   @override
@@ -47,6 +54,7 @@ class PortalWelcomeScreen extends StatelessWidget {
         for (var i = 0; i < steps.length; i++)
           AbraTourStep(
             icon: steps[i].$2,
+            imageAsset: steps[i].$3,
             accent: AbraTourAccents.sequence[i],
             title: l10n.text('${steps[i].$1}Title'),
             tagline: l10n.text('${steps[i].$1}Tagline'),
