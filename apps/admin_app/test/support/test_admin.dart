@@ -1102,8 +1102,12 @@ class FakeBackend {
 /// The management app wired as in production, with in-memory storage and
 /// HTTP answered by [backend].
 class TestAdmin {
-  TestAdmin(this.backend, {Map<String, String> stored = const {}})
-    : secureStore = InMemorySecureStore(stored) {
+  TestAdmin(
+    this.backend, {
+    Map<String, String> stored = const {},
+    // The language resources; English unless a test gives others.
+    TranslationSource? translations,
+  }) : secureStore = InMemorySecureStore(stored) {
     adapter = FakeHttpAdapter(backend.call);
     final config = AppConfig(
       environment: AppEnvironment.test,
@@ -1125,7 +1129,7 @@ class TestAdmin {
       logger: logger,
       preferences: preferences,
       localeController: localeController,
-      translations: englishTranslations,
+      translations: translations ?? englishTranslations,
       apiClient: client,
       sessionManager: AuthSessionManager(
         api: AuthApi(client, clientType: config.clientType),
@@ -1144,8 +1148,12 @@ class TestAdmin {
   }
 
   /// A device that already holds a session for the backend's persona.
-  factory TestAdmin.signedIn(FakeBackend backend) => TestAdmin(
+  factory TestAdmin.signedIn(
+    FakeBackend backend, {
+    TranslationSource? translations,
+  }) => TestAdmin(
     backend,
+    translations: translations,
     stored: <String, String>{
       AuthTokenStore.accessTokenKey: 'access-${backend.persona.roleKey}',
       AuthTokenStore.refreshTokenKey:

@@ -76,7 +76,7 @@ class ApiBookingRepository implements BookingRepository {
           'droppingPointId': droppingPointId,
         },
       );
-      return response.decodeObject(seatLockFromJson);
+      return await response.decodeObject(seatLockFromJson);
     } on AppException catch (error) {
       final failure = error.failure;
       if (failure is ApiFailure && failure.code == 'SEAT_NOT_AVAILABLE') {
@@ -98,7 +98,7 @@ class ApiBookingRepository implements BookingRepository {
         'bookings',
         body: bookingBody(request),
       );
-      return response.decodeObject(bookingCreatedFromJson);
+      return await response.decodeObject(bookingCreatedFromJson);
     } on AppException catch (error) {
       final failure = error.failure;
       if (failure is ApiFailure && failure.code == 'SEAT_LOCK_EXPIRED') {

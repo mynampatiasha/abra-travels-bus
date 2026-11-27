@@ -121,5 +121,11 @@
 
   "commonViewTable": "ടേബിൾ",
   "commonViewList": "ലിസ്റ്റ്",
-  "commonViewSwitchLabel": "ഇങ്ങനെ കാണിക്കുക"
+  "commonViewSwitchLabel": "ഇങ്ങനെ കാണിക്കുക",
+  "commonAssistant": "Abra സഹായി",
+  "commonSwitchToLightMode": "ലൈറ്റ് മോഡിലേക്ക് മാറുക",
+  "commonSwitchToDarkMode": "ഡാർക്ക് മോഡിലേക്ക് മാറുക",
+  "commonAccount": "അക്കൗണ്ട്",
+  "commonNotifications": "അറിയിപ്പുകൾ",
+  "commonUnreadNotifications": "{count} വായിക്കാത്ത അറിയിപ്പുകൾ"
 }

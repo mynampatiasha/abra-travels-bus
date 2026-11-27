@@ -121,5 +121,11 @@
 
   "commonViewTable": "टेबल",
   "commonViewList": "यादी",
-  "commonViewSwitchLabel": "या स्वरूपात दाखवा"
+  "commonViewSwitchLabel": "या स्वरूपात दाखवा",
+  "commonAssistant": "Abra सहाय्यक",
+  "commonSwitchToLightMode": "लाइट मोडवर जा",
+  "commonSwitchToDarkMode": "डार्क मोडवर जा",
+  "commonAccount": "खाते",
+  "commonNotifications": "सूचना",
+  "commonUnreadNotifications": "{count} न वाचलेल्या सूचना"
 }

@@ -97,12 +97,27 @@ abstract final class BannerLabels {
     'GREEN_NAVY': AdminStrings.bnColourGreenNavy,
   };
 
-  /// What the "Opens" selector offers (the demo's four).
+  /// What the "Opens" selector offers: only what the customer app can open.
+  /// (No operator page: the app lists an operator's buses only inside a
+  /// city-to-city search, so OPERATOR banners are not offered.)
   static const opens = <String, String>{
     'OFFER': AdminStrings.bnOptOffer,
     'ROUTE_SEARCH': AdminStrings.bnOptRoute,
-    'OPERATOR': AdminStrings.bnOptOperator,
+    'SCREEN': AdminStrings.bnOpenScreen,
     'URL': AdminStrings.bnOptLink,
+  };
+
+  /// The app screens a SCREEN banner may open: the built screens the
+  /// customer app accepts (`bannerScreens` in its home_banner_carousel.dart).
+  static const screens = <String, String>{
+    'home': AdminStrings.bnScreenHome,
+    'search': AdminStrings.bnScreenSearch,
+    'offers': AdminStrings.bnScreenOffers,
+    'my-trips': AdminStrings.bnScreenMyTrips,
+    'notifications': AdminStrings.bnScreenNotifications,
+    'support': AdminStrings.bnScreenSupport,
+    'profile': AdminStrings.bnScreenProfile,
+    'language': AdminStrings.bnScreenLanguage,
   };
 
   static const placements = <String, String>{

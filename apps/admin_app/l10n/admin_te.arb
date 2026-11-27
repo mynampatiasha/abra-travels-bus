@@ -1185,5 +1185,18 @@
   "bvdConfirm": "నిర్ధారించండి",
 
   "settingsRazorpayPayoutAccount": "RazorpayX ఖాతా సంఖ్య (ఆటోమేటిక్ బ్యాంక్ ఖాతా తనిఖీ కోసం)",
-  "settingsRazorpayPayoutAccountHelp": "ఆపరేటర్ బ్యాంక్ ఖాతాను ధృవీకరించే ముందు తనిఖీ చేయడానికి Razorpay ఈ ఖాతా నుండి ₹1 పంపుతుంది. చేతితో మాత్రమే తనిఖీ చేయడానికి ఖాళీగా ఉంచండి."
+  "settingsRazorpayPayoutAccountHelp": "ఆపరేటర్ బ్యాంక్ ఖాతాను ధృవీకరించే ముందు తనిఖీ చేయడానికి Razorpay ఈ ఖాతా నుండి ₹1 పంపుతుంది. చేతితో మాత్రమే తనిఖీ చేయడానికి ఖాళీగా ఉంచండి.",
+  "drvReportsPageSubtitle": "అన్ని ఆపరేటర్లు: రోజువారీ, వారపు మరియు సంఘటన నివేదికలు, డ్రైవర్ పంపినప్పుడు సిస్టమ్ నిలిపి ఉంచిన సంఖ్యలతో",
+  "drvRulesPageSubtitle": "ప్రతి ఆపరేటర్‌కు Abra డిఫాల్ట్‌లు. లాక్ చేసిన అంశాలు ఎవరూ ఆపలేని కనీస నియమాలు.",
+  "navHintDriverReports": "ప్రతి ఆపరేటర్ డ్రైవర్ల నుండి రోజువారీ, వారపు మరియు సంఘటన నివేదికలు",
+  "navHintDriverRules": "Abra డిఫాల్ట్ చెక్‌లిస్ట్‌లు మరియు లాక్ చేసిన కనీస నియమాలు",
+  "bnFieldScreen": "స్క్రీన్",
+  "bnScreenHome": "హోమ్",
+  "bnScreenMyTrips": "నా ప్రయాణాలు",
+  "bnScreenSupport": "సహాయం",
+  "bnScreenProfile": "ప్రొఫైల్",
+  "bnScreenSearch": "బస్ శోధన",
+  "bnScreenLanguage": "భాష",
+  "bnScreenOffers": "ఆఫర్‌లు",
+  "bnScreenNotifications": "నోటిఫికేషన్‌లు"
 }

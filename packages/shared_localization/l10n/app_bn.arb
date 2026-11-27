@@ -121,5 +121,11 @@
 
   "commonViewTable": "টেবিল",
   "commonViewList": "তালিকা",
-  "commonViewSwitchLabel": "এভাবে দেখান"
+  "commonViewSwitchLabel": "এভাবে দেখান",
+  "commonAssistant": "Abra সহকারী",
+  "commonSwitchToLightMode": "লাইট মোডে যান",
+  "commonSwitchToDarkMode": "ডার্ক মোডে যান",
+  "commonAccount": "অ্যাকাউন্ট",
+  "commonNotifications": "বিজ্ঞপ্তি",
+  "commonUnreadNotifications": "{count}টি না-পড়া বিজ্ঞপ্তি"
 }

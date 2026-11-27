@@ -1185,5 +1185,18 @@
   "bvdConfirm": "पुष्टि करें",
 
   "settingsRazorpayPayoutAccount": "RazorpayX खाता संख्या (स्वचालित बैंक खाता जाँच के लिए)",
-  "settingsRazorpayPayoutAccountHelp": "किसी ऑपरेटर का बैंक खाता सत्यापित करने से पहले जाँचने के लिए Razorpay इस खाते से ₹1 भेजता है। केवल स्वयं जाँचने के लिए खाली छोड़ें।"
+  "settingsRazorpayPayoutAccountHelp": "किसी ऑपरेटर का बैंक खाता सत्यापित करने से पहले जाँचने के लिए Razorpay इस खाते से ₹1 भेजता है। केवल स्वयं जाँचने के लिए खाली छोड़ें।",
+  "drvReportsPageSubtitle": "सभी ऑपरेटर: दैनिक, साप्ताहिक और घटना रिपोर्ट, ड्राइवर के भेजते समय सिस्टम द्वारा सहेजे गए आँकड़ों के साथ",
+  "drvRulesPageSubtitle": "हर ऑपरेटर के लिए Abra की डिफ़ॉल्ट सेटिंग। लॉक किए गए आइटम न्यूनतम हैं, जिन्हें कोई बंद नहीं कर सकता।",
+  "navHintDriverReports": "हर ऑपरेटर के ड्राइवरों की दैनिक, साप्ताहिक और घटना रिपोर्ट",
+  "navHintDriverRules": "Abra की डिफ़ॉल्ट चेकलिस्ट और लॉक किया गया न्यूनतम",
+  "bnFieldScreen": "स्क्रीन",
+  "bnScreenHome": "होम",
+  "bnScreenMyTrips": "मेरी यात्राएँ",
+  "bnScreenSupport": "सहायता",
+  "bnScreenProfile": "प्रोफ़ाइल",
+  "bnScreenSearch": "बस खोज",
+  "bnScreenLanguage": "भाषा",
+  "bnScreenOffers": "ऑफ़र",
+  "bnScreenNotifications": "सूचनाएँ"
 }

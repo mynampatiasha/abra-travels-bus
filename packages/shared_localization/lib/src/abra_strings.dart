@@ -156,6 +156,13 @@ abstract final class AbraStrings {
   static const stateNoPermission = 'stateNoPermission';
   static const stateNoLongerAvailable = 'stateNoLongerAvailable';
 
+  static const commonAssistant = 'commonAssistant';
+  static const commonSwitchToLightMode = 'commonSwitchToLightMode';
+  static const commonSwitchToDarkMode = 'commonSwitchToDarkMode';
+  static const commonAccount = 'commonAccount';
+  static const commonNotifications = 'commonNotifications';
+  static const commonUnreadNotifications = 'commonUnreadNotifications';
+
   static const Set<String> all = <String>{
     commonOk,
     commonCancel,
@@ -277,5 +284,11 @@ abstract final class AbraStrings {
     seatMapSleeper,
     seatMapSeat,
     seatMapBlocked,
+    commonAssistant,
+    commonSwitchToLightMode,
+    commonSwitchToDarkMode,
+    commonAccount,
+    commonNotifications,
+    commonUnreadNotifications,
 };
 }

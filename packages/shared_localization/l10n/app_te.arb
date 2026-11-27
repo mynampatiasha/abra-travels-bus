@@ -121,5 +121,11 @@
 
   "commonViewTable": "టేబుల్",
   "commonViewList": "జాబితా",
-  "commonViewSwitchLabel": "ఇలా చూపించు"
+  "commonViewSwitchLabel": "ఇలా చూపించు",
+  "commonAssistant": "Abra సహాయకుడు",
+  "commonSwitchToLightMode": "లైట్ మోడ్‌కు మారండి",
+  "commonSwitchToDarkMode": "డార్క్ మోడ్‌కు మారండి",
+  "commonAccount": "ఖాతా",
+  "commonNotifications": "నోటిఫికేషన్‌లు",
+  "commonUnreadNotifications": "{count} చదవని నోటిఫికేషన్‌లు"
 }

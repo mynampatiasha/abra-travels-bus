@@ -190,5 +190,11 @@
   "commonViewList": "List",
   "@commonViewList": {"description": "View switch: show the rows as a list of cards."},
   "commonViewSwitchLabel": "Show as",
-  "@commonViewSwitchLabel": {"description": "Screen-reader label of the Table or List view switch."}
+  "@commonViewSwitchLabel": {"description": "Screen-reader label of the Table or List view switch."},
+  "commonAssistant": "Abra assistant",
+  "commonSwitchToLightMode": "Switch to light mode",
+  "commonSwitchToDarkMode": "Switch to dark mode",
+  "commonAccount": "Account",
+  "commonNotifications": "Notifications",
+  "commonUnreadNotifications": "{count} unread notifications"
 }

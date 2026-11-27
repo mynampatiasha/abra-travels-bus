@@ -646,5 +646,7 @@
   "seatFilterSeat": "আসন",
   "seatFilterSeatFare": "আসন ({fare})",
   "seatFilterSleeper": "স্লিপার",
-  "seatFilterSleeperFare": "স্লিপার ({fare})"
+  "seatFilterSleeperFare": "স্লিপার ({fare})",
+  "offersEnded": "এই অফারটি শেষ হয়ে গেছে",
+  "homeBannerLinkFailed": "লিংক খোলা গেল না"
 }

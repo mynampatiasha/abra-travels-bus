@@ -1376,7 +1376,7 @@ void main() {
       await start(tester);
       for (final location in [
         '/trip/66f0c0ffee0000000000abcd/points',
-        '/seats',
+        '/trip/66f0c0ffee0000000000abcd/passengers',
       ]) {
         await open(tester, location);
         // The location stays; the sign-in sheet opens over the guest card.

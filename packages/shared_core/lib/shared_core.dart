@@ -11,3 +11,4 @@ export 'src/result/result.dart';
 export 'src/storage/in_memory_stores.dart';
 export 'src/storage/preferences_store.dart';
 export 'src/storage/secure_store.dart';
+export 'src/text/display_text.dart';

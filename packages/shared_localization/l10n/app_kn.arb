@@ -121,5 +121,11 @@
 
   "commonViewTable": "ಟೇಬಲ್",
   "commonViewList": "ಪಟ್ಟಿ",
-  "commonViewSwitchLabel": "ಈ ರೀತಿ ತೋರಿಸಿ"
+  "commonViewSwitchLabel": "ಈ ರೀತಿ ತೋರಿಸಿ",
+  "commonAssistant": "Abra ಸಹಾಯಕ",
+  "commonSwitchToLightMode": "ಲೈಟ್ ಮೋಡ್‌ಗೆ ಬದಲಿಸಿ",
+  "commonSwitchToDarkMode": "ಡಾರ್ಕ್ ಮೋಡ್‌ಗೆ ಬದಲಿಸಿ",
+  "commonAccount": "ಖಾತೆ",
+  "commonNotifications": "ಅಧಿಸೂಚನೆಗಳು",
+  "commonUnreadNotifications": "{count} ಓದದ ಅಧಿಸೂಚನೆಗಳು"
 }

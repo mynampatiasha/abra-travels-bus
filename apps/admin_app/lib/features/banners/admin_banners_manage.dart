@@ -42,8 +42,7 @@ class _AdminBannersPageState extends ConsumerState<AdminBannersPage> {
       (values['linkType'] ?? 'OFFER') == 'OFFER';
   static bool _opensRoute(JsonMap values) =>
       values['linkType'] == 'ROUTE_SEARCH';
-  static bool _opensOperator(JsonMap values) =>
-      values['linkType'] == 'OPERATOR';
+  static bool _opensScreen(JsonMap values) => values['linkType'] == 'SCREEN';
   static bool _opensLink(JsonMap values) => values['linkType'] == 'URL';
 
   static const _fields = <FieldSpec>[
@@ -92,14 +91,12 @@ class _AdminBannersPageState extends ConsumerState<AdminBannersPage> {
       isRequired: true,
       visibleWhen: _opensRoute,
     ),
-    RefSpec(
-      'operatorId',
-      AdminStrings.bnFieldOperator,
-      'operators',
-      operatorNameOf,
+    ChoiceSpec(
+      'screen',
+      AdminStrings.bnFieldScreen,
+      BannerLabels.screens,
       isRequired: true,
-      fullWidth: true,
-      visibleWhen: _opensOperator,
+      visibleWhen: _opensScreen,
     ),
     TextSpec(
       'linkUrl',
@@ -154,15 +151,27 @@ class _AdminBannersPageState extends ConsumerState<AdminBannersPage> {
     return <String, Object?>{
       for (final key in _plainKeys)
         if (banner[key] != null) key: banner[key],
-      // A banner that links nowhere (or to a screen) is shown as "An offer"
-      // without a code, like the demo.
+      // A banner that links nowhere (or to an operator, no longer offered)
+      // is shown as "An offer" without a code, like the demo.
       'linkType': BannerLabels.opens.containsKey(type) ? type : 'OFFER',
       'offerCode': type == 'OFFER' ? value : '',
       'routeFrom': route.length == 2 ? route.first : '',
       'routeTo': route.length == 2 ? route.last : '',
-      'operatorId': type == 'OPERATOR' ? value : '',
+      'screen': type == 'SCREEN' ? _screenOf(value) : '',
       'linkUrl': type == 'URL' ? value : '',
     };
+  }
+
+  /// The screen key of a stored SCREEN link value (`/my-trips`, `myTrips`
+  /// and `MY_TRIPS` all name `my-trips`), or '' when it is not offered.
+  static String _screenOf(String value) {
+    String norm(String text) =>
+        text.trim().toLowerCase().replaceAll(RegExp('[^a-z0-9]'), '');
+    final wanted = norm(value);
+    return BannerLabels.screens.keys
+            .where((key) => norm(key) == wanted)
+            .firstOrNull ??
+        '';
   }
 
   /// The request body for the form's [values]: the link fields become one
@@ -177,8 +186,12 @@ class _AdminBannersPageState extends ConsumerState<AdminBannersPage> {
         if (linkValue.isEmpty) linkType = 'NONE';
       case 'ROUTE_SEARCH':
         linkValue = '${values['routeFrom']}:${values['routeTo']}';
-      case 'OPERATOR':
-        linkValue = '${values['operatorId']}';
+      case 'SCREEN':
+        linkValue = '${values['screen'] ?? ''}'.trim();
+        if (!BannerLabels.screens.containsKey(linkValue)) {
+          linkType = 'NONE';
+          linkValue = '';
+        }
       case 'URL':
         linkValue = '${values['linkUrl'] ?? ''}'.trim();
     }

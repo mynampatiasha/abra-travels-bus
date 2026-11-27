@@ -6,8 +6,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_core/shared_core.dart';
 import 'package:shared_network/shared_network.dart';
 import 'package:shared_permissions/shared_permissions.dart';
+import 'package:shared_localization/shared_localization.dart';
+import 'package:shared_theme/shared_theme.dart';
 
 import '../../app/providers.dart';
+import '../../l10n/admin_strings.dart';
 import '../../core/browser_files.dart';
 
 /// Driver reports (Abra admin side): the system numbers are frozen when the driver sends, the owner approves or sends back.
@@ -87,7 +90,7 @@ const _statusWords = <String, String>{
   'RETURNED': 'Sent back',
 };
 const _statusColors = <String, Color>{
-  'DRAFT': Color(0xFF64748B),
+  'DRAFT': AbraColors.textSecondary,
   'SUBMITTED': Color(0xFFD97706),
   'APPROVED': Color(0xFF16A34A),
   'RETURNED': Color(0xFFDC2626),
@@ -215,7 +218,7 @@ class _State extends ConsumerState<AdminDriverReportsPage> {
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text('$value', style: TextStyle(fontSize: 28, fontWeight: FontWeight.w800, color: color)),
                 const SizedBox(height: 4),
-                Text(title, style: const TextStyle(color: Color(0xFF64748B), fontSize: 13)),
+                Text(title, style: const TextStyle(color: AbraColors.textSecondary, fontSize: 13)),
               ]),
             ),
           ),
@@ -223,7 +226,7 @@ class _State extends ConsumerState<AdminDriverReportsPage> {
       );
 
   Widget _chip(String status) {
-    final color = _statusColors[status] ?? const Color(0xFF64748B);
+    final color = _statusColors[status] ?? AbraColors.textSecondary;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
       decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(20)),
@@ -267,8 +270,11 @@ class _State extends ConsumerState<AdminDriverReportsPage> {
       padding: const EdgeInsets.all(24),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          const Expanded(
-            child: Text('All operators: daily, weekly and event reports, with the numbers the system froze when the driver sent them', style: TextStyle(color: Color(0xFF64748B))),
+          Expanded(
+            child: Text(
+              AbraLocalizations.of(context).text(AdminStrings.drvReportsPageSubtitle),
+              style: const TextStyle(color: AbraColors.textSecondary),
+            ),
           ),
           if (canExport)
             OutlinedButton.icon(
@@ -449,7 +455,7 @@ class _ReportDialog extends StatelessWidget {
                 if (snapshot.containsKey(e.key)) Text('${e.value}: ${snapshot[e.key] ?? 'no data'}', key: Key('snap-${e.key}')),
             const SizedBox(height: 12),
             const Text('What the driver wrote', style: TextStyle(fontWeight: FontWeight.w800)),
-            if (answers.isEmpty) const Text('Nothing yet.') else for (final e in answers.entries) Text('${e.key}: ${e.value}'),
+            if (answers.isEmpty) const Text('Nothing yet.') else for (final e in answers.entries) Text('${e.key}: ${displayText(e.value, fallback: '-')}'),
           ]),
         ),
       ),
