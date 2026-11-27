@@ -106,6 +106,21 @@ describe('Ratings e2e', () => {
 
     // Operator B cannot view or mark complete Operator A's rating
     await client(context)
+      .get(`${API}/client/ratings/${created.id}`)
+      .set(...bearer(opB.tokens))
+      .expect(404);
+    // Operator staff cannot use the platform-wide admin list or record, even with ratings.read
+    await client(context).get(`${API}/admin/ratings`).set(...bearer(opA.tokens)).expect(403);
+    await client(context)
+      .get(`${API}/admin/ratings/${created.id}`)
+      .set(...bearer(opA.tokens))
+      .expect(403);
+    await client(context)
+      .patch(`${API}/admin/ratings/${created.id}/complete`)
+      .set(...bearer(opA.tokens))
+      .send({})
+      .expect(403);
+    await client(context)
       .patch(`${API}/client/ratings/${created.id}/complete`)
       .set(...bearer(opB.tokens))
       .send({})
