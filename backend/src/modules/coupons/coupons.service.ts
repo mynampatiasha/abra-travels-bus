@@ -97,6 +97,8 @@ export interface CouponCheck {
 
 /** An offer as a guest sees it: the code, what it gives, until when, and the conditions. */
 export interface PublicOfferView {
+  /** The coupon id: a Home banner may name the offer by it instead of the code. */
+  id: string;
   code: string;
   title: string;
   description: string;
@@ -486,6 +488,7 @@ export class CouponsService {
       terms.push(c.perCustomerLimit === 1 ? 'One use for each customer.' : `Up to ${c.perCustomerLimit} uses for each customer.`);
       if (c.usageLimit > 0) terms.push('Limited number of uses in total.');
       return {
+        id: c.id,
         code: c.code,
         title: c.title,
         description: c.description ? `${gives}. ${c.description}` : gives,

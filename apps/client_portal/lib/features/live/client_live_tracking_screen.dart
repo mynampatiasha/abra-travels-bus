@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_core/shared_core.dart';
 import 'package:shared_theme/shared_theme.dart';
 import '../../app/providers.dart';
 import '../../core/widgets/portal_section_title.dart';
@@ -114,8 +115,8 @@ class _ClientLiveTrackingScreenState extends ConsumerState<ClientLiveTrackingScr
                               style: const TextStyle(color: AbraColors.danger, fontSize: 13, height: 1.4),
                               children: [
                                 const TextSpan(text: 'SOS from ', style: TextStyle(fontWeight: FontWeight.bold)),
-                                TextSpan(text: '${s['customer'] ?? s['reportedByName'] ?? 'Passenger'} ', style: const TextStyle(fontWeight: FontWeight.w800)),
-                                TextSpan(text: 'on ${s['trip'] ?? s['tripId'] ?? ''} (${s['route'] ?? ''}): '),
+                                TextSpan(text: '${displayText(s['customer'] ?? s['reportedByName'], fallback: 'Passenger')} ', style: const TextStyle(fontWeight: FontWeight.w800)),
+                                TextSpan(text: 'on ${displayText(s['trip'] ?? s['tripId'])} (${displayText(s['route'])}): '),
                                 TextSpan(text: '${s['note'] ?? s['reason'] ?? ''}. ', style: const TextStyle(fontStyle: FontStyle.italic)),
                                 const TextSpan(text: "Abra's safety team is handling it. Status: "),
                                 TextSpan(
@@ -400,8 +401,8 @@ class _ClientLiveTrackingScreenState extends ConsumerState<ClientLiveTrackingScr
                     return DataRow(
                       cells: [
                         DataCell(Text('${s['reportedAt'] ?? s['at'] ?? 'Recently'}')),
-                        DataCell(Text('${s['customer'] ?? s['reportedByName'] ?? 'Passenger'}', style: const TextStyle(fontWeight: FontWeight.w700))),
-                        DataCell(Text('${s['trip'] ?? s['tripId'] ?? ''}')),
+                        DataCell(Text(displayText(s['customer'] ?? s['reportedByName'], fallback: 'Passenger'), style: const TextStyle(fontWeight: FontWeight.w700))),
+                        DataCell(Text(displayText(s['trip'] ?? s['tripId']))),
                         DataCell(Text('${s['note'] ?? s['reason'] ?? ''}')),
                         DataCell(PortalStatusChip(status: '${s['status'] ?? 'NEW'}')),
                       ],

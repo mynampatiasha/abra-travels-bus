@@ -163,5 +163,11 @@
   "seatMapLadies": "Ladies",
   "seatMapSleeper": "Sleeper",
   "seatMapSeat": "Seat",
-  "seatMapBlocked": "Not for sale"
+  "seatMapBlocked": "Not for sale",
+  "commonAssistant": "Abra assistant",
+  "commonSwitchToLightMode": "Switch to light mode",
+  "commonSwitchToDarkMode": "Switch to dark mode",
+  "commonAccount": "Account",
+  "commonNotifications": "Notifications",
+  "commonUnreadNotifications": "{count} unread notifications"
 }

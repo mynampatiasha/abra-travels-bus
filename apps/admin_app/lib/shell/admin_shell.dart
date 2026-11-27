@@ -110,12 +110,14 @@ abstract final class AdminNavigationRegistry {
           path: AdminRoutes.driverReports,
           title: 'Driver reports',
           hint: 'Daily, weekly and event reports from every operator\'s drivers',
+          hintKey: AdminStrings.navHintDriverReports,
           icon: Icons.badge_outlined,
         ),
         AdminSection(
           path: AdminRoutes.driverRules,
           title: 'Driver rules',
           hint: 'Abra default checklists and the locked minimum',
+          hintKey: AdminStrings.navHintDriverRules,
           icon: Icons.rule_outlined,
         ),
       ],
@@ -368,6 +370,7 @@ abstract final class AdminNavigationRegistry {
           path: AdminRoutes.settings,
           title: 'Settings',
           hint: 'Company info, booking rules and payment gateways',
+          hintKey: AdminStrings.settingsPageSubtitle,
           icon: Icons.settings_outlined,
         ),
         AdminSection(
@@ -625,7 +628,7 @@ class _AdminShellState extends ConsumerState<AdminShell> {
         // The assistant (backend tools with this staff member's permissions)
         IconButton(
           icon: const Icon(Icons.auto_awesome, size: 20, color: Colors.white),
-          tooltip: 'Abra assistant',
+          tooltip: l10n.text(AbraStrings.commonAssistant),
           onPressed: () => openAdminAssistant(
             context,
             ref.read(appDependenciesProvider).apiClient,
@@ -640,7 +643,11 @@ class _AdminShellState extends ConsumerState<AdminShell> {
             size: 20,
             color: Colors.white,
           ),
-          tooltip: isDark ? 'Switch to light mode' : 'Switch to dark mode',
+          tooltip: l10n.text(
+            isDark
+                ? AbraStrings.commonSwitchToLightMode
+                : AbraStrings.commonSwitchToDarkMode,
+          ),
           onPressed: () => ref.read(themeModeProvider.notifier).toggle(),
         ),
 
@@ -649,11 +656,16 @@ class _AdminShellState extends ConsumerState<AdminShell> {
           center: ref.watch(notificationCenterProvider),
           onOpen: _openNotification,
           color: Colors.white,
+          title: l10n.text(AbraStrings.commonNotifications),
+          unreadLabel: (count) => l10n.text(
+            AbraStrings.commonUnreadNotifications,
+            <String, Object?>{'count': count},
+          ),
         ),
 
         // Account Dropdown Menu
         PopupMenuButton<String>(
-          tooltip: 'Account',
+          tooltip: l10n.text(AbraStrings.commonAccount),
           offset: const Offset(0, 52),
           shape: const RoundedRectangleBorder(
             borderRadius: BorderRadius.all(Radius.circular(14)),

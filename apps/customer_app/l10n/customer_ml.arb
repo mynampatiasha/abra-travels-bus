@@ -637,5 +637,6 @@
   "seatFilterSeat": "സീറ്റ്",
   "seatFilterSeatFare": "സീറ്റ് ({fare})",
   "seatFilterSleeper": "സ്ലീപ്പർ",
-  "seatFilterSleeperFare": "സ്ലീപ്പർ ({fare})"
+  "seatFilterSleeperFare": "സ്ലീപ്പർ ({fare})",
+  "offersEnded": "ഈ ഓഫർ അവസാനിച്ചു"
 }

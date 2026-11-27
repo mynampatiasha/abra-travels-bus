@@ -193,5 +193,7 @@
   "busFront": "FRONT",
   "berthLabel": "BERTH",
   "downloadManifest": "Download manifest",
-  "manifestDownloadError": "The manifest could not be downloaded. Try again."
+  "manifestDownloadError": "The manifest could not be downloaded. Try again.",
+  "crewReportsPageSubtitle": "Reports from your drivers. Approve them or send them back.",
+  "crewRulesPageSubtitle": "The checklists your drivers answer and the reports they send. Locked items are the Abra minimum."
 }

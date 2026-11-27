@@ -656,6 +656,8 @@ abstract final class CustomerStrings {
   static const seatFilterSleeperFare = 'seatFilterSleeperFare';
 
 
+  static const offersEnded = 'offersEnded';
+
   static const Set<String> all = <String>{
     appName,
     navHome,
@@ -1295,5 +1297,6 @@ abstract final class CustomerStrings {
     seatFilterSleeper,
     seatFilterSeatFare,
     seatFilterSleeperFare,
+    offersEnded,
   };
 }

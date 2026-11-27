@@ -107,5 +107,11 @@
   "assistantWhatsappOneAtATime": "ಇಲ್ಲಿ ಮೊದಲ ಬದಲಾವಣೆಯನ್ನು ಮಾತ್ರ ದೃಢೀಕರಿಸಬಹುದು. ಒಂದು ಸಮಯದಲ್ಲಿ ಒಂದು ಬದಲಾವಣೆಯನ್ನು ಕೇಳಿ.",
   "assistantWhatsappProposal": "ನಾನು ಇದನ್ನು ಮಾಡಬಹುದು: {proposal}. ನೀವು ದೃಢೀಕರಿಸುವವರೆಗೆ ಏನೂ ಬದಲಾಗುವುದಿಲ್ಲ.",
   "assistantWhatsappTextOnly": "ನಾನು ಪಠ್ಯ ಸಂದೇಶಗಳನ್ನು ಮಾತ್ರ ಓದಬಲ್ಲೆ. ದಯವಿಟ್ಟು ನಿಮ್ಮ ಪ್ರಶ್ನೆಯನ್ನು ಟೈಪ್ ಮಾಡಿ.",
-  "assistantWhatsappVoiceNotSupported": "ಧ್ವನಿ ಟಿಪ್ಪಣಿಗಳನ್ನು ಇನ್ನೂ ಬೆಂಬಲಿಸುವುದಿಲ್ಲ. ದಯವಿಟ್ಟು ನಿಮ್ಮ ಪ್ರಶ್ನೆಯನ್ನು ಟೈಪ್ ಮಾಡಿ."
+  "assistantWhatsappVoiceNotSupported": "ಧ್ವನಿ ಟಿಪ್ಪಣಿಗಳನ್ನು ಇನ್ನೂ ಬೆಂಬಲಿಸುವುದಿಲ್ಲ. ದಯವಿಟ್ಟು ನಿಮ್ಮ ಪ್ರಶ್ನೆಯನ್ನು ಟೈಪ್ ಮಾಡಿ.",
+  "commonAssistant": "Abra ಸಹಾಯಕ",
+  "commonSwitchToLightMode": "ಲೈಟ್ ಮೋಡ್‌ಗೆ ಬದಲಿಸಿ",
+  "commonSwitchToDarkMode": "ಡಾರ್ಕ್ ಮೋಡ್‌ಗೆ ಬದಲಿಸಿ",
+  "commonAccount": "ಖಾತೆ",
+  "commonNotifications": "ಅಧಿಸೂಚನೆಗಳು",
+  "commonUnreadNotifications": "{count} ಓದದ ಅಧಿಸೂಚನೆಗಳು"
 }

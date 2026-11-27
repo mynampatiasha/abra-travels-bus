@@ -107,5 +107,11 @@
   "assistantWhatsappOneAtATime": "यहाँ केवल पहले परिवर्तन की पुष्टि की जा सकती है। एक समय में एक ही परिवर्तन का अनुरोध करें।",
   "assistantWhatsappProposal": "मैं यह कर सकता हूँ: {proposal}। जब तक आप पुष्टि नहीं करते, कुछ भी नहीं बदलेगा।",
   "assistantWhatsappTextOnly": "मैं केवल टेक्स्ट संदेश पढ़ सकता हूँ। कृपया अपना प्रश्न टाइप करें।",
-  "assistantWhatsappVoiceNotSupported": "वॉयस संदेश अभी समर्थित नहीं हैं। कृपया अपना प्रश्न टाइप करें।"
+  "assistantWhatsappVoiceNotSupported": "वॉयस संदेश अभी समर्थित नहीं हैं। कृपया अपना प्रश्न टाइप करें।",
+  "commonAssistant": "Abra सहायक",
+  "commonSwitchToLightMode": "लाइट मोड पर जाएँ",
+  "commonSwitchToDarkMode": "डार्क मोड पर जाएँ",
+  "commonAccount": "खाता",
+  "commonNotifications": "सूचनाएँ",
+  "commonUnreadNotifications": "{count} अपठित सूचनाएँ"
 }

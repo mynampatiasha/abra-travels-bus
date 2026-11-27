@@ -105,6 +105,11 @@ class AppShell extends ConsumerWidget {
           center: center,
           color: AbraColors.white,
           onOpen: (item) => CustomerNotificationOpener.open(context, item),
+          title: l10n.text(AbraStrings.commonNotifications),
+          unreadLabel: (count) => l10n.text(
+            AbraStrings.commonUnreadNotifications,
+            <String, Object?>{'count': count},
+          ),
         ),
       if (auth is AuthSignedOut)
         TextButton.icon(

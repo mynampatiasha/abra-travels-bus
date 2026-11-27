@@ -637,5 +637,6 @@
   "seatFilterSeat": "இருக்கை",
   "seatFilterSeatFare": "இருக்கை ({fare})",
   "seatFilterSleeper": "ஸ்லீப்பர்",
-  "seatFilterSleeperFare": "ஸ்லீப்பர் ({fare})"
+  "seatFilterSleeperFare": "ஸ்லீப்பர் ({fare})",
+  "offersEnded": "இந்தச் சலுகை முடிந்துவிட்டது"
 }

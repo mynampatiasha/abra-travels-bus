@@ -1142,6 +1142,11 @@ abstract final class AdminStrings {
   static const hintTranslations = 'hintTranslations';
   static const berthLabel = 'berthLabel';
 
+  static const drvReportsPageSubtitle = 'drvReportsPageSubtitle';
+  static const drvRulesPageSubtitle = 'drvRulesPageSubtitle';
+  static const navHintDriverReports = 'navHintDriverReports';
+  static const navHintDriverRules = 'navHintDriverRules';
+
   static const Set<String> all = <String>{
     appName,
     signInTitle,
@@ -2281,5 +2286,9 @@ abstract final class AdminStrings {
     navTranslations,
     hintTranslations,
     berthLabel,
+    drvReportsPageSubtitle,
+    drvRulesPageSubtitle,
+    navHintDriverReports,
+    navHintDriverRules,
   };
 }

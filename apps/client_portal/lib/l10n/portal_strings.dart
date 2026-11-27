@@ -199,6 +199,9 @@ abstract final class PortalStrings {
   static const downloadManifest = 'downloadManifest';
   static const manifestDownloadError = 'manifestDownloadError';
 
+  static const crewReportsPageSubtitle = 'crewReportsPageSubtitle';
+  static const crewRulesPageSubtitle = 'crewRulesPageSubtitle';
+
   static const Set<String> all = <String>{
     accessMfaSetupMessage,
     accessMfaSetupTitle,
@@ -395,5 +398,7 @@ abstract final class PortalStrings {
     berthLabel,
     downloadManifest,
     manifestDownloadError,
+    crewReportsPageSubtitle,
+    crewRulesPageSubtitle,
   };
 }

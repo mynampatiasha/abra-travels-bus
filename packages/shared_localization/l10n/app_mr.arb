@@ -107,5 +107,11 @@
   "assistantWhatsappOneAtATime": "येथे केवळ पहिल्या बदलाची पुष्टी केली जाऊ शकते. एका वेळी एका बदलाची विनंती करा.",
   "assistantWhatsappProposal": "मी हे करू शकतो: {proposal}. आपण पुष्टी करेपर्यंत काहीही बदलणार नाही.",
   "assistantWhatsappTextOnly": "मी फक्त मजकूर संदेश वाचू शकतो. कृपया आपला प्रश्न टाइप करा.",
-  "assistantWhatsappVoiceNotSupported": "व्हॉइस नोट्स अद्याप समर्थित नाहीत. कृपया आपला प्रश्न टाइप करा."
+  "assistantWhatsappVoiceNotSupported": "व्हॉइस नोट्स अद्याप समर्थित नाहीत. कृपया आपला प्रश्न टाइप करा.",
+  "commonAssistant": "Abra सहाय्यक",
+  "commonSwitchToLightMode": "लाइट मोडवर जा",
+  "commonSwitchToDarkMode": "डार्क मोडवर जा",
+  "commonAccount": "खाते",
+  "commonNotifications": "सूचना",
+  "commonUnreadNotifications": "{count} न वाचलेल्या सूचना"
 }

@@ -1137,5 +1137,9 @@
   "settingsLockoutMinutes": "Pause after wrong passwords (minutes)",
   "settingsOtpValidMinutes": "Sign-in code valid for (minutes)",
   "offersTabTestCoupon": "Test a coupon",
-  "offersTabUsageReport": "Usage report"
+  "offersTabUsageReport": "Usage report",
+  "drvReportsPageSubtitle": "All operators: daily, weekly and event reports, with the numbers the system froze when the driver sent them",
+  "drvRulesPageSubtitle": "Abra defaults for every operator. Locked items are the minimum nobody can turn off.",
+  "navHintDriverReports": "Daily, weekly and event reports from every operator's drivers",
+  "navHintDriverRules": "Abra default checklists and the locked minimum"
 }

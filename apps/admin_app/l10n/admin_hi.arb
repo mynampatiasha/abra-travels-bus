@@ -1138,5 +1138,9 @@
   "settingsLockoutMinutes": "गलत पासवर्ड के बाद रोक (मिनट)",
   "settingsOtpValidMinutes": "साइन-इन कोड मान्य (मिनट)",
   "offersTabTestCoupon": "कूपन का परीक्षण करें",
-  "offersTabUsageReport": "उपयोग रिपोर्ट"
+  "offersTabUsageReport": "उपयोग रिपोर्ट",
+  "drvReportsPageSubtitle": "सभी ऑपरेटर: दैनिक, साप्ताहिक और घटना रिपोर्ट, ड्राइवर के भेजते समय सिस्टम द्वारा सहेजे गए आँकड़ों के साथ",
+  "drvRulesPageSubtitle": "हर ऑपरेटर के लिए Abra की डिफ़ॉल्ट सेटिंग। लॉक किए गए आइटम न्यूनतम हैं, जिन्हें कोई बंद नहीं कर सकता।",
+  "navHintDriverReports": "हर ऑपरेटर के ड्राइवरों की दैनिक, साप्ताहिक और घटना रिपोर्ट",
+  "navHintDriverRules": "Abra की डिफ़ॉल्ट चेकलिस्ट और लॉक किया गया न्यूनतम"
 }

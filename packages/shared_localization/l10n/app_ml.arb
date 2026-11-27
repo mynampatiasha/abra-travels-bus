@@ -107,5 +107,11 @@
   "assistantWhatsappOneAtATime": "ആദ്യ മാറ്റം മാത്രമേ ഇവിടെ സ്ഥിരീകരിക്കാൻ കഴിയൂ. ഒരു സമയം ഒരു മാറ്റം ചോദിക്കുക.",
   "assistantWhatsappProposal": "എനിക്ക് ഇത് ചെയ്യാൻ കഴിയും: {proposal}. നിങ്ങൾ സ്ഥിരീകരിക്കുന്നതുവരെ ഒന്നും മാറില്ല.",
   "assistantWhatsappTextOnly": "എനിക്ക് ടെക്സ്റ്റ് സന്ദേശങ്ങൾ മാത്രമേ വായിക്കാൻ കഴിയൂ. ദയവായി നിങ്ങളുടെ ചോദ്യം ടൈപ്പ് ചെയ്യുക.",
-  "assistantWhatsappVoiceNotSupported": "വോയ്സ് നോട്ടുകൾ ഇതുവരെ പിന്തുണയ്ക്കുന്നില്ല. ദയവായി നിങ്ങളുടെ ചോദ്യം ടൈപ്പ് ചെയ്യുക."
+  "assistantWhatsappVoiceNotSupported": "വോയ്സ് നോട്ടുകൾ ഇതുവരെ പിന്തുണയ്ക്കുന്നില്ല. ദയവായി നിങ്ങളുടെ ചോദ്യം ടൈപ്പ് ചെയ്യുക.",
+  "commonAssistant": "Abra സഹായി",
+  "commonSwitchToLightMode": "ലൈറ്റ് മോഡിലേക്ക് മാറുക",
+  "commonSwitchToDarkMode": "ഡാർക്ക് മോഡിലേക്ക് മാറുക",
+  "commonAccount": "അക്കൗണ്ട്",
+  "commonNotifications": "അറിയിപ്പുകൾ",
+  "commonUnreadNotifications": "{count} വായിക്കാത്ത അറിയിപ്പുകൾ"
 }

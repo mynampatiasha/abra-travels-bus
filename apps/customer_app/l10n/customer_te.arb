@@ -637,5 +637,6 @@
   "seatFilterSeat": "సీటు",
   "seatFilterSeatFare": "సీటు ({fare})",
   "seatFilterSleeper": "స్లీపర్",
-  "seatFilterSleeperFare": "స్లీపర్ ({fare})"
+  "seatFilterSleeperFare": "స్లీపర్ ({fare})",
+  "offersEnded": "ఈ ఆఫర్ ముగిసింది"
 }

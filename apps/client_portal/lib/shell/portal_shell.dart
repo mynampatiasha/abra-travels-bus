@@ -401,18 +401,27 @@ class _PortalShellState extends ConsumerState<PortalShell> {
         ],
         IconButton(
           icon: const Icon(Icons.auto_awesome, size: 20, color: Colors.white),
-          tooltip: 'Abra assistant',
+          tooltip: l10n.text(AbraStrings.commonAssistant),
           onPressed: () => _openAiAssistant(context),
         ),
         IconButton(
           icon: Icon(isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined, size: 20, color: Colors.white),
-          tooltip: isDark ? 'Switch to light mode' : 'Switch to dark mode',
+          tooltip: l10n.text(
+            isDark
+                ? AbraStrings.commonSwitchToLightMode
+                : AbraStrings.commonSwitchToDarkMode,
+          ),
           onPressed: () => ref.read(themeModeProvider.notifier).toggle(),
         ),
         NotificationBell(
           center: ref.watch(notificationCenterProvider),
           color: Colors.white,
           onOpen: (item) => ClientNotificationOpener.open(context, item),
+          title: l10n.text(AbraStrings.commonNotifications),
+          unreadLabel: (count) => l10n.text(
+            AbraStrings.commonUnreadNotifications,
+            <String, Object?>{'count': count},
+          ),
         ),
         const SizedBox(width: 4),
         _buildAccountMenu(context),
@@ -429,7 +438,7 @@ class _PortalShellState extends ConsumerState<PortalShell> {
     final userRole = portalRoleLabel(access.permissions.roleKeys);
 
     return PopupMenuButton<String>(
-      tooltip: 'Account',
+      tooltip: AbraLocalizations.of(context).text(AbraStrings.commonAccount),
       offset: const Offset(0, 48),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AbraRadius.lg),
