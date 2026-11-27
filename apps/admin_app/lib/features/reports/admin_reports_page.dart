@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import '../../shell/admin_refresh_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_models/shared_models.dart';
@@ -163,20 +164,14 @@ class _AdminReportsPageState extends ConsumerState<AdminReportsPage> {
   @override
   Widget build(BuildContext context) {
     final api = ref.read(insightsApiProvider);
-    return Scaffold(
+    return AdminPageRefreshHook(
+      onRefresh: _reload,
+      child: Scaffold(
       backgroundColor: const Color(0xFFF3F5F7),
       body: ListView(
         padding: const EdgeInsets.all(AbraSpacing.xl),
         children: <Widget>[
-          const Text(
-            'Reports',
-            style: TextStyle(
-              fontSize: 26,
-              fontWeight: FontWeight.w800,
-              color: AbraColors.navy,
-            ),
-          ),
-          const SizedBox(height: 4),
+
           const Text(
             'Counted from the bookings, refunds and trips at the moment you open them.',
             style: TextStyle(color: AbraColors.textSecondary),
@@ -378,7 +373,7 @@ class _AdminReportsPageState extends ConsumerState<AdminReportsPage> {
           ),
         ],
       ),
-    );
+    ));
   }
 }
 

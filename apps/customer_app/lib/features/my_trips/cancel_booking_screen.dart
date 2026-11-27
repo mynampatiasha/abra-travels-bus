@@ -9,7 +9,6 @@ import '../../core/async_value_view.dart';
 import '../../core/format/rupees.dart';
 import '../../core/ui/adaptive_sheet.dart';
 import '../../core/ui/chips.dart';
-import '../../core/ui/gradient_header.dart';
 import '../../core/ui/responsive.dart';
 import '../../l10n/customer_strings.dart';
 import '../../routing/app_routes.dart';
@@ -117,7 +116,7 @@ class _CancelBookingScreenState extends ConsumerState<CancelBookingScreen> {
     final text = DiscoveryText(l10n);
 
     return Scaffold(
-      appBar: GradientAppBar(
+      appBar: AbraTopBar(
         title: l10n.text(CustomerStrings.cancelTitle),
         subtitle: booking == null
             ? null

@@ -42,8 +42,10 @@ export interface InvitationView {
   /** Why the email was not sent, when it was not. */
   emailProblem: string | null;
   /**
-   * The link the owner follows. Only outside production, so a developer without a mail server
-   * can still sign an owner up; in production the link exists only in the email.
+   * The link the owner follows. Only in the answer to the staff member who just created or resent
+   * the invitation (they hold the invite permission, `operators.create`), so they can copy it or
+   * send it on WhatsApp or by email themselves, in production too. Lists, single views, exports,
+   * audit entries and logs never carry it: only a hash of its token is stored.
    */
   inviteUrl?: string;
   createdAt: string | null;
@@ -143,7 +145,12 @@ export class InvitationsService {
             entityId: invitation._id,
             operatorId: operator._id,
             before: {},
-            after: { companyName: input.companyName, email, ownerName: input.ownerName },
+            after: {
+              companyName: input.companyName,
+              email,
+              ownerName: input.ownerName,
+              ...(input.phone ? { phone: input.phone } : {}),
+            },
             client,
           },
           session,
@@ -355,7 +362,9 @@ export class InvitationsService {
     return {
       ...this.viewOf({ ...updated, emailStatus }),
       emailProblem: problem,
-      ...(this.config.isProduction ? {} : { inviteUrl: link }),
+      // For the inviter only (Decision 2): this answer goes to the staff member who has the invite
+      // permission; nothing else stores, logs or exports the link
+      inviteUrl: link,
     };
   }
 

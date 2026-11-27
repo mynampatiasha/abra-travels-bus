@@ -417,7 +417,7 @@ export class SettlementsCoreService {
     const inThisRun = new Set(newLines.map((l) => l.bookingId.toHexString()));
     const refundCandidates = await this.connection
       .collection<RefundDoc>('refunds')
-      .find({ operatorId, bearer: 'OPERATOR', status: 'COMPLETED', completedAt: { $lte: now } })
+      .find({ operatorId, bearer: 'OPERATOR', status: 'COMPLETED', amountPaise: { $gt: 0 }, completedAt: { $lte: now } })
       .sort({ completedAt: 1, _id: 1 })
       .toArray();
     const takenRefunds = new Set(

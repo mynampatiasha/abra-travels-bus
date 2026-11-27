@@ -95,6 +95,7 @@ void main() {
         expect(request.header('Accept-Language'), 'kn');
         expect(request.header('Idempotency-Key'), 'idem-1');
         expect(request.header('X-Abra-Client'), isNull);
+        expect(request.header('X-Abra-App'), isNull);
       },
     );
 
@@ -135,6 +136,8 @@ void main() {
         await h.client.post('auth/refresh', authenticated: false);
         final request = h.adapter.requests.single;
         expect(request.header('X-Abra-Client'), 'web');
+        // Each app has its own refresh cookie on the server
+        expect(request.header('X-Abra-App'), 'customer');
         expect(request.options.extra['withCredentials'], isTrue);
       },
     );

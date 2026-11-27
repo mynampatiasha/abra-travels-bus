@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import '../../shell/portal_refresh_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_localization/shared_localization.dart';
 import 'package:shared_models/shared_models.dart';
@@ -683,8 +684,10 @@ class _PlacesClientManageScreenState
     };
     final isPhone = AbraBreakpoint.of(context) == AbraBreakpoint.phone;
 
-    return ListView(
-      padding: EdgeInsets.all(isPhone ? AbraSpacing.md : AbraSpacing.xl),
+    return PortalPageRefreshHook(
+      onRefresh: () => ref.invalidate(placesListProvider),
+      child: ListView(
+        padding: EdgeInsets.all(isPhone ? AbraSpacing.md : AbraSpacing.xl),
       children: <Widget>[
         Wrap(
           alignment: WrapAlignment.spaceBetween,
@@ -697,14 +700,6 @@ class _PlacesClientManageScreenState
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
-                  Text(
-                    'Network / Places',
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: AbraColors.textSecondary,
-                    ),
-                  ),
-                  Text('Places', style: theme.textTheme.headlineSmall),
-                  const SizedBox(height: AbraSpacing.xs),
                   Text(
                     'Abra keeps one list of boarding and dropping points. '
                     'Ask Abra to add a place you need.',
@@ -890,6 +885,6 @@ class _PlacesClientManageScreenState
           ),
         ),
       ],
-    );
+    ));
   }
 }

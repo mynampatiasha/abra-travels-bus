@@ -8,21 +8,28 @@ import 'package:flutter/widgets.dart';
 /// they mean (success, warning, failure), never as brand colours.
 abstract final class AbraColors {
   // Brand.
-  static const navy = Color(0xFF12304A);
+  static const navy = Color(0xFF0A2A66);
   static const navySecondary = Color(0xFF0B3B6E);
   static const blue = Color(0xFF1677C8);
   static const brightBlue = Color(0xFF0878C9);
   static const skyBlue = Color(0xFF36BDF5);
 
+  /// Sky blue accent alias for [skyBlue].
+  static const sky = skyBlue;
+
   /// Deep blue: emphasis on light surfaces, the dark end of the action
   /// gradient, selected text on [skyContainer].
-  static const deepBlue = Color(0xFF0B4EA2);
+  static const deepBlue = Color(0xFF14398A);
   static const lightBlue = Color(0xFFE8F6FD);
 
   /// Selected chips and seats (with [deepBlue] text).
   static const skyContainer = Color(0xFFDDF3FC);
-  static const lightGray = Color(0xFFF3F5F7);
+  static const lightGray = Color(0xFFF3F6FB);
+  static const pageBackground = Color(0xFFF3F6FB);
   static const white = Color(0xFFFFFFFF);
+
+  /// Soft text on navy surfaces.
+  static const softTextOnNavy = Color(0xFFA9BEE0);
 
   // Meaning only: success and "available", warning and "pending".
   static const teal = Color(0xFF1B8A5A);

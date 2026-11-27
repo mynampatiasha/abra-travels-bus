@@ -20,6 +20,7 @@ import {
   type UpdateBusDto,
 } from './dto/bus.dto';
 import { BusRepository, type StoredBus } from './repositories/bus.repository';
+import { BusDocumentsClientManageService } from './bus_documents_client_manage.service';
 import { SeatLayoutRepository, defaultSeatMap, parseSeatMapToSeats } from './buses_client_manage.service';
 import { SEAT_LAYOUT_MODEL, type SeatLayout } from './buses_client_manage.service';
 import { type Bus, type BusStatus } from './schemas/bus.schema';
@@ -51,6 +52,7 @@ export class BusesAdminManageService {
     private readonly busTypes: BusTypeRepository,
     private readonly operators: OperatorRepository,
     private readonly amenities: AmenitiesService,
+    private readonly documentsService: BusDocumentsClientManageService,
     private readonly changes: AuditedChangeRunner,
     @InjectConnection() private readonly connection: Connection,
   ) {}
@@ -343,6 +345,8 @@ export class BusesAdminManageService {
       createdAt: b.createdAt ? b.createdAt.toISOString() : undefined,
     }));
   }
+
+
 
   private async activeBusType(id: string): Promise<Types.ObjectId> {
     const busType = await this.busTypes.findById(id);

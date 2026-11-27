@@ -12,7 +12,6 @@ import '../../core/async_value_view.dart';
 import '../../core/format/dates.dart';
 import '../../core/ui/adaptive_sheet.dart';
 import '../../core/ui/chips.dart';
-import '../../core/ui/gradient_header.dart';
 import '../../core/ui/illustration.dart';
 import '../../core/ui/responsive.dart';
 import '../../core/ui/skeletons.dart';
@@ -64,13 +63,14 @@ class NotificationsScreen extends ConsumerWidget {
     final gutter = AbraResponsive.gutter(context);
 
     return Scaffold(
-      appBar: GradientAppBar(
+      appBar: AbraTopBar(
         title: l10n.text(CustomerStrings.notifTitle),
         subtitle: (value.value?.isNotEmpty ?? false)
             ? l10n.text(CustomerStrings.notifUnread, <String, Object?>{
                 'count': unread,
               })
             : null,
+        onRefresh: () => ref.refresh(notificationsProvider.future),
         actions: <Widget>[
           IconButton(
             tooltip: l10n.text(CustomerStrings.notifOffersAction),
@@ -333,10 +333,15 @@ class _NotificationTile extends ConsumerWidget {
                               : FontWeight.w800,
                         ),
                       ),
-                      Text(item.body, style: textTheme.bodySmall),
+                      Text(item.body, style: textTheme.bodyMedium),
                       Padding(
                         padding: const EdgeInsets.only(top: 2),
-                        child: Text(time, style: textTheme.bodySmall),
+                        child: Text(
+                          time,
+                          style: textTheme.bodySmall?.copyWith(
+                            color: AbraColors.textSecondary,
+                          ),
+                        ),
                       ),
                     ],
                   ),
@@ -418,6 +423,13 @@ class OffersScreen extends ConsumerStatefulWidget {
   @override
   ConsumerState<OffersScreen> createState() => _OffersScreenState();
 }
+
+/// The prefilled message for an offer code, in the customer's language.
+String offerShareMessage(AbraLocalizations l10n, String code, String offer) =>
+    l10n.text(CustomerStrings.offersShareMessage, <String, Object?>{
+      'code': code,
+      'offer': offer,
+    });
 
 class _OffersScreenState extends ConsumerState<OffersScreen> {
   final Map<String, GlobalKey> _keys = <String, GlobalKey>{};
@@ -521,9 +533,14 @@ class _OffersScreenState extends ConsumerState<OffersScreen> {
     final gutter = AbraResponsive.gutter(context);
 
     return Scaffold(
-      appBar: GradientAppBar(
+      appBar: AbraTopBar(
         title: l10n.text(CustomerStrings.offersTitle),
         subtitle: l10n.text(CustomerStrings.offersSubtitle),
+        onRefresh: () {
+          ref
+            ..invalidate(offersProvider)
+            ..invalidate(offerBannersProvider);
+        },
       ),
       body: RefreshIndicator(
         onRefresh: () async {
@@ -915,6 +932,16 @@ class _OfferCard extends StatelessWidget {
                       ? Icons.check_rounded
                       : Icons.content_copy_rounded,
                   onPressed: onCopy,
+                ),
+              ),
+              // Next to Copy: send the code on WhatsApp or by email
+              AbraShareActions(
+                keyPrefix: 'offer-${offer.code}',
+                compact: true,
+                message: offerShareMessage(l10n, offer.code, offer.description),
+                emailSubject: l10n.text(
+                  CustomerStrings.offersShareSubject,
+                  <String, Object?>{'code': offer.code},
                 ),
               ),
             ],

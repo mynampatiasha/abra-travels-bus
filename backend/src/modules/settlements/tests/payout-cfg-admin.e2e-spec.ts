@@ -68,11 +68,14 @@ describe('Payout and fees (e2e)', () => {
     (body as { error?: { message?: string } }).error?.message ?? '';
 
   beforeAll(async () => {
-    const uri = process.env.MONGODB_URI;
-    if (!uri || !/_test(\?|$)/.test(uri)) {
+    // Own throw-away database by default, like the other e2e suites; a MONGODB_URI given by hand
+    // must still name a *_test database (this suite empties the operators collection)
+    const uri =
+      process.env.MONGODB_URI ?? 'mongodb://localhost:27017/abra_payout_test?directConnection=true';
+    if (!/_test(\?|$)/.test(uri)) {
       throw new Error('Set MONGODB_URI to a throw-away *_test database, never abra_travels');
     }
-    context = await createAuthTestApp();
+    context = await createAuthTestApp({ MONGODB_URI: uri });
     for (const name of ['payout_settings', 'refund_slabs', 'operators']) {
       await context.connection.collection(name).deleteMany({});
     }

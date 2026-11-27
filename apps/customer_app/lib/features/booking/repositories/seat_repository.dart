@@ -44,17 +44,20 @@ SeatMap seatMapFromJson(JsonMap json) {
 }
 
 Seat _seatFromJson(JsonMap json) => Seat(
-  id: '${json['id']}',
-  deck: json['deck'] == 'UPPER' ? SeatDeck.upper : SeatDeck.lower,
+  id: '${json['id'] ?? json['seatNumber'] ?? ''}',
+  deck: '${json['deck']}'.toUpperCase() == 'UPPER' ? SeatDeck.upper : SeatDeck.lower,
   row: (json['row'] as num?)?.toInt() ?? 0,
   column: (json['column'] as num?)?.toInt() ?? 0,
-  status: switch ('${json['status']}') {
+  placeType: ('${json['type'] ?? json['seatType'] ?? ''}').toLowerCase().contains('sleep')
+      ? SeatPlaceType.sleeper
+      : SeatPlaceType.seat,
+  status: switch ('${json['status']}'.toUpperCase()) {
     'AVAILABLE' => SeatStatus.available,
-    'LADIES_ONLY' => SeatStatus.ladiesOnly,
+    'LADIES_ONLY' || 'LADIES' => SeatStatus.ladiesOnly,
     'BLOCKED' => SeatStatus.blocked,
     _ => SeatStatus.booked,
   },
-  farePaise: (json['farePaise'] as num?)?.toInt() ?? 0,
+  farePaise: ((json['pricePaise'] ?? json['farePaise']) as num?)?.toInt() ?? 0,
 );
 
 final seatRepositoryProvider = Provider<SeatRepository>(

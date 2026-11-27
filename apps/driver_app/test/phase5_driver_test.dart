@@ -7,9 +7,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:driver_app/features/driver_rules/driver_rules_driver_screen.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'support/signed_in_driver.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_core/shared_core.dart';
 import 'package:shared_network/shared_network.dart';
+import 'test_localizations.dart';
 
 class _SignedIn implements AuthTokenSource {
   @override
@@ -42,8 +45,11 @@ Future<(FakeHttpAdapter, Widget)> _screen(
   return (
     adapter,
     ProviderScope(
-      overrides: [driverApiClientProvider.overrideWithValue(client)],
-      child: MaterialApp(home: Scaffold(body: home)),
+      overrides: [driverApiClientProvider.overrideWithValue(client), signedInDriverOverride],
+      child: MaterialApp(
+        localizationsDelegates: driverTestLocalizationsDelegates,
+        home: Scaffold(body: home),
+      ),
     ),
   );
 }
@@ -164,8 +170,11 @@ void main() {
         GoRoute(path: '/pre-trip/:tripId', builder: (_, s) => DriverPreTripChecklistScreen(tripId: s.pathParameters['tripId']!)),
       ]);
       await tester.pumpWidget(ProviderScope(
-        overrides: [driverApiClientProvider.overrideWithValue(client)],
-        child: MaterialApp.router(routerConfig: router),
+        overrides: [driverApiClientProvider.overrideWithValue(client), signedInDriverOverride],
+        child: MaterialApp.router(
+        localizationsDelegates: driverTestLocalizationsDelegates,
+        routerConfig: router,
+      ),
       ));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));

@@ -843,6 +843,7 @@ class TestPortal {
       notifications: NotificationCenter(
         repository: NotificationsRepository(client),
         live: _SilentLive(liveEvents),
+        fallbackInterval: null,
       ),
     );
   }

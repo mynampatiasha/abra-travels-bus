@@ -19,26 +19,46 @@ class PortalSectionTitle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        if (breadcrumbs != null && breadcrumbs!.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.only(bottom: AbraSpacing.xs),
-            child: Text(
-              breadcrumbs!.join(' / '),
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: AbraColors.textSecondary,
-              ),
-            ),
-          ),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
+    final hasActions = actions != null && actions!.isNotEmpty;
+
+    // Suppress redundant second big titles that duplicate the shell header
+    final isDuplicatePageTitle = const <String>{
+      'bookings',
+      'trips',
+      'buses',
+      'fleet',
+      'fares',
+      'schedules',
+      'crew',
+      'drivers and crew',
+      'routes',
+      'routes and stops',
+      'earnings',
+      'commission',
+      'offers',
+      'places',
+      'notifications',
+      'staff and roles',
+      'dashboard',
+      'kyc verification',
+      'company details',
+    }.contains(title.trim().toLowerCase());
+
+    if (isDuplicatePageTitle && subtitle == null && !hasActions) {
+      return const SizedBox.shrink();
+    }
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AbraSpacing.sm),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (!isDuplicatePageTitle)
                   Text(
                     title,
                     style: theme.textTheme.headlineSmall?.copyWith(
@@ -46,23 +66,24 @@ class PortalSectionTitle extends StatelessWidget {
                       color: AbraColors.textPrimary,
                     ),
                   ),
-                  if (subtitle != null)
-                    Text(
-                      subtitle!,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: AbraColors.textSecondary,
-                      ),
+                if (subtitle != null) ...[
+                  if (!isDuplicatePageTitle) const SizedBox(height: 4),
+                  Text(
+                    subtitle!,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: AbraColors.textSecondary,
                     ),
+                  ),
                 ],
-              ),
+              ],
             ),
-            if (actions != null && actions!.isNotEmpty) ...[
-              const SizedBox(width: AbraSpacing.md),
-              Wrap(spacing: AbraSpacing.sm, children: actions!),
-            ],
+          ),
+          if (hasActions) ...[
+            const SizedBox(width: AbraSpacing.md),
+            ...actions!,
           ],
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

@@ -105,5 +105,7 @@
   "driverWelcomeStatTripsToday": "Trips today",
   "driverWelcomeStatPassengersToday": "Passengers booked today",
   "driverWelcomeStatUpcoming": "Upcoming trips",
-  "driverWelcomeBrandName": "Abra Travels"
+  "driverWelcomeBrandName": "Abra Travels",
+  "driverMyBuses": "My buses",
+  "driverBeforeYouStart": "Before you start"
 }

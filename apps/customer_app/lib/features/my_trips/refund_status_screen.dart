@@ -8,11 +8,11 @@ import 'package:shared_ui/shared_ui.dart';
 import '../../core/async_value_view.dart';
 import '../../core/format/dates.dart';
 import '../../core/format/rupees.dart';
-import '../../core/ui/gradient_header.dart';
 import '../../core/ui/sticky_action_bar.dart';
 import '../../l10n/customer_strings.dart';
 import '../../routing/app_routes.dart';
 import '../booking/controllers/ticket_actions.dart';
+import '../booking/controllers/url_launcher_provider.dart';
 import '../discovery/controllers/travel_dates.dart';
 import '../discovery/widgets/discovery_text.dart';
 import 'controllers/trips_controller.dart';
@@ -33,13 +33,14 @@ class RefundStatusScreen extends ConsumerWidget {
     final value = ref.watch(bookingProvider(bookingId));
     final booking = value.value;
     return Scaffold(
-      appBar: GradientAppBar(
+      appBar: AbraTopBar(
         title: l10n.text(CustomerStrings.refundTitle),
         subtitle: booking == null
             ? null
             : l10n.text(CustomerStrings.ticketBarSubtitle, <String, Object?>{
                 'pnr': booking.ticket.pnr,
               }),
+        onRefresh: () => ref.refresh(bookingProvider(bookingId).future),
       ),
       bottomNavigationBar: StickyActionBar(
         actionLabel: l10n.text(CustomerStrings.refundBack),
@@ -49,7 +50,7 @@ class RefundStatusScreen extends ConsumerWidget {
         value: value,
         onRetry: () => ref.invalidate(bookingProvider(bookingId)),
         data: (context, booking) => booking.refund == null
-            ? const SizedBox.shrink()
+            ? _NoRefundView(booking: booking)
             : _Refund(booking: booking, refund: booking.refund!),
       ),
     );
@@ -158,9 +159,11 @@ class _Refund extends ConsumerWidget {
                           ),
                         ),
                         Text(
-                          l10n.text(CustomerStrings.refundTo, <String, Object?>{
-                            'method': refund.methodLabel,
-                          }),
+                          refund.amountPaise == 0
+                              ? l10n.text(CustomerStrings.refundNoPayable)
+                              : l10n.text(CustomerStrings.refundTo, <String, Object?>{
+                                  'method': refund.methodLabel,
+                                }),
                           style: textTheme.bodySmall?.copyWith(
                             color: AbraColors.white.withValues(alpha: 0.9),
                           ),
@@ -242,7 +245,97 @@ class _Refund extends ConsumerWidget {
                         },
                         icon: const Icon(Icons.content_copy_rounded),
                       ),
+                    // Next to Copy UTR: send the bank reference on WhatsApp or by email
+                    if (done && refund.utr != null)
+                      AbraShareActions(
+                        keyPrefix: 'refund-utr',
+                        compact: true,
+                        message: l10n.text(
+                          CustomerStrings.refundShareMessage,
+                          <String, Object?>{
+                            'pnr': ticket.pnr,
+                            'amount': formatRupees(
+                              l10n,
+                              refund.amountPaise,
+                              currencyCode: ticket.currency,
+                            ),
+                            'utr': refund.utr,
+                          },
+                        ),
+                        emailSubject: l10n.text(
+                          CustomerStrings.refundShareSubject,
+                          <String, Object?>{'pnr': ticket.pnr},
+                        ),
+                        opener: ref.read(urlLauncherProvider),
+                      ),
                   ],
+                ),
+              ),
+              const SizedBox(height: AbraSpacing.sm),
+              TextButton.icon(
+                onPressed: () => context.go(AppRoutes.support),
+                icon: const Icon(Icons.help_outline_rounded),
+                label: Text(l10n.text(CustomerStrings.refundHelp)),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Shown when a booking has been cancelled but the refund record is being prepared
+/// or when cancelled under 0% non-refundable rules.
+class _NoRefundView extends ConsumerWidget {
+  const _NoRefundView({required this.booking});
+
+  final Booking booking;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AbraLocalizations.of(context);
+    final textTheme = Theme.of(context).textTheme;
+
+    return RefreshIndicator(
+      onRefresh: () => ref.refresh(bookingProvider(booking.id).future),
+      child: Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 640),
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: AbraResponsive.pagePadding(context),
+            children: <Widget>[
+              AbraCard(
+                child: Padding(
+                  padding: const EdgeInsets.all(AbraSpacing.lg),
+                  child: Column(
+                    children: <Widget>[
+                      const Icon(
+                        Icons.hourglass_empty_rounded,
+                        size: 48,
+                        color: AbraColors.navy,
+                      ),
+                      const SizedBox(height: AbraSpacing.md),
+                      Text(
+                        l10n.text(CustomerStrings.refundTitle),
+                        style: textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
+                      ),
+                      const SizedBox(height: AbraSpacing.sm),
+                      Text(
+                        l10n.text(CustomerStrings.refundProcessingNotice),
+                        textAlign: TextAlign.center,
+                        style: textTheme.bodyMedium?.copyWith(color: AbraColors.textSecondary),
+                      ),
+                      const SizedBox(height: AbraSpacing.lg),
+                      FilledButton.icon(
+                        onPressed: () => ref.refresh(bookingProvider(booking.id).future),
+                        icon: const Icon(Icons.refresh_rounded),
+                        label: Text(l10n.text(CustomerStrings.refundCheckStatus)),
+                      ),
+                    ],
+                  ),
                 ),
               ),
               const SizedBox(height: AbraSpacing.sm),

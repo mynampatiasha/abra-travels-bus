@@ -19,6 +19,15 @@ abstract interface class ReconnectingLiveSource {
   Stream<void> get connections;
 }
 
+/// A live channel that can say whether it is connected right now, and be
+/// told to reconnect at once (the app woke up, or the network came back)
+/// instead of waiting for its next retry.
+abstract interface class LiveConnectionStatus {
+  bool get isLive;
+
+  void reconnectNow();
+}
+
 /// Something that can follow a topic of the live channel (`trip:<id>`): each message of the topic
 /// arrives as its type (`seat.changed`). The follow survives reconnects and ends with the stream.
 abstract interface class LiveTopicFollower {
@@ -30,10 +39,40 @@ abstract interface class LiveChannelSource {
   Stream<Map<String, dynamic>> get liveEvents;
 }
 
+/// A live channel that never emits and starts no timers. For tests.
+class SilentLiveNotificationSource
+    implements
+        LiveNotificationSource,
+        ReconnectingLiveSource,
+        LiveConnectionStatus {
+  const SilentLiveNotificationSource();
+
+  @override
+  Stream<NotificationItem> connect(Future<String?> Function() accessToken) =>
+      const Stream<NotificationItem>.empty();
+
+  @override
+  Future<void> disconnect() async {}
+
+  @override
+  Stream<void> get connections => const Stream<void>.empty();
+
+  @override
+  bool get isLive => false;
+
+  @override
+  void reconnectNow() {}
+}
+
 /// Socket.IO to the API. It carries only notifications for the signed-in
 /// person; the server accepts a connection only with a valid access token.
 class SocketLiveNotificationSource
-    implements LiveNotificationSource, ReconnectingLiveSource, LiveTopicFollower, LiveChannelSource {
+    implements
+        LiveNotificationSource,
+        ReconnectingLiveSource,
+        LiveConnectionStatus,
+        LiveTopicFollower,
+        LiveChannelSource {
   SocketLiveNotificationSource(this._serverOrigin);
 
   final String _serverOrigin;
@@ -50,13 +89,27 @@ class SocketLiveNotificationSource
   Timer? _retry;
   var _attempt = 0;
   var _stopped = true;
+  Future<String?> Function()? _accessToken;
 
   @override
   Stream<Map<String, dynamic>> get liveEvents => _liveEvents.stream;
 
   @override
+  bool get isLive => _ready;
+
+  @override
+  void reconnectNow() {
+    final accessToken = _accessToken;
+    if (_stopped || _ready || accessToken == null) return;
+    _retry?.cancel();
+    _attempt = 0;
+    unawaited(_open(accessToken));
+  }
+
+  @override
   Stream<NotificationItem> connect(Future<String?> Function() accessToken) {
     _stopped = false;
+    _accessToken = accessToken;
     // Closed in disconnect()
     // ignore: close_sinks
     final controller = StreamController<NotificationItem>.broadcast();

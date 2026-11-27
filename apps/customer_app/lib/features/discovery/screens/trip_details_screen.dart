@@ -7,7 +7,6 @@ import 'package:shared_theme/shared_theme.dart';
 import 'package:shared_ui/shared_ui.dart';
 
 import '../../../core/async_value_view.dart';
-import '../../../core/ui/gradient_header.dart';
 import '../../../core/ui/sticky_action_bar.dart';
 import '../../../l10n/customer_strings.dart';
 import '../../../routing/app_routes.dart';
@@ -50,7 +49,7 @@ class TripDetailsScreen extends ConsumerWidget {
     }
 
     return Scaffold(
-      appBar: GradientAppBar(
+      appBar: AbraTopBar(
         title: loaded == null
             ? l10n.text(CustomerStrings.routeTripTitle)
             : text.route(loaded.origin.name, loaded.destination.name),

@@ -6,9 +6,9 @@ import 'package:go_router/go_router.dart';
 import 'package:shared_authentication/shared_authentication.dart';
 import 'package:shared_localization/shared_localization.dart';
 import 'package:shared_theme/shared_theme.dart';
+import 'package:shared_ui/shared_ui.dart';
 
 import '../../app/providers.dart';
-import '../../core/ui/gradient_header.dart';
 import '../../core/ui/sticky_action_bar.dart';
 import '../../l10n/customer_strings.dart';
 import '../../routing/app_routes.dart';
@@ -49,7 +49,7 @@ class LanguageScreen extends ConsumerWidget {
     final controller = ref.watch(appDependenciesProvider).localeController;
 
     return Scaffold(
-      appBar: GradientAppBar(
+      appBar: AbraTopBar(
         title: l10n.text(CustomerStrings.languageTitle),
         automaticallyImplyLeading: !isFirstLaunch,
       ),

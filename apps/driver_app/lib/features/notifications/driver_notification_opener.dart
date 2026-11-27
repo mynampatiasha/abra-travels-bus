@@ -8,7 +8,6 @@ import 'package:shared_notifications/shared_notifications.dart';
 
 import '../../app/providers.dart';
 import '../../routing/driver_routes.dart';
-import 'notifications_driver_screen.dart';
 
 /// Single unified helper for opening notifications across the driver app.
 /// Used by the notifications list screen, toasts, and tapped push notifications.
@@ -19,12 +18,12 @@ abstract final class DriverNotificationOpener {
     NotificationItem item,
   ) async {
     final container = ProviderScope.containerOf(context, listen: false);
-    final repo = container.read(driverNotificationsRepositoryProvider);
-    unawaited(repo.markRead(item.id).then((_) {
-      try {
-        container.invalidate(driverNotificationsProvider);
-      } catch (_) {}
-    }).catchError((_) => 0));
+    // The live center marks it read on the server and updates the list and badge.
+    if (!item.read) {
+      unawaited(
+        container.read(driverNotificationCenterProvider).markRead(item).catchError((_) {}),
+      );
+    }
 
     if (!context.mounted) return;
 

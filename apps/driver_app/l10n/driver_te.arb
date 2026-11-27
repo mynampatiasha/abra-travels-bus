@@ -106,5 +106,7 @@
   "driverWelcomeStatTripsToday": "ఈరోజు ప్రయాణాలు",
   "driverWelcomeStatPassengersToday": "ఈరోజు బుక్ అయిన ప్రయాణికులు",
   "driverWelcomeStatUpcoming": "రాబోయే ప్రయాణాలు",
-  "driverWelcomeBrandName": "Abra Travels"
+  "driverWelcomeBrandName": "Abra Travels",
+  "driverMyBuses": "నా బస్సులు",
+  "driverBeforeYouStart": "మీరు ప్రారంభించడానికి ముందు"
 }

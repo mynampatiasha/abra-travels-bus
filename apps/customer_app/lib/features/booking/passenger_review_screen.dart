@@ -8,7 +8,6 @@ import 'package:shared_ui/shared_ui.dart';
 
 import '../../app/providers.dart';
 import '../../core/format/rupees.dart';
-import '../../core/ui/gradient_header.dart';
 import '../../l10n/customer_strings.dart';
 import '../../routing/app_routes.dart';
 import '../discovery/controllers/trip_search_controller.dart';
@@ -358,7 +357,7 @@ class HoldExpiredScreen extends ConsumerWidget {
     }
 
     return Scaffold(
-      appBar: GradientAppBar(
+      appBar: AbraTopBar(
         title: l10n.text(CustomerStrings.holdExpiredBarTitle),
       ),
       body: AbraPageContainer(

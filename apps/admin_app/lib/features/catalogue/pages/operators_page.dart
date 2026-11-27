@@ -68,13 +68,24 @@ class OperatorsPage extends ConsumerWidget {
         ColumnSpec(
           AdminStrings.opNameColumn,
           (context, r) {
-            final owner = (r['owner'] as Map<Object?, Object?>?)?['name'] ??
-                r['owner'] ??
-                '';
-            final city = r['city'] ?? '';
+            // The list sends owner {name: null, ...} when an operator has no owner yet: never
+            // show that map or the word null as text
+            final ownerRaw = r['owner'];
+            var ownerName = '';
+            if (ownerRaw is Map) {
+              final n = ownerRaw['name']?.toString().trim();
+              if (n != null && n.isNotEmpty && n != 'null') ownerName = n;
+            } else if (ownerRaw != null) {
+              final s = ownerRaw.toString().trim();
+              if (s.isNotEmpty && s != 'null' && !s.startsWith('{')) ownerName = s;
+            }
+            final ownerDisplay = ownerName.isNotEmpty
+                ? ownerName
+                : AbraLocalizations.of(context).text(AdminStrings.opNoOwnerYet);
+            final city = r['city']?.toString().trim() ?? '';
             final sub = [
-              if ('$owner'.isNotEmpty) '$owner',
-              if ('$city'.isNotEmpty) '$city',
+              ownerDisplay,
+              if (city.isNotEmpty && city != 'null') city,
             ].join(' - ');
             return InkWell(
               onTap: () => context.go(AdminRoutes.operatorOf('${r['id']}')),

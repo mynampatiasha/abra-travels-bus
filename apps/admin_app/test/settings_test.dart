@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:admin_app/routing/admin_routes.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -503,8 +506,37 @@ void main() {
 
       await tapOn(tester, find.text('Security'));
       expect(find.text('Yes'), findsOneWidget);
+      expect(find.text('Set on the server for everyone. They change only with a new release.'), findsOneWidget);
+      expect(find.text('Staff sign in again after (days)'), findsOneWidget);
+      expect(find.text('Customers sign in again after (days)'), findsOneWidget);
       expect(find.text('Wrong passwords in a row before a pause'), findsOneWidget);
+      expect(find.text('Pause after wrong passwords (minutes)'), findsOneWidget);
+      expect(find.text('Sign-in code valid for (minutes)'), findsOneWidget);
       expect(find.textContaining('Not connected yet'), findsNothing);
+    });
+
+    test('Settings, offers and operator owner labels exist in all 8 languages', () {
+      const languages = ['en', 'hi', 'te', 'kn', 'ta', 'ml', 'mr', 'bn'];
+      const keys = [
+        'settingsRulesNote',
+        'settingsStaffSessionDays',
+        'settingsCustomerSessionDays',
+        'settingsMaxFailedSignIns',
+        'settingsLockoutMinutes',
+        'settingsOtpValidMinutes',
+        'offersTabTestCoupon',
+        'offersTabUsageReport',
+        'opNoOwnerYet',
+      ];
+      for (final lang in languages) {
+        final file = File('l10n/admin_$lang.arb');
+        expect(file.existsSync(), isTrue, reason: 'admin_$lang.arb should exist');
+        final content = jsonDecode(file.readAsStringSync()) as Map<String, dynamic>;
+        for (final k in keys) {
+          expect(content.containsKey(k), isTrue, reason: 'Key $k missing in $lang');
+          expect((content[k] as String).trim().isNotEmpty, isTrue, reason: 'Key $k empty in $lang');
+        }
+      }
     });
   });
 }

@@ -3,6 +3,7 @@ import { getPublicApiClient } from '../lib/abra-public-api-client';
 import { HomeSearchForm } from '../components/home-search-form';
 import { RouteScheduleSummary } from '../components/route-schedule-summary';
 import { buildSearchHandoverUrl } from '../lib/booking-app-links';
+import { todayInIndia } from '../lib/format-india-time';
 
 interface SearchViewProps {
   from?: string;
@@ -19,7 +20,7 @@ export async function SearchView({
 }: SearchViewProps) {
   const api = getPublicApiClient();
   const cities = await api.cities();
-  const todayStr = new Date().toISOString().slice(0, 10);
+  const todayStr = todayInIndia();
   const travelDate = date || todayStr;
 
   const trips = from && to ? await api.searchTrips(from, to, travelDate) : [];

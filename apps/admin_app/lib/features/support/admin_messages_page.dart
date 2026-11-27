@@ -24,14 +24,14 @@ class AdminMessagesPage extends ConsumerWidget {
 
   static String _formatDateTime(Object? iso) {
     if (iso == null) return '';
-    final dt = DateTime.tryParse('$iso')?.toLocal();
+    final dt = parseIndiaTime(iso);
     if (dt == null) return '$iso';
     return DateFormat('d MMM y, h:mm a').format(dt);
   }
 
   static String _formatTime(Object? iso) {
     if (iso == null) return '';
-    final dt = DateTime.tryParse('$iso')?.toLocal();
+    final dt = parseIndiaTime(iso);
     if (dt == null) return '';
     return DateFormat('h:mm a').format(dt);
   }

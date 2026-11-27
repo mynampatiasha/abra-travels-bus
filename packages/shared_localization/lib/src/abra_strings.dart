@@ -18,6 +18,7 @@ abstract final class AbraStrings {
   static const commonLoading = 'commonLoading';
   static const commonSignIn = 'commonSignIn';
   static const commonSignOut = 'commonSignOut';
+  static const commonRefresh = 'commonRefresh';
 
   /// The Table | List view switch (`AbraViewSwitch`).
   static const commonViewTable = 'commonViewTable';
@@ -102,6 +103,17 @@ abstract final class AbraStrings {
   static const assistantWhatsappLateBody = 'assistantWhatsappLateBody';
 
   /// Every key above.
+  // Sharing (shared_ui AbraShareActions)
+  static const commonShareCopy = 'commonShareCopy';
+  static const commonShareCopyLink = 'commonShareCopyLink';
+  static const commonShareCopied = 'commonShareCopied';
+  static const commonShareLinkCopied = 'commonShareLinkCopied';
+  static const commonShareWhatsApp = 'commonShareWhatsApp';
+  static const commonShareWhatsAppHint = 'commonShareWhatsAppHint';
+  static const commonShareEmail = 'commonShareEmail';
+  static const commonShareEmailHint = 'commonShareEmailHint';
+  static const commonShareWhatsAppFallback = 'commonShareWhatsAppFallback';
+  static const commonShareEmailFallback = 'commonShareEmailFallback';
 
   // The welcome page, the tour and the "welcome back" screen of every app.
   static const introTakeTour = 'introTakeTour';
@@ -116,6 +128,30 @@ abstract final class AbraStrings {
   static const introWelcomeBack = 'introWelcomeBack';
   static const introYourDay = 'introYourDay';
   static const introTourLabel = 'introTourLabel';
+  static const busDocsTitle = 'busDocsTitle';
+  static const busDocsNone = 'busDocsNone';
+  static const busDocMissing = 'busDocMissing';
+  static const busDocExpired = 'busDocExpired';
+  static const busDocExpiresToday = 'busDocExpiresToday';
+  static const busDocExpiring = 'busDocExpiring';
+  static const busDocValid = 'busDocValid';
+  static const busDocFiles = 'busDocFiles';
+  static const busDocTypeRc = 'busDocTypeRc';
+  static const busDocTypeInsurance = 'busDocTypeInsurance';
+  static const busDocTypePermit = 'busDocTypePermit';
+  static const busDocTypeFitness = 'busDocTypeFitness';
+  static const busDocTypePollution = 'busDocTypePollution';
+  static const busDocTypeRoadTax = 'busDocTypeRoadTax';
+  static const busDocTypeOther = 'busDocTypeOther';
+  static const seatMapTitle = 'seatMapTitle';
+  static const seatMapNotSaved = 'seatMapNotSaved';
+  static const seatMapLowerDeck = 'seatMapLowerDeck';
+  static const seatMapUpperDeck = 'seatMapUpperDeck';
+  static const seatMapFront = 'seatMapFront';
+  static const seatMapLadies = 'seatMapLadies';
+  static const seatMapSleeper = 'seatMapSleeper';
+  static const seatMapSeat = 'seatMapSeat';
+  static const seatMapBlocked = 'seatMapBlocked';
 
   static const stateNoPermission = 'stateNoPermission';
   static const stateNoLongerAvailable = 'stateNoLongerAvailable';
@@ -134,6 +170,7 @@ abstract final class AbraStrings {
     commonViewTable,
     commonViewList,
     commonViewSwitchLabel,
+    commonRefresh,
     commonRequestReference,
     commonRetryInSeconds,
     languageFollowDevice,
@@ -196,6 +233,16 @@ abstract final class AbraStrings {
     assistantWhatsappTextOnly,
     assistantWhatsappLateTitle,
     assistantWhatsappLateBody,
+    commonShareCopy,
+    commonShareCopyLink,
+    commonShareCopied,
+    commonShareLinkCopied,
+    commonShareWhatsApp,
+    commonShareWhatsAppHint,
+    commonShareEmail,
+    commonShareEmailHint,
+    commonShareWhatsAppFallback,
+    commonShareEmailFallback,
     introTakeTour,
     introSkip,
     introNext,
@@ -206,5 +253,29 @@ abstract final class AbraStrings {
     introTourLabel,
     stateNoPermission,
     stateNoLongerAvailable,
-  };
+    busDocsTitle,
+    busDocsNone,
+    busDocMissing,
+    busDocExpired,
+    busDocExpiresToday,
+    busDocExpiring,
+    busDocValid,
+    busDocFiles,
+    busDocTypeRc,
+    busDocTypeInsurance,
+    busDocTypePermit,
+    busDocTypeFitness,
+    busDocTypePollution,
+    busDocTypeRoadTax,
+    busDocTypeOther,
+    seatMapTitle,
+    seatMapNotSaved,
+    seatMapLowerDeck,
+    seatMapUpperDeck,
+    seatMapFront,
+    seatMapLadies,
+    seatMapSleeper,
+    seatMapSeat,
+    seatMapBlocked,
+};
 }
