@@ -159,7 +159,11 @@ void main() {
       final app = TestApp();
       await app.pump(tester);
 
-      for (final location in ['/payment', '/ticket/tkt-1', '/my-trips/bk-1']) {
+      for (final location in [
+        '/notifications',
+        '/ticket/tkt-1',
+        '/my-trips/bk-1',
+      ]) {
         await open(tester, location);
         expect(locationOf(tester), location);
         expect(signInSheet, findsOneWidget, reason: location);
@@ -212,19 +216,19 @@ void main() {
         'they are and is told so', (tester) async {
       final app = TestApp(stored: storedSession);
       await app.pump(tester);
-      await open(tester, '/payment');
-      expect(find.byType(FeatureUnavailableScreen), findsOneWidget);
+      await open(tester, '/notifications');
+      expect(find.text('Log in to continue'), findsNothing);
 
       // What the API client does when the server rejects the session.
       await app.run(tester, app.sessionManager.onSessionRejected());
 
-      expect(locationOf(tester), '/payment');
+      expect(locationOf(tester), '/notifications');
       expect(find.text('Session ended'), findsOneWidget);
       expect(await app.secureStore.read(AuthTokenStore.accessTokenKey), isNull);
 
       await tester.tap(find.text('Not now'));
       await tester.pumpAndSettle();
-      expect(locationOf(tester), '/payment');
+      expect(locationOf(tester), '/notifications');
       expect(find.text('Log in to continue'), findsOneWidget);
     });
 
@@ -349,43 +353,31 @@ void main() {
   });
 
   group('screens that are not built yet', () {
-    testWidgets('say so, and offer no controls', (tester) async {
+    testWidgets('have no placeholder route left: their old locations show '
+        'the page-not-found screen, never the not-built one', (tester) async {
       final app = TestApp(stored: storedSession);
       await app.pump(tester);
 
-      for (final (location, title) in [
-        ('/bus/b-1', 'Bus details'),
-        ('/seats', 'Choose seats'),
-        ('/passenger-details', 'Passenger details'),
-        ('/booking-review', 'Review booking'),
-        ('/payment', 'Payment'),
-        ('/booking-success', 'Booking'),
-        ('/cancel-booking', 'Cancel booking'),
-        ('/live-tracking', 'Live tracking'),
-        ('/women-safety', 'Women Safety'),
-        ('/settings', 'Settings'),
+      for (final location in [
+        '/bus/b-1',
+        '/seats',
+        '/passenger-details',
+        '/booking-review',
+        '/payment',
+        '/booking-success',
+        '/cancel-booking',
+        '/live-tracking',
+        '/women-safety',
+        '/settings',
+        '/support/contact',
       ]) {
         await open(tester, location);
-        final screen = find.byType(FeatureUnavailableScreen);
-        expect(screen, findsOneWidget, reason: location);
-        expect(find.text(title), findsWidgets, reason: location);
-        expect(find.text(notBuiltLabel), findsOneWidget, reason: location);
-        for (final control in [
-          AbraButton,
-          TextField,
-          Checkbox,
-          Switch,
-          InkWell,
-        ]) {
-          expect(
-            find.descendant(
-              of: find.byType(FeatureUnavailableBody),
-              matching: find.byType(control),
-            ),
-            findsNothing,
-            reason: '$location has a $control',
-          );
-        }
+        expect(find.byType(PageNotFoundScreen), findsOneWidget, reason: location);
+        expect(
+          find.byType(FeatureUnavailableScreen),
+          findsNothing,
+          reason: location,
+        );
       }
       expect(app.requestedPaths, ['me'], reason: 'no business API call');
     });
