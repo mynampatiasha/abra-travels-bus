@@ -19,6 +19,13 @@ import '../otp_sign_in_controller.dart';
 import '../seconds_ticker.dart';
 import '../sign_in_problem.dart';
 
+/// The server's answer when the Google or Apple account belongs to a staff or
+/// operator sign-in, in the customer's language; other messages stay as sent.
+String _socialError(AbraLocalizations l10n, String message) =>
+    message == 'Use the sign-in page for your existing account.'
+    ? l10n.text(CustomerStrings.socialSignInOtherAccount)
+    : message;
+
 /// The two steps of sign-in.
 enum SignInStepView { phone, code }
 
@@ -168,6 +175,9 @@ class _PhoneStepState extends ConsumerState<PhoneStep>
                 termsAccepted: _socialTerms,
                 enabled: !signIn.isBusy,
                 provider: SocialSignInProvider.google,
+                errorTitle: l10n.text(CustomerStrings.socialSignInFailedTitle),
+                okLabel: l10n.text(AbraStrings.commonOk),
+                translateError: (message) => _socialError(l10n, message),
                 exchange: (token, password) async {
                   final manager = ref.read(sessionManagerProvider);
                   await manager.signInWithGoogle(
@@ -188,6 +198,9 @@ class _PhoneStepState extends ConsumerState<PhoneStep>
                 termsAccepted: _socialTerms,
                 enabled: !signIn.isBusy,
                 provider: SocialSignInProvider.apple,
+                errorTitle: l10n.text(CustomerStrings.socialSignInFailedTitle),
+                okLabel: l10n.text(AbraStrings.commonOk),
+                translateError: (message) => _socialError(l10n, message),
                 exchange: (token, password) async {
                   final manager = ref.read(sessionManagerProvider);
                   await manager.signInWithApple(

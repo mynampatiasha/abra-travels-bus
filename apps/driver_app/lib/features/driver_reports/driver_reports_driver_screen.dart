@@ -4,6 +4,7 @@ import 'package:shared_localization/shared_localization.dart';
 import 'package:shared_ui/shared_ui.dart';
 import '../../app/providers.dart';
 import '../../core/l10n/driver_strings.dart';
+import '../../core/page_refresh.dart';
 import '../driver_rules/driver_api_helpers.dart';
 
 List<Map<String, dynamic>> _maps(Object? value) =>
@@ -87,26 +88,26 @@ class DriverReportsScreen extends ConsumerWidget {
     final events = ref.watch(driverEventReportTypesProvider);
     final mine = ref.watch(driverReportsListProvider);
     final l10n = AbraLocalizations.of(context);
+    // Due reports, report types and sent reports: three requests at once.
+    Future<void> refresh() => ref.refreshPage(context, [
+      driverDueReportsProvider,
+      driverReportsListProvider,
+      driverEventReportTypesProvider,
+    ]);
     return Scaffold(
       appBar: AbraTopBar(
         title: l10n.text(DriverStrings.tabReports),
-        onRefresh: () {
-          ref.invalidate(driverDueReportsProvider);
-          ref.invalidate(driverReportsListProvider);
-          ref.invalidate(driverEventReportTypesProvider);
-        },
+        onRefresh: refresh,
       ),
-      body: RefreshIndicator(
-        onRefresh: () async {
-          ref.invalidate(driverDueReportsProvider);
-          ref.invalidate(driverReportsListProvider);
-          ref.invalidate(driverEventReportTypesProvider);
-        },
+      body: AbraPullToRefresh(
+        onRefresh: refresh,
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
             const Text('To send', style: TextStyle(fontWeight: FontWeight.w800)),
           due.when(
+            skipLoadingOnReload: true,
+            skipError: true,
             loading: () => const Padding(padding: EdgeInsets.all(16), child: LinearProgressIndicator()),
             error: (e, _) => _error(e, () => ref.invalidate(driverDueReportsProvider)),
             data: (list) {
@@ -130,6 +131,8 @@ class DriverReportsScreen extends ConsumerWidget {
           const SizedBox(height: 16),
           const Text('Report something now', style: TextStyle(fontWeight: FontWeight.w800)),
           events.when(
+            skipLoadingOnReload: true,
+            skipError: true,
             loading: () => const Padding(padding: EdgeInsets.all(16), child: LinearProgressIndicator()),
             error: (e, _) => _error(e, () => ref.invalidate(driverEventReportTypesProvider)),
             data: (types) => Wrap(
@@ -148,6 +151,8 @@ class DriverReportsScreen extends ConsumerWidget {
           const SizedBox(height: 16),
           const Text('Sent by you', style: TextStyle(fontWeight: FontWeight.w800)),
           mine.when(
+            skipLoadingOnReload: true,
+            skipError: true,
             loading: () => const Padding(padding: EdgeInsets.all(16), child: LinearProgressIndicator()),
             error: (e, _) => _error(e, () => ref.invalidate(driverReportsListProvider)),
             data: (list) => list.isEmpty

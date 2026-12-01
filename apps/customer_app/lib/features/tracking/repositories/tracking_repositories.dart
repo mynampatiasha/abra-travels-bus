@@ -20,37 +20,86 @@ class ApiTrackingRepository implements TrackingRepository {
   @override
   Future<TrackingSnapshot> snapshot(String bookingId, {bool retry = false}) async {
     final res = await client.get('/customer/bookings/$bookingId/tracking');
-    final data = res.data as Map<String, dynamic>;
-    final stops = (data['stops'] as List<dynamic>?) ?? [];
-    String nextStopName = 'Destination';
-    if (data['nextStopName'] != null) {
-      nextStopName = data['nextStopName'] as String;
-    } else if (stops.isNotEmpty && stops.first is Map<String, dynamic>) {
-      nextStopName = (stops.first as Map<String, dynamic>)['name'] as String? ?? 'Destination';
-    }
-
-    final recAt = data['recordedAt'] != null
-        ? DateTime.tryParse(data['recordedAt'] as String) ?? DateTime.now()
-        : DateTime.now();
-
-    final isDelayed = data['state'] == 'DELAYED';
-    final isArrived = data['state'] == 'ARRIVED';
-
-    return TrackingSnapshot(
-      busNumber: data['busRegistration'] as String? ?? 'Bus',
-      busTypeName: 'AC Sleeper',
-      operatorName: data['operatorName'] as String? ?? 'Abra Travels',
-      driverName: data['driverName'] as String? ?? 'Driver',
-      stopName: nextStopName,
-      etaMinutes: (data['etaMinutes'] as num?)?.toInt() ?? 15,
-      lastPingAt: recAt,
-      busProgress: isArrived ? 1.0 : ((data['progress'] as num?)?.toDouble() ?? 0.65),
-      stopProgress: 0.85,
-      isDelayed: isDelayed,
-      distanceKm: (data['distanceRemainingKm'] as num?)?.toDouble() ?? 12.5,
-      tripId: data['tripId'] as String?,
-    );
+    return trackingSnapshotFromJson(res.data as Map<String, dynamic>);
   }
+}
+
+/// The server's answer as it is: what it does not know stays unknown.
+TrackingSnapshot trackingSnapshotFromJson(Map<String, dynamic> data) {
+  final rawStops = ((data['stops'] as List<dynamic>?) ?? const <dynamic>[])
+      .whereType<Map<dynamic, dynamic>>()
+      .toList();
+  final stops = <TrackingStopPoint>[
+    for (final s in rawStops)
+      if (s['latitude'] is num && s['longitude'] is num)
+        TrackingStopPoint(
+          name: '${s['name'] ?? ''}',
+          latitude: (s['latitude'] as num).toDouble(),
+          longitude: (s['longitude'] as num).toDouble(),
+          arrived: s['arrived'] == true,
+        ),
+  ];
+
+  // The passenger cares about their own point: boarding until the bus has
+  // passed it, then where they get down
+  Map<dynamic, dynamic>? own;
+  for (final key in const ['boardingStop', 'droppingStop']) {
+    final stop = data[key];
+    if (stop is Map && stop['passed'] != true && stop['etaMinutes'] is num) {
+      own = stop;
+      break;
+    }
+  }
+
+  final nextName = data['nextStopName'] as String?;
+  final next = rawStops.where((s) => s['name'] == nextName && s['arrived'] != true);
+  final nextEta = next.isEmpty ? null : (next.first['etaMinutes'] as num?)?.toInt();
+  final route = data['route'];
+  final destination = route is Map ? '${route['to'] ?? ''}' : '';
+  // The name and the time always belong to the same stop
+  final eta = own != null
+      ? (own['etaMinutes'] as num).toInt()
+      : nextEta ?? (data['etaMinutes'] as num?)?.toInt();
+  final stopName = own != null
+      ? '${own['name'] ?? ''}'
+      : nextEta != null
+      ? nextName!
+      : nextName ?? destination;
+  final etaSource = own != null ? own['etaSource'] : data['etaSource'];
+
+  final status = data['status'] as String? ?? 'SIGNAL_LOST';
+  final latitude = (data['latitude'] as num?)?.toDouble();
+  final longitude = (data['longitude'] as num?)?.toDouble();
+  final hasPosition = data['hasPosition'] == true;
+  final recordedAt = DateTime.tryParse('${data['recordedAt'] ?? ''}');
+  final progress = (data['progressPercent'] as num?)?.toDouble();
+
+  return TrackingSnapshot(
+    busNumber: data['busRegistration'] as String? ?? '',
+    busTypeName: data['busTypeName'] as String? ?? '',
+    operatorName: data['operatorName'] as String? ?? '',
+    driverName: data['driverName'] as String? ?? '',
+    stopName: stopName,
+    etaMinutes: eta ?? 0,
+    hasEta: eta != null,
+    lastPingAt: recordedAt ?? DateTime.fromMillisecondsSinceEpoch(0),
+    busProgress: ((progress ?? 0) / 100).clamp(0.0, 1.0),
+    stopProgress: 1,
+    isDelayed: status == 'DELAYED' || ((data['delayMinutes'] as num?) ?? 0) > 0,
+    distanceKm: (data['distanceRemainingKm'] as num?)?.toDouble(),
+    lastKnownPlace: data['address'] as String?,
+    tripId: data['tripId'] as String?,
+    status: status,
+    hasPosition: hasPosition,
+    latitude: hasPosition ? latitude : null,
+    longitude: hasPosition ? longitude : null,
+    stops: stops,
+    routePolyline: data['routePolyline'] as String?,
+    etaWithTraffic: etaSource == 'TRAFFIC',
+    passengerStop: own != null,
+    driverPhone: data['driverPhone'] as String?,
+    operatorPhone: data['operatorPhone'] as String?,
+  );
 }
 
 /// Emergency contacts and the SOS. Needs sign-in.
@@ -157,6 +206,14 @@ abstract interface class SharingRepository {
   Future<ShareState> stop(String bookingId);
 }
 
+/// The link without "https://", as the screen shows it and puts it back.
+String _shareAddress(String? url, String token) {
+  final full = url == null || url.isEmpty || url.startsWith('/')
+      ? 'abratravels.in/track/share/$token'
+      : url;
+  return full.replaceFirst(RegExp(r'^https?://'), '');
+}
+
 class ApiSharingRepository implements SharingRepository {
   const ApiSharingRepository(this.client);
   final ApiClient client;
@@ -175,7 +232,7 @@ class ApiSharingRepository implements SharingRepository {
     if (matching.isEmpty) return const ShareState.off();
     final first = matching.first as Map<String, dynamic>;
     final token = first['token'] as String? ?? '';
-    final shareUrl = first['shareUrl'] as String? ?? 'abratravels.com/share/$token';
+    final shareUrl = _shareAddress(first['shareUrl'] as String?, token);
 
     final people = <SharePerson>[];
     if (first['sharedWithName'] != null) {
@@ -255,7 +312,7 @@ class ApiSharingRepository implements SharingRepository {
     });
     final map = res.data as Map<String, dynamic>;
     final token = map['token'] as String? ?? '';
-    final shareUrl = map['shareUrl'] as String? ?? 'abratravels.com/share/$token';
+    final shareUrl = _shareAddress(map['shareUrl'] as String?, token);
 
     return ShareState(
       isActive: true,
@@ -268,18 +325,20 @@ class ApiSharingRepository implements SharingRepository {
 
   @override
   Future<ShareState> stop(String bookingId) async {
-    try {
-      final res = await client.get('/customer/trip-shares');
-      final list = (res.data as List<dynamic>?) ?? [];
-      for (final item in list) {
-        if (item is Map<String, dynamic> && item['bookingId'] == bookingId && !(item['isRevoked'] as bool? ?? false)) {
-          final shareId = item['_id'] as String? ?? item['id'] as String?;
-          if (shareId != null) {
-            await client.delete('/customer/trip-shares/$shareId');
-          }
+    // A failure is not swallowed: the screen must not say "stopped" while
+    // family can still follow
+    final res = await client.get('/customer/trip-shares');
+    final list = (res.data as List<dynamic>?) ?? [];
+    for (final item in list) {
+      if (item is Map<String, dynamic> &&
+          item['bookingId'] == bookingId &&
+          !(item['isRevoked'] as bool? ?? false)) {
+        final shareId = item['_id'] as String? ?? item['id'] as String?;
+        if (shareId != null) {
+          await client.delete('/customer/trip-shares/$shareId');
         }
       }
-    } catch (_) {}
+    }
     return const ShareState.off();
   }
 }

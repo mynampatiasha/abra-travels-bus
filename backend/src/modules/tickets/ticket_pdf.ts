@@ -205,11 +205,23 @@ export async function renderTicketPdf(input: TicketPdfInput): Promise<Buffer> {
   // --- the journey
   let y = 116;
   iconBus(doc, left, y, 18, BLUE);
-  doc.font(fonts.bold).fontSize(11).fillColor(INK).text(`${ticket.operatorName}${ticket.busTypeName ? '  |  ' + ticket.busTypeName : ''}`, left + 28, y + 3, { lineBreak: false });
+  doc.font(fonts.fontForText(ticket.operatorName, true)).fontSize(11).fillColor(INK);
+  const operatorWidth = doc.widthOfString(ticket.operatorName);
+  doc.text(ticket.operatorName, left + 28, y + 3, { lineBreak: false });
+  if (ticket.busTypeName) {
+    doc.font(fonts.fontForText(ticket.busTypeName, true)).text(`  |  ${ticket.busTypeName}`, left + 28 + operatorWidth, y + 3, { lineBreak: false });
+  }
   y += 34;
-  doc.font(fonts.bold).fontSize(20).fillColor(INK).text(ticket.originName, left, y, { width: 190, lineBreak: false });
+  // A long city name shrinks to stay on one line (a wrapped line would cover the times below it)
+  const cityLine = (name: string, x: number): void => {
+    doc.font(fonts.fontForText(name, true)).fillColor(INK);
+    let size = 20;
+    while (size > 12 && doc.fontSize(size).widthOfString(name) > 190) size -= 1;
+    doc.fontSize(size).text(name, x, y + (20 - size) / 2, { width: 190, height: size * 1.4, lineBreak: false, ellipsis: true });
+  };
+  cityLine(ticket.originName, left);
   iconArrow(doc, left + 205, y + 12, 90, MUTED);
-  doc.font(fonts.bold).fontSize(20).fillColor(INK).text(ticket.destinationName, left + 310, y, { width: 190, lineBreak: false });
+  cityLine(ticket.destinationName, left + 310);
   y += 30;
   iconClock(doc, left, y + 1, 12, MUTED);
   doc.font(fonts.regular).fontSize(9.5).fillColor(MUTED).text(`Departs ${timeText(ticket.departureAt, zone)}`, left + 18, y + 2, { lineBreak: false });
@@ -230,9 +242,9 @@ export async function renderTicketPdf(input: TicketPdfInput): Promise<Buffer> {
     doc.save().roundedRect(bx, y, bw, boxH, 8).fill(SOFT).restore();
     iconPin(doc, bx + 12, y + 12, 16, color);
     doc.font(fonts.bold).fontSize(8).fillColor(MUTED).text(title, bx + 36, y + 11, { lineBreak: false });
-    doc.font(fonts.bold).fontSize(11).fillColor(INK).text(point.name || '-', bx + 36, y + 24, { width: bw - 48, lineBreak: false, ellipsis: true });
+    doc.font(fonts.fontForText(point.name, true)).fontSize(11).fillColor(INK).text(point.name || '-', bx + 36, y + 24, { width: bw - 48, lineBreak: false, ellipsis: true });
     doc.font(fonts.regular).fontSize(8.5).fillColor(MUTED).text(timeText(point.time, zone), bx + 36, y + 40, { width: bw - 48, lineBreak: false });
-    if (point.address) doc.text(point.address, bx + 36, y + 52, { width: bw - 48, height: 12, ellipsis: true });
+    if (point.address) doc.font(fonts.fontForText(point.address)).text(point.address, bx + 36, y + 52, { width: bw - 48, height: 12, ellipsis: true });
   }
   y += boxH + 16;
 
@@ -254,7 +266,7 @@ export async function renderTicketPdf(input: TicketPdfInput): Promise<Buffer> {
     iconSeat(doc, left + 8, rowY + 5, 12, BLUE);
     doc.font(fonts.bold).fontSize(10).fillColor(INK).text(passenger.seatId, left + 26, rowY + 6, { lineBreak: false });
     doc.font(fonts.fontForText(passenger.name)).fontSize(10).text(passenger.name, left + 64, rowY + 6, { width: tableW - 190, lineBreak: false, ellipsis: true });
-    doc.text(String(passenger.age), left + tableW - 110, rowY + 6, { lineBreak: false });
+    doc.font(fonts.regular).text(String(passenger.age), left + tableW - 110, rowY + 6, { lineBreak: false });
     doc.text(passenger.gender.charAt(0) + passenger.gender.slice(1).toLowerCase(), left + tableW - 70, rowY + 6, { lineBreak: false });
     rowY += 22;
   });
@@ -299,7 +311,7 @@ export async function renderTicketPdf(input: TicketPdfInput): Promise<Buffer> {
   contacts.push(['Ticket sent to', ticket.contactEmail]);
   for (const [label, value] of contacts) {
     doc.font(fonts.regular).fontSize(9.5).fillColor(MUTED).text(label, cx, cy, { lineBreak: false });
-    doc.fillColor(INK).text(value, cx, cy, { width: colW, align: 'right', lineBreak: false, ellipsis: true });
+    doc.font(fonts.fontForText(value)).fillColor(INK).text(value, cx, cy, { width: colW, align: 'right', lineBreak: false, ellipsis: true });
     cy += 15;
   }
   y = Math.max(ay + 30, cy) + 8;

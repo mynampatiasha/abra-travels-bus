@@ -23,6 +23,7 @@ import { ZodApiBody } from '../../common/openapi/zod-api-body';
 import { createZodDto } from '../../common/pipes/zod-dto.factory';
 import { type AuthenticatedUserActor } from '../../common/request-context/request-actor';
 import { AuthenticationModule } from '../authentication/authentication.module';
+import { phoneNumberSchema } from '../../common/validation/contact-identifiers';
 import { newPasswordSchema } from '../authentication/services/password-policy';
 import { AuditLogsModule } from '../audit-logs/audit-logs.module';
 import { exportController } from '../catalogue-shared/catalogue_export_manage';
@@ -60,11 +61,15 @@ export class StaffListQueryDto extends createZodDto(
   }),
 ) {}
 
-export class InviteStaffDto extends createZodDto(
+/** A staff account made at once with the password the admin chose (no invitation email). */
+export class CreateStaffDto extends createZodDto(
   z.object({
     name: z.string().trim().min(2).max(120),
     email: z.string().trim().toLowerCase().email(),
+    phone: phoneNumberSchema,
     role: z.string().trim().min(1),
+    password: newPasswordSchema,
+    mustChangePassword: z.boolean().default(true),
   }),
 ) {}
 
@@ -107,6 +112,7 @@ export const STAFF_EXPORT_KIND: ExportKind<StaffView> = {
   columns: [
     { header: 'Name', value: (s) => s.name },
     { header: 'Email', value: (s) => s.email },
+    { header: 'Phone', value: (s) => s.phone ?? '' },
     { header: 'Role', value: (s) => s.roleName },
     { header: 'Two-step', value: (s) => (s.mfa ? 'On' : 'Off') },
     { header: 'Status', value: (s) => readable(s.status) },
@@ -183,17 +189,19 @@ export class StaffAdminManageController {
 
   @Post()
   @RequirePermission('users.create')
-  @ZodApiBody(InviteStaffDto)
+  @ZodApiBody(CreateStaffDto)
   @ApiOperation({
-    summary: 'Invite staff member',
-    description: 'Requires users.create. Creates an invited user and sends email invitation.',
+    summary: 'Create staff member',
+    description:
+      'Requires users.create. Creates an active staff account with the password given (stored ' +
+      'hashed only). No email is sent. Returns the staff member without the password.',
   })
-  invite(
+  create(
     @CurrentActor() actor: AuthenticatedUserActor,
-    @Body() body: InviteStaffDto,
+    @Body() body: CreateStaffDto,
     @Req() request: Request,
   ): Promise<StaffView> {
-    return this.staffService.invite(actor, body, clientRequestInfo(request));
+    return this.staffService.create(actor, body, clientRequestInfo(request));
   }
 
   @Patch(':id')

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:geolocator/geolocator.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../app/providers.dart';
 
 // ===== 1. MODELS =====
@@ -14,6 +16,41 @@ enum SosCategory {
 }
 
 // ===== 2. CONTROLLER & SHEET =====
+typedef SosPosition = ({double latitude, double longitude});
+
+/// Where the phone is now. Null when it cannot be read: the SOS is sent anyway, never
+/// with a made-up place.
+final sosPositionProvider = Provider<Future<SosPosition?> Function()>((ref) {
+  return () async {
+    try {
+      final position = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(accuracy: LocationAccuracy.high),
+      ).timeout(const Duration(seconds: 5));
+      return (latitude: position.latitude, longitude: position.longitude);
+    } catch (_) {
+      try {
+        final last = await Geolocator.getLastKnownPosition();
+        if (last != null &&
+            DateTime.now().difference(last.timestamp) < const Duration(minutes: 5)) {
+          return (latitude: last.latitude, longitude: last.longitude);
+        }
+      } catch (_) {}
+      return null;
+    }
+  };
+});
+
+Future<void> _call112(BuildContext context) async {
+  final messenger = ScaffoldMessenger.maybeOf(context);
+  var opened = false;
+  try {
+    opened = await launchUrl(Uri(scheme: 'tel', path: '112'));
+  } catch (_) {}
+  if (!opened) {
+    messenger?.showSnackBar(const SnackBar(content: Text('Dial 112 from your phone.')));
+  }
+}
+
 class SosDriverSheet extends ConsumerStatefulWidget {
   const SosDriverSheet({
     required this.tripId,
@@ -37,7 +74,6 @@ class SosDriverSheet extends ConsumerStatefulWidget {
 
 class _SosDriverSheetState extends ConsumerState<SosDriverSheet> {
   SosCategory _selectedCategory = SosCategory.accident;
-  bool _hasPhoto = false;
   bool _sending = false;
   String? _errorMessage;
 
@@ -48,32 +84,35 @@ class _SosDriverSheetState extends ConsumerState<SosDriverSheet> {
     });
     try {
       final client = ref.read(driverApiClientProvider);
+      final position = await ref.read(sosPositionProvider)();
       await client.post('/driver/sos', body: {
         'tripId': widget.tripId,
         'reason': _selectedCategory.label,
         'severity': 'CRITICAL',
-        'latitude': 17.3850,
-        'longitude': 78.4867,
+        if (position != null) 'latitude': position.latitude,
+        if (position != null) 'longitude': position.longitude,
       });
 
       if (!mounted) return;
       Navigator.of(context).pop();
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
+        SnackBar(
           content: Row(
             children: [
-              Icon(Icons.check_circle_outline, color: Colors.white),
-              SizedBox(width: 8),
+              const Icon(Icons.check_circle_outline, color: Colors.white),
+              const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  'SOS alert sent. Abra safety team is calling you immediately.',
-                  style: TextStyle(fontWeight: FontWeight.bold),
+                  position == null
+                      ? 'SOS alert sent without your location. Tell the safety team where you are.'
+                      : 'SOS alert sent with your location.',
+                  style: const TextStyle(fontWeight: FontWeight.bold),
                 ),
               ),
             ],
           ),
-          backgroundColor: Color(0xFFEF4444),
-          duration: Duration(seconds: 5),
+          backgroundColor: const Color(0xFFEF4444),
+          duration: const Duration(seconds: 6),
         ),
       );
     } catch (e) {
@@ -98,7 +137,8 @@ class _SosDriverSheetState extends ConsumerState<SosDriverSheet> {
         right: 20,
         bottom: MediaQuery.of(context).viewInsets.bottom + 24,
       ),
-      child: Column(
+      child: SingleChildScrollView(
+        child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -170,7 +210,7 @@ class _SosDriverSheetState extends ConsumerState<SosDriverSheet> {
                         ),
                         icon: const Icon(Icons.phone, size: 16),
                         label: const Text('Call 112'),
-                        onPressed: () {},
+                        onPressed: () => _call112(context),
                       ),
                     ],
                   ),
@@ -252,25 +292,16 @@ class _SosDriverSheetState extends ConsumerState<SosDriverSheet> {
             ),
           ),
           const SizedBox(height: 16),
-          // Proof photo simulation
           OutlinedButton.icon(
             style: OutlinedButton.styleFrom(
-              padding: const EdgeInsets.symmetric(vertical: 12),
+              foregroundColor: const Color(0xFFDC2626),
+              side: const BorderSide(color: Color(0xFFFCA5A5)),
+              minimumSize: const Size.fromHeight(48),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
             ),
-            icon: Icon(
-              _hasPhoto ? Icons.check_circle : Icons.camera_alt_outlined,
-              color: _hasPhoto ? const Color(0xFF10B981) : const Color(0xFF64748B),
-            ),
-            label: Text(
-              _hasPhoto ? 'Photo attached (photo_situation.jpg)' : 'Attach situation photo (optional)',
-              style: TextStyle(
-                color: _hasPhoto ? const Color(0xFF10B981) : const Color(0xFF334155),
-              ),
-            ),
-            onPressed: () {
-              setState(() => _hasPhoto = !_hasPhoto);
-            },
+            icon: const Icon(Icons.local_police_outlined),
+            label: const Text('Phone the police (112)'),
+            onPressed: () => _call112(context),
           ),
           const SizedBox(height: 18),
           Row(
@@ -307,6 +338,7 @@ class _SosDriverSheetState extends ConsumerState<SosDriverSheet> {
             ],
           ),
         ],
+        ),
       ),
     );
   }

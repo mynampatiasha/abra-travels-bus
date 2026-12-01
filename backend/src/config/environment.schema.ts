@@ -55,6 +55,8 @@ export const environmentShape = z.object({
   CORS_ALLOWED_ORIGINS: commaSeparatedOrigins,
   /** Where bus owners sign in; invitation emails link to `<this>/accept-invite?token=...`. */
   CLIENT_PORTAL_URL: z.url().default('http://localhost:5000'),
+  /** The public website: trip sharing links point to it. */
+  PUBLIC_WEBSITE_URL: z.url().default('https://abratravels.in'),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace']).default('info'),
   API_DOCS_ENABLED: booleanFlag.optional(),
 

@@ -14,6 +14,7 @@ import 'package:shared_models/shared_models.dart';
 import 'package:shared_network/shared_network.dart';
 import 'package:shared_ui/shared_ui.dart';
 
+import 'support/html_welcome.dart';
 import 'support/test_app.dart';
 
 String locationOf(WidgetTester tester) => ProviderScope.containerOf(
@@ -28,22 +29,16 @@ final AuthSignedIn signedInState = AuthSignedIn(
 
 void main() {
   group('first launch: the welcome and the tour', () {
-    testWidgets('a new device, signed out, starts with the welcome page '
-        'after the splash screen', (tester) async {
+    testWidgets('a new device, signed out, starts with the customer HTML '
+        'welcome page after the splash screen', (tester) async {
       final app = TestApp(isFirstLaunch: true);
       await app.pump(tester);
 
       expect(locationOf(tester), AppRoutes.onboarding);
-      expect(find.byType(AbraWelcomeFlow), findsOneWidget);
-      expect(
-        find.text(
-          'Book your bus.\nPick your seat.\nTravel with peace of mind.',
-        ),
-        findsOneWidget,
-      );
-      expect(find.text('Take the tour'), findsOneWidget);
-      expect(find.text('Sign in'), findsOneWidget);
-      expect(find.text('Look around first'), findsOneWidget);
+      expect(htmlWelcome, findsOneWidget);
+      expect(htmlWelcomeAsset(tester), 'assets/images/customer_welcome.html');
+      // The old Flutter tour is gone.
+      expect(find.byType(AbraWelcomeFlow), findsNothing);
       // Nothing is asked of the server to show it.
       expect(app.requestedPaths.where((path) => !path.endsWith('me')), isEmpty);
     });
@@ -54,50 +49,16 @@ void main() {
       final app = TestApp(isFirstLaunch: true, stored: storedSession);
       await app.pump(tester);
 
-      expect(find.byType(AbraWelcomeFlow), findsNothing);
+      expect(htmlWelcome, findsNothing);
       expect(locationOf(tester), AppRoutes.home);
       expect(find.byType(AppShell), findsOneWidget);
     });
 
-    testWidgets('the tour has the five steps; Next, Back and the step '
-        'count work', (tester) async {
+    testWidgets('"Sign in" on the page leads to the language step, then '
+        'Home; the welcome is not shown again', (tester) async {
       final app = TestApp(isFirstLaunch: true);
       await app.pump(tester);
-      await tester.tap(find.text('Take the tour'));
-      await tester.pumpAndSettle();
-
-      const titles = <String>[
-        'Search and compare buses',
-        'Pick your seat',
-        'Pay safely, ticket on WhatsApp',
-        'Track your bus live',
-        'Safety and easy refunds',
-      ];
-      for (var i = 0; i < titles.length; i++) {
-        expect(find.text(titles[i]), findsOneWidget);
-        expect(find.text('Step ${i + 1} of 5'), findsOneWidget);
-        if (i < titles.length - 1) {
-          await tester.tap(find.text('Next'));
-          await tester.pumpAndSettle();
-        }
-      }
-      // Every text is a real message, never a missing key.
-      expect(find.textContaining('welcome'), findsNothing);
-      expect(find.text('Next'), findsNothing);
-
-      await tester.tap(find.text('Back'));
-      await tester.pumpAndSettle();
-      expect(find.text('Track your bus live'), findsOneWidget);
-    });
-
-    testWidgets('Skip leads to the language step, then Home; the welcome '
-        'is not shown again', (tester) async {
-      final app = TestApp(isFirstLaunch: true);
-      await app.pump(tester);
-      await tester.tap(find.text('Take the tour'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Skip'));
-      await tester.pumpAndSettle();
+      await welcomeSignIn(tester);
 
       expect(locationOf(tester), AppRoutes.language);
       expect(find.byType(LanguageScreen), findsOneWidget);
@@ -112,53 +73,22 @@ void main() {
       expect(locationOf(tester), AppRoutes.home);
     });
 
-    testWidgets('"Sign in" keeps the language step, then opens sign-in', (
+    testWidgets('"Skip" on the page leads to the language step, then Home', (
       tester,
     ) async {
       final app = TestApp(isFirstLaunch: true);
       await app.pump(tester);
-      await tester.tap(find.text('Sign in'));
-      await tester.pumpAndSettle();
+      await welcomeSkip(tester);
 
-      expect(locationOf(tester), AppRoutes.language);
-      await tester.tap(find.text('Continue'));
-      await tester.pumpAndSettle();
-      expect(locationOf(tester), AppRoutes.login);
-      expect(find.text('Mobile number'), findsOneWidget);
-      expect(app.preferences.getBool(WelcomeSeen.preferenceKey), isTrue);
-    });
-
-    testWidgets('the last step of the tour signs in too', (tester) async {
-      final app = TestApp(isFirstLaunch: true);
-      await app.pump(tester);
-      await tester.tap(find.text('Take the tour'));
-      await tester.pumpAndSettle();
-      for (var step = 1; step < 5; step++) {
-        await tester.tap(find.text('Next'));
-        await tester.pumpAndSettle();
-      }
-      await tester.tap(find.text('Sign in'));
-      await tester.pumpAndSettle();
-      expect(locationOf(tester), AppRoutes.language);
-      await tester.tap(find.text('Continue'));
-      await tester.pumpAndSettle();
-      expect(locationOf(tester), AppRoutes.login);
-    });
-
-    testWidgets('"Look around first" continues as a guest', (tester) async {
-      final app = TestApp(isFirstLaunch: true);
-      await app.pump(tester);
-      await tester.ensureVisible(find.text('Look around first'));
-      await tester.tap(find.text('Look around first'));
-      await tester.pumpAndSettle();
       expect(locationOf(tester), AppRoutes.language);
       await tester.tap(find.text('Continue'));
       await tester.pumpAndSettle();
       expect(locationOf(tester), AppRoutes.home);
+      expect(app.preferences.getBool(WelcomeSeen.preferenceKey), isTrue);
     });
 
-    testWidgets('the welcome, the tour and the language step fit small '
-        'phones and wide screens', (tester) async {
+    testWidgets('the welcome and the language step fit small phones and '
+        'wide screens', (tester) async {
       for (final size in const [
         Size(320, 568),
         Size(430, 932),
@@ -170,12 +100,7 @@ void main() {
         final app = TestApp(isFirstLaunch: true);
         await app.pump(tester, size: size);
         expect(tester.takeException(), isNull, reason: 'welcome at $size');
-        await tester.ensureVisible(find.text('Take the tour'));
-        await tester.tap(find.text('Take the tour'));
-        await tester.pumpAndSettle();
-        expect(tester.takeException(), isNull, reason: 'tour at $size');
-        await tester.tap(find.text('Skip'));
-        await tester.pumpAndSettle();
+        await welcomeSkip(tester);
         expect(tester.takeException(), isNull, reason: 'language at $size');
       }
     });

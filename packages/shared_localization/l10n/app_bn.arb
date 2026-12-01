@@ -12,6 +12,7 @@
   "commonSignIn": "সাইন ইন করুন",
   "commonSignOut": "সাইন আউট করুন",
   "commonRefresh": "রিফ্রেশ করুন",
+  "commonRefreshFailed": "রিফ্রেশ করা যায়নি। আবার চেষ্টা করুন।",
   "commonRequestReference": "রেফারেন্স: {requestId}",
   "commonRetryInSeconds": "{count, plural, one{# সেকেন্ড পরে আবার চেষ্টা করুন} other{# সেকেন্ড পরে আবার চেষ্টা করুন}}",
   "languageFollowDevice": "ডিভাইসের ভাষা ব্যবহার করুন",

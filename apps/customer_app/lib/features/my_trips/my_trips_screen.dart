@@ -8,6 +8,7 @@ import 'package:shared_ui/shared_ui.dart';
 
 import '../../app/providers.dart';
 import '../../core/async_value_view.dart';
+import '../../core/page_refresh.dart';
 import '../../core/ui/chips.dart';
 import '../../core/ui/guest_prompt_card.dart';
 import '../../core/ui/illustration.dart';
@@ -21,6 +22,11 @@ import '../booking/repositories/booking_repository.dart';
 import 'controllers/trips_controller.dart';
 import 'models/trip_models.dart';
 import 'widgets/booking_card.dart';
+
+/// Refreshes the My trips tab: the bookings, from the server. The chosen
+/// list (upcoming, completed, cancelled) stays selected.
+Future<void> refreshMyTrips(BuildContext context, WidgetRef ref) =>
+    ref.refreshPage(context, [myBookingsProvider]);
 
 /// The My trips tab. Guests see why to sign in and a button for it (not an
 /// error); signed-in customers see their bookings in three lists.
@@ -66,8 +72,8 @@ class _TripsBody extends ConsumerWidget {
             data: (context, all) => _Lists(all: all, kind: kind),
           );
 
-    return RefreshIndicator(
-      onRefresh: () => ref.refresh(myBookingsProvider.future),
+    return AbraPullToRefresh(
+      onRefresh: () => refreshMyTrips(context, ref),
       child: Align(
         alignment: Alignment.topCenter,
         child: ConstrainedBox(

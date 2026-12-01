@@ -40,7 +40,7 @@ class RefundStatusScreen extends ConsumerWidget {
             : l10n.text(CustomerStrings.ticketBarSubtitle, <String, Object?>{
                 'pnr': booking.ticket.pnr,
               }),
-        onRefresh: () => ref.refresh(bookingProvider(bookingId).future),
+        onRefresh: () => refreshBooking(context, ref, bookingId),
       ),
       bottomNavigationBar: StickyActionBar(
         actionLabel: l10n.text(CustomerStrings.refundBack),
@@ -114,8 +114,8 @@ class _Refund extends ConsumerWidget {
       ),
     ];
 
-    return RefreshIndicator(
-      onRefresh: () => ref.refresh(bookingProvider(booking.id).future),
+    return AbraPullToRefresh(
+      onRefresh: () => refreshBooking(context, ref, booking.id),
       child: Align(
         alignment: Alignment.topCenter,
         child: ConstrainedBox(
@@ -297,8 +297,8 @@ class _NoRefundView extends ConsumerWidget {
     final l10n = AbraLocalizations.of(context);
     final textTheme = Theme.of(context).textTheme;
 
-    return RefreshIndicator(
-      onRefresh: () => ref.refresh(bookingProvider(booking.id).future),
+    return AbraPullToRefresh(
+      onRefresh: () => refreshBooking(context, ref, booking.id),
       child: Align(
         alignment: Alignment.topCenter,
         child: ConstrainedBox(

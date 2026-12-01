@@ -1,35 +1,82 @@
 import 'dart:async';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:shared_localization/shared_localization.dart';
 import 'package:shared_permissions/shared_permissions.dart';
 import 'package:shared_theme/shared_theme.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../app/providers.dart';
 
 final adminSosListProvider = FutureProvider.autoDispose<List<Map<String, dynamic>>>((ref) async {
-  try {
-    final client = ref.watch(appDependenciesProvider).apiClient;
-    final res = await client.get('admin/sos');
-    final data = res.data;
-    if (data is List) {
-      return data.map((e) => Map<String, dynamic>.from(e as Map)).toList();
-    }
-    if (data is Map && data['alerts'] is List) {
-      return (data['alerts'] as List).map((e) => Map<String, dynamic>.from(e as Map)).toList();
-    }
-    return <Map<String, dynamic>>[];
-  } catch (_) {
-    return <Map<String, dynamic>>[];
-  }
+  // A failure stays a failure: it must never look like "no SOS alerts"
+  final client = ref.watch(appDependenciesProvider).apiClient;
+  final res = await client.get('admin/sos');
+  final data = res.data;
+  final list = data is List
+      ? data
+      : data is Map && data['alerts'] is List
+      ? data['alerts'] as List
+      : const <dynamic>[];
+  return list.map((e) => Map<String, dynamic>.from(e as Map)).toList();
 });
 
-/// SOS Emergency Board matching prototypes/admin_demo_model.html.
+const _openStatuses = {'NEW', 'TRIGGERED', 'ACKNOWLEDGED', 'ESCALATED', 'RESPONDING'};
+
+String _idOf(Map<String, dynamic> a) => '${a['id'] ?? a['_id']}';
+String _statusOf(Map<String, dynamic> a) => '${a['status'] ?? 'TRIGGERED'}'.toUpperCase();
+bool _isNew(Map<String, dynamic> a) => const {'NEW', 'TRIGGERED'}.contains(_statusOf(a));
+bool _isOpen(Map<String, dynamic> a) => _openStatuses.contains(_statusOf(a));
+
+/// The first of these fields that has something in it.
+String _first(Map<String, dynamic> a, List<String> keys, [String fallback = '-']) {
+  for (final key in keys) {
+    final value = a[key];
+    if (value != null && '$value'.trim().isNotEmpty) return '$value';
+  }
+  return fallback;
+}
+
+String _who(Map<String, dynamic> a) =>
+    _first(a, ['customerName', 'customer', 'raisedByName', 'reportedByName'], 'Unknown person');
+
+String _raisedBy(Map<String, dynamic> a) =>
+    _first(a, ['raisedBy', 'reporterType'], 'CUSTOMER').toUpperCase() == 'DRIVER' ? 'Driver' : 'Passenger';
+
+String _statusLabel(String status) => switch (status) {
+  'NEW' || 'TRIGGERED' => 'New',
+  'ACKNOWLEDGED' => 'Acknowledged',
+  'ESCALATED' => 'Escalated',
+  'RESPONDING' => 'Responding',
+  'RESOLVED' => 'Resolved',
+  'FALSE_ALARM' => 'False alarm',
+  'CANCELLED' => 'Marked safe',
+  _ => status,
+};
+
+String _when(Map<String, dynamic> a) {
+  final raw = _first(a, ['createdAt', 'reportedAt', 'at'], '');
+  final time = DateTime.tryParse(raw)?.toLocal();
+  if (time == null) return raw.isEmpty ? '-' : raw;
+  final minutes = DateTime.now().difference(time).inMinutes;
+  final clock = '${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}';
+  if (minutes < 1) return '$clock (just now)';
+  if (minutes < 60) return '$clock ($minutes min ago)';
+  return '${time.day}/${time.month}/${time.year} $clock';
+}
+
+({double lat, double lng})? _point(Map<String, dynamic> a, String latKey, String lngKey) {
+  final lat = a[latKey], lng = a[lngKey];
+  if (lat is! num || lng is! num) return null;
+  return (lat: lat.toDouble(), lng: lng.toDouble());
+}
+
+/// SOS emergency board: who needs help, where they are, and who to call.
 class AdminSosPage extends ConsumerStatefulWidget {
-  const AdminSosPage({
-    this.initialOpenId,
-    super.key,
-  });
+  const AdminSosPage({this.initialOpenId, super.key});
 
   final String? initialOpenId;
 
@@ -37,28 +84,28 @@ class AdminSosPage extends ConsumerStatefulWidget {
   ConsumerState<AdminSosPage> createState() => _AdminSosPageState();
 }
 
+enum _Filter { open, closed, all }
+
 class _AdminSosPageState extends ConsumerState<AdminSosPage> {
-  bool _soundOn = true;
-  String? _selectedAlertId;
+  _Filter _filter = _Filter.open;
+  String? _selectedId;
   bool _checkedInitial = false;
+  bool _busy = false;
   StreamSubscription<Map<String, dynamic>>? _liveSub;
   Timer? _refreshTimer;
 
   @override
   void initState() {
     super.initState();
-    _selectedAlertId = widget.initialOpenId;
+    _selectedId = widget.initialOpenId;
+    // An alert opened from a notification may already be closed
+    if (widget.initialOpenId?.isNotEmpty ?? false) _filter = _Filter.all;
     final nc = ref.read(appDependenciesProvider).notifications;
     _liveSub = nc.liveEvents.listen((event) {
-      final type = event['type'] as String? ?? '';
-      if (type.startsWith('sos.')) {
-        ref.invalidate(adminSosListProvider);
-      }
+      if ('${event['type']}'.startsWith('sos.')) _refresh();
     });
-    // Slow fallback timer when socket is disconnected
-    _refreshTimer = Timer.periodic(const Duration(seconds: 30), (_) {
-      ref.invalidate(adminSosListProvider);
-    });
+    // Fallback when the live connection is down
+    _refreshTimer = Timer.periodic(const Duration(seconds: 30), (_) => _refresh());
   }
 
   @override
@@ -68,686 +115,557 @@ class _AdminSosPageState extends ConsumerState<AdminSosPage> {
     super.dispose();
   }
 
-  Future<void> _acknowledge(String id) async {
+  void _refresh() => ref.invalidate(adminSosListProvider);
+
+  void _toast(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _send(String id, String action, String done, [Map<String, Object?>? body]) async {
+    setState(() => _busy = true);
     try {
-      final client = ref.read(appDependenciesProvider).apiClient;
-      await client.post('admin/sos/$id/acknowledge');
-      ref.invalidate(adminSosListProvider);
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Acknowledged SOS alert')),
-        );
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to acknowledge: $e')),
-        );
-      }
+      await ref.read(appDependenciesProvider).apiClient.post('admin/sos/$id/$action', body: body);
+      _refresh();
+      _toast(done);
+    } catch (_) {
+      _toast('That did not work. Refresh and try again.');
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
   }
+
+  /// A dialog with a required text and an optional reference. Null when cancelled.
+  Future<String?> _ask({
+    required String title,
+    required String label,
+    required String confirm,
+    String initial = '',
+    bool withReference = false,
+  }) => showDialog<String>(
+    context: context,
+    builder: (_) => _TextDialog(
+      title: title,
+      label: label,
+      confirm: confirm,
+      initial: initial,
+      withReference: withReference,
+    ),
+  );
 
   Future<void> _escalate(String id) async {
+    final to = await _ask(title: 'Escalate SOS', label: 'Escalate to', confirm: 'Send', initial: 'Safety lead');
+    if (to != null) await _send(id, 'escalate', 'Recorded as escalated to $to', {'escalatedTo': to});
+  }
+
+  Future<void> _note(String id) async {
+    final note = await _ask(title: 'Add note', label: 'Note (only staff see it)', confirm: 'Save');
+    if (note != null) await _send(id, 'notes', 'Note added', {'note': note});
+  }
+
+  Future<void> _resolve(String id) async {
+    final reason = await _ask(title: 'Resolve SOS', label: 'How was it resolved?', confirm: 'Save', withReference: true);
+    if (reason != null) await _send(id, 'resolve', 'SOS alert resolved', {'reason': reason});
+  }
+
+  Future<void> _falseAlarm(String id) async {
+    final reason = await _ask(
+      title: 'Mark as false alarm',
+      label: 'What did the person say when you spoke to them?',
+      confirm: 'Save',
+      withReference: true,
+    );
+    if (reason != null) await _send(id, 'false-alarm', 'Marked as false alarm', {'reason': reason});
+  }
+
+  Future<void> _launch(Uri uri, String failed) async {
+    var opened = false;
     try {
-      final client = ref.read(appDependenciesProvider).apiClient;
-      await client.post('admin/sos/$id/escalate', body: {'escalatedTo': 'Safety lead'});
-      ref.invalidate(adminSosListProvider);
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Escalated to safety lead and police control room')),
-        );
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to escalate: $e')),
-        );
-      }
-    }
+      opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } catch (_) {}
+    if (!opened) _toast(failed);
   }
 
-  void _showAddNoteDialog(String id) {
-    final noteCtrl = TextEditingController();
-    showDialog<void>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Add note'),
-        content: TextField(
-          controller: noteCtrl,
-          maxLines: 3,
-          decoration: const InputDecoration(
-            hintText: 'Note (only staff see it)...',
-            border: OutlineInputBorder(),
-          ),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Cancel')),
-          ElevatedButton(
-            onPressed: () async {
-              if (noteCtrl.text.trim().isEmpty) return;
-              Navigator.of(ctx).pop();
-              try {
-                final client = ref.read(appDependenciesProvider).apiClient;
-                await client.post('admin/sos/$id/notes', body: {'note': noteCtrl.text.trim()});
-                ref.invalidate(adminSosListProvider);
-                if (mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Note added')),
-                  );
-                }
-              } catch (e) {
-                if (mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text('Failed to add note: $e')),
-                  );
-                }
-              }
-            },
-            child: const Text('Save'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  void _showResolveDialog(String id) {
-    final resCtrl = TextEditingController();
-    final proofCtrl = TextEditingController();
-    showDialog<void>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Resolve SOS'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text('How was it resolved?', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
-            const SizedBox(height: 6),
-            TextField(
-              controller: resCtrl,
-              maxLines: 3,
-              decoration: const InputDecoration(
-                hintText: 'Explanation of resolution...',
-                border: OutlineInputBorder(),
-              ),
-            ),
-            const SizedBox(height: 12),
-            const Text('Proof / reference (required):', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
-            const SizedBox(height: 6),
-            TextField(
-              controller: proofCtrl,
-              decoration: const InputDecoration(
-                hintText: 'Screenshot, call log ID, or police complaint number',
-                border: OutlineInputBorder(),
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Cancel')),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: AbraColors.teal, foregroundColor: Colors.white),
-            onPressed: () async {
-              if (resCtrl.text.trim().isEmpty) return;
-              Navigator.of(ctx).pop();
-              try {
-                final client = ref.read(appDependenciesProvider).apiClient;
-                await client.post('admin/sos/$id/resolve', body: {
-                  'reason': resCtrl.text.trim(),
-                  'proofFileIds': proofCtrl.text.isNotEmpty ? [proofCtrl.text.trim()] : <String>[],
-                });
-                ref.invalidate(adminSosListProvider);
-                if (mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('SOS alert resolved')),
-                  );
-                }
-              } catch (e) {
-                if (mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text('Failed to resolve: $e')),
-                  );
-                }
-              }
-            },
-            child: const Text('Resolve'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  void _showFalseAlarmDialog(String id) {
-    final reasonCtrl = TextEditingController();
-    final proofCtrl = TextEditingController();
-    showDialog<void>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Mark as false alarm'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text('Use this only after speaking to the customer.', style: TextStyle(color: AbraColors.danger, fontSize: 13)),
-            const SizedBox(height: 8),
-            const Text('What did the customer say?', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
-            const SizedBox(height: 6),
-            TextField(
-              controller: reasonCtrl,
-              maxLines: 3,
-              decoration: const InputDecoration(
-                hintText: 'Customer confirmed accidental tap...',
-                border: OutlineInputBorder(),
-              ),
-            ),
-            const SizedBox(height: 12),
-            const Text('Proof (screenshot of call log or message):', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
-            const SizedBox(height: 6),
-            TextField(
-              controller: proofCtrl,
-              decoration: const InputDecoration(
-                hintText: 'Call confirmation reference',
-                border: OutlineInputBorder(),
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Cancel')),
-          ElevatedButton(
-            onPressed: () async {
-              if (reasonCtrl.text.trim().isEmpty) return;
-              Navigator.of(ctx).pop();
-              try {
-                final client = ref.read(appDependenciesProvider).apiClient;
-                await client.post('admin/sos/$id/false-alarm', body: {
-                  'reason': reasonCtrl.text.trim(),
-                  'proofFileIds': proofCtrl.text.isNotEmpty ? [proofCtrl.text.trim()] : <String>[],
-                });
-                ref.invalidate(adminSosListProvider);
-                if (mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Marked as false alarm')),
-                  );
-                }
-              } catch (e) {
-                if (mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text('Failed: $e')),
-                  );
-                }
-              }
-            },
-            child: const Text('Mark false alarm'),
-          ),
-        ],
-      ),
-    );
-  }
+  Future<void> _call(String phone) => _launch(Uri(scheme: 'tel', path: phone), 'Dial $phone from your phone.');
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final surfaceColor = isDark ? const Color(0xFF13222F) : Colors.white;
-    final borderColor = isDark ? const Color(0xFF2A3E50) : const Color(0xFFE2E8F0);
-    final access = ref.watch(accessProvider);
-    final canManage = access.can(PermissionKeys.safetyManage);
+    final canManage = ref.watch(accessProvider).can(PermissionKeys.safetyManage);
+    final async = ref.watch(adminSosListProvider);
+    final alerts = async.value ?? const <Map<String, dynamic>>[];
+    final newCount = alerts.where(_isNew).length;
+    final openCount = alerts.where(_isOpen).length;
+    final shown = alerts.where((a) => switch (_filter) {
+      _Filter.open => _isOpen(a),
+      _Filter.closed => !_isOpen(a),
+      _Filter.all => true,
+    }).toList()..sort((a, b) => (_isNew(b) ? 1 : 0) - (_isNew(a) ? 1 : 0));
 
-    final sosAsync = ref.watch(adminSosListProvider);
-    final alerts = sosAsync.value ?? <Map<String, dynamic>>[];
-
-    if (!_checkedInitial && sosAsync.hasValue && widget.initialOpenId != null && widget.initialOpenId!.isNotEmpty) {
+    if (!_checkedInitial && async.hasValue && (widget.initialOpenId?.isNotEmpty ?? false)) {
       _checkedInitial = true;
-      final found = alerts.any((s) => '${s['id'] ?? s['_id']}' == widget.initialOpenId);
-      if (!found) {
+      if (!alerts.any((a) => _idOf(a) == widget.initialOpenId)) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text(
-                  AbraLocalizations.of(context).text(AbraStrings.stateNoLongerAvailable),
-                ),
-              ),
-            );
-          }
+          if (mounted) _toast(AbraLocalizations.of(context).text(AbraStrings.stateNoLongerAvailable));
         });
       }
     }
 
-    final hasNew = alerts.any((s) => '${s['status']}'.toUpperCase() == 'NEW');
-
-    Map<String, dynamic>? selected;
-    if (_selectedAlertId != null) {
-      selected = alerts.where((s) => '${s['id'] ?? s['_id']}' == _selectedAlertId).firstOrNull;
-    }
-    selected ??= alerts.firstOrNull;
+    final selected = shown.where((a) => _idOf(a) == _selectedId).firstOrNull ?? shown.firstOrNull;
 
     return Scaffold(
       backgroundColor: Colors.transparent,
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Breadcrumbs
-            Row(
+      body: LayoutBuilder(
+        builder: (context, box) {
+          final wide = box.maxWidth >= 900;
+          return RefreshIndicator(
+            onRefresh: () async => _refresh(),
+            child: ListView(
+              padding: EdgeInsets.all(wide ? AbraSpacing.xl : AbraSpacing.md),
               children: [
-                Text(
-                  'Safety',
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: isDark ? const Color(0xFF8BA2B9) : const Color(0xFF64748B),
-                  ),
+                Row(
+                  children: [
+                    const Spacer(),
+                    if (async.isLoading)
+                      const Padding(
+                        padding: EdgeInsets.only(right: AbraSpacing.sm),
+                        child: SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
+                      ),
+                    OutlinedButton.icon(
+                      onPressed: _refresh,
+                      icon: const Icon(Icons.refresh, size: 18),
+                      label: const Text('Refresh'),
+                    ),
+                  ],
                 ),
-                Text(
-                  ' / ',
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: isDark ? const Color(0xFF8BA2B9) : const Color(0xFF64748B),
+                const SizedBox(height: AbraSpacing.md),
+                if (async.hasError)
+                  _Banner(
+                    colour: AbraColors.danger,
+                    background: AbraColors.dangerContainer,
+                    icon: Icons.cloud_off,
+                    text: alerts.isEmpty
+                        ? 'Could not load SOS alerts. Do not assume there are none.'
+                        : 'Could not refresh. This list may be out of date.',
+                  )
+                else if (async.hasValue)
+                  _Banner(
+                    colour: newCount > 0 ? AbraColors.danger : AbraColors.tealDark,
+                    background: newCount > 0 ? AbraColors.dangerContainer : AbraColors.tealContainer,
+                    icon: newCount > 0 ? Icons.warning_amber_rounded : Icons.check_circle_outline,
+                    text: newCount > 0
+                        ? '$newCount new SOS waiting. Acknowledge now.'
+                        : openCount > 0
+                        ? 'No new alerts. $openCount open and being handled.'
+                        : 'No open SOS alerts.',
                   ),
+                const SizedBox(height: AbraSpacing.md),
+                Wrap(
+                  spacing: AbraSpacing.sm,
+                  children: [
+                    for (final (value, label) in [
+                      (_Filter.open, 'Open ($openCount)'),
+                      (_Filter.closed, 'Closed (${alerts.length - openCount})'),
+                      (_Filter.all, 'All'),
+                    ])
+                      ChoiceChip(
+                        label: Text(label),
+                        selected: _filter == value,
+                        onSelected: (_) => setState(() => _filter = value),
+                      ),
+                  ],
                 ),
-                Text(
-                  'SOS board',
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: isDark ? Colors.white : const Color(0xFF0F172A),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-
-            // Header: Title & Sound Toggle
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Expanded(
-                  child: Column(
+                const SizedBox(height: AbraSpacing.md),
+                if (async.isLoading && !async.hasValue)
+                  const SizedBox(height: 200, child: Center(child: CircularProgressIndicator()))
+                else if (shown.isEmpty)
+                  _Panel(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 56),
+                      child: Column(
+                        children: [
+                          const Icon(Icons.shield_outlined, size: 48, color: AbraColors.textDisabled),
+                          const SizedBox(height: AbraSpacing.md),
+                          Text(async.hasError ? 'Press Refresh to try again.' : 'No alerts in this list.'),
+                        ],
+                      ),
+                    ),
+                  )
+                else if (wide)
+                  Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        'SOS board',
-                        style: TextStyle(
-                          fontSize: 24,
-                          fontWeight: FontWeight.bold,
-                          color: isDark ? Colors.white : const Color(0xFF0F172A),
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        'Alerts customers sent from the app. Act on the newest first.',
-                        style: TextStyle(
-                          fontSize: 14,
-                          color: isDark ? const Color(0xFF8BA2B9) : const Color(0xFF64748B),
-                        ),
-                      ),
+                      Expanded(flex: 2, child: _list(shown, selected)),
+                      const SizedBox(width: AbraSpacing.lg),
+                      Expanded(flex: 3, child: _detail(selected!, canManage)),
                     ],
-                  ),
-                ),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                  decoration: BoxDecoration(
-                    border: Border.all(color: borderColor),
-                    borderRadius: BorderRadius.circular(8),
-                    color: surfaceColor,
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Checkbox(
-                        value: _soundOn,
-                        onChanged: (val) {
-                          setState(() => _soundOn = val ?? true);
-                        },
-                        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      ),
-                      const SizedBox(width: 4),
-                      Text(
-                        'Sound on new alert',
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w500,
-                          color: isDark ? Colors.white : const Color(0xFF0F172A),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+                  )
+                else ...[
+                  _detail(selected!, canManage),
+                  const SizedBox(height: AbraSpacing.lg),
+                  _list(shown, selected),
+                ],
               ],
             ),
-            const SizedBox(height: 16),
-
-            // Status Banner
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: hasNew ? AbraColors.dangerContainer : AbraColors.tealContainer,
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(
-                  color: hasNew ? AbraColors.danger.withValues(alpha: 0.3) : AbraColors.teal.withValues(alpha: 0.3),
-                ),
-              ),
-              child: Row(
-                children: [
-                  Icon(
-                    hasNew ? Icons.warning_amber_rounded : Icons.check_circle_outline,
-                    color: hasNew ? AbraColors.danger : AbraColors.teal,
-                    size: 20,
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      hasNew
-                          ? 'New SOS waiting. Acknowledge within 3 minutes or it escalates to the safety lead.'
-                          : 'No new alerts. All open ones are being handled.',
-                      style: TextStyle(
-                        fontWeight: FontWeight.w700,
-                        color: hasNew ? AbraColors.danger : AbraColors.teal,
-                        fontSize: 13,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 20),
-
-            if (alerts.isEmpty)
-              Container(
-                height: 480,
-                decoration: BoxDecoration(
-                  color: surfaceColor,
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: borderColor),
-                ),
-                child: const Center(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(Icons.shield_outlined, size: 54, color: AbraColors.textDisabled),
-                      SizedBox(height: AbraSpacing.md),
-                      Text(
-                        'No active SOS alerts currently reported.',
-                        style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
-                      ),
-                    ],
-                  ),
-                ),
-              )
-            else
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Left: List of SOS Alerts
-                  Expanded(
-                    flex: 2,
-                    child: Container(
-                      height: 600,
-                      decoration: BoxDecoration(
-                        color: surfaceColor,
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: borderColor),
-                      ),
-                      child: ListView.separated(
-                        padding: const EdgeInsets.all(12),
-                        itemCount: alerts.length,
-                        separatorBuilder: (_, _) => const SizedBox(height: 8),
-                        itemBuilder: (context, i) {
-                          final a = alerts[i];
-                          final id = '${a['id'] ?? a['_id']}';
-                          final isSel = selected != null && '${selected['id'] ?? selected['_id']}' == id;
-                          final status = '${a['status'] ?? 'NEW'}'.toUpperCase();
-                          final isNew = status == 'NEW';
-                          final customer = '${a['customerName'] ?? a['customer'] ?? a['reportedByName'] ?? 'Customer'}';
-                          final who = '${a['reporterType'] ?? (customer.toLowerCase().contains('driver') ? 'Driver' : 'Customer')}';
-                          final route = '${a['routeName'] ?? a['route'] ?? 'Route'}';
-                          final bus = '${a['busRegistration'] ?? a['bus'] ?? ''}';
-                          final driver = '${a['driverName'] ?? a['driver'] ?? '-'}';
-                          final operator = '${a['operatorName'] ?? a['operator'] ?? '-'}';
-
-                          return InkWell(
-                            onTap: () => setState(() => _selectedAlertId = id),
-                            borderRadius: BorderRadius.circular(8),
-                            child: Container(
-                              padding: const EdgeInsets.all(12),
-                              decoration: BoxDecoration(
-                                color: isSel
-                                    ? (isDark ? const Color(0xFF1E3A5F) : const Color(0xFFEEF6FF))
-                                    : surfaceColor,
-                                borderRadius: BorderRadius.circular(8),
-                                border: Border.all(
-                                  color: isSel ? AbraColors.blue : borderColor,
-                                  width: isSel ? 2 : 1,
-                                ),
-                              ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(
-                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                    children: [
-                                      Row(
-                                        children: [
-                                          Icon(
-                                            Icons.warning_rounded,
-                                            size: 16,
-                                            color: isNew ? AbraColors.danger : AbraColors.textSecondary,
-                                          ),
-                                          const SizedBox(width: 6),
-                                          Text(
-                                            customer,
-                                            style: TextStyle(
-                                              fontWeight: FontWeight.bold,
-                                              fontSize: 14,
-                                              color: isNew ? AbraColors.danger : null,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                        decoration: BoxDecoration(
-                                          color: isNew ? AbraColors.dangerContainer : AbraColors.skyContainer,
-                                          borderRadius: BorderRadius.circular(4),
-                                        ),
-                                        child: Text(
-                                          status,
-                                          style: TextStyle(
-                                            fontSize: 10,
-                                            fontWeight: FontWeight.bold,
-                                            color: isNew ? AbraColors.danger : AbraColors.deepBlue,
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    'Raised by $who',
-                                    style: const TextStyle(fontSize: 11, color: AbraColors.blue, fontWeight: FontWeight.w600),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    '$route - bus $bus',
-                                    style: const TextStyle(color: AbraColors.textSecondary, fontSize: 12),
-                                  ),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    'Driver: $driver  •  Client: $operator',
-                                    style: const TextStyle(color: AbraColors.textSecondary, fontSize: 11),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          );
-                        },
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 16),
-
-                  // Right: Alert Detail Panel
-                  Expanded(
-                    flex: 3,
-                    child: Container(
-                      height: 600,
-                      decoration: BoxDecoration(
-                        color: surfaceColor,
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: borderColor),
-                      ),
-                      padding: const EdgeInsets.all(20),
-                      child: selected == null
-                          ? const Center(child: Text('Select an alert to view details.'))
-                          : SingleChildScrollView(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(
-                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                    children: [
-                                      Text(
-                                        '${selected['customerName'] ?? selected['customer'] ?? 'Alert'} - ${selected['id'] ?? selected['_id']}',
-                                        style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                                      ),
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                        decoration: BoxDecoration(
-                                          color: AbraColors.skyContainer,
-                                          borderRadius: BorderRadius.circular(4),
-                                        ),
-                                        child: Text(
-                                          '${selected['status'] ?? 'NEW'}',
-                                          style: const TextStyle(color: AbraColors.deepBlue, fontWeight: FontWeight.bold, fontSize: 12),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 16),
-                                  _buildKv('Phone', '${selected['phone'] ?? selected['customerPhone'] ?? '-'}'),
-                                  _buildKv('Trip', '${selected['tripId'] ?? selected['trip'] ?? '-'}'),
-                                  _buildKv('Bus', '${selected['busRegistration'] ?? selected['bus'] ?? '-'}'),
-                                  _buildKv('Driver', '${selected['driverName'] ?? selected['driver'] ?? '-'}'),
-                                  _buildKv('Client', '${selected['operatorName'] ?? selected['operator'] ?? '-'}'),
-                                  _buildKv('Note', '${selected['note'] ?? selected['reason'] ?? '-'}'),
-                                  _buildKv('Raised', '${selected['reportedAt'] ?? selected['at'] ?? 'Recently'}'),
-                                  _buildKv('Handled by', '${selected['assignee'] ?? 'Nobody yet'}'),
-
-                                  const SizedBox(height: 20),
-                                  const Text('Emergency Call', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-                                  const SizedBox(height: 8),
-                                  Wrap(
-                                    spacing: 8,
-                                    runSpacing: 8,
-                                    children: [
-                                      ElevatedButton.icon(
-                                        onPressed: () {
-                                          ScaffoldMessenger.of(context).showSnackBar(
-                                            SnackBar(content: Text('Calling customer: ${selected?['phone'] ?? ''}')),
-                                          );
-                                        },
-                                        icon: const Icon(Icons.phone, size: 14),
-                                        label: const Text('Customer'),
-                                        style: ElevatedButton.styleFrom(backgroundColor: AbraColors.blue, foregroundColor: Colors.white),
-                                      ),
-                                      OutlinedButton.icon(
-                                        onPressed: () {
-                                          ScaffoldMessenger.of(context).showSnackBar(
-                                            SnackBar(content: Text('Calling driver: ${selected?['driverPhone'] ?? ''}')),
-                                          );
-                                        },
-                                        icon: const Icon(Icons.phone, size: 14),
-                                        label: const Text('Driver'),
-                                      ),
-                                      OutlinedButton.icon(
-                                        onPressed: () {
-                                          ScaffoldMessenger.of(context).showSnackBar(
-                                            SnackBar(content: Text('Calling operator: ${selected?['operator'] ?? ''}')),
-                                          );
-                                        },
-                                        icon: const Icon(Icons.phone, size: 14),
-                                        label: const Text('Operator'),
-                                      ),
-                                      ElevatedButton.icon(
-                                        onPressed: () {
-                                          ScaffoldMessenger.of(context).showSnackBar(
-                                            const SnackBar(content: Text('Connecting to Police Control Room (112)...')),
-                                          );
-                                        },
-                                        icon: const Icon(Icons.local_police, size: 14),
-                                        label: const Text('Police (112)'),
-                                        style: ElevatedButton.styleFrom(backgroundColor: AbraColors.danger, foregroundColor: Colors.white),
-                                      ),
-                                    ],
-                                  ),
-
-                                  // Action Buttons (Hidden for view-only roles)
-                                  if (canManage && ['NEW', 'ACKNOWLEDGED', 'RESPONDING', 'ESCALATED'].contains('${selected['status']}'.toUpperCase())) ...[
-                                    const SizedBox(height: 24),
-                                    const Divider(),
-                                    const SizedBox(height: 8),
-                                    const Text('Actions', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-                                    const SizedBox(height: 12),
-                                    Wrap(
-                                      spacing: 8,
-                                      runSpacing: 8,
-                                      children: [
-                                        if ('${selected['status']}'.toUpperCase() == 'NEW')
-                                          ElevatedButton.icon(
-                                            onPressed: () => _acknowledge('${selected?['id'] ?? selected?['_id']}'),
-                                            icon: const Icon(Icons.check, size: 14),
-                                            label: const Text('Acknowledge'),
-                                            style: ElevatedButton.styleFrom(backgroundColor: AbraColors.blue, foregroundColor: Colors.white),
-                                          ),
-                                        OutlinedButton.icon(
-                                          onPressed: () => _showAddNoteDialog('${selected?['id'] ?? selected?['_id']}'),
-                                          icon: const Icon(Icons.note_add_outlined, size: 14),
-                                          label: const Text('Add note'),
-                                        ),
-                                        OutlinedButton.icon(
-                                          onPressed: () => _escalate('${selected?['id'] ?? selected?['_id']}'),
-                                          icon: const Icon(Icons.arrow_upward, size: 14),
-                                          label: const Text('Escalate'),
-                                        ),
-                                        ElevatedButton.icon(
-                                          onPressed: () => _showResolveDialog('${selected?['id'] ?? selected?['_id']}'),
-                                          icon: const Icon(Icons.done_all, size: 14),
-                                          label: const Text('Resolve'),
-                                          style: ElevatedButton.styleFrom(backgroundColor: AbraColors.teal, foregroundColor: Colors.white),
-                                        ),
-                                        OutlinedButton.icon(
-                                          onPressed: () => _showFalseAlarmDialog('${selected?['id'] ?? selected?['_id']}'),
-                                          icon: const Icon(Icons.close, size: 14),
-                                          label: const Text('False alarm'),
-                                        ),
-                                      ],
-                                    ),
-                                  ],
-                                ],
-                              ),
-                            ),
-                    ),
-                  ),
-                ],
-              ),
-          ],
-        ),
+          );
+        },
       ),
     );
   }
 
-  Widget _buildKv(String key, String value) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Row(
+  Widget _list(List<Map<String, dynamic>> shown, Map<String, dynamic>? selected) {
+    return Column(
+      children: [
+        for (final a in shown)
+          Padding(
+            padding: const EdgeInsets.only(bottom: AbraSpacing.sm),
+            child: Material(
+              color: Theme.of(context).colorScheme.surface,
+              shape: RoundedRectangleBorder(
+                borderRadius: AbraRadius.medium,
+                side: BorderSide(
+                  color: selected != null && _idOf(a) == _idOf(selected) ? AbraColors.blue : Theme.of(context).dividerColor,
+                  width: selected != null && _idOf(a) == _idOf(selected) ? 2 : 1,
+                ),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: () => setState(() => _selectedId = _idOf(a)),
+                child: Padding(
+                  padding: const EdgeInsets.all(AbraSpacing.md),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(Icons.warning_rounded, size: 18, color: _isNew(a) ? AbraColors.danger : AbraColors.textSecondary),
+                          const SizedBox(width: 6),
+                          Expanded(child: Text(_who(a), style: const TextStyle(fontWeight: FontWeight.w700))),
+                          _StatusPill(status: _statusOf(a)),
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                      Text('${_raisedBy(a)} · ${_when(a)}', style: Theme.of(context).textTheme.bodySmall),
+                      Text(
+                        [_first(a, ['route', 'routeName'], ''), _first(a, ['busRegistration', 'bus'], '')]
+                            .where((v) => v.isNotEmpty)
+                            .join(' · '),
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _detail(Map<String, dynamic> a, bool canManage) {
+    final id = _idOf(a);
+    final here = _point(a, 'latitude', 'longitude');
+    final bus = _point(a, 'busLatitude', 'busLongitude');
+    final map = here ?? bus;
+    final contacts = <(String, String, IconData)>[
+      ('Call ${_raisedBy(a).toLowerCase()}', _first(a, ['contactPhone', 'phone', 'customerPhone'], ''), Icons.phone),
+      if (_raisedBy(a) != 'Driver') ('Call driver', _first(a, ['driverPhone'], ''), Icons.airline_seat_recline_normal),
+      ('Call operator', _first(a, ['operatorPhone'], ''), Icons.business),
+      ('Police (112)', '112', Icons.local_police),
+    ];
+    final notes = a['notes'] is List ? (a['notes'] as List).whereType<Map<dynamic, dynamic>>().toList() : const <Map<dynamic, dynamic>>[];
+
+    return _Panel(
+      child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SizedBox(width: 120, child: Text(key, style: const TextStyle(color: AbraColors.textSecondary, fontSize: 13))),
-          Expanded(child: Text(value, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13))),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Text(
+                  '${_who(a)} · ${_first(a, ['alertNumber', 'id', '_id'])}',
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+                ),
+              ),
+              _StatusPill(status: _statusOf(a)),
+            ],
+          ),
+          const SizedBox(height: AbraSpacing.md),
+          if (canManage && _isOpen(a)) ...[
+            Wrap(
+              spacing: AbraSpacing.sm,
+              runSpacing: AbraSpacing.sm,
+              children: [
+                if (_isNew(a))
+                  FilledButton.icon(
+                    onPressed: _busy ? null : () => _send(id, 'acknowledge', 'Acknowledged SOS alert'),
+                    icon: const Icon(Icons.check, size: 18),
+                    label: const Text('Acknowledge'),
+                  ),
+                if (_statusOf(a) != 'ESCALATED')
+                  OutlinedButton.icon(
+                    onPressed: _busy ? null : () => _escalate(id),
+                    icon: const Icon(Icons.arrow_upward, size: 18),
+                    label: const Text('Escalate'),
+                  ),
+                OutlinedButton.icon(
+                  onPressed: _busy ? null : () => _note(id),
+                  icon: const Icon(Icons.note_add_outlined, size: 18),
+                  label: const Text('Add note'),
+                ),
+                FilledButton.icon(
+                  style: FilledButton.styleFrom(backgroundColor: AbraColors.teal, foregroundColor: Colors.white),
+                  onPressed: _busy ? null : () => _resolve(id),
+                  icon: const Icon(Icons.done_all, size: 18),
+                  label: const Text('Resolve'),
+                ),
+                OutlinedButton.icon(
+                  onPressed: _busy ? null : () => _falseAlarm(id),
+                  icon: const Icon(Icons.close, size: 18),
+                  label: const Text('False alarm'),
+                ),
+              ],
+            ),
+            const SizedBox(height: AbraSpacing.md),
+          ],
+          Wrap(
+            spacing: AbraSpacing.sm,
+            runSpacing: AbraSpacing.sm,
+            children: [
+              for (final (label, phone, icon) in contacts)
+                OutlinedButton.icon(
+                  // No number on record: the button is off rather than pretending to call
+                  onPressed: phone.isEmpty ? null : () => _call(phone),
+                  icon: Icon(icon, size: 18),
+                  label: Text(label),
+                  style: label.startsWith('Police') ? OutlinedButton.styleFrom(foregroundColor: AbraColors.danger) : null,
+                ),
+            ],
+          ),
+          const Divider(height: AbraSpacing.xl),
+          _kv('Phone', _first(a, ['contactPhone', 'phone', 'customerPhone'], 'Not on record')),
+          _kv('Raised', _when(a)),
+          _kv('Problem', _first(a, ['reason', 'note'])),
+          _kv('Trip', _first(a, ['route', 'tripId', 'trip'])),
+          _kv('Bus', _first(a, ['busRegistration', 'bus'])),
+          _kv('PNR', _first(a, ['pnr'])),
+          _kv('Driver', _first(a, ['driverName', 'driver'])),
+          _kv('Operator', _first(a, ['operatorName', 'operator'])),
+          if (a['address'] != null) _kv('Address', '${a['address']}'),
+          if (a['escalatedTo'] != null) _kv('Escalated to', '${a['escalatedTo']}'),
+          if (a['resolutionReason'] != null) _kv('Closing note', '${a['resolutionReason']}'),
+          for (final note in notes) _kv('Note', '${note['note']}'),
+          const SizedBox(height: AbraSpacing.sm),
+          if (map == null)
+            const Text('No location was received with this alert or from the bus.')
+          else ...[
+            Text(
+              here != null
+                  ? 'Red pin: where the SOS was sent. Blue pin: the bus.'
+                  : 'The phone sent no location. Blue pin: the bus.',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+            const SizedBox(height: AbraSpacing.sm),
+            ClipRRect(
+              borderRadius: AbraRadius.medium,
+              child: SizedBox(height: 300, child: _SosMap(key: ValueKey(id), person: here, bus: bus)),
+            ),
+            const SizedBox(height: AbraSpacing.sm),
+            TextButton.icon(
+              onPressed: () => _launch(
+                Uri.https('www.google.com', '/maps/search/', {'api': '1', 'query': '${map.lat},${map.lng}'}),
+                'Location: ${map.lat}, ${map.lng}',
+              ),
+              icon: const Icon(Icons.open_in_new, size: 18),
+              label: const Text('Open in Google Maps'),
+            ),
+          ],
         ],
       ),
+    );
+  }
+
+  Widget _kv(String key, String value) => Padding(
+    padding: const EdgeInsets.only(bottom: 6),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(width: 108, child: Text(key, style: Theme.of(context).textTheme.bodySmall)),
+        Expanded(child: SelectableText(value, style: const TextStyle(fontWeight: FontWeight.w600))),
+      ],
+    ),
+  );
+}
+
+class _TextDialog extends StatefulWidget {
+  const _TextDialog({
+    required this.title,
+    required this.label,
+    required this.confirm,
+    required this.initial,
+    required this.withReference,
+  });
+
+  final String title;
+  final String label;
+  final String confirm;
+  final String initial;
+  final bool withReference;
+
+  @override
+  State<_TextDialog> createState() => _TextDialogState();
+}
+
+class _TextDialogState extends State<_TextDialog> {
+  late final _text = TextEditingController(text: widget.initial);
+  final _reference = TextEditingController();
+
+  @override
+  void dispose() {
+    _text.dispose();
+    _reference.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final text = _text.text.trim();
+    if (text.isEmpty) return;
+    final reference = _reference.text.trim();
+    Navigator.of(context).pop(reference.isEmpty ? text : '$text (Reference: $reference)');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(widget.title),
+      content: SizedBox(
+        width: 420,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: _text,
+              autofocus: true,
+              minLines: 1,
+              maxLines: 4,
+              onChanged: (_) => setState(() {}),
+              decoration: InputDecoration(labelText: widget.label, border: const OutlineInputBorder()),
+            ),
+            if (widget.withReference) ...[
+              const SizedBox(height: AbraSpacing.md),
+              TextField(
+                controller: _reference,
+                decoration: const InputDecoration(
+                  labelText: 'Reference (call log, police complaint number)',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Cancel')),
+        FilledButton(onPressed: _text.text.trim().isEmpty ? null : _submit, child: Text(widget.confirm)),
+      ],
+    );
+  }
+}
+
+class _SosMap extends StatelessWidget {
+  const _SosMap({required this.person, required this.bus, super.key});
+
+  final ({double lat, double lng})? person;
+  final ({double lat, double lng})? bus;
+
+  @override
+  Widget build(BuildContext context) {
+    final centre = person ?? bus!;
+    return GoogleMap(
+      initialCameraPosition: CameraPosition(target: LatLng(centre.lat, centre.lng), zoom: 13),
+      gestureRecognizers: <Factory<OneSequenceGestureRecognizer>>{
+        Factory<OneSequenceGestureRecognizer>(EagerGestureRecognizer.new),
+      },
+      markers: <Marker>{
+        if (person != null)
+          Marker(
+            markerId: const MarkerId('person'),
+            position: LatLng(person!.lat, person!.lng),
+            infoWindow: const InfoWindow(title: 'SOS sent from here'),
+          ),
+        if (bus != null)
+          Marker(
+            markerId: const MarkerId('bus'),
+            position: LatLng(bus!.lat, bus!.lng),
+            infoWindow: const InfoWindow(title: 'Bus'),
+            icon: BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueAzure),
+          ),
+      },
+    );
+  }
+}
+
+class _Panel extends StatelessWidget {
+  const _Panel({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: double.infinity,
+    padding: const EdgeInsets.all(AbraSpacing.lg),
+    decoration: BoxDecoration(
+      color: Theme.of(context).colorScheme.surface,
+      borderRadius: AbraRadius.medium,
+      border: Border.all(color: Theme.of(context).dividerColor),
+      boxShadow: AbraShadows.soft,
+    ),
+    child: child,
+  );
+}
+
+class _Banner extends StatelessWidget {
+  const _Banner({required this.colour, required this.background, required this.icon, required this.text});
+
+  final Color colour;
+  final Color background;
+  final IconData icon;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    liveRegion: true,
+    child: Container(
+      padding: const EdgeInsets.all(AbraSpacing.md),
+      decoration: BoxDecoration(color: background, borderRadius: AbraRadius.medium),
+      child: Row(
+        children: [
+          Icon(icon, color: colour),
+          const SizedBox(width: AbraSpacing.sm),
+          Expanded(child: Text(text, style: TextStyle(color: colour, fontWeight: FontWeight.w700))),
+        ],
+      ),
+    ),
+  );
+}
+
+class _StatusPill extends StatelessWidget {
+  const _StatusPill({required this.status});
+
+  final String status;
+
+  @override
+  Widget build(BuildContext context) {
+    final (background, foreground) = switch (status) {
+      'NEW' || 'TRIGGERED' || 'ESCALATED' => (AbraColors.dangerContainer, AbraColors.danger),
+      'ACKNOWLEDGED' || 'RESPONDING' => (AbraColors.orangeContainer, AbraColors.orangeDark),
+      'RESOLVED' || 'CANCELLED' => (AbraColors.tealContainer, AbraColors.tealDark),
+      _ => (AbraColors.navyContainer, AbraColors.navy),
+    };
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+      decoration: BoxDecoration(color: background, borderRadius: BorderRadius.circular(AbraRadius.pill)),
+      child: Text(_statusLabel(status), style: TextStyle(color: foreground, fontSize: 11, fontWeight: FontWeight.w700)),
     );
   }
 }

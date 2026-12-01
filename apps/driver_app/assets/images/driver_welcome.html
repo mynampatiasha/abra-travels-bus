@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Abra Travels – Driver welcome</title>
+<style>
+:root{--bg1:#0A2A66;--bg2:#071A3F;--blue:#1677C8;--sky:#36BDF5;--muted:#A9BEE0;--line:rgba(255,255,255,.14)}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{min-height:100%;background:var(--bg2)}
+body{font-family:Roboto,-apple-system,"Segoe UI",Arial,sans-serif;color:#fff;
+background:radial-gradient(circle at 85% 10%,rgba(54,189,245,.15),transparent 45%),radial-gradient(circle at 10% 80%,rgba(22,119,200,.2),transparent 50%),linear-gradient(160deg,var(--bg1),var(--bg2));background-attachment:fixed}
+.page{min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:max(18px,env(safe-area-inset-top)) 16px max(18px,env(safe-area-inset-bottom))}
+.stepper{display:flex;align-items:center;width:100%;max-width:340px;margin-top:6px}
+.dot{flex:0 0 auto;width:clamp(28px,8vw,36px);aspect-ratio:1;border-radius:50%;display:grid;place-items:center;font:700 14px inherit;background:#13294d;border:1px solid var(--line);color:#c9d6ee;cursor:pointer;transition:background .25s,transform .25s,box-shadow .25s}
+.dot.done{background:#1b3c73;color:#fff}
+.dot.on{background:var(--blue);color:#fff;box-shadow:0 0 0 6px rgba(22,119,200,.3);transform:scale(1.08)}
+.bar{flex:1;min-width:6px;height:2px;background:var(--line);transition:background .25s}
+.bar.done{background:var(--blue)}
+.of{margin:14px 0 22px;font-size:13px;color:var(--muted);font-weight:500}
+.card{margin:auto 0;width:100%;max-width:1040px;display:flex;align-items:center;gap:50px;background:var(--bg2);border:1px solid var(--line);border-radius:28px;padding:42px 48px;box-shadow:0 16px 48px rgba(0,0,0,.4)}
+.media{flex:0 0 auto;width:min(379px,46vh);display:flex;flex-direction:column;align-items:center;gap:16px}
+.tile{position:relative;width:100%;aspect-ratio:1;border-radius:28px;background:linear-gradient(110deg,#fff 30%,#e9f2fc 50%,#fff 70%);background-size:200% 100%;animation:sh 1.6s linear infinite;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+.tile.ld{animation:none;background:#fff}
+@keyframes sh{to{background-position:-200% 0}}
+.gif{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;opacity:0;transition:opacity .35s ease}
+.gif.on.ok{opacity:1}
+.chip{border:1px solid rgba(54,189,245,.45);color:var(--sky);font-size:12px;font-weight:700;letter-spacing:.12em;padding:6px 16px;border-radius:999px;background:rgba(22,119,200,.12);text-transform:uppercase;text-align:center}
+.text{flex:1;min-width:0;transition:opacity .15s,transform .15s}
+.text.swap{opacity:0;transform:translateX(8px)}
+h1{font-size:clamp(24px,4vw,32px);font-weight:800;line-height:1.2;letter-spacing:-.02em}
+.tag{color:var(--sky);font-size:17px;font-weight:600;margin-top:8px}
+.body{opacity:.9;font-size:15px;line-height:1.65;margin-top:18px;max-width:540px}
+ul{list-style:none;margin-top:22px;display:grid;gap:12px}
+li{display:flex;gap:12px;align-items:center;font-size:15px;text-align:left}
+li i{flex:0 0 24px;height:24px;border-radius:50%;background:rgba(22,119,200,.25);border:1px solid rgba(54,189,245,.4);display:grid;place-items:center;font:800 12px inherit;color:var(--sky);font-style:normal}
+.actions{margin-top:34px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.btn{min-height:48px;display:inline-flex;align-items:center;gap:8px;background:var(--blue);color:#fff;border:0;border-radius:999px;padding:12px 28px;font:700 15px inherit;cursor:pointer;box-shadow:0 4px 14px rgba(22,119,200,.4);transition:background .2s,transform .2s}
+.btn:hover{background:#1c8ae6;transform:translateY(-1px)}
+.btn.sec{background:transparent;color:var(--muted);border:1px solid var(--line);box-shadow:none}
+.btn.sec:hover{background:rgba(255,255,255,.08);color:#fff}
+.skip{margin-left:auto;min-height:48px;background:none;border:0;color:var(--muted);font:14px inherit;cursor:pointer;padding:0 8px}
+.skip:hover{color:#fff}
+:focus-visible{outline:2px solid var(--sky);outline-offset:3px}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#000a;border:1px solid var(--line);padding:8px 14px;border-radius:10px;font-size:13px;opacity:0;pointer-events:none;transition:opacity .2s}
+#toast.on{opacity:1}
+[hidden]{display:none!important}
+.tour{flex:1;width:100%;display:flex;flex-direction:column;align-items:center}
+.logo{display:none;height:42px;width:auto}
+.mark.has .logo{display:block}
+.mark.has svg{display:none}
+.brand{margin:4px 0 22px;width:100%;max-width:1040px}
+.mark{display:flex;align-items:center;gap:12px;font:700 22px/1 Georgia,"Iowan Old Style",Palatino,serif;letter-spacing:.01em}
+.mark em{font:500 13px Roboto,-apple-system,"Segoe UI",Arial,sans-serif;color:var(--muted);border-left:1px solid var(--line);padding-left:12px}
+.hero{margin:auto;width:100%;max-width:1100px;padding:24px 8px;display:grid;grid-template-columns:6fr 5fr;gap:72px;align-items:center}
+.hero h1{font-family:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;font-weight:700;font-size:clamp(40px,5.4vw,60px);line-height:1.08;letter-spacing:-.01em;margin:40px 0 20px}
+.hero p{font-size:17px;line-height:1.6;color:#dbe6f7;max-width:480px}
+.hero .actions{margin-top:36px}
+.hero .btn{border-radius:999px;box-shadow:none;justify-content:center;padding:9px 20px;min-height:38px;font-size:13.5px}
+.hero .go{background:var(--sky);color:#04153a}
+.hero .go:hover{background:#6fd0f8}
+.hero .out{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.3)}
+.hero .out:hover{background:rgba(255,255,255,.08)}
+.route{position:relative;max-width:460px;width:100%}
+.route:before{content:"";position:absolute;left:19px;top:34px;bottom:34px;width:3px;border-radius:2px;background:linear-gradient(var(--sky),var(--blue))}
+.stop{position:relative;display:flex;gap:18px;align-items:center;text-align:left;width:100%;background:none;border:0;color:#fff;font:inherit;padding:14px 12px 14px 0;cursor:pointer;border-radius:14px;transition:background .2s}
+.stop:hover{background:rgba(255,255,255,.05)}
+.stop i{flex:0 0 40px;height:40px;border-radius:50%;background:var(--bg2);border:3px solid var(--sky);display:grid;place-items:center;font:800 14px inherit;font-style:normal;z-index:1}
+.stop:last-child i{background:var(--sky);color:#04153a}
+.stop b{display:block;font-size:17px}
+.stop span{display:block;font-size:13px;color:var(--muted);margin-top:2px}
+.page{position:relative;z-index:1}
+body:after{content:"";position:fixed;left:0;right:0;bottom:26px;height:2px;z-index:0;pointer-events:none;background:repeating-linear-gradient(90deg,rgba(255,255,255,.14) 0 18px,transparent 18px 38px)}
+@media(max-width:860px){
+.hero{margin:auto;grid-template-columns:1fr;gap:26px;padding:16px 12px;max-width:440px;display:flex;flex-direction:column;align-items:center;text-align:center}
+.hero .left{display:flex;flex-direction:column;align-items:center;text-align:center;width:100%}
+.hero .mark{justify-content:center}
+.hero h1{font-weight:600;font-size:clamp(26px,7.5vw,34px);margin:16px 0 0;text-align:center}
+.hero p{display:none}
+.hero .actions{margin-top:18px;justify-content:center;gap:12px;flex-wrap:wrap;width:100%}
+.hero .btn{flex:none;width:auto;min-width:120px;padding:8px 18px;min-height:36px;font-size:13px}
+.route{margin:0 auto;width:100%;max-width:320px}
+.stop span{display:none}
+.stop{padding:8px 10px 8px 0}
+.stop b{font-size:15px;font-weight:600}
+.stop i{flex-basis:34px;height:34px;font-size:13px}
+.route:before{left:16px;top:26px;bottom:26px}
+.logo{height:36px}
+body:after{display:none}
+.card{flex-direction:column;gap:22px;padding:24px 18px;text-align:center}
+.media{width:min(320px,100%,36vh)}
+.body{margin-inline:auto}
+.actions{justify-content:center}
+.skip{margin-left:0;width:100%}
+}
+@media(max-width:600px){.body{display:none}.tag{font-size:15px;margin-top:6px}ul{margin-top:16px;gap:10px}li{font-size:14px}.actions{margin-top:22px}}
+@media(max-width:360px){.btn{padding:12px 20px;font-size:14px}.card{padding:20px 14px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}.tile{animation:none}}
+</style>
+</head>
+<body>
+<main class="page">
+  <section class="hero" id="welcome">
+    <div class="left">
+      <div class="mark"><img class="logo" alt="Abra Travels"><svg width="30" height="12" viewBox="0 0 30 12" aria-hidden="true"><circle cx="5" cy="6" r="4" fill="#36BDF5"/><path d="M9 6h12" stroke="#36BDF5" stroke-width="2" stroke-dasharray="3 3"/><circle cx="25" cy="6" r="4" fill="none" stroke="#36BDF5" stroke-width="2"/></svg>Abra Travels<em>Driver App</em></div>
+      <h1>Every trip,<br>every passenger,<br>safely on time.</h1>
+      <p>See your assigned trips, verify passengers, complete the safety checklist and reach help fast, all from one app.</p>
+      <div class="actions"><button class="btn go" id="tourBtn">Show tour</button><button class="btn out" id="signBtn">Sign in</button></div>
+    </div>
+    <div class="route" id="route" role="list" aria-label="What is inside"></div>
+  </section>
+  <div class="tour" id="tour" hidden>
+  <header class="brand"><div class="mark"><img class="logo" alt="Abra Travels"><svg width="30" height="12" viewBox="0 0 30 12" aria-hidden="true"><circle cx="5" cy="6" r="4" fill="#36BDF5"/><path d="M9 6h12" stroke="#36BDF5" stroke-width="2" stroke-dasharray="3 3"/><circle cx="25" cy="6" r="4" fill="none" stroke="#36BDF5" stroke-width="2"/></svg>Abra Travels<em>Driver App</em></div></header>
+  <nav class="stepper" id="stepper" aria-label="Tour steps"></nav>
+  <div class="of" id="of" role="status" aria-live="polite"></div>
+  <section class="card">
+    <div class="media"><div class="tile" id="gifs"></div><div class="chip" id="chip"></div></div>
+    <div class="text" id="text">
+      <h1 id="t"></h1><div class="tag" id="tag"></div><p class="body" id="body"></p><ul id="feat"></ul>
+      <div class="actions">
+        <button class="btn sec" id="back">← Back</button>
+        <button class="btn" id="next">Continue →</button>
+        <button class="skip" id="skip">✕ Skip</button>
+      </div>
+    </div>
+  </section>
+  </div>
+</main>
+<div id="toast"></div>
+<script>
+const APP="driver",STEPS=[{"chip": "Schedule & Trips", "title": "Assigned Trips & Duty Schedule", "tag": "Start your day with zero confusion", "body": "View your daily routes, assigned bus numbers, scheduled departure timings, and waypoint stops at a glance.", "features": ["Real-time schedule synchronization", "One-tap trip departure check-in", "Automated duty hours & route guidance"], "gif": "driver_slide1_trips.gif"}, {"chip": "Passengers & Manifest", "title": "Instant QR Ticket Verification", "tag": "Seamless, contactless boarding", "body": "Scan passenger digital tickets instantly or verify names on your interactive manifest. Keep track of verified, pending, and no-show riders.", "features": ["Sub-second QR barcode validation", "Live seat manifest status (Confirmed / Boarded)", "Digital manifest export for trip logs"], "gif": "driver_slide2_passengers.gif"}, {"chip": "Pre-Trip Inspection", "title": "Digital Vehicle Safety Checklist", "tag": "Verify bus health before hitting the road", "body": "Complete tire, brake, fuel, and emergency kit verifications right from your phone to ensure complete fleet compliance and passenger safety.", "features": ["Mandatory 2-minute safety walkaround checklist", "Instant defect reporting with photo attachments", "Direct dispatch mechanic notification"], "gif": "driver_slide3_checklist.gif"}, {"chip": "Live Tracking", "title": "GPS Radar & Live Waypoint Navigation", "tag": "Stay on route, stay on schedule", "body": "Live turn-by-turn guidance optimized for heavy bus routes with real-time waypoint alerts, passenger pickup reminders, and detour updates.", "features": ["Heavy-vehicle road clearance navigation", "Upcoming stop passenger alert beacons", "Automated estimated time of arrival (ETA)"], "gif": "driver_slide4_live.gif"}, {"chip": "Safety & Emergency", "title": "One-Tap SOS Emergency Response", "tag": "24/7 dedicated control room monitoring", "body": "Direct priority hotline connecting you immediately with Abra Fleet Control Room and local emergency services in case of any incident.", "features": ["Instant GPS coordinate broadcast to dispatch", "Priority emergency audio link to control desk", "Passenger incident & mechanical breakdown logging"], "gif": "driver_slide5_sos.gif"}];
+let i=0;const $=s=>document.getElementById(s);
+function toast(m){const t=$("toast");t.textContent=m;t.classList.add("on");setTimeout(()=>t.classList.remove("on"),1800)}
+/* Bridge to Flutter: JS channel (Android/iOS WebView) -> postMessage (web iframe) -> toast (plain browser) */
+function send(action){
+  const m=JSON.stringify({type:"abra_welcome",app:APP,action});
+  try{if(window.AbraBridge&&window.AbraBridge.postMessage){window.AbraBridge.postMessage(m);return}}catch(e){}
+  if(window.parent&&window.parent!==window){window.parent.postMessage(m,"*");return}
+  toast("Preview only: "+action)
+}
+/* All GIFs are loaded up front and stacked, so switching steps only fades; nothing reloads or restarts. */
+const g=$("gifs");
+STEPS.forEach(s=>{const im=new Image();im.className="gif";im.alt=s.title;im.decoding="async";
+  im.onload=()=>{im.classList.add("ok");g.classList.add("ld")};
+  const C=[s.gif,"assets/onboarding/"+s.gif,"abra-travels/apps/driver_app/assets/images/"+s.gif];let k=0,rt=0;
+  im.onerror=()=>{k++;if(k<C.length)im.src=C[k];else if(!rt){rt=1;k=0;setTimeout(()=>{im.src=C[0]+"?r=1"},800)}};
+  im.src=C[0];g.appendChild(im)});
+function stepper(){const el=$("stepper");el.innerHTML="";
+  STEPS.forEach((s,n)=>{const d=document.createElement("button");d.className="dot"+(n<i?" done":"")+(n===i?" on":"");
+    d.textContent=n+1;d.setAttribute("aria-label","Step "+(n+1)+": "+s.title);if(n===i)d.setAttribute("aria-current","step");
+    d.onclick=()=>go(n);el.appendChild(d);
+    if(n<STEPS.length-1){const b=document.createElement("div");b.className="bar"+(n<i?" done":"");el.appendChild(b)}});
+  $("of").textContent="Step "+(i+1)+" of "+STEPS.length}
+function fill(){const s=STEPS[i];
+  $("chip").textContent=s.chip;$("t").textContent=s.title;$("tag").textContent=s.tag;$("body").textContent=s.body;
+  $("feat").innerHTML="";s.features.forEach(f=>{const li=document.createElement("li"),c=document.createElement("i"),x=document.createElement("span");
+    c.textContent="✓";x.textContent=f;li.append(c,x);$("feat").appendChild(li)});
+  [...g.children].forEach((im,n)=>im.classList.toggle("on",n===i));
+  $("next").textContent=i===STEPS.length-1?"Sign In":"Continue →";
+  $("skip").style.display=i===STEPS.length-1?"none":""}
+function go(n){i=n;stepper();const t=$("text");
+  if(matchMedia("(prefers-reduced-motion:reduce)").matches){fill();return}
+  t.classList.add("swap");setTimeout(()=>{fill();t.classList.remove("swap")},150)}
+function show(v){$("welcome").hidden=v!=="welcome";$("tour").hidden=v!=="tour";scrollTo(0,0)}
+$("signBtn").onclick=()=>send("signin");
+function openTour(n){i=n;stepper();fill();show("tour")}
+STEPS.forEach((s,n)=>{const b=document.createElement("button"),ic=document.createElement("i"),w=document.createElement("div"),tt=document.createElement("b"),sp=document.createElement("span");
+  b.className="stop";b.setAttribute("role","listitem");ic.textContent=n+1;tt.textContent=s.chip;sp.textContent=s.tag;w.append(tt,sp);b.append(ic,w);b.onclick=()=>openTour(n);$("route").appendChild(b)});
+$("tourBtn").onclick=()=>openTour(0);
+$("back").onclick=()=>i>0?go(i-1):show("welcome");
+$("next").onclick=()=>i<STEPS.length-1?go(i+1):send("signin");
+$("skip").onclick=()=>send("skip");
+document.addEventListener("keydown",e=>{if($("tour").hidden)return;if(e.key==="ArrowRight"&&i<STEPS.length-1)go(i+1);if(e.key==="ArrowLeft"&&i>0)go(i-1)});
+document.querySelectorAll(".mark").forEach(m=>{const im=m.querySelector(".logo"),C=["abra_logo.png","assets/onboarding/abra_logo.png","abra-travels/packages/shared_ui/assets/abra_logo.png"];let k=0;
+  im.onload=()=>m.classList.add("has");im.onerror=()=>{k++;if(k<C.length)im.src=C[k]};im.src=C[0]});
+stepper();fill();
+</script>
+</body>
+</html>

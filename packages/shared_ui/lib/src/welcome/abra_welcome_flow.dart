@@ -140,6 +140,19 @@ class _AbraWelcomeFlowState extends State<AbraWelcomeFlow> {
   });
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    for (final step in widget.steps) {
+      if (step.imageAsset != null) {
+        precacheImage(
+          AssetImage(step.imageAsset!, package: step.imagePackage),
+          context,
+        ).catchError((_) {});
+      }
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     final reduced = AbraMotion.isReduced(context);
     final step = _step;
@@ -548,172 +561,208 @@ class _TourPage extends StatelessWidget {
       'total': steps.length,
     });
 
-    final body = Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: <Widget>[
-        Center(
-          child: step.imageAsset != null
-              ? ClipRRect(
-                  borderRadius: BorderRadius.circular(AbraRadius.lg),
-                  child: Image.asset(
-                    step.imageAsset!,
-                    package: step.imagePackage,
-                    height: 220,
-                    fit: BoxFit.contain,
-                    errorBuilder: (context, _, _) =>
-                        _PulsingIcon(icon: step.icon, accent: step.accent),
-                  ),
-                )
-              : _PulsingIcon(icon: step.icon, accent: step.accent),
-        ),
-        const SizedBox(height: AbraSpacing.xxl),
-        Text(
-          step.tagline,
-          style: textTheme.titleSmall?.copyWith(
-            color: step.accent,
-            fontWeight: FontWeight.w700,
-            letterSpacing: 0.3,
-          ),
-        ),
-        const SizedBox(height: AbraSpacing.sm),
-        Semantics(
-          header: true,
-          child: Text(
-            step.title,
-            style: textTheme.headlineMedium?.copyWith(
-              color: AbraColors.white,
-              fontWeight: FontWeight.w800,
-              height: 1.15,
-            ),
-          ),
-        ),
-        const SizedBox(height: AbraSpacing.md),
-        Text(
-          step.description,
-          style: textTheme.bodyLarge?.copyWith(
-            color: AbraColors.onNavyMuted,
-            height: 1.45,
-          ),
-        ),
-        const SizedBox(height: AbraSpacing.xl),
-        for (final point in step.points)
-          Padding(
-            padding: const EdgeInsets.only(bottom: AbraSpacing.md),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                ExcludeSemantics(
-                  child: Icon(
-                    Icons.check_circle_rounded,
-                    color: step.accent,
-                    size: AbraSizes.icon,
-                  ),
-                ),
-                const SizedBox(width: AbraSpacing.md),
-                Expanded(
-                  child: Text(
-                    point,
-                    style: textTheme.bodyLarge?.copyWith(
-                      color: AbraColors.white,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-      ],
-    );
-
     return Column(
       children: <Widget>[
+        // Top Header: Logo, Connected Numbered Stepper & Skip Action
         Padding(
           padding: const EdgeInsets.fromLTRB(
             AbraSpacing.lg,
-            AbraSpacing.sm,
-            AbraSpacing.sm,
-            0,
+            AbraSpacing.md,
+            AbraSpacing.lg,
+            AbraSpacing.xs,
           ),
           child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              const AbraLogo(size: 32),
-              const SizedBox(width: AbraSpacing.md),
+              const Padding(
+                padding: EdgeInsets.only(top: AbraSpacing.xs),
+                child: AbraLogo(size: 32),
+              ),
               Expanded(
-                child: Semantics(
-                  liveRegion: true,
-                  label: stepOf,
-                  child: ExcludeSemantics(
-                    child: Text(
-                      stepOf,
-                      style: textTheme.labelLarge?.copyWith(
-                        color: AbraColors.onNavyMuted,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: _ConnectedStepper(
+                        count: steps.length,
+                        index: index,
+                        accent: step.accent,
                       ),
                     ),
-                  ),
+                    const SizedBox(height: 8),
+                    Semantics(
+                      liveRegion: true,
+                      label: stepOf,
+                      child: ExcludeSemantics(
+                        child: Text(
+                          stepOf,
+                          style: const TextStyle(
+                            color: Color(0xFFDFE8F7),
+                            fontSize: 13,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
               TextButton(
                 style: TextButton.styleFrom(
-                  foregroundColor: AbraColors.white,
-                  minimumSize: const Size(
-                    AbraSizes.minTouchTarget,
-                    AbraSizes.minTouchTarget,
+                  foregroundColor: const Color(0xFFA9BEE0),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AbraSpacing.sm,
+                    vertical: AbraSpacing.xs,
                   ),
                 ),
                 onPressed: onSkip,
-                child: Text(l10n.text(AbraStrings.introSkip)),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    const Icon(Icons.close_rounded, size: 16),
+                    const SizedBox(width: 4),
+                    Text(
+                      l10n.text(AbraStrings.introSkip),
+                      style: const TextStyle(fontSize: 14),
+                    ),
+                  ],
+                ),
               ),
             ],
           ),
         ),
+
+        // Main Content Area (Two Columns on Wide Screen)
         Expanded(
-          child: Center(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AbraSpacing.xl,
-                vertical: AbraSpacing.lg,
-              ),
-              child: ConstrainedBox(
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final wide = !phoneFirst && constraints.maxWidth > 860;
+
+              final mediaWidget = Container(
+                width: wide ? 395 : null,
+                height: wide ? 395 : null,
                 constraints: BoxConstraints(
-                  maxWidth: phoneFirst ? AbraSizes.maxFormWidth : 560,
+                  maxWidth: wide ? 395 : constraints.maxWidth,
+                  maxHeight: wide ? 395 : 200,
                 ),
-                child: body,
-              ),
-            ),
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-            AbraSpacing.xl,
-            AbraSpacing.sm,
-            AbraSpacing.xl,
-            AbraSpacing.lg,
-          ),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 560),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                ExcludeSemantics(
-                  child: _StepDots(
-                    count: steps.length,
-                    index: index,
-                    accent: step.accent,
+                alignment: Alignment.center,
+                child: step.imageAsset != null
+                    ? Image.asset(
+                        step.imageAsset!,
+                        package: step.imagePackage,
+                        width: wide ? 379 : null,
+                        height: wide ? 379 : 190,
+                        fit: BoxFit.contain,
+                        errorBuilder: (context, _, _) =>
+                            _PulsingIcon(icon: step.icon, accent: step.accent),
+                      )
+                    : _PulsingIcon(icon: step.icon, accent: step.accent),
+              );
+
+              final textContent = Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  // Chip Tagline
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: step.accent.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(999),
+                      border: Border.all(
+                        color: step.accent.withValues(alpha: 0.45),
+                      ),
+                    ),
+                    child: Text(
+                      step.tagline,
+                      style: TextStyle(
+                        color: step.accent,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 0.8,
+                      ),
+                    ),
                   ),
-                ),
-                const SizedBox(height: AbraSpacing.lg),
-                Row(
-                  children: <Widget>[
-                    Expanded(
-                      child: _OutlineButton(
+                  const SizedBox(height: AbraSpacing.md),
+
+                  // Headline
+                  Semantics(
+                    header: true,
+                    child: Text(
+                      step.title,
+                      style: textTheme.headlineMedium?.copyWith(
+                        color: AbraColors.white,
+                        fontWeight: FontWeight.w800,
+                        fontSize: wide ? 32 : 24,
+                        height: 1.15,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: AbraSpacing.sm),
+
+                  // Description
+                  Text(
+                    step.description,
+                    style: textTheme.bodyLarge?.copyWith(
+                      color: const Color(0xFFE6EDF8),
+                      height: 1.55,
+                      fontSize: wide ? 16 : 14,
+                    ),
+                  ),
+                  const SizedBox(height: AbraSpacing.lg),
+
+                  // Bullet Points Checklist
+                  for (final point in step.points)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: AbraSpacing.sm),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          Container(
+                            width: 22,
+                            height: 22,
+                            decoration: BoxDecoration(
+                              color: step.accent.withValues(alpha: 0.25),
+                              shape: BoxShape.circle,
+                            ),
+                            alignment: Alignment.center,
+                            child: Icon(
+                              Icons.check,
+                              color: step.accent,
+                              size: 13,
+                            ),
+                          ),
+                          const SizedBox(width: AbraSpacing.md),
+                          Expanded(
+                            child: Text(
+                              point,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 15,
+                                height: 1.4,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  const SizedBox(height: AbraSpacing.xl),
+
+                  // Action Buttons (Back & Next / Sign In)
+                  Wrap(
+                    spacing: AbraSpacing.md,
+                    runSpacing: AbraSpacing.sm,
+                    children: <Widget>[
+                      _OutlineButton(
                         label: l10n.text(AbraStrings.commonBack),
                         icon: Icons.arrow_back_rounded,
                         onPressed: onBack,
                       ),
-                    ),
-                    const SizedBox(width: AbraSpacing.md),
-                    Expanded(
-                      child: _MainButton(
+                      _MainButton(
                         label: l10n.text(
                           isLast
                               ? AbraStrings.commonSignIn
@@ -724,11 +773,66 @@ class _TourPage extends StatelessWidget {
                             : Icons.arrow_forward_rounded,
                         onPressed: onNext,
                       ),
+                    ],
+                  ),
+                ],
+              );
+
+              final cardContent = Container(
+                decoration: BoxDecoration(
+                  color: const Color(0x73102A5A),
+                  borderRadius: BorderRadius.circular(28),
+                  border: Border.all(
+                    color: const Color(0x24FFFFFF),
+                    width: 1,
+                  ),
+                  boxShadow: const <BoxShadow>[
+                    BoxShadow(
+                      color: Color(0x3D000000),
+                      blurRadius: 48,
+                      offset: Offset(0, 16),
                     ),
                   ],
                 ),
-              ],
-            ),
+                padding: EdgeInsets.symmetric(
+                  horizontal: wide ? 48 : 20,
+                  vertical: wide ? 42 : 18,
+                ),
+                child: wide
+                    ? Row(
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: <Widget>[
+                          mediaWidget,
+                          const SizedBox(width: 48),
+                          Expanded(
+                            child: textContent,
+                          ),
+                        ],
+                      )
+                    : Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: <Widget>[
+                          mediaWidget,
+                          const SizedBox(height: AbraSpacing.md),
+                          textContent,
+                        ],
+                      ),
+              );
+
+              return Center(
+                child: SingleChildScrollView(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: wide ? AbraSpacing.xxl : AbraSpacing.md,
+                    vertical: AbraSpacing.lg,
+                  ),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 1040),
+                    child: cardContent,
+                  ),
+                ),
+              );
+            },
           ),
         ),
       ],
@@ -736,8 +840,9 @@ class _TourPage extends StatelessWidget {
   }
 }
 
-class _StepDots extends StatelessWidget {
-  const _StepDots({
+/// The connected numbered stepper (1) — (2) — (3) — (4) — (5) across the top.
+class _ConnectedStepper extends StatelessWidget {
+  const _ConnectedStepper({
     required this.count,
     required this.index,
     required this.accent,
@@ -748,26 +853,61 @@ class _StepDots extends StatelessWidget {
   final Color accent;
 
   @override
-  Widget build(BuildContext context) => Row(
-    mainAxisAlignment: MainAxisAlignment.center,
-    children: <Widget>[
-      for (var dot = 0; dot < count; dot++)
-        AnimatedContainer(
-          duration: AbraMotion.isReduced(context)
-              ? Duration.zero
-              : AbraDurations.normal,
-          margin: const EdgeInsets.symmetric(horizontal: AbraSpacing.xs),
-          height: 8,
-          width: dot == index ? 28 : 8,
-          decoration: BoxDecoration(
-            color: dot == index ? accent : const Color(0x40FFFFFF),
-            borderRadius: const BorderRadius.all(
-              Radius.circular(AbraRadius.pill),
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: <Widget>[
+        for (var i = 0; i < count; i++) ...<Widget>[
+          if (i > 0)
+            Container(
+              width: 32,
+              height: 2,
+              color: i <= index
+                  ? const Color(0xFF1677C8)
+                  : const Color(0x24FFFFFF),
+            ),
+          Container(
+            width: 32,
+            height: 32,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: i < index
+                  ? const Color(0xFF1B3C73)
+                  : i == index
+                      ? const Color(0xFF1677C8)
+                      : const Color(0xFF13294D),
+              border: Border.all(
+                color: i == index
+                    ? const Color(0xFF36BDF5)
+                    : const Color(0x24FFFFFF),
+                width: 1,
+              ),
+              boxShadow: i == index
+                  ? const <BoxShadow>[
+                      BoxShadow(
+                        color: Color(0x401677C8),
+                        spreadRadius: 4,
+                        blurRadius: 6,
+                      ),
+                    ]
+                  : null,
+            ),
+            alignment: Alignment.center,
+            child: Text(
+              '${i + 1}',
+              style: TextStyle(
+                color: i <= index ? Colors.white : const Color(0xFFC9D6EE),
+                fontSize: 13,
+                fontWeight: i == index ? FontWeight.w800 : FontWeight.w600,
+                height: 1,
+              ),
             ),
           ),
-        ),
-    ],
-  );
+        ],
+      ],
+    );
+  }
 }
 
 /// The symbol of a step on a soft glow of its accent colour. It breathes

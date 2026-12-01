@@ -32,6 +32,10 @@ Finder navItem(String label) => find.descendant(
   matching: find.text(label),
 );
 
+/// The side menu keeps one group open at a time; this opens the group [id].
+Future<void> openNavGroup(WidgetTester tester, String id) =>
+    tapOn(tester, find.byKey(Key('nav-group-$id')));
+
 /// Brings [finder] into view (tables and forms scroll), then taps it.
 Future<void> tapOn(WidgetTester tester, Finder finder) async {
   await tester.ensureVisible(finder);
@@ -553,17 +557,28 @@ void main() {
     ) async {
       final app = TestAdmin.signedIn(seeded(persona));
       await app.pump(tester);
-      return [
-        for (final label in [
-          'Dashboard',
-          'Trips',
-          'Buses',
-          'Operators',
-          'Cities and places',
-          'Bus types',
-        ])
-          if (navItem(label).evaluate().isNotEmpty) label,
+      const labels = [
+        'Dashboard',
+        'Trips',
+        'Buses',
+        'Operators',
+        'Cities and places',
+        'Bus types',
       ];
+      final seen = <String>{};
+      void look() => seen.addAll(
+        labels.where((label) => navItem(label).evaluate().isNotEmpty),
+      );
+      look();
+      // A group with a single section shows it directly, with no header.
+      for (final group in AdminNavigationRegistry.groups) {
+        if (find.byKey(Key('nav-group-${group.id}')).evaluate().isEmpty) {
+          continue;
+        }
+        await openNavGroup(tester, group.id);
+        look();
+      }
+      return labels.where(seen.contains).toList();
     }
 
     testWidgets('Super Admin and Admin see every section', (tester) async {
@@ -622,6 +637,7 @@ void main() {
     testWidgets('choosing a section opens it', (tester) async {
       final app = TestAdmin.signedIn(seeded(Persona.superAdmin));
       await app.pump(tester);
+      await openNavGroup(tester, 'catalogue');
       await tapOn(tester, navItem('Cities and places'));
       await settle(tester);
       expect(locationOf(tester), AdminRoutes.places);
@@ -637,6 +653,7 @@ void main() {
       expect(navItem('Cities and places'), findsNothing);
       await tapOn(tester, find.byTooltip('Open navigation menu'));
       await settle(tester);
+      await openNavGroup(tester, 'catalogue');
       await tapOn(tester, navItem('Cities and places'));
       await settle(tester);
       expect(locationOf(tester), AdminRoutes.places);
@@ -679,6 +696,21 @@ void main() {
           expect(tester.takeException(), isNull, reason: location);
         }
       }
+    });
+
+    testWidgets('on a phone the top bar shows the whole page name', (
+      tester,
+    ) async {
+      final app = TestAdmin.signedIn(seeded(Persona.superAdmin));
+      await app.pump(tester, size: const Size(390, 844));
+      await open(tester, AdminRoutes.popularRoutes);
+      final name = find.descendant(
+        of: find.byType(AppBar),
+        matching: find.text('Popular routes'),
+      );
+      expect(name, findsOneWidget);
+      // Its own line, not squeezed in beside the icons.
+      expect(tester.getSize(name).width, greaterThan(200));
     });
 
     testWidgets('on a phone each record is a block with its actions', (

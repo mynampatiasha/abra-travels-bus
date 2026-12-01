@@ -15,7 +15,7 @@ import { MessageSenderService } from '../messages/messages_admin_manage.service'
 import { AUTH_SESSION_MODEL, type AuthSession } from '../sessions/schemas/auth-session.schema';
 import { SessionsService } from '../sessions/services/sessions.service';
 import { USER_MODEL, type User } from '../users/schemas/user.schema';
-import { UsersService } from '../users/services/users.service';
+import { isDuplicateKeyError, UsersService } from '../users/services/users.service';
 import { PermissionOverrideRepository } from './repositories/permission-override.repository';
 import { RoleRepository } from './repositories/role.repository';
 import { AuditedChangeRunner } from './services/audited-change.service';
@@ -65,6 +65,7 @@ export interface StaffView {
   id: string;
   name: string;
   email: string;
+  phone: string | null;
   role: string;
   roleName: string;
   mfa: boolean;
@@ -102,10 +103,15 @@ export interface StaffListQuery {
   pageSize?: number;
 }
 
-export interface InviteStaffInput {
+export interface CreateStaffInput {
   name: string;
   email: string;
+  /** Already normalised to E.164 by the request schema. */
+  phone: string;
   role: string;
+  /** Plain text only in memory: hashed before it is stored, never logged or returned. */
+  password: string;
+  mustChangePassword: boolean;
 }
 
 export interface UpdateStaffInput {
@@ -247,6 +253,7 @@ export class StaffAdminManageService {
         id: uId,
         name: u.name ?? '',
         email: u.email ?? '',
+        phone: u.phone ?? null,
         role: roleKey,
         roleName,
         mfa: u.mfa?.enabled ?? false,
@@ -286,6 +293,7 @@ export class StaffAdminManageService {
       id: user._id.toHexString(),
       name: user.name ?? '',
       email: user.email ?? '',
+      phone: user.phone ?? null,
       role: roleKey,
       roleName,
       mfa: user.mfa?.enabled ?? false,
@@ -296,15 +304,29 @@ export class StaffAdminManageService {
     };
   }
 
-  async invite(
+  /**
+   * Creates an active staff account with the password the admin chose: no invitation email. The
+   * admin hands the password over themselves (WhatsApp, share sheet). With mustChangePassword the
+   * person is asked to replace it at first sign-in. The password is stored hashed only.
+   */
+  async create(
     actor: AuthenticatedUserActor,
-    input: InviteStaffInput,
-    _client: ClientRequestInfo,
+    input: CreateStaffInput,
+    client: ClientRequestInfo,
   ): Promise<StaffView> {
+    const name = input.name.trim();
     const email = input.email.trim().toLowerCase();
-    const existing = await this.userModel.findOne({ email }).lean().exec();
-    if (existing) {
-      throw new ApiException('ALREADY_REGISTERED', 'This email already has an account.');
+    const phone = input.phone;
+
+    const [emailTaken, phoneTaken] = await Promise.all([
+      this.userModel.exists({ email }).exec(),
+      this.userModel.exists({ phone }).exec(),
+    ]);
+    if (emailTaken) {
+      throw new ApiException('ALREADY_REGISTERED', 'Email already exists.');
+    }
+    if (phoneTaken) {
+      throw new ApiException('ALREADY_REGISTERED', 'Phone number already exists.');
     }
 
     const role = await this.roleRepo.findByKey(input.role);
@@ -312,93 +334,73 @@ export class StaffAdminManageService {
       throw new ApiException('VALIDATION_FAILED', `Role '${input.role}' does not exist.`);
     }
 
-    const token = randomBytes(32).toString('base64url');
-    const tokenHash = hashToken(token);
-    const expiresAt = new Date(Date.now() + STAFF_INVITATION_DAYS * DAY_MS);
-    const actorId = new Types.ObjectId(actor.userId);
+    assertPasswordAcceptable(input.password, { name, email, phone });
+    const passwordHash = await this.hasher.hash(input.password);
 
-    const created = await this.transactions.run(async (session) => {
-      const [user] = await this.userModel.create(
-        [
-          {
-            name: input.name.trim(),
-            email,
-            userType: 'STAFF',
-            roleIds: [role._id],
-            dataScope: { type: 'ALL', operatorIds: [] },
-            status: 'INVITED',
-            permissionVersion: 1,
-            mfa: { enabled: false, recoveryCodeHashes: [] },
-            preferredLanguage: 'en',
-          },
-        ],
-        { session },
-      );
-      if (!user) {
-        throw new ApiException('INTERNAL_ERROR', 'Failed to create staff user document');
-      }
-
-      await this.invitationModel.create(
-        [
-          {
-            userId: user._id,
-            email,
-            name: input.name.trim(),
-            roleKey: role.key,
-            tokenHash,
-            expiresAt,
-            status: 'PENDING',
-            invitedBy: actorId,
-          },
-        ],
-        { session },
-      );
-
-      return user;
-    });
-
-    const inviteUrl = `${this.adminBaseUrl}/staff-invitation?token=${token}`;
-
+    let created: User & { _id: Types.ObjectId };
     try {
-      await this.messageSender.send({
-        channel: 'EMAIL',
-        kind: 'GENERAL',
-        recipientName: input.name.trim(),
-        address: email,
-        subject: 'Your Abra Travels staff invitation',
-        // The log keeps the message without the link: whoever has it can set the password
-        body:
-          `Hello ${input.name.trim()},\n\n` +
-          `You have been invited to join the Abra Travels admin portal as ${role.name}.\n\n` +
-          `Please set your password using this link (valid for 7 days):\n(the link is in the email only)\n\n` +
-          `Abra Travels Team`,
-        privateBody:
-          `Hello ${input.name.trim()},\n\n` +
-          `You have been invited to join the Abra Travels admin portal as ${role.name}.\n\n` +
-          `Please set your password using this link (valid for 7 days):\n${inviteUrl}\n\n` +
-          `Abra Travels Team`,
-        userId: created._id,
+      created = await this.auditedChanges.run<User & { _id: Types.ObjectId }>({
+        actor,
+        client,
+        action: 'staff.created',
+        entityType: 'staff',
+        before: {},
+        apply: async (session) => {
+          const now = new Date();
+          const [user] = await this.userModel.create(
+            [
+              {
+                name,
+                email,
+                phone,
+                userType: 'STAFF',
+                roleIds: [role._id],
+                dataScope: { type: 'ALL', operatorIds: [] },
+                status: 'ACTIVE',
+                passwordHash,
+                passwordChangedAt: now,
+                mustChangePassword: input.mustChangePassword,
+                permissionVersion: 1,
+                mfa: { enabled: false, recoveryCodeHashes: [] },
+                preferredLanguage: 'en',
+              },
+            ],
+            { session },
+          );
+          if (!user) {
+            throw new ApiException('INTERNAL_ERROR', 'Failed to create staff user document');
+          }
+          return user;
+        },
+        // Never credentials
+        describe: (user) => ({
+          name: user.name,
+          email: user.email,
+          phone: user.phone,
+          role: role.key,
+          status: user.status,
+          mustChangePassword: user.mustChangePassword === true,
+        }),
       });
-    } catch (err) {
-      this.logger.warn({ email, err }, 'Failed to deliver staff invitation email');
+    } catch (error) {
+      // Two admins adding the same person at once: the unique index decides
+      if (!isDuplicateKeyError(error)) throw error;
+      throw new ApiException('ALREADY_REGISTERED', 'Email or phone number already exists.');
     }
 
-    const view: StaffView = {
+    return {
       id: created._id.toHexString(),
       name: created.name ?? '',
       email: created.email ?? '',
+      phone: created.phone ?? null,
       role: role.key,
       roleName: DEMO_ROLE_NAMES[role.key] ?? role.name,
       mfa: false,
-      status: 'INVITED',
+      status: 'ACTIVE',
       overrides: 0,
       lastSeen: null,
       createdAt: created.createdAt ? created.createdAt.toISOString() : new Date().toISOString(),
-      // For the inviter only (they hold users.create): no list, view, log or export has it
-      inviteUrl,
     };
-
-    return view;
   }
 
   async update(

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 import 'package:shared_localization/shared_localization.dart';
 import 'package:shared_models/shared_models.dart';
 import 'package:shared_network/shared_network.dart';
@@ -41,26 +42,13 @@ class HomeOffer {
   final DateTime? validTill;
   final List<String> terms;
 
-  /// `30 Nov` (with the year when it is not this one).
-  String get validTillText {
+  /// `30 Nov` (with the year when it is not this one), with the month names of
+  /// [localeTag].
+  String validTillText(String localeTag) {
     final date = validTill;
     if (date == null) return '';
-    const months = <String>[
-      'Jan',
-      'Feb',
-      'Mar',
-      'Apr',
-      'May',
-      'Jun',
-      'Jul',
-      'Aug',
-      'Sep',
-      'Oct',
-      'Nov',
-      'Dec',
-    ];
-    final year = date.year == DateTime.now().year ? '' : ' ${date.year}';
-    return '${date.day} ${months[date.month - 1]}$year';
+    final pattern = date.year == DateTime.now().year ? 'd MMM' : 'd MMM yyyy';
+    return DateFormat(pattern, localeTag).format(date);
   }
 }
 
@@ -294,12 +282,14 @@ class OfferCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: AbraSpacing.sm),
-              if (offer.validTillText.isNotEmpty)
+              if (offer.validTill != null)
                 Flexible(
                   child: Text(
                     l10n.text(
                       CustomerStrings.homeOfferValidTill,
-                      <String, Object?>{'date': offer.validTillText},
+                      <String, Object?>{
+                        'date': offer.validTillText(l10n.formatters.localeTag),
+                      },
                     ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,

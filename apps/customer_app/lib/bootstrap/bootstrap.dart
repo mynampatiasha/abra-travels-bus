@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../app/customer_app.dart';
 import '../app/providers.dart';
 import '../app/startup_failure_app.dart';
+import '../core/retry_policy.dart';
 import '../features/home/home_banners_repository.dart';
 import 'app_dependencies.dart';
 import 'customer_environment.dart';
@@ -42,6 +43,8 @@ Future<void> bootstrap({
     );
     runApp(
       ProviderScope(
+        // At most two quiet retries, so a failed first load shows quickly.
+        retry: customerRetry,
         overrides: [
           appDependenciesProvider.overrideWithValue(dependencies),
           externalUrlOpenerProvider.overrideWithValue(_openExternalUrl),

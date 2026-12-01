@@ -13,6 +13,7 @@ import 'package:shared_ui/shared_ui.dart';
 import '../../app/providers.dart';
 import '../../core/async_value_view.dart';
 import '../../core/format/rupees.dart';
+import '../../core/page_refresh.dart';
 import '../../core/ui/chips.dart';
 import '../../core/ui/responsive.dart';
 import '../../core/ui/state_views.dart';
@@ -57,6 +58,13 @@ class _SeatSelectionScreenState extends ConsumerState<SeatSelectionScreen> {
   StreamSubscription<String>? _live;
 
   String get _tripId => widget.tripId;
+
+  /// The trip and its seat map, both at once; the chosen seats stay chosen.
+  /// The 30-second read and the live channel go on as before.
+  Future<void> _reload() => ref.refreshPage(context, [
+    tripDetailProvider(_tripId),
+    seatMapProvider(_tripId),
+  ]);
 
   @override
   void initState() {
@@ -190,32 +198,35 @@ class _SeatSelectionScreenState extends ConsumerState<SeatSelectionScreen> {
       );
     }
 
-    final body = AsyncValueView<TripDetail>(
-      value: tripValue,
-      onRetry: () => ref.invalidate(tripDetailProvider(_tripId)),
-      data: (context, trip) => trip.isSoldOut
-          ? MessageStateView(
-              icon: Icons.event_seat_outlined,
-              title: l10n.text(CustomerStrings.seatSoldOutTitle),
-              message: l10n.text(CustomerStrings.seatSoldOutMessage),
-            )
-          : _SeatBody(
-              trip: trip,
-              mapValue: mapValue,
-              chosen: chosen,
-              chosenIds: chosenIds,
-              deck: _deck,
-              onDeck: (deck) => setState(() => _deck = deck),
-              onSeatTap: _onSeatTap,
-              onRetry: () => ref.invalidate(seatMapProvider(_tripId)),
-              sideSummary: sideSummary
-                  ? _SummaryCard(
-                      summary: summary,
-                      total: total,
-                      onContinue: canContinue ? () => _continue(chosen) : null,
-                    )
-                  : null,
-            ),
+    final body = AbraPullToRefresh(
+      onRefresh: _reload,
+      child: AsyncValueView<TripDetail>(
+        value: tripValue,
+        onRetry: () => ref.invalidate(tripDetailProvider(_tripId)),
+        data: (context, trip) => trip.isSoldOut
+            ? MessageStateView(
+                icon: Icons.event_seat_outlined,
+                title: l10n.text(CustomerStrings.seatSoldOutTitle),
+                message: l10n.text(CustomerStrings.seatSoldOutMessage),
+              )
+            : _SeatBody(
+                trip: trip,
+                mapValue: mapValue,
+                chosen: chosen,
+                chosenIds: chosenIds,
+                deck: _deck,
+                onDeck: (deck) => setState(() => _deck = deck),
+                onSeatTap: _onSeatTap,
+                onRetry: () => ref.invalidate(seatMapProvider(_tripId)),
+                sideSummary: sideSummary
+                    ? _SummaryCard(
+                        summary: summary,
+                        total: total,
+                        onContinue: canContinue ? () => _continue(chosen) : null,
+                      )
+                    : null,
+              ),
+      ),
     );
 
     return CallbackShortcuts(
@@ -238,6 +249,7 @@ class _SeatSelectionScreenState extends ConsumerState<SeatSelectionScreen> {
               tooltip: l10n.text(CustomerStrings.seatClose),
               onPressed: _close,
             ),
+            onRefresh: _reload,
           ),
           bottomNavigationBar: sideSummary || trip == null || trip.isSoldOut
               ? null
@@ -298,13 +310,13 @@ class _SeatBodyState extends State<_SeatBody> {
 
     final hasSeater = map != null && map.seats.any((s) => !s.isSleeper);
     final hasSleeperSeat = map != null && map.seats.any((s) => s.isSleeper);
-    final int? minSeaterFare = (hasSeater && map != null)
+    final int? minSeaterFare = hasSeater
         ? map.seats
             .where((s) => !s.isSleeper && s.farePaise > 0)
             .map((s) => s.farePaise)
             .fold<int?>(null, (a, b) => a == null ? b : math.min(a, b))
         : null;
-    final int? minSleeperFare = (hasSleeperSeat && map != null)
+    final int? minSleeperFare = hasSleeperSeat
         ? map.seats
             .where((s) => s.isSleeper && s.farePaise > 0)
             .map((s) => s.farePaise)

@@ -78,7 +78,9 @@ export class TrackingAssistantTools implements OnModuleInit {
             `Booking ${booking.pnr} cannot be tracked (it is ${booking.status.toLowerCase()}).`,
           );
         const [view, trip] = await Promise.all([
-          this.tracking.getTripTracking(booking.tripId.toHexString()),
+          this.tracking.getPassengerTracking(booking.tripId.toHexString(), {
+            boardingPointId: booking.boardingPointId,
+          }),
           this.trips
             .findById(booking.tripId, {
               status: 1,
@@ -107,6 +109,8 @@ export class TrackingAssistantTools implements OnModuleInit {
           };
         }
         const minutesAgo = Math.round(view.lastSeenSecondsAgo / 60);
+        const nextStopMinutes = view.stops?.find((s) => s.name === view.nextStopName)?.etaMinutes;
+        const mine = view.boardingStop;
         return {
           ...base,
           live: view.isLive,
@@ -114,14 +118,21 @@ export class TrackingAssistantTools implements OnModuleInit {
           lastPositionMinutesAgo: minutesAgo,
           ...(view.address ? { near: view.address } : {}),
           ...(view.nextStopName ? { nextStop: view.nextStopName } : {}),
-          ...(view.etaMinutes !== undefined ? { minutesToNextStop: view.etaMinutes } : {}),
+          ...(nextStopMinutes !== undefined ? { minutesToNextStop: nextStopMinutes } : {}),
+          ...(mine && !mine.passed && mine.etaMinutes !== undefined
+            ? { boardingPoint: mine.name, minutesToBoardingPoint: mine.etaMinutes }
+            : {}),
+          ...(view.etaMinutes !== undefined ? { minutesToDestination: view.etaMinutes } : {}),
           ...(view.distanceRemainingKm !== undefined ? { kmLeft: view.distanceRemainingKm } : {}),
           summary:
             (view.isLive
               ? `Your bus (${booking.pnr}) is ${view.state.toLowerCase()}${view.address ? ` near ${view.address}` : ''}, position from ${minutesAgo} minute${minutesAgo === 1 ? '' : 's'} ago.`
               : `Your bus (${booking.pnr}) last sent its position ${minutesAgo} minutes ago${view.address ? ` near ${view.address}` : ''}.`) +
             (view.nextStopName
-              ? ` Next stop: ${view.nextStopName}${view.etaMinutes !== undefined ? ` in about ${view.etaMinutes} minutes` : ''}.`
+              ? ` Next stop: ${view.nextStopName}${nextStopMinutes !== undefined ? ` in about ${nextStopMinutes} minutes` : ''}.`
+              : '') +
+            (mine && !mine.passed && mine.etaMinutes !== undefined
+              ? ` It reaches your boarding point ${mine.name} in about ${mine.etaMinutes} minutes.`
               : '') +
             delayText,
         };

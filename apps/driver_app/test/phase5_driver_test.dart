@@ -45,7 +45,12 @@ Future<(FakeHttpAdapter, Widget)> _screen(
   return (
     adapter,
     ProviderScope(
-      overrides: [driverApiClientProvider.overrideWithValue(client), signedInDriverOverride],
+      overrides: [
+        driverApiClientProvider.overrideWithValue(client),
+        signedInDriverOverride,
+        // Widget tests have no GPS: give the SOS sheet a fixed position
+        sosPositionProvider.overrideWithValue(() async => (latitude: 17.4, longitude: 78.5)),
+      ],
       child: MaterialApp(
         localizationsDelegates: driverTestLocalizationsDelegates,
         home: Scaffold(body: home),
@@ -170,7 +175,12 @@ void main() {
         GoRoute(path: '/pre-trip/:tripId', builder: (_, s) => DriverPreTripChecklistScreen(tripId: s.pathParameters['tripId']!)),
       ]);
       await tester.pumpWidget(ProviderScope(
-        overrides: [driverApiClientProvider.overrideWithValue(client), signedInDriverOverride],
+        overrides: [
+        driverApiClientProvider.overrideWithValue(client),
+        signedInDriverOverride,
+        // Widget tests have no GPS: give the SOS sheet a fixed position
+        sosPositionProvider.overrideWithValue(() async => (latitude: 17.4, longitude: 78.5)),
+      ],
         child: MaterialApp.router(
         localizationsDelegates: driverTestLocalizationsDelegates,
         routerConfig: router,
@@ -251,18 +261,16 @@ void main() {
       expect(checkInCalled, isTrue);
     });
 
-    testWidgets('TrackingDriverWidget renders live GPS card and telemetry', (tester) async {
+    testWidgets('TrackingDriverWidget shows the real sharing state and the server progress', (tester) async {
       final (adapter, app) = await _screen((req) async {
         final path = _pathOf(req);
         if (path == 'driver/trips/trip-101/tracking') {
           return FakeResponse.ok(<String, Object?>{
-            'progress': 45,
-            'speed': 55,
-            'state': 'IN_TRANSIT',
-            'stops': <Object?>[
-              <String, Object?>{'name': 'Hyderabad'},
-              <String, Object?>{'name': 'Bengaluru'},
-            ],
+            'status': 'LIVE',
+            'progressPercent': 45,
+            'nextStopName': 'Bengaluru',
+            'etaMinutes': 30,
+            'delayMinutes': 0,
           });
         }
         return FakeResponse.error(404, 'NOT_FOUND');
@@ -272,8 +280,13 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
 
-      expect(find.textContaining('Location Sharing'), findsWidgets);
-      expect(find.textContaining('GPS • Live'), findsWidgets);
+      // Sharing has not been started on this phone, so nothing claims to be live.
+      expect(find.text('Location sharing is off'), findsOneWidget);
+      expect(find.textContaining('GPS • Live'), findsNothing);
+      // The numbers come from the server, not from made-up values.
+      expect(find.text('About 45% of the route'), findsOneWidget);
+      expect(find.text('Next stop: Bengaluru'), findsOneWidget);
+      expect(find.text('Scheduled arrival in about 30 min'), findsOneWidget);
     });
 
     testWidgets('SosDriverSheet renders category options and submits emergency alert', (tester) async {

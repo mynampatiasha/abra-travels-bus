@@ -91,7 +91,7 @@ abstract final class AdminNavigationRegistry {
           path: AdminRoutes.invitations,
           title: 'Invitations',
           hint: 'Invite bus operators by email',
-          icon: Icons.mark_email_read_outlined,
+          icon: Icons.forward_to_inbox_outlined,
         ),
         AdminSection(
           path: AdminRoutes.reviews,
@@ -111,7 +111,7 @@ abstract final class AdminNavigationRegistry {
           title: 'Driver reports',
           hint: 'Daily, weekly and event reports from every operator\'s drivers',
           hintKey: AdminStrings.navHintDriverReports,
-          icon: Icons.badge_outlined,
+          icon: Icons.assignment_outlined,
         ),
         AdminSection(
           path: AdminRoutes.driverRules,
@@ -165,13 +165,13 @@ abstract final class AdminNavigationRegistry {
           path: AdminRoutes.documentTypes,
           title: 'Required documents',
           hint: 'Documents required for company and bus KYC',
-          icon: Icons.fact_check_outlined,
+          icon: Icons.description_outlined,
         ),
         AdminSection(
           path: AdminRoutes.kycConfiguration,
           title: 'KYC questionnaire',
           hint: 'Onboarding questions and rule triggers',
-          icon: Icons.tune_outlined,
+          icon: Icons.quiz_outlined,
         ),
       ],
     ),
@@ -197,7 +197,7 @@ abstract final class AdminNavigationRegistry {
           path: AdminRoutes.inventory,
           title: 'Seat inventory',
           hint: 'Real-time occupied, held and blocked seats monitor',
-          icon: Icons.layers_outlined,
+          icon: Icons.event_seat_outlined,
         ),
         AdminSection(
           path: AdminRoutes.tracking,
@@ -263,14 +263,14 @@ abstract final class AdminNavigationRegistry {
           path: AdminRoutes.tickets,
           title: 'Support tickets',
           hint: 'Questions and problems from customers',
-          icon: Icons.help_outline,
+          icon: Icons.support_agent_outlined,
           badgeKey: 'tickets',
         ),
         AdminSection(
           path: AdminRoutes.messages,
           title: 'Messages sent',
           hint: 'Every WhatsApp message and email Abra sends to customers: booking, payment, cancellation, refund and delay.',
-          icon: Icons.mail_outline,
+          icon: Icons.send_outlined,
         ),
         AdminSection(
           path: AdminRoutes.content,
@@ -297,12 +297,6 @@ abstract final class AdminNavigationRegistry {
           title: 'Offers & coupons',
           hint: 'Promotional discount coupons and campaign limits',
           icon: Icons.local_offer_outlined,
-        ),
-        AdminSection(
-          path: AdminRoutes.ratings,
-          title: 'Ratings',
-          hint: 'Customer trip ratings and follow-up calls',
-          icon: Icons.star_outline_rounded,
         ),
         AdminSection(
           path: AdminRoutes.announcements,
@@ -529,6 +523,11 @@ class _AdminShellState extends ConsumerState<AdminShell> {
     final isWide = breakpoint == AbraBreakpoint.desktop;
     final screenWidth = MediaQuery.sizeOf(context).width;
     final isExtraWide = screenWidth >= 1200;
+    // The sidebar grows with the screen: 264px on small laptops, 300px from
+    // about 1300px up. On phones the drawer takes up to 85% of the width
+    // (at most 320px) so the page is never fully covered.
+    final sidebarWidth = (screenWidth * 0.23).clamp(264.0, 300.0).toDouble();
+    final drawerWidth = (screenWidth * 0.85).clamp(260.0, 320.0).toDouble();
     final current = AdminNavigationRegistry.byPath[AdminRoutes.sectionOf(widget.currentPath)];
     final userName = access.user?.name ?? 'Admin User';
 
@@ -543,8 +542,13 @@ class _AdminShellState extends ConsumerState<AdminShell> {
     );
 
     final l10n = AbraLocalizations.of(context);
+    final pageTitle = current?.localizedTitle(l10n) ?? 'Abra Travels Admin';
+    // On phones the icons leave almost no room beside them, so the page name
+    // gets its own line under them. Pages have no heading of their own.
+    final isPhone = screenWidth < 600;
     final appBar = AbraTopBar(
-      title: current?.localizedTitle(l10n) ?? 'Abra Travels Admin',
+      title: isPhone ? '' : pageTitle,
+      bottom: isPhone ? _PhonePageTitle(pageTitle) : null,
       subtitle: (current != null && isExtraWide) ? current.localizedHint(l10n) : null,
       automaticallyImplyLeading: !isWide,
       onRefresh: ref.watch(adminPageRefreshProvider),
@@ -574,11 +578,16 @@ class _AdminShellState extends ConsumerState<AdminShell> {
                       color: Colors.white70,
                     ),
                     const SizedBox(width: AbraSpacing.sm),
-                    const Text(
-                      'Search PNR, operator, bus...',
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: Colors.white70,
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 200),
+                      child: const Text(
+                        'Search PNR, operator, bus...',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: Colors.white70,
+                        ),
                       ),
                     ),
                     const SizedBox(width: AbraSpacing.md),
@@ -767,6 +776,7 @@ class _AdminShellState extends ConsumerState<AdminShell> {
             appBar: !isWide ? appBar : null,
             drawer: !isWide
                 ? Drawer(
+                    width: drawerWidth,
                     backgroundColor: AbraColors.navy,
                     child: SafeArea(child: navigation(inDrawer: true)),
                   )
@@ -776,7 +786,7 @@ class _AdminShellState extends ConsumerState<AdminShell> {
                   ? Row(
                       children: <Widget>[
                         SizedBox(
-                          width: 262,
+                          width: sidebarWidth,
                           child: navigation(inDrawer: false),
                         ),
                         Expanded(
@@ -1194,8 +1204,45 @@ class _GlobalSearchDialogState extends ConsumerState<_GlobalSearchDialog> {
   };
 }
 
-/// The navy left side navigation with the 11 groups and badge counters.
-class _SideNavigation extends StatelessWidget {
+/// The navy left side navigation: collapsible groups with badge counters.
+///
+/// Only one group is open at a time (accordion). The group that holds the
+/// current page opens by itself, so the user always sees where they are. A
+/// group with a single page (for example Overview > Dashboard) is shown as a
+/// plain item, because there is nothing to collapse.
+/// The page name on its own line of the top bar, used on phones.
+class _PhonePageTitle extends StatelessWidget implements PreferredSizeWidget {
+  const _PhonePageTitle(this.title);
+
+  final String title;
+
+  @override
+  Size get preferredSize => const Size.fromHeight(36);
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    height: preferredSize.height,
+    width: double.infinity,
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: AbraSpacing.lg),
+      child: Semantics(
+        header: true,
+        child: Text(
+          title,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: Theme.of(context).textTheme.titleLarge?.copyWith(
+            color: Colors.white,
+            fontSize: 18,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+class _SideNavigation extends StatefulWidget {
   const _SideNavigation({
     required this.groups,
     required this.currentPath,
@@ -1209,8 +1256,218 @@ class _SideNavigation extends StatelessWidget {
   final ValueChanged<AdminSection> onSelect;
 
   @override
+  State<_SideNavigation> createState() => _SideNavigationState();
+}
+
+class _SideNavigationState extends State<_SideNavigation> {
+  /// The id of the open group, or null when every group is closed.
+  String? _openGroupId;
+
+  /// One icon per group, shown on the group header.
+  static IconData _groupIcon(String id) => switch (id) {
+    'overview' => Icons.dashboard_outlined,
+    'operators' => Icons.business_outlined,
+    'commercial' => Icons.payments_outlined,
+    'catalogue' => Icons.category_outlined,
+    'operations' => Icons.route_outlined,
+    'sales' => Icons.receipt_long_outlined,
+    'customers' => Icons.people_alt_outlined,
+    'marketing' => Icons.campaign_outlined,
+    'safety' => Icons.shield_outlined,
+    'insights' => Icons.insights_outlined,
+    'system' => Icons.settings_outlined,
+    _ => Icons.folder_outlined,
+  };
+
+  String? _groupIdOf(String section) {
+    for (final group in widget.groups) {
+      for (final item in group.sections) {
+        if (item.path == section) return group.id;
+      }
+    }
+    return null;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _openGroupId = _groupIdOf(AdminRoutes.sectionOf(widget.currentPath));
+  }
+
+  @override
+  void didUpdateWidget(_SideNavigation oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // The user went to another page (menu, search, a link): open its group.
+    // A page that is in no group (for example Notifications) keeps the
+    // current state.
+    if (oldWidget.currentPath != widget.currentPath) {
+      final id = _groupIdOf(AdminRoutes.sectionOf(widget.currentPath));
+      if (id != null) _openGroupId = id;
+    }
+  }
+
+  void _toggle(String groupId) {
+    setState(() => _openGroupId = _openGroupId == groupId ? null : groupId);
+  }
+
+  Widget _item(AdminSection section, String activeSection) => _NavItem(
+    section: section,
+    isSelected: section.path == activeSection,
+    badgeCount: section.badgeKey != null
+        ? (widget.badgeCounts[section.badgeKey] ?? 0)
+        : 0,
+    onTap: () => widget.onSelect(section),
+  );
+
+  Widget _group(
+    AdminNavGroup group,
+    String activeSection,
+    AbraLocalizations l10n,
+    Duration duration,
+  ) {
+    final isOpen = _openGroupId == group.id;
+    final hasActive = group.sections.any((s) => s.path == activeSection);
+
+    // Total of the badges inside the group, shown on the header while the
+    // group is closed so an urgent count (for example SOS) is never hidden.
+    var total = 0;
+    var urgent = false;
+    for (final section in group.sections) {
+      final key = section.badgeKey;
+      if (key == null) continue;
+      final count = widget.badgeCounts[key] ?? 0;
+      total += count;
+      if (count > 0 && section.isUrgentBadge) urgent = true;
+    }
+
+    // Group titles, icons and arrows are always white; an open group or the
+    // group that holds the current page gets a soft highlight instead.
+    const headerColor = Colors.white;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        Padding(
+          padding: const EdgeInsets.only(top: 6, bottom: 2),
+          child: Semantics(
+            button: true,
+            expanded: isOpen,
+            child: InkWell(
+              key: Key('nav-group-${group.id}'),
+              borderRadius: const BorderRadius.all(Radius.circular(10)),
+              hoverColor: const Color(0x14FFFFFF),
+              splashColor: const Color(0x14FFFFFF),
+              onTap: () => _toggle(group.id),
+              child: Container(
+                padding: const EdgeInsets.fromLTRB(12, 12, 10, 12),
+                decoration: BoxDecoration(
+                  color: isOpen || hasActive
+                      ? const Color(0x1AFFFFFF)
+                      : Colors.transparent,
+                  borderRadius: const BorderRadius.all(Radius.circular(10)),
+                ),
+                child: Row(
+                  children: <Widget>[
+                    Icon(_groupIcon(group.id), size: 22, color: headerColor),
+                    const SizedBox(width: 12),
+                    // Expanded, so every arrow sits at the same right edge.
+                    Expanded(
+                      child: Text(
+                        group.localizedTitle(l10n).toUpperCase(),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: headerColor,
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.8,
+                        ),
+                      ),
+                    ),
+                    // Closed group that holds the current page: a small dot.
+                    if (!isOpen && hasActive)
+                      Container(
+                        key: Key('nav-group-active-${group.id}'),
+                        margin: const EdgeInsets.only(left: 8),
+                        width: 7,
+                        height: 7,
+                        decoration: const BoxDecoration(
+                          color: Color(0xFF60A5FA),
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                    if (!isOpen && total > 0)
+                      Container(
+                        key: Key('nav-group-badge-${group.id}'),
+                        margin: const EdgeInsets.only(left: 8),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: urgent
+                              ? const Color(0xFFEF4444)
+                              : const Color(0xFFF59E0B),
+                          borderRadius: const BorderRadius.all(
+                            Radius.circular(99),
+                          ),
+                        ),
+                        child: Text(
+                          '$total',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                    const SizedBox(width: 6),
+                    AnimatedRotation(
+                      turns: isOpen ? 0.5 : 0,
+                      duration: duration,
+                      child: const Icon(
+                        Icons.expand_more,
+                        size: 24,
+                        color: headerColor,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+        AnimatedSize(
+          duration: duration,
+          curve: Curves.easeInOut,
+          alignment: Alignment.topCenter,
+          child: isOpen
+              ? SizedBox(
+                  width: double.infinity,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: <Widget>[
+                      for (final section in group.sections)
+                        Padding(
+                          padding: const EdgeInsets.only(left: 6),
+                          child: _item(section, activeSection),
+                        ),
+                    ],
+                  ),
+                )
+              : const SizedBox(width: double.infinity, height: 0),
+        ),
+      ],
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final activeSection = AdminRoutes.sectionOf(currentPath);
+    final activeSection = AdminRoutes.sectionOf(widget.currentPath);
+    final l10n = AbraLocalizations.of(context);
+    final duration = MediaQuery.of(context).disableAnimations
+        ? Duration.zero
+        : const Duration(milliseconds: 220);
 
     return Material(
       color: AbraColors.navy,
@@ -1223,8 +1480,8 @@ class _SideNavigation extends StatelessWidget {
             child: Row(
               children: <Widget>[
                 Container(
-                  width: 38,
-                  height: 38,
+                  width: 44,
+                  height: 44,
                   decoration: const BoxDecoration(
                     color: AbraColors.blue,
                     borderRadius: BorderRadius.all(Radius.circular(10)),
@@ -1232,7 +1489,7 @@ class _SideNavigation extends StatelessWidget {
                   child: const Icon(
                     Icons.directions_bus,
                     color: Colors.white,
-                    size: 22,
+                    size: 26,
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -1248,7 +1505,7 @@ class _SideNavigation extends StatelessWidget {
                       style: TextStyle(
                         color: Colors.white,
                         fontWeight: FontWeight.w800,
-                        fontSize: 17,
+                        fontSize: 19,
                         letterSpacing: 0.2,
                       ),
                     ),
@@ -1257,8 +1514,8 @@ class _SideNavigation extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        color: Color(0xFF9FB6C9),
-                        fontSize: 12,
+                        color: Color(0xFFD3E2EE),
+                        fontSize: 13,
                         fontWeight: FontWeight.w500,
                       ),
                     ),
@@ -1269,40 +1526,21 @@ class _SideNavigation extends StatelessWidget {
           ),
           const Divider(color: Color(0x1FFFFFFF), height: 1),
 
-          // 11 Groups List
+          // Collapsible groups
           Expanded(
             child: SingleChildScrollView(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
-                  for (final group in groups)
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(12, 14, 12, 4),
-                          child: Text(
-                            group.localizedTitle(AbraLocalizations.of(context)).toUpperCase(),
-                            style: const TextStyle(
-                              color: Color(0xFF8FA9BF),
-                              fontSize: 11,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: 0.8,
-                            ),
-                          ),
-                        ),
-                        for (final section in group.sections)
-                          _NavItem(
-                            section: section,
-                            isSelected: section.path == activeSection,
-                            badgeCount: section.badgeKey != null
-                                ? (badgeCounts[section.badgeKey] ?? 0)
-                                : 0,
-                            onTap: () => onSelect(section),
-                          ),
-                      ],
-                    ),
+                  for (final group in widget.groups)
+                    if (group.sections.length == 1)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: _item(group.sections.first, activeSection),
+                      )
+                    else
+                      _group(group, activeSection, l10n, duration),
                 ],
               ),
             ),
@@ -1329,7 +1567,9 @@ class _NavItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final foreground = isSelected ? Colors.white : const Color(0xFFD3E2EE);
+    // Pure white on the navy sidebar; the selected page is told apart by its
+    // blue background and heavier weight.
+    const foreground = Colors.white;
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 2),
@@ -1342,21 +1582,21 @@ class _NavItem extends StatelessWidget {
           hoverColor: const Color(0x14FFFFFF),
           splashColor: const Color(0x14FFFFFF),
           child: Container(
-            constraints: const BoxConstraints(minHeight: 40),
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            constraints: const BoxConstraints(minHeight: 48),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             child: Row(
               children: <Widget>[
-                Icon(section.icon, size: 19, color: foreground),
-                const SizedBox(width: 10),
+                Icon(section.icon, size: 22, color: foreground),
+                const SizedBox(width: 12),
                 Expanded(
                   child: Text(
                     section.localizedTitle(AbraLocalizations.of(context)),
                     style: TextStyle(
                       color: foreground,
-                      fontWeight: isSelected ? FontWeight.w800 : FontWeight.w500,
-                      fontSize: 13.5,
+                      fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                      fontSize: 15,
                     ),
-                    maxLines: 1,
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),

@@ -29,5 +29,9 @@ void openFileInBrowser(Uint8List bytes, String mimeType) {
   throw UnsupportedError('Files open in a browser tab on the web only.');
 }
 
+/// Whether the browser has a share sheet for [text]. Outside a browser the
+/// platform's own share sheet is used, so always true.
+bool browserCanShare(String text) => true;
+
 /// Printing needs a browser; elsewhere this does nothing.
 void printPage() {}

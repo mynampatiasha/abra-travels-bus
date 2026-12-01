@@ -17,6 +17,7 @@ import { EMERGENCY_CONTACT_MODEL, emergencyContactSchema } from './schemas/emerg
 import { INCIDENT_MODEL, incidentSchema } from './schemas/incident.schema';
 import { SAFETY_SETTINGS_MODEL, safetySettingsSchema } from './schemas/safety-settings.schema';
 import { SOS_MODEL, sosAlertSchema } from './schemas/sos.schema';
+import { SosClientManageController } from './sos_client_manage';
 import { TRIP_SHARE_MODEL, tripShareSchema } from './schemas/trip-share.schema';
 import { SharingCustomerController, SharingPublicController } from './sharing_customer';
 import { SosAdminManageController } from './sos_admin_manage';
@@ -47,6 +48,7 @@ import { TripSharingCoreService } from './trip_sharing_core.service';
   controllers: [
     SosCustomerController,
     SosDriverController,
+    SosClientManageController,
     SharingCustomerController,
     SharingPublicController,
     SosAdminManageController,

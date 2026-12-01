@@ -6,6 +6,7 @@ import 'package:shared_theme/shared_theme.dart';
 import 'package:shared_ui/shared_ui.dart';
 
 import '../../core/async_value_view.dart';
+import '../../core/page_refresh.dart';
 import '../../core/ui/adaptive_sheet.dart';
 import '../../core/ui/tonal_button.dart';
 import '../../l10n/customer_strings.dart';
@@ -13,6 +14,7 @@ import '../../routing/app_routes.dart';
 import '../booking/controllers/url_launcher_provider.dart';
 import 'controllers/safety_controllers.dart';
 import 'models/tracking_models.dart';
+import 'relation_label.dart';
 import 'repositories/tracking_repositories.dart';
 import 'widgets/sos_hold_button.dart';
 
@@ -158,189 +160,196 @@ class _Idle extends ConsumerWidget {
     final l10n = AbraLocalizations.of(context);
     final textTheme = Theme.of(context).textTheme;
     final contacts = ref.watch(emergencyContactsProvider);
+    // The saved emergency contacts, from the server.
+    Future<void> refresh() =>
+        ref.refreshPage(context, [emergencyContactsProvider]);
     return Scaffold(
       appBar: AbraTopBar(
         title: l10n.text(CustomerStrings.sosTitle),
         subtitle: l10n.text(CustomerStrings.sosSubtitle),
+        onRefresh: refresh,
       ),
-      body: Align(
-        alignment: Alignment.topCenter,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 560),
-          child: ListView(
-            padding: AbraResponsive.pagePadding(context),
-            children: <Widget>[
-              if (failed) ...<Widget>[
-                Semantics(
-                  liveRegion: true,
-                  container: true,
-                  child: DecoratedBox(
-                    decoration: const BoxDecoration(
-                      color: SafetyColors.ringTrack,
-                      borderRadius: AbraRadius.medium,
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.all(AbraSpacing.md),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: <Widget>[
-                          Text(
-                            l10n.text(CustomerStrings.sosFailed),
-                            style: textTheme.bodyMedium?.copyWith(
-                              color: SafetyColors.ring,
-                              fontWeight: FontWeight.w700,
+      body: AbraPullToRefresh(
+        onRefresh: refresh,
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 560),
+            child: ListView(
+              padding: AbraResponsive.pagePadding(context),
+              children: <Widget>[
+                if (failed) ...<Widget>[
+                  Semantics(
+                    liveRegion: true,
+                    container: true,
+                    child: DecoratedBox(
+                      decoration: const BoxDecoration(
+                        color: SafetyColors.ringTrack,
+                        borderRadius: AbraRadius.medium,
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.all(AbraSpacing.md),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: <Widget>[
+                            Text(
+                              l10n.text(CustomerStrings.sosFailed),
+                              style: textTheme.bodyMedium?.copyWith(
+                                color: SafetyColors.ring,
+                                fontWeight: FontWeight.w700,
+                              ),
                             ),
-                          ),
-                          const SizedBox(height: AbraSpacing.sm),
-                          _RedButton(
-                            label: l10n.text(CustomerStrings.sosCall112),
-                            icon: Icons.call_rounded,
-                            onPressed: () => _dial(ref, '112'),
-                          ),
-                        ],
+                            const SizedBox(height: AbraSpacing.sm),
+                            _RedButton(
+                              label: l10n.text(CustomerStrings.sosCall112),
+                              icon: Icons.call_rounded,
+                              onPressed: () => _dial(ref, '112'),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
+                  const SizedBox(height: AbraSpacing.md),
+                ],
+                AbraCard(
+                  child: Column(
+                    children: <Widget>[
+                      Text(
+                        l10n.text(CustomerStrings.sosIntro),
+                        textAlign: TextAlign.center,
+                        style: textTheme.bodyLarge,
+                      ),
+                      const SizedBox(height: AbraSpacing.lg),
+                      sending
+                          ? const SizedBox.square(
+                              dimension: 176,
+                              child: Center(
+                                child: CircularProgressIndicator(
+                                  color: SafetyColors.ring,
+                                ),
+                              ),
+                            )
+                          : SosHoldButton(
+                              onTriggered: onTriggered,
+                              onReleasedEarly: onReleasedEarly,
+                              label: l10n.text(CustomerStrings.sosButton),
+                              semanticsLabel: l10n.text(
+                                CustomerStrings.sosButtonSemantics,
+                              ),
+                              secondsLabel: (seconds) => l10n.text(
+                                CustomerStrings.sosSeconds,
+                                <String, Object?>{
+                                  'seconds': seconds.toStringAsFixed(1),
+                                },
+                              ),
+                            ),
+                      const SizedBox(height: AbraSpacing.lg),
+                      Text(
+                        l10n.text(CustomerStrings.sosNote),
+                        textAlign: TextAlign.center,
+                        style: textTheme.bodySmall,
+                      ),
+                    ],
+                  ),
                 ),
                 const SizedBox(height: AbraSpacing.md),
-              ],
-              AbraCard(
-                child: Column(
-                  children: <Widget>[
-                    Text(
-                      l10n.text(CustomerStrings.sosIntro),
-                      textAlign: TextAlign.center,
-                      style: textTheme.bodyLarge,
-                    ),
-                    const SizedBox(height: AbraSpacing.lg),
-                    sending
-                        ? const SizedBox.square(
-                            dimension: 176,
-                            child: Center(
-                              child: CircularProgressIndicator(
-                                color: SafetyColors.ring,
-                              ),
-                            ),
-                          )
-                        : SosHoldButton(
-                            onTriggered: onTriggered,
-                            onReleasedEarly: onReleasedEarly,
-                            label: l10n.text(CustomerStrings.sosButton),
-                            semanticsLabel: l10n.text(
-                              CustomerStrings.sosButtonSemantics,
-                            ),
-                            secondsLabel: (seconds) => l10n.text(
-                              CustomerStrings.sosSeconds,
-                              <String, Object?>{
-                                'seconds': seconds.toStringAsFixed(1),
-                              },
-                            ),
-                          ),
-                    const SizedBox(height: AbraSpacing.lg),
-                    Text(
-                      l10n.text(CustomerStrings.sosNote),
-                      textAlign: TextAlign.center,
-                      style: textTheme.bodySmall,
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: AbraSpacing.md),
-              AbraCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: <Widget>[
-                    Semantics(
-                      header: true,
-                      child: Text(
-                        l10n.text(CustomerStrings.sosContacts),
-                        style: textTheme.titleSmall,
+                AbraCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: <Widget>[
+                      Semantics(
+                        header: true,
+                        child: Text(
+                          l10n.text(CustomerStrings.sosContacts),
+                          style: textTheme.titleSmall,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: AbraSpacing.xs),
-                    AsyncValueView<List<EmergencyContact>>(
-                      value: contacts,
-                      onRetry: () => ref.invalidate(emergencyContactsProvider),
-                      data: (context, list) => Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: <Widget>[
-                          if (list.isEmpty)
-                            Padding(
-                              padding: const EdgeInsets.symmetric(
-                                vertical: AbraSpacing.sm,
+                      const SizedBox(height: AbraSpacing.xs),
+                      AsyncValueView<List<EmergencyContact>>(
+                        value: contacts,
+                        onRetry: () => ref.invalidate(emergencyContactsProvider),
+                        data: (context, list) => Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: <Widget>[
+                            if (list.isEmpty)
+                              Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: AbraSpacing.sm,
+                                ),
+                                child: Text(
+                                  l10n.text(CustomerStrings.sosContactsEmpty),
+                                  style: textTheme.bodyMedium?.copyWith(
+                                    color: AbraColors.textSecondary,
+                                  ),
+                                ),
                               ),
-                              child: Text(
-                                l10n.text(CustomerStrings.sosContactsEmpty),
-                                style: textTheme.bodyMedium?.copyWith(
-                                  color: AbraColors.textSecondary,
+                            for (final contact in list)
+                              _CallRow(
+                                title: contact.name,
+                                subtitle: relationLabel(l10n, contact.relation),
+                                tooltip: l10n.text(
+                                  CustomerStrings.sosCall,
+                                  <String, Object?>{'name': contact.name},
+                                ),
+                                onCall: () => _dial(ref, contact.phone),
+                                onDelete: () => ref.read(emergencyContactsProvider.notifier).remove(contact.id),
+                              ),
+                            Align(
+                              alignment: AlignmentDirectional.centerStart,
+                              child: TextButton(
+                                onPressed: () => _addContact(context, ref),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const Icon(Icons.add_rounded),
+                                    const SizedBox(width: 4),
+                                    Text(l10n.text(CustomerStrings.contactAddTitle)),
+                                  ],
                                 ),
                               ),
                             ),
-                          for (final contact in list)
-                            _CallRow(
-                              title: contact.name,
-                              subtitle: contact.relation,
-                              tooltip: l10n.text(
-                                CustomerStrings.sosCall,
-                                <String, Object?>{'name': contact.name},
-                              ),
-                              onCall: () => _dial(ref, contact.phone),
-                              onDelete: () => ref.read(emergencyContactsProvider.notifier).remove(contact.id),
-                            ),
-                          Align(
-                            alignment: AlignmentDirectional.centerStart,
-                            child: TextButton(
-                              onPressed: () => _addContact(context, ref),
-                              child: const Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(Icons.add_rounded),
-                                  SizedBox(width: 4),
-                                  Text('Add emergency contact'),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: AbraSpacing.md),
-              TonalButton(
-                label: l10n.text(CustomerStrings.sosShareLocation),
-                icon: Icons.share_location_rounded,
-                expand: true,
-                onPressed: () => context.push(AppRoutes.myTripShare(bookingId)),
-              ),
-              const SizedBox(height: AbraSpacing.md),
-              AbraCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: <Widget>[
-                    Semantics(
-                      header: true,
-                      child: Text(
-                        l10n.text(CustomerStrings.sosHelplines),
-                        style: textTheme.titleSmall,
-                      ),
-                    ),
-                    const SizedBox(height: AbraSpacing.xs),
-                    for (final (labelKey, number, display) in helplines)
-                      _CallRow(
-                        title: l10n.text(labelKey),
-                        subtitle: display,
-                        tooltip: l10n.text(
-                          CustomerStrings.sosCall,
-                          <String, Object?>{'name': l10n.text(labelKey)},
+                          ],
                         ),
-                        onCall: () => _dial(ref, number),
                       ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-            ],
+                const SizedBox(height: AbraSpacing.md),
+                TonalButton(
+                  label: l10n.text(CustomerStrings.sosShareLocation),
+                  icon: Icons.share_location_rounded,
+                  expand: true,
+                  onPressed: () => context.push(AppRoutes.myTripShare(bookingId)),
+                ),
+                const SizedBox(height: AbraSpacing.md),
+                AbraCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: <Widget>[
+                      Semantics(
+                        header: true,
+                        child: Text(
+                          l10n.text(CustomerStrings.sosHelplines),
+                          style: textTheme.titleSmall,
+                        ),
+                      ),
+                      const SizedBox(height: AbraSpacing.xs),
+                      for (final (labelKey, number, display) in helplines)
+                        _CallRow(
+                          title: l10n.text(labelKey),
+                          subtitle: display,
+                          tooltip: l10n.text(
+                            CustomerStrings.sosCall,
+                            <String, Object?>{'name': l10n.text(labelKey)},
+                          ),
+                          onCall: () => _dial(ref, number),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -396,7 +405,7 @@ class _CallRow extends StatelessWidget {
           if (onDelete != null)
             IconButton(
               icon: const Icon(Icons.delete_outline, size: 20, color: AbraColors.textSecondary),
-              tooltip: 'Delete contact',
+              tooltip: AbraLocalizations.of(context).text(CustomerStrings.safetyDeleteContact),
               onPressed: onDelete,
             ),
           IconButton.filled(

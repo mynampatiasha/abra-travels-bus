@@ -372,13 +372,6 @@ class _AdminTicketsPageState extends ConsumerState<AdminTicketsPage> {
       body: ListView(
         padding: const EdgeInsets.all(AbraSpacing.lg),
         children: [
-          Text('Support tickets', style: Theme.of(context).textTheme.titleLarge),
-          const SizedBox(height: AbraSpacing.xs),
-          Text(
-            'Questions and problems customers raised. Staff have a day to answer each one.',
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(color: AbraColors.textSecondary),
-          ),
-          const SizedBox(height: AbraSpacing.md),
           if (_availabilityLoaded)
             AbraCard(
               child: SwitchListTile(

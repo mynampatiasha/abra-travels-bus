@@ -1,29 +1,51 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:shared_core/shared_core.dart';
+import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:shared_theme/shared_theme.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../app/providers.dart';
+import 'live_buses_map.dart';
 
+/// Every running trip. A failed request is an error, not an empty list.
 final adminTrackingTripsProvider = FutureProvider.autoDispose<List<Map<String, dynamic>>>((ref) async {
-  try {
-    final client = ref.watch(appDependenciesProvider).apiClient;
-    final res = await client.get('admin/tracking/trips');
-    final data = res.data;
-    if (data is List) {
-      return data.map((e) => Map<String, dynamic>.from(e as Map)).toList();
-    }
-    if (data is Map && data['trips'] is List) {
-      return (data['trips'] as List).map((e) => Map<String, dynamic>.from(e as Map)).toList();
-    }
-    return <Map<String, dynamic>>[];
-  } catch (_) {
-    return <Map<String, dynamic>>[];
-  }
+  final client = ref.watch(appDependenciesProvider).apiClient;
+  final res = await client.get('admin/tracking/trips');
+  final data = res.data;
+  final list = data is List ? data : (data is Map ? data['trips'] as List? : null) ?? const [];
+  return list.map((e) {
+    final trip = Map<String, dynamic>.from(e as Map);
+    trip['status'] ??= trip['state'] ?? 'SIGNAL_LOST';
+    return trip;
+  }).toList();
 });
 
-/// Live Bus Tracking page matching prototypes/admin_demo_model.html.
+const _statusLabels = <String, String>{
+  'LIVE': 'Live',
+  'DELAYED': 'Delayed',
+  'SIGNAL_LOST': 'Signal lost',
+};
+
+Color _statusColor(Object? status) => switch (status) {
+  'LIVE' => AbraColors.teal,
+  'DELAYED' => AbraColors.orange,
+  _ => AbraColors.danger,
+};
+
+String _route(Map<String, dynamic> trip) {
+  final route = trip['route'];
+  return route is Map ? '${route['from']} → ${route['to']}' : '${route ?? ''}';
+}
+
+String _lastSignal(Map<String, dynamic> trip) {
+  final seconds = (trip['lastSeenSecondsAgo'] as num?)?.toInt();
+  if (trip['hasPosition'] == false || seconds == null) return 'Never';
+  return seconds < 60 ? '${seconds}s ago' : '${seconds ~/ 60} min ago';
+}
+
+/// Live Bus Tracking.
 class AdminTrackingPage extends ConsumerStatefulWidget {
   const AdminTrackingPage({super.key});
 
@@ -32,11 +54,13 @@ class AdminTrackingPage extends ConsumerStatefulWidget {
 }
 
 class _AdminTrackingPageState extends ConsumerState<AdminTrackingPage> {
-  String _selectedOperator = 'ALL';
-  String _selectedState = 'ALL';
-  String? _selectedTripId;
+  String _status = 'ALL';
+  String? _selected;
+  String _search = '';
+  DateTime? _updatedAt;
   StreamSubscription<Map<String, dynamic>>? _liveSub;
   Timer? _refreshTimer;
+  Timer? _soon;
 
   @override
   void initState() {
@@ -45,10 +69,13 @@ class _AdminTrackingPageState extends ConsumerState<AdminTrackingPage> {
     _liveSub = nc.liveEvents.listen((event) {
       final type = event['type'] as String? ?? '';
       if (type == 'tracking.location' || type == 'trip.status-changed') {
-        ref.invalidate(adminTrackingTripsProvider);
+        // Many buses send often: reload at most once every 5 seconds
+        _soon ??= Timer(const Duration(seconds: 5), () {
+          _soon = null;
+          ref.invalidate(adminTrackingTripsProvider);
+        });
       }
     });
-    // Slow fallback timer when socket is disconnected
     _refreshTimer = Timer.periodic(const Duration(seconds: 30), (_) {
       ref.invalidate(adminTrackingTripsProvider);
     });
@@ -58,632 +85,324 @@ class _AdminTrackingPageState extends ConsumerState<AdminTrackingPage> {
   void dispose() {
     _liveSub?.cancel();
     _refreshTimer?.cancel();
+    _soon?.cancel();
     super.dispose();
-  }
-
-  void _showReplayModal(Map<String, dynamic> trip) {
-    double progress = ((trip['progress'] as num?)?.toDouble() ?? 40.0).clamp(0.0, 100.0);
-    showDialog<void>(
-      context: context,
-      builder: (ctx) {
-        return StatefulBuilder(
-          builder: (dialogCtx, setDialogState) {
-            return AlertDialog(
-              title: Text('Route replay - ${trip['busRegistration'] ?? trip['bus'] ?? 'Bus'}'),
-              content: SizedBox(
-                width: 500,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Container(
-                      height: 180,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF0F172A),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Stack(
-                        children: [
-                          Positioned(
-                            left: 20,
-                            right: 20,
-                            top: 90,
-                            child: Container(
-                              height: 4,
-                              color: const Color(0xFF334155),
-                            ),
-                          ),
-                          Positioned(
-                            left: 20,
-                            right: 20,
-                            top: 90,
-                            child: FractionallySizedBox(
-                              alignment: Alignment.centerLeft,
-                              widthFactor: (progress / 100).clamp(0.0, 1.0),
-                              child: Container(
-                                height: 4,
-                                color: AbraColors.teal,
-                              ),
-                            ),
-                          ),
-                          Positioned(
-                            left: 20 + ((progress / 100).clamp(0.0, 1.0) * 440),
-                            top: 76,
-                            child: Container(
-                              width: 32,
-                              height: 32,
-                              decoration: const BoxDecoration(
-                                color: AbraColors.blue,
-                                shape: BoxShape.circle,
-                              ),
-                              child: const Icon(Icons.directions_bus, size: 18, color: Colors.white),
-                            ),
-                          ),
-                          Positioned(
-                            bottom: 12,
-                            left: 16,
-                            child: Text(
-                              'Position: ${progress.toStringAsFixed(0)}%',
-                              style: const TextStyle(color: Colors.white70, fontSize: 13),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 20),
-                    const Text('Drag to replay the trip:', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
-                    Slider(
-                      value: progress,
-                      min: 0,
-                      max: 100,
-                      divisions: 100,
-                      label: '${progress.toStringAsFixed(0)}%',
-                      onChanged: (val) {
-                        setDialogState(() => progress = val);
-                      },
-                    ),
-                  ],
-                ),
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.of(ctx).pop(),
-                  child: const Text('Close'),
-                ),
-              ],
-            );
-          },
-        );
-      },
-    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final surfaceColor = isDark ? const Color(0xFF13222F) : Colors.white;
-    final borderColor = isDark ? const Color(0xFF2A3E50) : const Color(0xFFE2E8F0);
-    final tripsAsync = ref.watch(adminTrackingTripsProvider);
-    final allTrips = tripsAsync.value ?? <Map<String, dynamic>>[];
-
-    // Extract operator options
-    final operatorSet = <String>{};
-    for (final t in allTrips) {
-      final op = displayText(t['operator'] ?? t['operatorName']);
-      if (op.isNotEmpty) operatorSet.add(op);
-    }
-
-    // Filter trips
-    final filtered = allTrips.where((t) {
-      final op = displayText(t['operator'] ?? t['operatorName']);
-      final st = '${t['state'] ?? t['status'] ?? 'LIVE'}';
-      if (_selectedOperator != 'ALL' && op != _selectedOperator) return false;
-      if (_selectedState != 'ALL' && st != _selectedState) return false;
-      return true;
+    final trips = ref.watch(adminTrackingTripsProvider);
+    final all = trips.value ?? const <Map<String, dynamic>>[];
+    ref.listen(adminTrackingTripsProvider, (_, next) {
+      if (next.hasValue && !next.isLoading && !next.hasError) {
+        setState(() => _updatedAt = DateTime.now());
+      }
+    });
+    final query = _search.trim().toLowerCase();
+    final shown = all.where((t) {
+      if (_status != 'ALL' && t['status'] != _status) return false;
+      if (query.isEmpty) return true;
+      return ['${t['busRegistration']}', _route(t), '${t['driverName']}', '${t['operatorName']}']
+          .any((v) => v.toLowerCase().contains(query));
     }).toList();
-
-    // Alert for signal lost or delayed
-    final needsLook = allTrips.where((t) {
-      final st = '${t['state'] ?? t['status'] ?? ''}';
-      return st == 'SIGNAL_LOST' || st == 'DELAYED';
-    }).toList();
-
-    // Selected trip
-    Map<String, dynamic>? selectedTrip;
-    if (_selectedTripId != null) {
-      selectedTrip = allTrips.where((t) => '${t['tripId'] ?? t['id']}' == _selectedTripId).firstOrNull;
-    }
-    selectedTrip ??= filtered.firstOrNull;
+    final needsLook = all.where((t) => t['status'] != 'LIVE').toList();
+    final matching = shown.where((t) => '${t['tripId']}' == _selected);
+    final selected = matching.isNotEmpty ? matching.first : (shown.isNotEmpty ? shown.first : null);
+    final theme = Theme.of(context);
 
     return Scaffold(
       backgroundColor: Colors.transparent,
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
+      body: ListView(
+        padding: EdgeInsets.all(MediaQuery.sizeOf(context).width < 600 ? 12 : 24),
+        children: [
+          Row(
+            children: [
+              const Spacer(),
+              DropdownButton<String>(
+                value: _status,
+                items: [
+                  const DropdownMenuItem(value: 'ALL', child: Text('All statuses')),
+                  for (final entry in _statusLabels.entries)
+                    DropdownMenuItem(value: entry.key, child: Text(entry.value)),
+                ],
+                onChanged: (v) => setState(() => _status = v ?? 'ALL'),
+              ),
+              IconButton(
+                tooltip: 'Refresh',
+                icon: const Icon(Icons.refresh),
+                onPressed: () => ref.invalidate(adminTrackingTripsProvider),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 12,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              SizedBox(
+                width: 280,
+                child: TextField(
+                  onChanged: (v) => setState(() => _search = v),
+                  decoration: const InputDecoration(
+                    isDense: true,
+                    prefixIcon: Icon(Icons.search, size: 20),
+                    hintText: 'Search bus, route, driver, operator',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+              ),
+              if (trips.isLoading && trips.hasValue)
+                const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+              else if (_updatedAt != null)
+                Text(
+                  'Updated ${TimeOfDay.fromDateTime(_updatedAt!).format(context)}',
+                  style: theme.textTheme.bodySmall,
+                ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          if (trips.hasError)
+            Card(
+              child: ListTile(
+                leading: const Icon(Icons.cloud_off, color: AbraColors.danger),
+                title: const Text('Could not load live tracking.'),
+                subtitle: Text('${trips.error}'),
+              ),
+            ),
+          if (needsLook.isNotEmpty)
+            Card(
+              color: AbraColors.dangerContainer,
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Text(
+                  '${needsLook.length} bus(es) need a look: '
+                  '${needsLook.map((t) => '${t['busRegistration']} (${_statusLabels[t['status']] ?? t['status']})').join(', ')}',
+                  style: const TextStyle(color: AbraColors.danger, fontWeight: FontWeight.w700),
+                ),
+              ),
+            ),
+          if (trips.isLoading && !trips.hasValue)
+            const Center(child: Padding(padding: EdgeInsets.all(48), child: CircularProgressIndicator()))
+          else if (shown.isEmpty && !trips.hasError)
+            const Padding(
+              padding: EdgeInsets.all(48),
+              child: Center(child: Text('No active tracked buses right now.')),
+            )
+          else if (shown.isNotEmpty) ...[
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final map = SizedBox(
+                  height: 480,
+                  child: Card(
+                    clipBehavior: Clip.antiAlias,
+                    child: LiveBusesMap(
+                      buses: shown,
+                      selectedTripId: _selected,
+                      onSelect: (id) => setState(() => _selected = id),
+                    ),
+                  ),
+                );
+                final list = SizedBox(
+                  height: 480,
+                  child: ListView(
+                    children: [for (final trip in shown) _tile(trip, trip == selected)],
+                  ),
+                );
+                return constraints.maxWidth > 800
+                    ? Row(children: [Expanded(flex: 3, child: map), Expanded(flex: 2, child: list)])
+                    : Column(children: [map, list]);
+              },
+            ),
+            if (selected != null) _detail(selected),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Future<void> _launch(Uri uri) async {
+    var opened = false;
+    try {
+      opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } catch (_) {}
+    if (!opened && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(uri.scheme == 'tel' ? 'Dial ${uri.path} from your phone.' : 'Could not open the link.')),
+      );
+    }
+  }
+
+  Widget _tile(Map<String, dynamic> trip, bool selected) {
+    final progress = trip['progressPercent'] as num?;
+    return Card(
+      child: ListTile(
+        selected: selected,
+        onTap: () => setState(() => _selected = '${trip['tripId']}'),
+        leading: Icon(Icons.directions_bus, color: _statusColor(trip['status'])),
+        title: Text('${trip['busRegistration']}'),
+        subtitle: Text(
+          '${_route(trip)}'
+          '${progress == null ? '' : '\nabout ${progress.round()}% done'}',
+        ),
+        isThreeLine: progress != null,
+        trailing: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            Text(
+              _statusLabels[trip['status']] ?? '${trip['status']}',
+              style: TextStyle(color: _statusColor(trip['status']), fontWeight: FontWeight.w700),
+            ),
+            Text('${trip['speed'] ?? 0} km/h'),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _detail(Map<String, dynamic> trip) {
+    final eta = trip['etaMinutes'];
+    final facts = <String, String>{
+      'Operator': '${trip['operatorName'] ?? '-'}',
+      'Driver': '${trip['driverName'] ?? '-'}',
+      'Driver phone': '${trip['driverPhone'] ?? '-'}',
+      'Speed': '${trip['speed'] ?? 0} km/h',
+      'Next stop': '${trip['nextStopName'] ?? '-'}',
+      trip['etaSource'] == 'TRAFFIC' ? 'Arrival (with traffic)' : 'Scheduled arrival':
+          eta == null ? '-' : 'in about $eta min',
+      'Delay reported': '${trip['delayMinutes'] ?? 0} min',
+      'Checked in': '${trip['checkedInCount'] ?? 0} of ${trip['totalBooked'] ?? 0} booked',
+      'Last signal': _lastSignal(trip),
+    };
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(20),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Breadcrumbs
-            Row(
-              children: [
-                Text(
-                  'Operations',
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: isDark ? const Color(0xFF8BA2B9) : const Color(0xFF64748B),
-                  ),
-                ),
-                Text(
-                  ' / ',
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: isDark ? const Color(0xFF8BA2B9) : const Color(0xFF64748B),
-                  ),
-                ),
-                Text(
-                  'Live tracking',
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: isDark ? Colors.white : const Color(0xFF0F172A),
-                  ),
-                ),
-              ],
+            Text('${trip['busRegistration']} - ${_route(trip)}', style: Theme.of(context).textTheme.titleMedium),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 24,
+              runSpacing: 8,
+              children: [for (final f in facts.entries) Text('${f.key}: ${f.value}')],
             ),
             const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                OutlinedButton.icon(
+                  icon: const Icon(Icons.history, size: 16),
+                  label: const Text('Replay route'),
+                  onPressed: () => showDialog<void>(
+                    context: context,
+                    builder: (_) => _ReplayDialog(tripId: '${trip['tripId']}', bus: '${trip['busRegistration']}'),
+                  ),
+                ),
+                if ('${trip['driverPhone'] ?? ''}'.isNotEmpty)
+                  OutlinedButton.icon(
+                    icon: const Icon(Icons.phone, size: 16),
+                    label: const Text('Call driver'),
+                    onPressed: () => _launch(Uri(scheme: 'tel', path: '${trip['driverPhone']}')),
+                  ),
+                if ('${trip['operatorPhone'] ?? ''}'.isNotEmpty)
+                  OutlinedButton.icon(
+                    icon: const Icon(Icons.business, size: 16),
+                    label: const Text('Call operator'),
+                    onPressed: () => _launch(Uri(scheme: 'tel', path: '${trip['operatorPhone']}')),
+                  ),
+                if (trip['latitude'] is num && trip['longitude'] is num)
+                  OutlinedButton.icon(
+                    icon: const Icon(Icons.open_in_new, size: 16),
+                    label: const Text('Google Maps'),
+                    onPressed: () => _launch(
+                      Uri.https('www.google.com', '/maps/search/', {
+                        'api': '1',
+                        'query': '${trip['latitude']},${trip['longitude']}',
+                      }),
+                    ),
+                  ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
 
-            // Header Row with Operator and State Filters
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+/// The points the bus really sent, from `/history`.
+class _ReplayDialog extends ConsumerStatefulWidget {
+  const _ReplayDialog({required this.tripId, required this.bus});
+
+  final String tripId;
+  final String bus;
+
+  @override
+  ConsumerState<_ReplayDialog> createState() => _ReplayDialogState();
+}
+
+class _ReplayDialogState extends ConsumerState<_ReplayDialog> {
+  late final Future<List<Map<dynamic, dynamic>>> _points = _load();
+  double _index = 0;
+
+  Future<List<Map<dynamic, dynamic>>> _load() async {
+    final res = await ref.read(appDependenciesProvider).apiClient.get(
+      'admin/tracking/trips/${widget.tripId}/history',
+    );
+    return ((res.data as List?) ?? const []).cast<Map<dynamic, dynamic>>();
+  }
+
+  LatLng _at(Map<dynamic, dynamic> p) =>
+      LatLng((p['latitude'] as num).toDouble(), (p['longitude'] as num).toDouble());
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text('Route replay - ${widget.bus}'),
+      content: SizedBox(
+        width: 640,
+        height: 460,
+        child: FutureBuilder<List<Map<dynamic, dynamic>>>(
+          future: _points,
+          builder: (context, snapshot) {
+            if (snapshot.hasError) return const Center(child: Text('Could not load the history.'));
+            final points = snapshot.data;
+            if (points == null) return const Center(child: CircularProgressIndicator());
+            if (points.isEmpty) return const Center(child: Text('No positions recorded for this trip.'));
+            final i = _index.round().clamp(0, points.length - 1);
+            final time = DateTime.tryParse('${points[i]['recordedAt']}')?.toLocal();
+            return Column(
               children: [
                 Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Live tracking',
-                        style: TextStyle(
-                          fontSize: 24,
-                          fontWeight: FontWeight.bold,
-                          color: isDark ? Colors.white : const Color(0xFF0F172A),
-                        ),
+                  child: GoogleMap(
+                    initialCameraPosition: CameraPosition(target: _at(points.first), zoom: 11),
+                    polylines: <Polyline>{
+                      Polyline(
+                        polylineId: const PolylineId('trail'),
+                        points: [for (final p in points) _at(p)],
+                        width: 4,
+                        color: AbraColors.blue,
                       ),
-                      const SizedBox(height: 4),
-                      Text(
-                        'Every running bus. Real-time telemetry, location and speed.',
-                        style: TextStyle(
-                          fontSize: 14,
-                          color: isDark ? const Color(0xFF8BA2B9) : const Color(0xFF64748B),
-                        ),
-                      ),
-                    ],
+                    },
+                    markers: <Marker>{Marker(markerId: const MarkerId('bus'), position: _at(points[i]))},
                   ),
                 ),
-                Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      decoration: BoxDecoration(
-                        color: surfaceColor,
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: borderColor),
-                      ),
-                      child: DropdownButton<String>(
-                        value: _selectedOperator,
-                        underline: const SizedBox(),
-                        items: [
-                          const DropdownMenuItem(value: 'ALL', child: Text('All operators')),
-                          ...operatorSet.map((op) => DropdownMenuItem(value: op, child: Text(op))),
-                        ],
-                        onChanged: (val) {
-                          if (val != null) setState(() => _selectedOperator = val);
-                        },
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      decoration: BoxDecoration(
-                        color: surfaceColor,
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: borderColor),
-                      ),
-                      child: DropdownButton<String>(
-                        value: _selectedState,
-                        underline: const SizedBox(),
-                        items: const [
-                          DropdownMenuItem(value: 'ALL', child: Text('All statuses')),
-                          DropdownMenuItem(value: 'LIVE', child: Text('Live')),
-                          DropdownMenuItem(value: 'DELAYED', child: Text('Delayed')),
-                          DropdownMenuItem(value: 'SIGNAL_LOST', child: Text('Signal lost')),
-                        ],
-                        onChanged: (val) {
-                          if (val != null) setState(() => _selectedState = val);
-                        },
-                      ),
-                    ),
-                  ],
-                ),
+                if (points.length > 1)
+                  Slider(
+                    value: i.toDouble(),
+                    max: (points.length - 1).toDouble(),
+                    onChanged: (v) => setState(() => _index = v),
+                  ),
+                Text('${time ?? '-'} | ${points[i]['speed'] ?? 0} km/h'),
               ],
-            ),
-            const SizedBox(height: 16),
-
-            // Warning banner if any bus needs a look
-            if (needsLook.isNotEmpty) ...[
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: AbraColors.dangerContainer,
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: AbraColors.danger.withValues(alpha: 0.3)),
-                ),
-                child: Row(
-                  children: [
-                    const Icon(Icons.warning_amber_rounded, color: AbraColors.danger, size: 20),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        '${needsLook.length} bus(es) need a look: ${needsLook.map((e) => "${e['busRegistration'] ?? e['bus'] ?? 'Bus'} (${e['state'] ?? 'ALERT'})").join(', ')}',
-                        style: const TextStyle(fontWeight: FontWeight.w700, color: AbraColors.danger, fontSize: 13),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 16),
-            ],
-
-            if (filtered.isEmpty)
-              Container(
-                height: 400,
-                decoration: BoxDecoration(
-                  color: surfaceColor,
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: borderColor),
-                ),
-                child: const Center(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(Icons.near_me_outlined, size: 48, color: AbraColors.textDisabled),
-                      SizedBox(height: AbraSpacing.md),
-                      Text(
-                        'No active tracked buses right now.',
-                        style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
-                      ),
-                      SizedBox(height: 4),
-                      Text('Change the filters or wait for upcoming departures.', style: TextStyle(color: AbraColors.textSecondary, fontSize: 13)),
-                    ],
-                  ),
-                ),
-              )
-            else
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Left: Map Radar / Visual Overview
-                  Expanded(
-                    flex: 3,
-                    child: Container(
-                      height: 520,
-                      decoration: BoxDecoration(
-                        color: surfaceColor,
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: borderColor),
-                      ),
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              const Text('Live Telemetry Radar', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
-                              Text('${filtered.length} active', style: const TextStyle(color: AbraColors.textSecondary, fontSize: 13)),
-                            ],
-                          ),
-                          const SizedBox(height: 12),
-                          Expanded(
-                            child: Container(
-                              decoration: BoxDecoration(
-                                color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9),
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              child: Stack(
-                                children: [
-                                  Center(
-                                    child: Icon(
-                                      Icons.map_outlined,
-                                      size: 140,
-                                      color: isDark ? Colors.white10 : Colors.black12,
-                                    ),
-                                  ),
-                                  ...filtered.asMap().entries.map((entry) {
-                                    final idx = entry.key;
-                                    final trip = entry.value;
-                                    final progress = ((trip['progress'] as num?)?.toDouble() ?? 30.0).clamp(5.0, 95.0);
-                                    final isSelected = selectedTrip != null && '${selectedTrip['tripId'] ?? selectedTrip['id']}' == '${trip['tripId'] ?? trip['id']}';
-                                    final st = '${trip['state'] ?? 'LIVE'}';
-                                    final dotColor = st == 'SIGNAL_LOST'
-                                        ? AbraColors.danger
-                                        : (st == 'DELAYED' ? AbraColors.orange : AbraColors.teal);
-
-                                    return Positioned(
-                                      left: (progress * 4.5) % 360 + 20,
-                                      top: (idx * 60) % 360 + 30,
-                                      child: GestureDetector(
-                                        onTap: () {
-                                          setState(() => _selectedTripId = '${trip['tripId'] ?? trip['id']}');
-                                        },
-                                        child: Container(
-                                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                          decoration: BoxDecoration(
-                                            color: isSelected ? AbraColors.blue : surfaceColor,
-                                            borderRadius: BorderRadius.circular(16),
-                                            border: Border.all(color: dotColor, width: 2),
-                                            boxShadow: [
-                                              BoxShadow(
-                                                color: Colors.black.withValues(alpha: 0.1),
-                                                blurRadius: 4,
-                                              ),
-                                            ],
-                                          ),
-                                          child: Row(
-                                            mainAxisSize: MainAxisSize.min,
-                                            children: [
-                                              Container(
-                                                width: 8,
-                                                height: 8,
-                                                decoration: BoxDecoration(
-                                                  color: dotColor,
-                                                  shape: BoxShape.circle,
-                                                ),
-                                              ),
-                                              const SizedBox(width: 4),
-                                              Text(
-                                                '${trip['busRegistration'] ?? trip['bus'] ?? 'Bus'}',
-                                                style: TextStyle(
-                                                  fontSize: 11,
-                                                  fontWeight: FontWeight.bold,
-                                                  color: isSelected ? Colors.white : (isDark ? Colors.white : Colors.black87),
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                      ),
-                                    );
-                                  }),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 16),
-
-                  // Right: Bus List
-                  Expanded(
-                    flex: 2,
-                    child: Container(
-                      height: 520,
-                      decoration: BoxDecoration(
-                        color: surfaceColor,
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: borderColor),
-                      ),
-                      child: ListView.separated(
-                        padding: const EdgeInsets.all(12),
-                        itemCount: filtered.length,
-                        separatorBuilder: (_, _) => const SizedBox(height: 8),
-                        itemBuilder: (context, i) {
-                          final trip = filtered[i];
-                          final id = '${trip['tripId'] ?? trip['id']}';
-                          final isSelected = selectedTrip != null && '${selectedTrip['tripId'] ?? selectedTrip['id']}' == id;
-                          final progress = ((trip['progress'] as num?)?.toDouble() ?? 0.0).clamp(0.0, 100.0);
-                          final st = '${trip['state'] ?? 'LIVE'}';
-                          final speed = trip['speed'] ?? 0;
-                          final route = displayText(trip['route'] ?? trip['routeName']);
-                          final op = displayText(trip['operator'] ?? trip['operatorName']);
-
-                          return InkWell(
-                            onTap: () {
-                              setState(() => _selectedTripId = id);
-                            },
-                            borderRadius: BorderRadius.circular(8),
-                            child: Container(
-                              padding: const EdgeInsets.all(12),
-                              decoration: BoxDecoration(
-                                color: isSelected
-                                    ? (isDark ? const Color(0xFF1E3A5F) : const Color(0xFFEEF6FF))
-                                    : surfaceColor,
-                                borderRadius: BorderRadius.circular(8),
-                                border: Border.all(
-                                  color: isSelected ? AbraColors.blue : borderColor,
-                                  width: isSelected ? 2 : 1,
-                                ),
-                              ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(
-                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                    children: [
-                                      Text(
-                                        '${trip['busRegistration'] ?? trip['bus'] ?? 'Bus'}',
-                                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
-                                      ),
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                        decoration: BoxDecoration(
-                                          color: st == 'SIGNAL_LOST'
-                                              ? AbraColors.dangerContainer
-                                              : (st == 'DELAYED' ? AbraColors.orangeContainer : AbraColors.tealContainer),
-                                          borderRadius: BorderRadius.circular(4),
-                                        ),
-                                        child: Text(
-                                          st,
-                                          style: TextStyle(
-                                            fontSize: 10,
-                                            fontWeight: FontWeight.bold,
-                                            color: st == 'SIGNAL_LOST'
-                                                ? AbraColors.danger
-                                                : (st == 'DELAYED' ? AbraColors.orange : AbraColors.teal),
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    '$route - $op',
-                                    style: const TextStyle(color: AbraColors.textSecondary, fontSize: 12),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                  const SizedBox(height: 8),
-                                  LinearProgressIndicator(
-                                    value: progress / 100,
-                                    backgroundColor: isDark ? Colors.white10 : Colors.black12,
-                                    valueColor: const AlwaysStoppedAnimation<Color>(AbraColors.blue),
-                                    minHeight: 4,
-                                    borderRadius: BorderRadius.circular(2),
-                                  ),
-                                  const SizedBox(height: 6),
-                                  Row(
-                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                    children: [
-                                      Text('$speed km/h', style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 11)),
-                                      Text('Progress ${progress.toStringAsFixed(0)}%', style: const TextStyle(color: AbraColors.textSecondary, fontSize: 11)),
-                                    ],
-                                  ),
-                                ],
-                              ),
-                            ),
-                          );
-                        },
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-
-            // Detail Card for Selected Trip
-            if (selectedTrip != null) ...[
-              const SizedBox(height: 20),
-              Container(
-                padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(
-                  color: surfaceColor,
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: borderColor),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Expanded(
-                          child: Text(
-                            '${displayText(selectedTrip['busRegistration'] ?? selectedTrip['bus'], fallback: 'Bus')} - ${displayText(selectedTrip['route'], fallback: 'Route')}',
-                            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Row(
-                          children: [
-                            OutlinedButton.icon(
-                              onPressed: () => _showReplayModal(selectedTrip!),
-                              icon: const Icon(Icons.history, size: 16),
-                              label: const Text('Replay route'),
-                            ),
-                            const SizedBox(width: 8),
-                            ElevatedButton.icon(
-                              onPressed: () {
-                                final phone = selectedTrip!['driverPhone'] ?? selectedTrip['driver'] ?? 'Driver';
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(content: Text('Calling driver: $phone...')),
-                                );
-                              },
-                              icon: const Icon(Icons.phone, size: 16),
-                              label: const Text('Call driver'),
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: AbraColors.blue,
-                                foregroundColor: Colors.white,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 16),
-                    Row(
-                      children: [
-                        _buildMetricBox('Speed', '${selectedTrip['speed'] ?? 0} km/h', Icons.speed, isDark),
-                        const SizedBox(width: 12),
-                        _buildMetricBox('ETA at destination', '${selectedTrip['eta'] ?? 'On time'}', Icons.access_time, isDark),
-                        const SizedBox(width: 12),
-                        _buildMetricBox('Passengers checked in', '${selectedTrip['checkedIn'] ?? 0}/${selectedTrip['totalPax'] ?? selectedTrip['pax'] ?? 0}', Icons.people_outline, isDark),
-                      ],
-                    ),
-                    const SizedBox(height: 16),
-                    Wrap(
-                      spacing: 24,
-                      runSpacing: 8,
-                      children: [
-                        _buildKv('Operator', displayText(selectedTrip['operator'] ?? selectedTrip['operatorName'], fallback: '-')),
-                        _buildKv('Driver', displayText(selectedTrip['driverName'] ?? selectedTrip['driver'], fallback: '-')),
-                        _buildKv('State', '${selectedTrip['state'] ?? selectedTrip['status'] ?? 'LIVE'}'),
-                        _buildKv('Last signal', '${selectedTrip['lastSignal'] ?? selectedTrip['ping'] ?? 'Just now'}'),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ],
+            );
+          },
         ),
       ),
-    );
-  }
-
-  Widget _buildMetricBox(String label, String value, IconData icon, bool isDark) {
-    return Expanded(
-      child: Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: Row(
-          children: [
-            Icon(icon, size: 24, color: AbraColors.blue),
-            const SizedBox(width: 12),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(value, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-                const SizedBox(height: 2),
-                Text(label, style: const TextStyle(color: AbraColors.textSecondary, fontSize: 12)),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildKv(String key, String value) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text('$key: ', style: const TextStyle(color: AbraColors.textSecondary, fontSize: 13)),
-        Text(value, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
-      ],
+      actions: [TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Close'))],
     );
   }
 }

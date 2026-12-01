@@ -7,6 +7,7 @@ import 'package:shared_theme/shared_theme.dart';
 import 'package:shared_ui/shared_ui.dart';
 
 import '../../core/async_value_view.dart';
+import '../../core/page_refresh.dart';
 import '../../core/ui/chips.dart';
 import '../../core/ui/responsive.dart';
 import '../../core/ui/sticky_action_bar.dart';
@@ -141,6 +142,9 @@ class _BoardingDroppingScreenState
         .where((p) => p.id == selection.droppingPointId)
         .firstOrNull;
     final canContinue = boarding != null && dropping != null;
+    // This trip's points and times, from the server; the choices stay.
+    Future<void> refresh() =>
+        ref.refreshPage(context, [tripDetailProvider(_tripId)]);
 
     return CallbackShortcuts(
       bindings: <ShortcutActivator, VoidCallback>{
@@ -154,6 +158,7 @@ class _BoardingDroppingScreenState
           appBar: AbraTopBar(
             title: l10n.text(CustomerStrings.pointsTitle),
             subtitle: l10n.text(CustomerStrings.pointsSubtitle),
+            onRefresh: refresh,
           ),
           bottomNavigationBar: trip == null
               ? null
@@ -180,36 +185,39 @@ class _BoardingDroppingScreenState
                   isLoading: _holding,
                   onAction: canContinue ? _continue : null,
                 ),
-          body: AsyncValueView<TripDetail>(
-            value: tripValue,
-            onRetry: () => ref.invalidate(tripDetailProvider(_tripId)),
-            data: (context, trip) {
-              Widget list(_PointKind kind) => _PointList(
-                trip: trip,
-                points: kind == _PointKind.boarding
-                    ? trip.boardingPoints
-                    : trip.droppingPoints,
-                selectedId: kind == _PointKind.boarding
-                    ? selection.boardingPointId
-                    : selection.droppingPointId,
-                onSelected: (id) => kind == _PointKind.boarding
-                    ? selector.selectBoardingPoint(id)
-                    : selector.selectDroppingPoint(id),
-                onMap: _openMap,
-              );
-
-              if (CustomerLayout.hasSideSummary(context)) {
-                return _SideBySide(
-                  boarding: list(_PointKind.boarding),
-                  dropping: list(_PointKind.dropping),
+          body: AbraPullToRefresh(
+            onRefresh: refresh,
+            child: AsyncValueView<TripDetail>(
+              value: tripValue,
+              onRetry: () => ref.invalidate(tripDetailProvider(_tripId)),
+              data: (context, trip) {
+                Widget list(_PointKind kind) => _PointList(
+                  trip: trip,
+                  points: kind == _PointKind.boarding
+                      ? trip.boardingPoints
+                      : trip.droppingPoints,
+                  selectedId: kind == _PointKind.boarding
+                      ? selection.boardingPointId
+                      : selection.droppingPointId,
+                  onSelected: (id) => kind == _PointKind.boarding
+                      ? selector.selectBoardingPoint(id)
+                      : selector.selectDroppingPoint(id),
+                  onMap: _openMap,
                 );
-              }
-              return _Tabs(
-                tab: _tab,
-                onTab: (tab) => setState(() => _tab = tab),
-                child: list(_tab),
-              );
-            },
+
+                if (CustomerLayout.hasSideSummary(context)) {
+                  return _SideBySide(
+                    boarding: list(_PointKind.boarding),
+                    dropping: list(_PointKind.dropping),
+                  );
+                }
+                return _Tabs(
+                  tab: _tab,
+                  onTab: (tab) => setState(() => _tab = tab),
+                  child: list(_tab),
+                );
+              },
+            ),
           ),
         ),
       ),

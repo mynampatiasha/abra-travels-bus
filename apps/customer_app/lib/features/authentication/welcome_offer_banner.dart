@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_localization/shared_localization.dart';
 import 'package:shared_theme/shared_theme.dart';
 
 import '../../app/providers.dart';
+import '../../l10n/customer_strings.dart';
 
 /// Admin-selected welcome offer displayed on the customer login and home screens.
 class WelcomeOffer {
@@ -89,14 +91,21 @@ class WelcomeOfferBanner extends ConsumerWidget {
       return const SizedBox.shrink();
     }
 
+    final l10n = AbraLocalizations.of(context);
+    final code = <String, Object?>{'code': offer.code};
     final headline = offer.offerText.isNotEmpty ? offer.offerText : offer.title;
     final subtitle = offer.title.isNotEmpty && offer.title != headline
         ? offer.title
-        : (offer.newUsersOnly ? 'First booking welcome offer' : 'Welcome offer');
+        : l10n.text(
+            offer.newUsersOnly
+                ? CustomerStrings.offerWelcomeFirstBooking
+                : CustomerStrings.offerWelcomeGeneric,
+          );
 
     return Semantics(
       container: true,
-      label: '$subtitle. $headline. Code ${offer.code}',
+      label:
+          '$subtitle. $headline. ${l10n.text(CustomerStrings.offerWelcomeCodeLabel, code)}',
       child: Container(
         key: const Key('welcome-offer-banner'),
         width: double.infinity,
@@ -162,7 +171,7 @@ class WelcomeOfferBanner extends ConsumerWidget {
             const SizedBox(width: AbraSpacing.sm),
             Semantics(
               button: true,
-              label: 'Copy welcome code ${offer.code}',
+              label: l10n.text(CustomerStrings.offerWelcomeCopyCode, code),
               child: InkWell(
                 borderRadius: AbraRadius.small,
                 onTap: () async {
@@ -172,7 +181,9 @@ class WelcomeOfferBanner extends ConsumerWidget {
                     ..clearSnackBars()
                     ..showSnackBar(
                       SnackBar(
-                        content: Text('Code ${offer.code} copied'),
+                        content: Text(
+                          l10n.text(CustomerStrings.offerWelcomeCodeCopied, code),
+                        ),
                         duration: const Duration(seconds: 2),
                       ),
                     );

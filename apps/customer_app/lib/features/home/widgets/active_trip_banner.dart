@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_authentication/shared_authentication.dart';
+import 'package:shared_localization/shared_localization.dart';
 import 'package:shared_theme/shared_theme.dart';
 
 import '../../../app/providers.dart';
+import '../../../l10n/customer_strings.dart';
 import '../../../routing/app_routes.dart';
 import '../../my_trips/controllers/trips_controller.dart';
 import '../../my_trips/models/trip_models.dart';
@@ -28,6 +30,7 @@ class ActiveTripBanner extends ConsumerWidget {
     }).firstOrNull;
 
     if (running == null) return const SizedBox.shrink();
+    final l10n = AbraLocalizations.of(context);
 
     return Padding(
       padding: const EdgeInsets.only(
@@ -66,13 +69,13 @@ class ActiveTripBanner extends ConsumerWidget {
                     color: AbraColors.dangerContainer,
                     borderRadius: AbraRadius.small,
                   ),
-                  child: const Row(
+                  child: Row(
                     children: [
-                      Icon(Icons.directions_bus, size: 14, color: AbraColors.danger),
-                      SizedBox(width: 4),
+                      const Icon(Icons.directions_bus, size: 14, color: AbraColors.danger),
+                      const SizedBox(width: 4),
                       Text(
-                        'TRIP IN PROGRESS',
-                        style: TextStyle(
+                        l10n.text(CustomerStrings.activeTripInProgress),
+                        style: const TextStyle(
                           fontSize: 10,
                           fontWeight: FontWeight.w800,
                           color: AbraColors.danger,
@@ -122,7 +125,7 @@ class ActiveTripBanner extends ConsumerWidget {
                 foregroundColor: AbraColors.blue,
               ),
               icon: const Icon(Icons.navigation_outlined, size: 16),
-              label: const Text('Track bus location'),
+              label: Text(l10n.text(CustomerStrings.activeTripTrack)),
               onPressed: () => context.push(AppRoutes.myTripTrack(running.id)),
             ),
           ],

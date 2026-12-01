@@ -12,6 +12,7 @@
   "commonSignIn": "साइन इन करा",
   "commonSignOut": "साइन आउट करा",
   "commonRefresh": "रिफ्रेश करा",
+  "commonRefreshFailed": "रिफ्रेश करता आले नाही. कृपया पुन्हा प्रयत्न करा.",
   "commonRequestReference": "संदर्भ: {requestId}",
   "commonRetryInSeconds": "{count, plural, one{# सेकंदात पुन्हा प्रयत्न करा} other{# सेकंदांत पुन्हा प्रयत्न करा}}",
   "languageFollowDevice": "डिव्हाइसची भाषा वापरा",

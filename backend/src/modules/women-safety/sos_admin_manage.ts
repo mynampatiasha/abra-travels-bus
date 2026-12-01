@@ -60,7 +60,7 @@ export class SosAdminManageController {
     @Query('status') status?: string,
     @Query('search') search?: string,
   ) {
-    return this.sosService.listSos({ status, search });
+    return this.sosService.listWithDetails({ status, search });
   }
 
   @Get('sos/export')

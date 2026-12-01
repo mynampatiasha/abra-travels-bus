@@ -86,6 +86,7 @@ export const AUDIT_ACTIONS = [
   'seat.blocked',
   'seat.unblocked',
   'staff.invited',
+  'staff.created',
   'staff.invitation-resent',
   'staff.updated',
   'staff.deactivated',

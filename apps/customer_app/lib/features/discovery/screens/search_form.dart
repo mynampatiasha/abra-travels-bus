@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:shared_authentication/shared_authentication.dart';
 import 'package:shared_localization/shared_localization.dart';
 import 'package:shared_theme/shared_theme.dart';
 import 'package:shared_ui/shared_ui.dart';
 
+import '../../../app/providers.dart';
+import '../../../core/page_refresh.dart';
 import '../../../core/ui/responsive.dart';
 import '../../../l10n/customer_strings.dart';
 import '../../../routing/app_routes.dart';
@@ -14,10 +17,22 @@ import '../../home/home_banners_repository.dart';
 import '../../home/widgets/active_trip_banner.dart';
 import '../../home/widgets/home_offers_slider.dart';
 import '../../home/widgets/popular_routes_section.dart';
+import '../../my_trips/controllers/trips_controller.dart';
 import '../controllers/search_form_controller.dart';
 import '../controllers/travel_dates.dart';
 import '../models/discovery_models.dart';
 import '../widgets/discovery_text.dart';
+
+/// Refreshes the Home section from the server: the banners, the offers, the
+/// popular routes and, when signed in, the trip banner. The search form the
+/// person is filling in stays as it is.
+Future<void> refreshHome(BuildContext context, WidgetRef ref) =>
+    ref.refreshPage(context, [
+      homeBannersProvider,
+      homeOffersProvider,
+      popularRoutesProvider,
+      if (ref.read(authStateProvider) is AuthSignedIn) myBookingsProvider,
+    ]);
 
 /// The search form with the recently searched routes: the content of the
 /// Home section and of `/search`.
@@ -610,10 +625,8 @@ class SearchFormView extends ConsumerWidget {
     );
 
     if (!showBanners) return content;
-    return RefreshIndicator(
-      onRefresh: () => ref
-          .refresh(homeBannersProvider.future)
-          .then<void>((_) {}, onError: (Object _) {}),
+    return AbraPullToRefresh(
+      onRefresh: () => refreshHome(context, ref),
       child: content,
     );
   }

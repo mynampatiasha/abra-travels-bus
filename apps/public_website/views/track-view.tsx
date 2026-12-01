@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { Icon } from '../components/icon';
 import { LivePosition } from '../components/live-position';
+import { RefreshBar } from '../components/refresh-bar';
 import { getPublicApiClient } from '../lib/abra-public-api-client';
 import type { TrackingBookingView } from '../lib/types';
 
@@ -36,6 +37,16 @@ export function TrackView({ initialPnr = '' }: TrackViewProps) {
   const [phone, setPhone] = useState('');
   const [result, setResult] = useState<TrackingBookingView | null>(null);
   const [loading, setLoading] = useState(false);
+  // What was searched, so a refresh is not changed by typing in the form
+  const [tracked, setTracked] = useState<{ pnr: string; phone: string } | null>(null);
+
+  const refresh = async () => {
+    if (!tracked) return false;
+    const next = await getPublicApiClient().trackBooking(tracked.pnr, tracked.phone);
+    if (!next.found) return false;
+    setResult(next);
+    return true;
+  };
 
   const handleTrack = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -44,6 +55,7 @@ export function TrackView({ initialPnr = '' }: TrackViewProps) {
     setLoading(true);
     setResult(null);
     try {
+      setTracked({ pnr: clean, phone: phone.trim() });
       setResult(await getPublicApiClient().trackBooking(clean, phone.trim()));
     } finally {
       setLoading(false);
@@ -121,14 +133,22 @@ export function TrackView({ initialPnr = '' }: TrackViewProps) {
                 {[result.operator, formatDate(result.departureAt), result.busType].filter(Boolean).join(' · ')}
               </div>
               {result.status !== 'CANCELLED' && result.status !== 'ARRIVED' && (
-                <LivePosition
-                  latitude={result.latitude}
-                  longitude={result.longitude}
-                  lastSeenSecondsAgo={result.lastSeenSecondsAgo}
-                  isLive={result.isLive}
-                  etaMinutes={result.etaMinutes}
-                  waitingText="The bus position appears when the driver starts the trip."
-                />
+                <>
+                  <RefreshBar key={tracked?.pnr} refresh={refresh} />
+                  <LivePosition
+                    latitude={result.latitude}
+                    longitude={result.longitude}
+                    lastSeenSecondsAgo={result.lastSeenSecondsAgo}
+                    isLive={result.isLive}
+                    etaMinutes={result.etaMinutes}
+                    speed={result.speed}
+                    delayMinutes={result.delayMinutes}
+                    nextStopName={result.nextStopName}
+                    progressPercent={result.progressPercent}
+                    stops={result.stops}
+                    waitingText="The bus position appears when the driver starts the trip."
+                  />
+                </>
               )}
             </div>
           )}

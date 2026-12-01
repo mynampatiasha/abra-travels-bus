@@ -13,6 +13,7 @@ import '../../core/browser_files.dart';
 import '../../l10n/admin_strings.dart';
 import '../../routing/admin_routes.dart';
 import '../common/invite_share_dialog.dart';
+import 'add_staff_dialog.dart';
 import 'staff_access_tabs.dart';
 
 /// A staff member's invitation link with Copy link, WhatsApp and Email, the
@@ -48,6 +49,7 @@ class StaffMember {
     required this.roleName,
     required this.status,
     required this.mfa,
+    this.phone,
     this.lastSeen,
     this.overrides = 0,
     this.inviteUrl,
@@ -57,6 +59,9 @@ class StaffMember {
         id: '${json['id']}',
         name: '${json['name'] ?? ''}',
         email: '${json['email'] ?? ''}',
+        phone: json['phone'] is String && (json['phone'] as String).isNotEmpty
+            ? json['phone'] as String
+            : null,
         role: '${json['role'] ?? 'SUPPORT'}',
         roleName: '${json['roleName'] ?? json['role'] ?? ''}',
         status: '${json['status'] ?? 'ACTIVE'}',
@@ -73,6 +78,9 @@ class StaffMember {
   final String id;
   String name;
   final String email;
+
+  /// Phone / WhatsApp number in E.164 form (+919876543210); null for older staff.
+  final String? phone;
   String role;
   String roleName;
   String status;
@@ -215,17 +223,25 @@ class StaffAdminApi {
     );
   }
 
-  Future<StaffMember> invite({
+  /// Creates an active staff account with [password] (no email is sent).
+  /// The answer never holds the password.
+  Future<StaffMember> create({
     required String name,
     required String email,
+    required String phone,
     required String role,
+    required String password,
+    required bool mustChangePassword,
   }) async {
     final response = await _client.post(
       'admin/staff',
       body: <String, Object?>{
         'name': name,
         'email': email,
+        'phone': phone,
         'role': role,
+        'password': password,
+        'mustChangePassword': mustChangePassword,
       },
     );
     return response.decodeObject(
@@ -394,30 +410,6 @@ class _StaffAdminManageScreenState extends ConsumerState<StaffAdminManageScreen>
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Page Header
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Staff and roles',
-                  style: TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.bold,
-                    color: AbraColors.navy,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  'Who can do what in the admin portal.',
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: Colors.grey.shade600,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 20),
-
             // Tab Bar
             Container(
               decoration: BoxDecoration(
@@ -671,6 +663,8 @@ class _StaffAdminManageScreenState extends ConsumerState<StaffAdminManageScreen>
                     SingleChildScrollView(
                       scrollDirection: Axis.horizontal,
                       child: DataTable(
+                        // Room for name, email and phone in the Person cell
+                        dataRowMaxHeight: 64,
                         headingRowColor:
                             WidgetStateProperty.all(Colors.grey.shade100),
                         columns: const [
@@ -702,6 +696,14 @@ class _StaffAdminManageScreenState extends ConsumerState<StaffAdminManageScreen>
                                         color: Colors.grey.shade600,
                                       ),
                                     ),
+                                    if (s.phone != null)
+                                      Text(
+                                        s.phone!,
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          color: Colors.grey.shade600,
+                                        ),
+                                      ),
                                   ],
                                 ),
                               ),
@@ -879,148 +881,15 @@ class _StaffAdminManageScreenState extends ConsumerState<StaffAdminManageScreen>
     }
   }
 
-  void _openAddStaffModal(BuildContext context, {required List<StaffRole> rolesList}) {
-    final nameCtrl = TextEditingController();
-    final emailCtrl = TextEditingController();
-    String role = 'SUPPORT';
-    bool submitting = false;
-
-    showDialog<void>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setMdlState) => AlertDialog(
-          title: const Text('Add staff'),
-          content: SizedBox(
-            width: 440,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                TextField(
-                  controller: nameCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'Full name',
-                    border: OutlineInputBorder(),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: emailCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'Email',
-                    border: OutlineInputBorder(),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                DropdownButtonFormField<String>(
-                  key: ValueKey('add_role_$role'),
-                  initialValue: role,
-                  decoration: const InputDecoration(
-                    labelText: 'Role',
-                    border: OutlineInputBorder(),
-                  ),
-                  items: rolesList
-                      .map((r) => DropdownMenuItem(value: r.key, child: Text(r.name)))
-                      .toList(),
-                  onChanged: (v) => setMdlState(() => role = v ?? 'SUPPORT'),
-                ),
-                const SizedBox(height: 16),
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: Colors.blue.shade50,
-                    borderRadius: BorderRadius.circular(6),
-                    border: Border.all(color: Colors.blue.shade200),
-                  ),
-                  child: Row(
-                    children: [
-                      const Icon(Icons.mail_outline,
-                          color: AbraColors.blue, size: 20),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          'A new person gets an email with a link to set a password and two-step verification.',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: Colors.blue.shade900,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: submitting ? null : () => Navigator.of(ctx).pop(),
-              child: const Text('Cancel'),
-            ),
-            ElevatedButton(
-              onPressed: submitting
-                  ? null
-                  : () async {
-                      final name = nameCtrl.text.trim();
-                      final email = emailCtrl.text.trim();
-                      if (name.isEmpty || email.isEmpty) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                              content: Text('Please fill in name and email')),
-                        );
-                        return;
-                      }
-
-                      setMdlState(() => submitting = true);
-                      try {
-                        final invited = await ref.read(staffApiProvider).invite(
-                              name: name,
-                              email: email,
-                              role: role,
-                            );
-                        if (ctx.mounted) Navigator.of(ctx).pop();
-                        ref.invalidate(staffListFutureProvider);
-                        if (context.mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                                content: Text('Invitation sent to $email')),
-                          );
-                          final link = invited.inviteUrl;
-                          if (link != null) {
-                            await showStaffInviteShare(context, invited, link);
-                          }
-                        }
-                      } catch (e) {
-                        setMdlState(() => submitting = false);
-                        final message = e.toString().contains('already has an account')
-                            ? 'This email already has an account'
-                            : 'Failed to invite staff: $e';
-                        if (context.mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text(message)),
-                          );
-                        }
-                      }
-                    },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AbraColors.blue,
-                foregroundColor: Colors.white,
-              ),
-              child: submitting
-                  ? const SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: Colors.white,
-                      ),
-                    )
-                  : const Text('Send invitation'),
-            ),
-          ],
-        ),
-      ),
-    );
+  /// Add staff: the account is made at once with the password typed in (no
+  /// invitation email); the dialog then offers WhatsApp, Share and Copy.
+  Future<void> _openAddStaffModal(
+    BuildContext context, {
+    required List<StaffRole> rolesList,
+  }) async {
+    await showAddStaffDialog(context, roles: rolesList);
+    // Done (or Esc after creating) closes the dialog: show the new person
+    ref.invalidate(staffListFutureProvider);
   }
 
   void _openEditStaffModal(
@@ -1058,6 +927,17 @@ class _StaffAdminManageScreenState extends ConsumerState<StaffAdminManageScreen>
                     border: OutlineInputBorder(),
                   ),
                 ),
+                if (member.phone != null) ...[
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: TextEditingController(text: member.phone),
+                    enabled: false,
+                    decoration: const InputDecoration(
+                      labelText: 'Phone / WhatsApp (locked)',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 12),
                 DropdownButtonFormField<String>(
                   key: ValueKey('edit_role_$role'),

@@ -60,7 +60,8 @@ export class ApiClient implements AbraPublicApi {
     try {
       const res = await fetch(this.url(path), {
         headers: { Accept: 'application/json' },
-        next: { revalidate: revalidateSeconds },
+        // In the browser a refresh must reach the server, not the browser's own cache
+        ...(typeof window === 'undefined' ? { next: { revalidate: revalidateSeconds } } : { cache: 'no-store' as const }),
       });
       if (!res.ok) return null;
       const json = await res.json();

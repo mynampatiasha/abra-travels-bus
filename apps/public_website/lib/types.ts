@@ -156,6 +156,15 @@ export interface ContactView {
   updatedAt: string | null;
 }
 
+/** A boarding or dropping point of the route that has map coordinates. */
+export interface JourneyStop {
+  name: string;
+  arrived: boolean;
+  latitude: number;
+  longitude: number;
+  etaMinutes?: number;
+}
+
 /** POST /public/track (PNR and phone). */
 export interface TrackingBookingView {
   found: boolean;
@@ -171,10 +180,16 @@ export interface TrackingBookingView {
   lastSeenSecondsAgo?: number;
   isLive?: boolean;
   etaMinutes?: number;
+  speed?: number;
+  delayMinutes?: number;
+  nextStopName?: string;
+  progressPercent?: number;
+  stops?: JourneyStop[];
 }
 
 /** GET /public/share/:token (the family view of a shared trip, Phase 5). */
 export interface SharedJourneyView {
+  busStatus?: string;
   active: boolean;
   message?: string;
   route?: { from: string; to: string };
@@ -185,6 +200,13 @@ export interface SharedJourneyView {
   speed?: number;
   heading?: number;
   isLive?: boolean;
+  delayMinutes?: number;
+  nextStopName?: string;
+  progressPercent?: number;
+  stops?: JourneyStop[];
+  operatorName?: string;
+  lastSeenSecondsAgo?: number;
+  etaMinutes?: number;
 }
 
 export interface ContactMessageInput {

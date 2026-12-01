@@ -1,4 +1,4 @@
-import 'dart:async';
+﻿import 'dart:async';
 import 'dart:io';
 
 import 'package:client_portal/app/portal_app.dart';
@@ -907,8 +907,9 @@ class TestPortal {
       ),
     );
     await settle(tester);
-    if (passWelcome && find.byType(AbraWelcomeFlow).evaluate().isNotEmpty) {
-      await tester.tap(find.text('Sign in'));
+    // The welcome page is HTML; this does what its "Sign in" button does.
+    if (passWelcome && find.byType(AbraHtmlWelcome).evaluate().isNotEmpty) {
+      tester.widget<AbraHtmlWelcome>(find.byType(AbraHtmlWelcome)).onSignIn();
       await settle(tester);
     }
   }

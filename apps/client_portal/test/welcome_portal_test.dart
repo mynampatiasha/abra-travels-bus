@@ -9,6 +9,7 @@ import 'package:shared_authentication/shared_authentication.dart';
 import 'package:shared_network/shared_network.dart';
 import 'package:shared_ui/shared_ui.dart';
 
+import 'support/html_welcome.dart';
 import 'support/test_portal.dart';
 
 Finder field(String label) => find.widgetWithText(TextField, label);
@@ -43,33 +44,26 @@ Future<void> signInAndPause(WidgetTester tester) async {
 
 void main() {
   group('welcome', () {
-    testWidgets('signed out, the portal opens on the welcome page in two '
-        'columns', (tester) async {
+    testWidgets('signed out, the portal opens on the welcome page', (
+      tester,
+    ) async {
       final app = TestPortal(FakeBackend(Persona.owner));
       await app.pump(tester, passWelcome: false);
 
       expect(locationOf(tester), PortalRoutes.welcome);
       expect(find.byType(PortalWelcomeScreen), findsOneWidget);
-      expect(
-        find.text(
-          'Run your bus business.\nFill more seats.\nGet paid on time.',
-        ),
-        findsOneWidget,
-      );
-      // Wide: the tour steps are listed next to the words.
-      expect(find.text('What you can do'), findsOneWidget);
-      expect(find.text('Earnings and settlements'), findsOneWidget);
+      // The welcome page and its tour are the client portal HTML page
+      expect(htmlWelcomeAsset(tester), 'assets/images/client_welcome.html');
     });
 
-    testWidgets('"Sign in" goes to sign-in, keeping the page asked for', (
-      tester,
-    ) async {
+    testWidgets('"Sign in" on the page goes to sign-in, keeping the page '
+        'asked for', (tester) async {
       final app = TestPortal(FakeBackend(Persona.owner));
       await app.pump(tester, passWelcome: false);
       await open(tester, PortalRoutes.companyProfile);
       expect(locationOf(tester), PortalRoutes.welcome);
 
-      await tester.tap(find.text('Sign in'));
+      tester.widget<AbraHtmlWelcome>(htmlWelcome).onSignIn();
       await settle(tester);
       expect(locationOf(tester), PortalRoutes.signIn);
       final uri = containerOf(
@@ -81,34 +75,11 @@ void main() {
       );
     });
 
-    testWidgets('the tour: five operator steps, Next, Back, Skip', (
-      tester,
-    ) async {
+    testWidgets('"Skip" on the page also goes to sign-in', (tester) async {
       final app = TestPortal(FakeBackend(Persona.owner));
       await app.pump(tester, passWelcome: false, size: const Size(420, 860));
-      await tester.tap(find.text('Take the tour'));
-      await settle(tester);
-
-      const titles = <String>[
-        'Get verified (KYC)',
-        'Add buses, routes and fares',
-        'Publish trips, see bookings',
-        'Drivers and live tracking',
-        'Earnings and settlements',
-      ];
-      for (var i = 0; i < titles.length; i++) {
-        expect(find.text(titles[i]), findsOneWidget);
-        expect(find.text('Step ${i + 1} of 5'), findsOneWidget);
-        if (i < titles.length - 1) {
-          await tester.tap(find.text('Next'));
-          await settle(tester);
-        }
-      }
-      expect(find.textContaining('welcome'), findsNothing);
-      await tester.tap(find.text('Back'));
-      await settle(tester);
-      expect(find.text('Drivers and live tracking'), findsOneWidget);
-      await tester.tap(find.text('Skip'));
+      final page = tester.widget<AbraHtmlWelcome>(htmlWelcome);
+      (page.onSkip ?? page.onSignIn)();
       await settle(tester);
       expect(locationOf(tester), PortalRoutes.signIn);
     });

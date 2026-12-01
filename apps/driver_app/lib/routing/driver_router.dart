@@ -9,6 +9,7 @@ import '../features/driver_core/driver_core_driver_screen.dart';
 import '../features/driver_reports/driver_reports_driver_screen.dart';
 import '../features/driver_rules/driver_rules_driver_screen.dart';
 import '../features/notifications/notifications_driver_screen.dart';
+import '../features/tracking/location_sharing_host.dart';
 import '../features/welcome/driver_welcome_screen.dart';
 import '../shell/driver_shell.dart';
 import 'driver_routes.dart';
@@ -95,9 +96,11 @@ final driverRouterProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => const AuthAccessDriverScreen(),
       ),
       ShellRoute(
-        builder: (context, state, child) => DriverShell(
-          currentPath: state.uri.path,
-          child: child,
+        builder: (context, state, child) => LocationSharingHost(
+          child: DriverShell(
+            currentPath: state.uri.path,
+            child: child,
+          ),
         ),
         routes: <RouteBase>[
           GoRoute(

@@ -14,6 +14,7 @@ import 'package:shared_notifications/shared_notifications.dart';
 import 'package:shared_ui/shared_ui.dart';
 
 
+import 'support/html_welcome.dart';
 import 'support/signed_in_driver.dart';
 
 String _pathOf(RecordedRequest request) =>
@@ -130,8 +131,7 @@ Future<void> _start(WidgetTester tester, FakeHttpAdapter adapter) async {
 }
 
 Future<void> _signIn(WidgetTester tester) async {
-  await tester.tap(find.text('Sign in').last);
-  await tester.pumpAndSettle();
+  await welcomeSignIn(tester);
   await tester.enterText(find.byType(TextField).at(0), '9876543210');
   await tester.enterText(find.byType(TextField).at(1), 'my-password');
   await tester.tap(find.widgetWithText(ElevatedButton, 'Sign in'));
@@ -147,49 +147,21 @@ void main() {
     ) async {
       await _start(tester, _server(() async => FakeResponse.ok(<Object?>[])));
       expect(find.byType(DriverWelcomeScreen), findsOneWidget);
-      expect(
-        find.text('Your trips.\nYour passengers.\nOne simple app.'),
-        findsOneWidget,
-      );
-      expect(find.text('Take the tour'), findsOneWidget);
+      // The welcome page and its tour are the driver HTML page
+      expect(htmlWelcomeAsset(tester), 'assets/images/driver_welcome.html');
       expect(find.text('Driver Login'), findsNothing);
     });
 
-    testWidgets('"Sign in" opens the sign-in screen', (tester) async {
+    testWidgets('"Sign in" on the page opens the sign-in screen', (tester) async {
       await _start(tester, _server(() async => FakeResponse.ok(<Object?>[])));
-      await tester.tap(find.text('Sign in'));
-      await tester.pumpAndSettle();
+      await welcomeSignIn(tester);
       expect(find.text('Driver Login'), findsOneWidget);
+      expect(htmlWelcome, findsNothing);
     });
 
-    testWidgets('the tour shows the five driver steps with Next, Back and '
-        'Skip', (tester) async {
+    testWidgets('"Skip" on the page also opens the sign-in screen', (tester) async {
       await _start(tester, _server(() async => FakeResponse.ok(<Object?>[])));
-      await tester.tap(find.text('Take the tour'));
-      await tester.pumpAndSettle();
-
-      const titles = <String>[
-        'Your trips for today',
-        'Passenger list and check-in',
-        'Before-you-start checklist',
-        'Live location and delay updates',
-        'SOS and support',
-      ];
-      for (var i = 0; i < titles.length; i++) {
-        expect(find.text(titles[i]), findsOneWidget);
-        expect(find.text('Step ${i + 1} of 5'), findsOneWidget);
-        if (i < titles.length - 1) {
-          await tester.tap(find.text('Next'));
-          await tester.pumpAndSettle();
-        }
-      }
-      expect(find.textContaining('driverWelcome'), findsNothing);
-      await tester.tap(find.text('Back'));
-      await tester.pumpAndSettle();
-      expect(find.text('Live location and delay updates'), findsOneWidget);
-
-      await tester.tap(find.text('Skip'));
-      await tester.pumpAndSettle();
+      await welcomeSkip(tester);
       expect(find.text('Driver Login'), findsOneWidget);
     });
 

@@ -46,6 +46,9 @@ class AsyncValueView<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) => switch (value) {
     AsyncData<T>(:final value) => data(context, value),
+    // A refresh that failed, or is retrying after a failure: the data that
+    // was loaded stays on screen (the refresh itself says it failed).
+    AsyncValue<T>(hasValue: true, :final value) => data(context, value as T),
     AsyncError<T>(:final error) => AbraFailureView(
       failure: failureOf(error),
       onRetry: onRetry,

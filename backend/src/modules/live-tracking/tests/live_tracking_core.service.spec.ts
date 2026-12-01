@@ -23,7 +23,7 @@ describe('LiveTrackingCoreService', () => {
       find: jest.fn(),
     };
     mockBreadcrumbsModel = {
-      create: jest.fn(),
+      bulkWrite: jest.fn().mockResolvedValue({}),
       find: jest.fn(),
     };
     mockTripsModel = {
@@ -56,14 +56,17 @@ describe('LiveTrackingCoreService', () => {
   });
 
   describe('getLiveTripCount (C15)', () => {
-    it('counts live trips recorded in the last 5 minutes', async () => {
-      mockTrackingModel.countDocuments.mockResolvedValue(7);
-      const count = await service.getLiveTripCount();
-      expect(count).toBe(7);
-      expect(mockTrackingModel.countDocuments).toHaveBeenCalledWith(
-        expect.objectContaining({
-          state: { $in: ['MOVING', 'IDLE'] },
+    it('counts running trips that sent a position in the last 3 minutes, moving or stopped', async () => {
+      mockTrackingModel.find.mockReturnValue({
+        select: jest.fn().mockReturnValue({
+          lean: jest.fn().mockReturnValue({ exec: jest.fn().mockResolvedValue([{ tripId }]) }),
         }),
+      });
+      mockTripsModel.countDocuments = jest.fn().mockResolvedValue(1);
+
+      expect(await service.getLiveTripCount()).toBe(1);
+      expect(mockTripsModel.countDocuments).toHaveBeenCalledWith(
+        expect.objectContaining({ _id: { $in: [tripId] } }),
       );
     });
   });
@@ -84,20 +87,25 @@ describe('LiveTrackingCoreService', () => {
         }),
       });
 
-      mockTrackingModel.findOneAndUpdate.mockReturnValue({
-        exec: jest.fn().mockResolvedValue({
-          tripId,
-          operatorId,
-          busRegistration: 'AP 09 CD 4321',
-          latitude: 17.385,
-          longitude: 78.486,
-          speed: 45,
-          heading: 180,
-          state: 'MOVING',
-          recordedAt: new Date(),
-        }),
+      const saved = {
+        tripId,
+        operatorId,
+        busRegistration: 'AP 09 CD 4321',
+        latitude: 17.385,
+        longitude: 78.486,
+        speed: 45,
+        heading: 180,
+        state: 'MOVING',
+        recordedAt: new Date(),
+      };
+      const query = (value: unknown) => ({
+        lean: jest.fn().mockReturnValue({ exec: jest.fn().mockResolvedValue(value) }),
       });
-      mockBreadcrumbsModel.create.mockResolvedValue({});
+      mockTrackingModel.findOneAndUpdate.mockReturnValue(query(saved));
+      // First read: nothing stored yet. Later reads: the saved position.
+      mockTrackingModel.findOne
+        .mockReturnValueOnce({ select: jest.fn().mockReturnValue(query(null)) })
+        .mockReturnValue(query(saved));
 
       const view = await service.recordLocation(tripId.toHexString(), driverId.toHexString(), {
         latitude: 17.385,
@@ -108,7 +116,7 @@ describe('LiveTrackingCoreService', () => {
 
       expect(view.tripId).toBe(tripId.toHexString());
       expect(view.speed).toBe(45);
-      expect(mockBreadcrumbsModel.create).toHaveBeenCalled();
+      expect(mockBreadcrumbsModel.bulkWrite).toHaveBeenCalled();
       expect(mockLivePublisher.toTopic).toHaveBeenCalledWith(
         'tracking',
         tripId.toHexString(),

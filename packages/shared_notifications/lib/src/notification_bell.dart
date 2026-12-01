@@ -208,9 +208,23 @@ class _NotificationPanel extends StatelessWidget {
 /// only show the question after a tap), or explains how to undo a refusal.
 /// Shows nothing when push is already on or not possible here.
 class PushPermissionBanner extends StatelessWidget {
-  const PushPermissionBanner({required this.center, super.key});
+  const PushPermissionBanner({
+    required this.center,
+    this.blockedMessage =
+        'Notifications are blocked on this device, so you will not be told when '
+        'the app is closed. Allow them in your browser or phone settings.',
+    this.askMessage =
+        'Turn on notifications to hear about decisions even when the app is closed.',
+    this.turnOnLabel = 'Turn on',
+    super.key,
+  });
 
   final NotificationCenter center;
+
+  /// The app's own words for the warning, the question and its button.
+  final String blockedMessage;
+  final String askMessage;
+  final String turnOnLabel;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -246,10 +260,7 @@ class PushPermissionBanner extends StatelessWidget {
               ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 560),
                 child: Text(
-                  denied
-                      ? 'Notifications are blocked on this device, so you will not be told when '
-                            'the app is closed. Allow them in your browser or phone settings.'
-                      : 'Turn on notifications to hear about decisions even when the app is closed.',
+                  denied ? blockedMessage : askMessage,
                   style: theme.textTheme.bodyMedium?.copyWith(
                     color: denied ? AbraColors.orangeDark : AbraColors.deepBlue,
                   ),
@@ -258,7 +269,7 @@ class PushPermissionBanner extends StatelessWidget {
               if (!denied)
                 FilledButton(
                   onPressed: () => unawaited(center.enablePush()),
-                  child: const Text('Turn on'),
+                  child: Text(turnOnLabel),
                 ),
             ],
           ),

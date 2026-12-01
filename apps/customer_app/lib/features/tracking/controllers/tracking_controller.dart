@@ -74,13 +74,8 @@ class TrackingController extends AsyncNotifier<TrackingSnapshot> {
             final eventTripId = mapData?['tripId']?.toString() ??
                 (topic.startsWith('tracking:') ? topic.substring('tracking:'.length) : null);
 
-            if (eventTripId == null || eventTripId == tripId) {
-              if (mapData != null) {
-                _applyLocationUpdate(mapData);
-              } else {
-                refresh();
-              }
-            }
+            // Move the bus at once; the timer brings stops and their times
+            if (eventTripId == tripId && mapData != null) _apply(mapData);
           } else if (type == 'trip.status-changed') {
             refresh();
           }
@@ -89,34 +84,40 @@ class TrackingController extends AsyncNotifier<TrackingSnapshot> {
     } catch (_) {}
   }
 
-  void _applyLocationUpdate(Map<String, dynamic> data) {
+  void _apply(Map<String, dynamic> data) {
     final current = state.value;
     if (current == null || !ref.mounted) return;
-
-    final recAt = data['recordedAt'] != null
-        ? DateTime.tryParse(data['recordedAt'].toString()) ?? DateTime.now()
-        : DateTime.now();
-    final eta = (data['etaMinutes'] as num?)?.toInt() ?? current.etaMinutes;
-    final nextStop = data['nextStopName'] as String? ?? current.stopName;
-    final isDelayed = data['state'] == 'DELAYED';
-    final isArrived = data['state'] == 'ARRIVED';
-    final progress = isArrived ? 1.0 : ((data['progress'] as num?)?.toDouble() ?? current.busProgress);
-    final distanceKm = (data['distanceRemainingKm'] as num?)?.toDouble() ?? current.distanceKm;
-
+    final latitude = (data['latitude'] as num?)?.toDouble();
+    final longitude = (data['longitude'] as num?)?.toDouble();
+    final recordedAt = DateTime.tryParse('${data['recordedAt'] ?? ''}');
+    // An older position never moves the bus back
+    if (recordedAt != null && recordedAt.isBefore(current.lastPingAt)) return;
+    // The passenger's own point is not in the live message: keep it
+    final next = current.passengerStop ? null : data['nextStopName'] as String?;
+    final eta = next == null
+        ? null
+        : ((data['nextStopEtaMinutes'] ?? data['etaMinutes']) as num?)?.toInt();
+    final progress = (data['progressPercent'] as num?)?.toDouble();
     state = AsyncData<TrackingSnapshot>(
       current.copyWith(
-        stopName: nextStop,
+        latitude: latitude,
+        longitude: longitude,
+        lastPingAt: recordedAt,
+        status: data['status'] as String?,
+        hasPosition: latitude != null && longitude != null ? true : null,
+        busProgress: progress == null ? null : (progress / 100).clamp(0.0, 1.0),
+        stopName: eta == null ? null : next,
         etaMinutes: eta,
-        lastPingAt: recAt,
-        busProgress: progress,
-        isDelayed: isDelayed,
-        distanceKm: distanceKm,
+        hasEta: eta == null ? null : true,
+        etaWithTraffic: eta == null ? null : data['etaSource'] == 'TRAFFIC',
       ),
     );
   }
 
   /// Asks again. [retry] is the customer pressing "Retry" on a lost signal.
-  Future<void> refresh({bool retry = false}) async {
+  /// With [reportFailure] (the screen's refresh) a failure is thrown to the
+  /// caller after the position on screen is kept.
+  Future<void> refresh({bool retry = false, bool reportFailure = false}) async {
     final previous = state.value;
     try {
       final next = await ref
@@ -132,6 +133,7 @@ class TrackingController extends AsyncNotifier<TrackingSnapshot> {
       if (!ref.mounted) return;
       // Keep what is on screen; only a first load can fail visibly.
       if (previous == null) state = AsyncError<TrackingSnapshot>(error, stack);
+      if (reportFailure) rethrow;
     }
   }
 }

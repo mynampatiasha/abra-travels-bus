@@ -31,6 +31,8 @@
 
   <title>Abra Travels Bus Owner Portal</title>
   <link rel="manifest" href="manifest.json">
+  <script src="maps_key.js"></script>
+  <script>if (window.ABRA_MAPS_KEY) document.write('<script src="https://maps.googleapis.com/maps/api/js?key=' + encodeURIComponent(window.ABRA_MAPS_KEY) + '"><\/script>');</script>
 </head>
 <body>
   <script src="flutter_bootstrap.js" async></script>

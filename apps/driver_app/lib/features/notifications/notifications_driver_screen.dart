@@ -23,6 +23,15 @@ class NotificationsDriverScreen extends ConsumerWidget {
     return '${difference.inDays}d ago';
   }
 
+  /// The list from the server again. The center keeps its items when that
+  /// fails and notes the error; the refresh then says it failed.
+  static Future<void> _refresh(BuildContext context, NotificationCenter center) =>
+      AbraRefresh.run(context, key: center, () async {
+        await center.refresh();
+        final error = center.error;
+        if (error != null) throw error;
+      });
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AbraLocalizations.of(context);
@@ -104,9 +113,12 @@ class NotificationsDriverScreen extends ConsumerWidget {
                   ),
                 ),
             ],
-            onRefresh: center.refresh,
+            onRefresh: () => _refresh(context, center),
           ),
-          body: RefreshIndicator(onRefresh: center.refresh, child: body),
+          body: AbraPullToRefresh(
+            onRefresh: () => _refresh(context, center),
+            child: body,
+          ),
         );
       },
     );

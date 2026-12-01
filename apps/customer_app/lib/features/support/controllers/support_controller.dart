@@ -1,4 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_authentication/shared_authentication.dart';
+
+import '../../../app/providers.dart';
 import '../models/support_models.dart';
 import '../repositories/support_repository.dart';
 
@@ -19,6 +22,14 @@ final supportTicketsProvider =
 class SupportTicketsNotifier extends AsyncNotifier<List<SupportTicket>> {
   @override
   Future<List<SupportTicket>> build() async {
+    // Watched, so signing in (or changing account) loads the list afresh and a
+    // failure from before sign-in is never shown afterwards. A guest has none.
+    final userId = ref.watch(
+      authStateProvider.select(
+        (auth) => auth is AuthSignedIn ? auth.user.id : null,
+      ),
+    );
+    if (userId == null) return const <SupportTicket>[];
     return ref.watch(supportRepositoryProvider).getTickets(customerId: 'me');
   }
 

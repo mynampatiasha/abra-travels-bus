@@ -123,7 +123,8 @@ abstract final class AdminRoutes {
     buses: PermissionKeys.busesRead,
     trips: PermissionKeys.tripsRead,
     inventory: PermissionKeys.tripsRead,
-    tracking: PermissionKeys.routesRead,
+    // The same permission the tracking endpoints require
+    tracking: 'safety.read',
     routes: PermissionKeys.routesRead,
     bookings: PermissionKeys.bookingsRead,
     payments: PermissionKeys.paymentsRead,

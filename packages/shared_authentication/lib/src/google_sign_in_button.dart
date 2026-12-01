@@ -18,8 +18,17 @@ class GoogleSignInButton extends StatefulWidget {
     this.showTerms = true,
     this.termsAccepted = false,
     this.iconOnly = false,
+    this.errorTitle = 'Unable to sign in',
+    this.okLabel = 'OK',
+    this.translateError,
     super.key,
   });
+
+  /// The title and button of the popup shown when sign-in fails, and the app's
+  /// wording for an error message (return the message itself when there is none).
+  final String errorTitle;
+  final String okLabel;
+  final String Function(String message)? translateError;
   final Future<void> Function(String idToken, String? linkPassword) exchange;
   final bool enabled;
   final SocialSignInProvider provider;
@@ -154,18 +163,19 @@ class _GoogleSignInButtonState extends State<GoogleSignInButton> {
       if (mounted) {
         setState(() => _busy = false);
         if (widget.iconOnly && _error != null) {
+          final shown = widget.translateError?.call(_error!) ?? _error!;
           final message = widget.provider == SocialSignInProvider.apple
-              ? _error!.replaceAll('Google', 'Apple')
-              : _error!;
+              ? shown.replaceAll('Google', 'Apple')
+              : shown;
           await showDialog<void>(
             context: context,
             builder: (context) => AlertDialog(
-              title: const Text('Unable to sign in'),
+              title: Text(widget.errorTitle),
               content: Text(message),
               actions: [
                 TextButton(
                   onPressed: () => Navigator.pop(context),
-                  child: const Text('OK'),
+                  child: Text(widget.okLabel),
                 ),
               ],
             ),

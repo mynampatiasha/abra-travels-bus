@@ -1,6 +1,8 @@
 import 'package:admin_app/core/browser_files.dart' as browser;
+import 'package:admin_app/features/staff/add_staff_dialog.dart';
 import 'package:admin_app/routing/admin_routes.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_network/shared_network.dart';
 import 'package:shared_ui/shared_ui.dart';
@@ -16,6 +18,33 @@ Future<void> tapOn(WidgetTester tester, Finder finder) async {
 
 Finder inDialog(Finder finder) =>
     find.descendant(of: find.byType(AlertDialog), matching: finder);
+
+/// Fills the Add staff form (the role stays Support).
+Future<void> fillAddStaff(
+  WidgetTester tester, {
+  String name = 'Kavita Manager',
+  String email = 'kavita@abratravels.com',
+  String phone = '9876543210',
+  String? password,
+}) async {
+  await tester.enterText(find.byKey(const Key('add-staff-name')), name);
+  await tester.enterText(find.byKey(const Key('add-staff-email')), email);
+  await tester.enterText(find.byKey(const Key('add-staff-phone')), phone);
+  if (password != null) {
+    await tester.enterText(find.byKey(const Key('add-staff-password')), password);
+  }
+  await settle(tester);
+}
+
+String passwordFieldText(WidgetTester tester) => tester
+    .widget<EditableText>(
+      find.descendant(
+        of: find.byKey(const Key('add-staff-password')),
+        matching: find.byType(EditableText),
+      ),
+    )
+    .controller
+    .text;
 
 Map<String, Object?> staffRecord({
   required String id,
@@ -109,14 +138,25 @@ FakeBackend withStaff(Persona persona) {
 
   backend.overrides['POST admin/staff'] = (request) {
     final body = (request.body as Map?) ?? const {};
-    final newMember = staffRecord(
-      id: 'staff-new',
-      name: (body['name'] as String?) ?? 'New Staff',
-      email: (body['email'] as String?) ?? 'new@abratravels.com',
-      role: (body['role'] as String?) ?? 'OPERATIONS',
-      roleName: (body['role'] as String?) ?? 'Operations',
-      status: 'INVITED',
-    );
+    final role = (body['role'] as String?) ?? 'SUPPORT';
+    const roleNames = {
+      'SUPER_ADMIN': 'Super Admin',
+      'ADMIN': 'Admin',
+      'SUPPORT': 'Support',
+      'ACCOUNTS': 'Accounts',
+    };
+    // As the server: active at once, with the phone, never the password
+    final newMember = <String, Object?>{
+      ...staffRecord(
+        id: 'staff-new',
+        name: (body['name'] as String?) ?? 'New Staff',
+        email: (body['email'] as String?) ?? 'new@abratravels.com',
+        role: role,
+        roleName: roleNames[role] ?? role,
+        status: 'ACTIVE',
+      ),
+      'phone': body['phone'],
+    };
     staffList.add(newMember);
     return FakeResponse.ok(newMember);
   };
@@ -206,26 +246,67 @@ void main() {
       expect(find.text('Farah Pending'), findsNothing);
     });
 
-    testWidgets('opens Add staff modal and invites new staff', (tester) async {
+    testWidgets('Add staff creates the account with a password; no email box', (tester) async {
       final backend = withStaff(Persona.superAdmin);
-      await openStaff(tester, backend);
+      final app = await openStaff(tester, backend);
 
-      final addBtn = find.text('Add staff');
-      expect(addBtn, findsOneWidget);
-      await tapOn(tester, addBtn);
+      await tapOn(tester, find.text('Add staff'));
+      expect(find.textContaining('gets an email with a link'), findsNothing);
+      expect(inDialog(find.text('Send invitation')), findsNothing);
 
-      expect(find.text('Add staff'), findsWidgets);
+      await fillAddStaff(tester);
+      await tapOn(tester, find.byKey(const Key('add-staff-generate')));
+      final password = passwordFieldText(tester);
+      expect(password, hasLength(12));
 
-      final nameField = inDialog(find.widgetWithText(TextField, 'Full name'));
-      final emailField = inDialog(find.widgetWithText(TextField, 'Email'));
-      await tester.enterText(nameField, 'Kavita Manager');
-      await tester.enterText(emailField, 'kavita@abratravels.com');
-      await settle(tester);
+      await tapOn(tester, find.byKey(const Key('add-staff-create')));
 
-      final sendBtn = inDialog(find.text('Send invitation'));
-      await tapOn(tester, sendBtn);
+      final body = app.requestsTo('admin/staff', 'POST').single.body as Map;
+      expect(body, <String, Object?>{
+        'name': 'Kavita Manager',
+        'email': 'kavita@abratravels.com',
+        'phone': '+919876543210',
+        'role': 'SUPPORT',
+        'password': password,
+        'mustChangePassword': true,
+      });
 
-      expect(find.text('Invitation sent to kavita@abratravels.com'), findsOneWidget);
+      // The dialog stays open with the summary; the password is masked
+      expect(find.text('Staff created'), findsOneWidget);
+      expect(inDialog(find.text('kavita@abratravels.com')), findsOneWidget);
+      expect(find.text(password), findsNothing);
+      expect(find.text('•' * 12), findsOneWidget);
+
+      await tapOn(tester, find.byKey(const Key('add-staff-done')));
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.text('Kavita Manager'), findsOneWidget);
+    });
+
+    testWidgets('Add staff validates the form and shows the server error inline', (tester) async {
+      final backend = withStaff(Persona.superAdmin);
+      backend.overrides['POST admin/staff'] = (_) => FakeResponse.error(
+        409,
+        'ALREADY_REGISTERED',
+        message: 'Email already exists.',
+      );
+      final app = await openStaff(tester, backend);
+      await tapOn(tester, find.text('Add staff'));
+
+      await tapOn(tester, find.byKey(const Key('add-staff-create')));
+      expect(find.text('Full name is required'), findsOneWidget);
+      expect(find.text('Phone number is required'), findsOneWidget);
+      expect(find.text('Password is required'), findsOneWidget);
+      expect(app.requestsTo('admin/staff', 'POST'), isEmpty);
+
+      await fillAddStaff(tester, phone: '12345', password: 'short');
+      await tapOn(tester, find.byKey(const Key('add-staff-create')));
+      expect(find.text('Enter a 10-digit mobile number'), findsOneWidget);
+      expect(find.text('Use at least 10 characters'), findsOneWidget);
+
+      await fillAddStaff(tester, password: 'Kx7#mQ2!vR9p');
+      await tapOn(tester, find.byKey(const Key('add-staff-create')));
+      expect(find.text('Email already exists.'), findsOneWidget);
+      expect(find.text('Staff created'), findsNothing);
     });
 
     testWidgets('exports staff CSV list', (tester) async {
@@ -335,53 +416,69 @@ void main() {
       };
     });
 
-    testWidgets('after inviting, the link is shown with WhatsApp and Email ready', (
+    testWidgets('after creating, WhatsApp opens their chat with the welcome message', (
       tester,
     ) async {
       final backend = withStaff(Persona.superAdmin);
-      backend.overrides['POST admin/staff'] = (request) {
-        final body = (request.body as Map?) ?? const {};
-        return FakeResponse.ok(<String, Object?>{
-          ...staffRecord(
-            id: 'staff-new',
-            name: '${body['name']}',
-            email: '${body['email']}',
-            role: 'SUPPORT',
-            roleName: 'Support',
-            status: 'INVITED',
-          ),
-          'inviteUrl': link,
-        });
-      };
       await openStaff(tester, backend);
       await tapOn(tester, find.text('Add staff'));
-      await tester.enterText(
-        inDialog(find.widgetWithText(TextField, 'Full name')),
-        'Kavita Manager',
-      );
-      await tester.enterText(
-        inDialog(find.widgetWithText(TextField, 'Email')),
-        'kavita@abratravels.com',
-      );
-      await settle(tester);
-      await tapOn(tester, inDialog(find.text('Send invitation')));
+      await fillAddStaff(tester, password: 'Kx7#mQ2!vR9p');
+      await tapOn(tester, find.byKey(const Key('add-staff-create')));
 
-      expect(find.text('Staff invitation link'), findsOneWidget);
-      expect(find.text(link), findsOneWidget);
+      await tapOn(tester, find.byKey(const Key('add-staff-whatsapp')));
       const message =
-          'Hello%20Kavita%20Manager%2C%20you%20have%20been%20invited%20to%20the%20'
-          'Abra%20Travels%20admin%20portal%20as%20Support.%20Open%20this%20link%20'
-          'to%20set%20your%20password%3A%20http%3A%2F%2Flocalhost%3A5002%2F'
-          'staff-invitation%3Ftoken%3DSTAFFTOKEN';
-      await tapOn(tester, find.byKey(const Key('invite-whatsapp')));
-      expect(opened.last.toString(), 'https://wa.me/?text=$message');
-      await tapOn(tester, find.byKey(const Key('invite-email')));
+          'Hi Kavita, welcome to Abra Travels! 🎉\n'
+          'Your staff account is ready.\n\n'
+          'Email: kavita@abratravels.com\n'
+          'Password: Kx7#mQ2!vR9p\n'
+          'Role: Support\n\n'
+          'Please change your password after your first login.';
       expect(
-        opened.last.toString(),
-        'mailto:kavita@abratravels.com'
-        '?subject=Your%20Abra%20Travels%20admin%20portal%20invitation'
-        '&body=$message',
+        opened.single.toString(),
+        'https://wa.me/919876543210?text=${Uri.encodeComponent(message)}',
       );
+      expect(message, isNot(contains('http')));
+
+      String? clipboard;
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async {
+          if (call.method == 'Clipboard.setData') {
+            clipboard = (call.arguments as Map<Object?, Object?>)['text'] as String?;
+          }
+          return null;
+        },
+      );
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger
+            .setMockMethodCallHandler(SystemChannels.platform, null),
+      );
+      await tapOn(tester, find.byKey(const Key('add-staff-copy')));
+      expect(clipboard, message);
+      expect(find.text('Copied'), findsOneWidget);
+    });
+
+    test('the welcome message leaves out the last line when no change is asked', () {
+      final message = staffWelcomeMessage(
+        name: 'Kavita Manager',
+        email: 'k@abra.test',
+        password: 'pw',
+        role: 'Support',
+        askToChangePassword: false,
+      );
+      expect(message, startsWith('Hi Kavita, welcome'));
+      expect(message, isNot(contains('change your password')));
+    });
+
+    test('generated passwords have 12 characters of every kind', () {
+      for (var i = 0; i < 50; i++) {
+        final password = generateStaffPassword();
+        expect(password, hasLength(12));
+        expect(password, matches(RegExp('[A-Z]')));
+        expect(password, matches(RegExp('[a-z]')));
+        expect(password, matches(RegExp(r'\d')));
+        expect(password, matches(RegExp(r'[^A-Za-z0-9]')));
+      }
     });
 
     testWidgets('resending gives a fresh link to share', (tester) async {

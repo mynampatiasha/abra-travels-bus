@@ -185,23 +185,9 @@ class _AdminPopularRoutesPageState
             spacing: 12,
             runSpacing: 12,
             children: <Widget>[
-              const Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Text(
-                    'Popular routes',
-                    style: TextStyle(
-                      fontSize: 26,
-                      fontWeight: FontWeight.w800,
-                      color: AbraColors.navy,
-                    ),
-                  ),
-                  SizedBox(height: 4),
-                  Text(
-                    'Shown on the website home and in the customer app, in this order.',
-                    style: TextStyle(color: AbraColors.textSecondary),
-                  ),
-                ],
+              const Text(
+                'Shown on the website home and in the customer app, in this order.',
+                style: TextStyle(color: AbraColors.textSecondary),
               ),
               Wrap(
                 spacing: 8,

@@ -36,6 +36,9 @@ class BookingDetailsScreen extends ConsumerWidget {
     final now = ref.read(bookingClockProvider)();
     final tracking = booking != null && canTrack(booking, now);
     final upcoming = booking?.status == BookingStatus.confirmed;
+    // This booking only, from the server: the top bar's icon and pulling
+    // the page down both call it.
+    Future<void> refresh() => refreshBooking(context, ref, bookingId);
 
     return Scaffold(
       appBar: AbraTopBar(
@@ -45,7 +48,7 @@ class BookingDetailsScreen extends ConsumerWidget {
             : l10n.text(CustomerStrings.ticketBarSubtitle, <String, Object?>{
                 'pnr': booking.ticket.pnr,
               }),
-        onRefresh: () => ref.refresh(bookingProvider(bookingId).future),
+        onRefresh: refresh,
       ),
       bottomNavigationBar: !upcoming
           ? null
@@ -62,7 +65,10 @@ class BookingDetailsScreen extends ConsumerWidget {
       body: AsyncValueView<Booking>(
         value: value,
         onRetry: () => ref.invalidate(bookingProvider(bookingId)),
-        data: (context, booking) => _Details(booking: booking, now: now),
+        data: (context, booking) => AbraPullToRefresh(
+          onRefresh: refresh,
+          child: _Details(booking: booking, now: now),
+        ),
       ),
     );
   }

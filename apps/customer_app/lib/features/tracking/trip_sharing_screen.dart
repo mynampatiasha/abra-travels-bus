@@ -5,6 +5,7 @@ import 'package:shared_theme/shared_theme.dart';
 import 'package:shared_ui/shared_ui.dart';
 
 import '../../core/async_value_view.dart';
+import '../../core/page_refresh.dart';
 import '../../core/ui/tonal_button.dart';
 import '../../l10n/customer_strings.dart';
 import '../booking/controllers/ticket_actions.dart';
@@ -12,6 +13,7 @@ import '../booking/controllers/url_launcher_provider.dart';
 import '../booking/repositories/booking_repository.dart';
 import 'controllers/safety_controllers.dart';
 import 'models/tracking_models.dart';
+import 'relation_label.dart';
 
 /// Lets family follow the journey: a link with WhatsApp, SMS and copy, who
 /// has opened it, and a way to stop at once.
@@ -65,6 +67,16 @@ class _TripSharingScreenState extends ConsumerState<TripSharingScreen> {
     }
   }
 
+  Future<void> _stop() async {
+    try {
+      await ref.read(shareStateProvider(widget.bookingId).notifier).stop();
+    } catch (_) {
+      if (mounted) {
+        _toast(AbraLocalizations.of(context).text(CustomerStrings.shareStopFailed));
+      }
+    }
+  }
+
   void _onSharePressed() {
     final contactsVal = ref.read(emergencyContactsProvider);
     final contacts = contactsVal.value ?? [];
@@ -76,6 +88,7 @@ class _TripSharingScreenState extends ConsumerState<TripSharingScreen> {
   }
 
   void _showPickContactSheet(List<EmergencyContact> contacts) {
+    final l10n = AbraLocalizations.of(context);
     showModalBottomSheet<void>(
       context: context,
       shape: const RoundedRectangleBorder(
@@ -89,7 +102,7 @@ class _TripSharingScreenState extends ConsumerState<TripSharingScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                'Share trip with',
+                l10n.text(CustomerStrings.shareWithTitle),
                 style: Theme.of(context).textTheme.titleMedium?.copyWith(
                   fontWeight: FontWeight.bold,
                 ),
@@ -102,7 +115,7 @@ class _TripSharingScreenState extends ConsumerState<TripSharingScreen> {
                     child: Icon(Icons.person, color: AbraColors.blue),
                   ),
                   title: Text(c.name, style: const TextStyle(fontWeight: FontWeight.w600)),
-                  subtitle: Text('${c.phone} • ${c.relation}'),
+                  subtitle: Text('${c.phone} • ${relationLabel(l10n, c.relation)}'),
                   onTap: () {
                     Navigator.of(sheetCtx).pop();
                     ref
@@ -114,7 +127,7 @@ class _TripSharingScreenState extends ConsumerState<TripSharingScreen> {
               const Divider(),
               TextButton.icon(
                 icon: const Icon(Icons.add),
-                label: const Text('Add new contact'),
+                label: Text(l10n.text(CustomerStrings.shareAddNewContact)),
                 onPressed: () {
                   Navigator.of(sheetCtx).pop();
                   _showAddContactSheet();
@@ -128,6 +141,7 @@ class _TripSharingScreenState extends ConsumerState<TripSharingScreen> {
   }
 
   void _showAddContactSheet() {
+    final l10n = AbraLocalizations.of(context);
     final nameCtrl = TextEditingController();
     final phoneCtrl = TextEditingController();
     var relation = 'Mother';
@@ -152,7 +166,7 @@ class _TripSharingScreenState extends ConsumerState<TripSharingScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
-                  'Add emergency contact to share',
+                  l10n.text(CustomerStrings.shareAddContactTitle),
                   style: Theme.of(context).textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.bold,
                   ),
@@ -160,36 +174,34 @@ class _TripSharingScreenState extends ConsumerState<TripSharingScreen> {
                 const SizedBox(height: AbraSpacing.md),
                 TextField(
                   controller: nameCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'Name',
-                    border: OutlineInputBorder(),
+                  decoration: InputDecoration(
+                    labelText: l10n.text(CustomerStrings.contactNameLabel),
+                    border: const OutlineInputBorder(),
                   ),
                 ),
                 const SizedBox(height: AbraSpacing.sm),
                 TextField(
                   controller: phoneCtrl,
                   keyboardType: TextInputType.phone,
-                  decoration: const InputDecoration(
-                    labelText: 'Mobile number',
-                    hintText: '10-digit number',
-                    border: OutlineInputBorder(),
+                  decoration: InputDecoration(
+                    labelText: l10n.text(CustomerStrings.contactPhoneLabel),
+                    hintText: l10n.text(CustomerStrings.sharePhoneHint),
+                    border: const OutlineInputBorder(),
                   ),
                 ),
                 const SizedBox(height: AbraSpacing.sm),
                 DropdownButtonFormField<String>(
                   initialValue: relation,
-                  decoration: const InputDecoration(
-                    labelText: 'Relationship',
-                    border: OutlineInputBorder(),
+                  decoration: InputDecoration(
+                    labelText: l10n.text(CustomerStrings.contactRelationLabel),
+                    border: const OutlineInputBorder(),
                   ),
-                  items: const [
-                    DropdownMenuItem(value: 'Mother', child: Text('Mother')),
-                    DropdownMenuItem(value: 'Father', child: Text('Father')),
-                    DropdownMenuItem(value: 'Spouse', child: Text('Spouse')),
-                    DropdownMenuItem(value: 'Brother', child: Text('Brother')),
-                    DropdownMenuItem(value: 'Sister', child: Text('Sister')),
-                    DropdownMenuItem(value: 'Friend', child: Text('Friend')),
-                    DropdownMenuItem(value: 'Other', child: Text('Other')),
+                  items: [
+                    for (final value in relationKeys.keys)
+                      DropdownMenuItem(
+                        value: value,
+                        child: Text(relationLabel(l10n, value)),
+                      ),
                   ],
                   onChanged: (val) {
                     if (val != null) setModalState(() => relation = val);
@@ -197,13 +209,13 @@ class _TripSharingScreenState extends ConsumerState<TripSharingScreen> {
                 ),
                 const SizedBox(height: AbraSpacing.md),
                 AbraButton(
-                  label: 'Save and share',
+                  label: l10n.text(CustomerStrings.shareSaveAndShare),
                   expand: true,
                   onPressed: () async {
                     final name = nameCtrl.text.trim();
                     final phone = phoneCtrl.text.trim();
                     if (name.isEmpty || phone.length < 10) {
-                      _toast('Enter a name and 10-digit phone number');
+                      _toast(l10n.text(CustomerStrings.shareContactInvalid));
                       return;
                     }
                     Navigator.of(sheetCtx).pop();
@@ -225,6 +237,12 @@ class _TripSharingScreenState extends ConsumerState<TripSharingScreen> {
     );
   }
 
+  /// The sharing state and the ticket of this booking, both at once.
+  Future<void> _refresh() => ref.refreshPage(context, [
+    shareStateProvider(widget.bookingId),
+    ticketProvider(widget.bookingId),
+  ]);
+
   @override
   Widget build(BuildContext context) {
     final l10n = AbraLocalizations.of(context);
@@ -237,6 +255,7 @@ class _TripSharingScreenState extends ConsumerState<TripSharingScreen> {
 
     return Scaffold(
       appBar: AbraTopBar(
+        onRefresh: _refresh,
         title: l10n.text(CustomerStrings.shareTitle),
         subtitle: l10n.text(CustomerStrings.shareSubtitle),
       ),
@@ -262,15 +281,13 @@ class _TripSharingScreenState extends ConsumerState<TripSharingScreen> {
                       ),
                       child: state.isActive
                           ? AbraButton(
-                              label: 'Stop sharing',
+                              label: l10n.text(CustomerStrings.shareStop),
                               variant: AbraButtonVariant.secondary,
                               expand: true,
-                              onPressed: () => ref
-                                  .read(shareStateProvider(widget.bookingId).notifier)
-                                  .stop(),
+                              onPressed: _stop,
                             )
                           : AbraButton(
-                              label: 'Share live trip',
+                              label: l10n.text(CustomerStrings.shareLiveTrip),
                               variant: AbraButtonVariant.primary,
                               expand: true,
                               onPressed: _onSharePressed,
@@ -283,41 +300,45 @@ class _TripSharingScreenState extends ConsumerState<TripSharingScreen> {
       body: AsyncValueView<ShareState>(
         value: value,
         onRetry: () => ref.invalidate(shareStateProvider(widget.bookingId)),
-        data: (context, state) => Align(
-          alignment: Alignment.topCenter,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 640),
-            child: ListView(
-              padding: AbraResponsive.pagePadding(context),
-              children: <Widget>[
-                _Banner(state: state),
-                const SizedBox(height: AbraSpacing.md),
-                _LinkCard(
-                  state: state,
-                  onCopy: () => _copy(state),
-                  onWhatsapp: () => AbraShare.whatsApp(
-                    context,
-                    message: _message(l10n, state),
-                    opener: ref.read(urlLauncherProvider),
-                  ),
-                  onEmail: () => AbraShare.email(
-                    context,
-                    subject: l10n.text(CustomerStrings.shareSubject),
-                    body: _message(l10n, state),
-                    opener: ref.read(urlLauncherProvider),
-                  ),
-                  onSms: () => _open(
-                    Uri(
-                      scheme: 'sms',
-                      queryParameters: <String, String>{
-                        'body': _message(l10n, state),
-                      },
+        data: (context, state) => AbraPullToRefresh(
+          onRefresh: _refresh,
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 640),
+              child: ListView(
+                padding: AbraResponsive.pagePadding(context),
+                children: <Widget>[
+                  _Banner(state: state),
+                  const SizedBox(height: AbraSpacing.md),
+                  _LinkCard(
+                    state: state,
+                    onCopy: () => _copy(state),
+                    onOpen: () => _open(Uri.parse('https://${state.url}')),
+                    onWhatsapp: () => AbraShare.whatsApp(
+                      context,
+                      message: _message(l10n, state),
+                      opener: ref.read(urlLauncherProvider),
+                    ),
+                    onEmail: () => AbraShare.email(
+                      context,
+                      subject: l10n.text(CustomerStrings.shareSubject),
+                      body: _message(l10n, state),
+                      opener: ref.read(urlLauncherProvider),
+                    ),
+                    onSms: () => _open(
+                      Uri(
+                        scheme: 'sms',
+                        queryParameters: <String, String>{
+                          'body': _message(l10n, state),
+                        },
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(height: AbraSpacing.md),
-                _PeopleCard(state: state, now: now),
-              ],
+                  const SizedBox(height: AbraSpacing.md),
+                  _PeopleCard(state: state, now: now),
+                ],
+              ),
             ),
           ),
         ),
@@ -389,6 +410,7 @@ class _LinkCard extends StatelessWidget {
   const _LinkCard({
     required this.state,
     required this.onCopy,
+    required this.onOpen,
     required this.onWhatsapp,
     required this.onEmail,
     required this.onSms,
@@ -396,6 +418,7 @@ class _LinkCard extends StatelessWidget {
 
   final ShareState state;
   final VoidCallback onCopy;
+  final VoidCallback onOpen;
   final VoidCallback onWhatsapp;
   final VoidCallback onEmail;
   final VoidCallback onSms;
@@ -463,6 +486,11 @@ class _LinkCard extends StatelessWidget {
                   label: l10n.text(CustomerStrings.shareCopyLink),
                   icon: Icons.link_rounded,
                   onPressed: on ? onCopy : null,
+                ),
+                TonalButton(
+                  label: l10n.text(CustomerStrings.shareFamilyView),
+                  icon: Icons.open_in_new_rounded,
+                  onPressed: on ? onOpen : null,
                 ),
               ],
             ),

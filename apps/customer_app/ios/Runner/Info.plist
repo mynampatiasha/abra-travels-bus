@@ -1,7 +1,9 @@
-<?xml version="1.0" encoding="UTF-8"?>
+﻿<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>GMSApiKey</key>
+	<string>$(MAPS_API_KEY)</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Abra Travels uses the microphone only when you tap the microphone in the assistant, so you can ask your question by speaking. Your voice is not recorded.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>

@@ -115,6 +115,7 @@ export const AUDIT_ACTION_LABELS: Readonly<Record<AuditAction, string>> = {
   'seat.blocked': 'Blocked a seat',
   'seat.unblocked': 'Unblocked a seat',
   'staff.invited': 'Invited staff',
+  'staff.created': 'Added staff',
   'staff.invitation-resent': 'Sent staff invitation again',
   'staff.updated': 'Changed staff details',
   'staff.deactivated': 'Deactivated staff',

@@ -36,7 +36,7 @@ class PortalStatusChip extends StatelessWidget {
   static AbraStatusTone _tone(String status) {
     const success = {'ACTIVE','APPROVED','PUBLISHED','PAID','COMPLETED','CONFIRMED','VERIFIED','RESOLVED','ACCEPTED','LIVE','ARRIVED'};
     const warning = {'PENDING','PENDING_APPROVAL','UNDER_REVIEW','INITIATED','PROCESSING','ON_HOLD','DELAYED','OPEN','SCHEDULED','BOARDING','MAINTENANCE','SENT'};
-    const danger = {'REJECTED','FAILED','SUSPENDED','BLOCKED','ESCALATED','SIGNAL_LOST','CANCELLED','EXPIRED','NEW'};
+    const danger = {'REJECTED','FAILED','SUSPENDED','BLOCKED','ESCALATED','SIGNAL_LOST','CANCELLED','EXPIRED','NEW','TRIGGERED'};
     const info = {'IN_TRANSIT','IN_PROGRESS','ACKNOWLEDGED','INVITED','DRAFT'};
     if (success.contains(status)) return AbraStatusTone.success;
     if (warning.contains(status)) return AbraStatusTone.warning;

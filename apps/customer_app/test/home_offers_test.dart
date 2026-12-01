@@ -53,7 +53,7 @@ void main() {
 
   test('an offer without a date has no "valid till" text', () {
     final bare = HomeOffer.fromJson(<String, Object?>{'code': 'X', 'title': 'T', 'validTill': 'not a date'});
-    expect(bare.validTillText, '');
+    expect(bare.validTillText('en'), '');
     expect(bare.terms, isEmpty);
   });
 }

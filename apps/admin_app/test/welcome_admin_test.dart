@@ -9,6 +9,7 @@ import 'package:shared_authentication/shared_authentication.dart';
 import 'package:shared_network/shared_network.dart';
 import 'package:shared_ui/shared_ui.dart';
 
+import 'support/html_welcome.dart';
 import 'support/test_admin.dart';
 
 Finder field(String label) => find.widgetWithText(TextField, label);
@@ -67,23 +68,18 @@ void main() {
 
       expect(locationOf(tester), AdminRoutes.welcome);
       expect(find.byType(AdminWelcomeScreen), findsOneWidget);
-      expect(
-        find.text('Every operator.\nEvery booking.\nOne clear view.'),
-        findsOneWidget,
-      );
-      expect(find.text('Take the tour'), findsOneWidget);
-      expect(find.text('What you can do'), findsOneWidget);
+      // The welcome page and its tour are the admin HTML page
+      expect(htmlWelcomeAsset(tester), 'assets/images/admin_welcome.html');
     });
 
-    testWidgets('"Sign in" goes to sign-in, keeping the section asked for', (
-      tester,
-    ) async {
+    testWidgets('"Sign in" on the page goes to sign-in, keeping the section '
+        'asked for', (tester) async {
       final app = TestAdmin(FakeBackend(Persona.superAdmin));
       await app.pump(tester, passWelcome: false);
       await open(tester, AdminRoutes.reviews);
       expect(locationOf(tester), AdminRoutes.welcome);
 
-      await tester.tap(find.text('Sign in'));
+      tester.widget<AbraHtmlWelcome>(htmlWelcome).onSignIn();
       await settle(tester);
       expect(locationOf(tester), AdminRoutes.signIn);
       expect(
@@ -92,32 +88,11 @@ void main() {
       );
     });
 
-    testWidgets('the tour: five admin steps, Next, Back, Skip', (tester) async {
+    testWidgets('"Skip" on the page also goes to sign-in', (tester) async {
       final app = TestAdmin(FakeBackend(Persona.superAdmin));
       await app.pump(tester, passWelcome: false, size: const Size(420, 860));
-      await tester.tap(find.text('Take the tour'));
-      await settle(tester);
-
-      const titles = <String>[
-        'Approve operators and buses',
-        'Bookings, payments and refunds',
-        'Commission and payouts',
-        'Safety, SOS and support',
-        'Staff roles and reports',
-      ];
-      for (var i = 0; i < titles.length; i++) {
-        expect(find.text(titles[i]), findsOneWidget);
-        expect(find.text('Step ${i + 1} of 5'), findsOneWidget);
-        if (i < titles.length - 1) {
-          await tester.tap(find.text('Next'));
-          await settle(tester);
-        }
-      }
-      expect(find.textContaining('welcome'), findsNothing);
-      await tester.tap(find.text('Back'));
-      await settle(tester);
-      expect(find.text('Safety, SOS and support'), findsOneWidget);
-      await tester.tap(find.text('Skip'));
+      final page = tester.widget<AbraHtmlWelcome>(htmlWelcome);
+      (page.onSkip ?? page.onSignIn)();
       await settle(tester);
       expect(locationOf(tester), AdminRoutes.signIn);
     });

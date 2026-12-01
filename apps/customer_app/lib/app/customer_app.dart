@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,6 +12,7 @@ import 'package:shared_ui/shared_ui.dart';
 import '../features/authentication/gate/session_events.dart';
 import '../features/authentication/gate/sign_in_intent.dart';
 import '../features/onboarding/welcome_back_stats.dart';
+import '../features/profile/profile_repository.dart';
 import '../l10n/customer_strings.dart';
 import '../routing/app_routes.dart';
 import '../routing/customer_router.dart';
@@ -84,6 +87,22 @@ class _CustomerAppState extends ConsumerState<CustomerApp>
     });
   }
 
+  /// The language the customer chose on this device (perhaps before signing
+  /// in) goes to the account, so messages use it too. Following the device is
+  /// not a choice, so nothing is sent then. A failure changes nothing on screen;
+  /// choosing a language again saves it.
+  Future<void> _keepLanguageOnAccount() async {
+    final choice = ref.read(appDependenciesProvider).localeController.userSelected;
+    if (choice == null) return;
+    try {
+      await ref
+          .read(profileRepositoryProvider)
+          .update(language: choice.languageCode);
+    } on Object {
+      // The device already uses the language.
+    }
+  }
+
   void _onAuthChanged(AuthState? previous, AuthState next) {
     // Signing in now (not a session restored at start-up): "Welcome
     // back" with the customer's own numbers, then the app.
@@ -93,6 +112,7 @@ class _CustomerAppState extends ConsumerState<CustomerApp>
         name: next.user.name,
         loadStats: (l10n) => customerWelcomeStats(client, l10n),
       );
+      unawaited(_keepLanguageOnAccount());
     }
     final ended =
         previous is AuthSignedIn &&

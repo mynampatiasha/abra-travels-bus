@@ -19,6 +19,8 @@ import {
   type SosStatus,
 } from './schemas/sos.schema';
 
+import { withSosDetails, type SosDetails } from './sos_details';
+
 export interface RaiseCustomerSosInput {
   bookingId?: string;
   tripId?: string;
@@ -79,6 +81,53 @@ export class SosCoreService {
     const year = new Date().getFullYear();
     const rand = Math.floor(1000 + Math.random() * 9000);
     return `SOS-${year}-${rand}`;
+  }
+
+  /** The real name and phone of who raised the alert; empty rather than made up. */
+  private async raiserOf(userId: Types.ObjectId, fallbackName: string): Promise<{ raisedByName: string; contactPhone: string }> {
+    try {
+      const user = await this.trips.db
+        .collection<{ name?: string; phone?: string }>('users')
+        .findOne({ _id: userId }, { projection: { name: 1, phone: 1 } });
+      return { raisedByName: user?.name || fallbackName, contactPhone: user?.phone ?? '' };
+    } catch (error) {
+      // An SOS is never held back because the profile could not be read
+      this.logger.warn(`Could not read the SOS raiser: ${error instanceof Error ? error.message : 'error'}`);
+      return { raisedByName: fallbackName, contactPhone: '' };
+    }
+  }
+
+  /** The board's list, with route, operator, driver and bus position. */
+  async listWithDetails(filters?: { status?: SosStatus | string; severity?: SosSeverity; search?: string }): Promise<(SosAlert & SosDetails)[]> {
+    return withSosDetails(this.trips.db, await this.listSos(filters));
+  }
+
+  /** The operator's own alerts, newest first, without the passenger's phone number. */
+  async listOperatorSos(operatorIds: readonly string[]): Promise<Array<Record<string, unknown>>> {
+    const ids = operatorIds.filter((id) => Types.ObjectId.isValid(id)).map((id) => new Types.ObjectId(id));
+    if (ids.length === 0) return [];
+    const alerts = await this.sosAlerts
+      .find({ operatorId: { $in: ids } })
+      .sort({ createdAt: -1 })
+      .limit(50)
+      .lean<SosAlert[]>()
+      .exec();
+    return (await withSosDetails(this.trips.db, alerts)).map((a) => ({
+      id: a.id,
+      alertNumber: a.alertNumber,
+      status: a.status,
+      severity: a.severity,
+      raisedBy: a.raisedBy,
+      customer: a.raisedByName,
+      trip: a.busRegistration,
+      route: a.route,
+      note: a.reason,
+      at: a.createdAt ? new Date(a.createdAt).toISOString() : undefined,
+      latitude: a.latitude ?? a.busLatitude,
+      longitude: a.longitude ?? a.busLongitude,
+      driverName: a.driverName,
+      driverPhone: a.driverPhone,
+    }));
   }
 
   // ===== CUSTOMER SOS =====
@@ -145,8 +194,7 @@ export class SosCoreService {
       busRegistration: busReg,
       raisedBy: 'CUSTOMER',
       raisedById: customerId,
-      raisedByName: 'Customer',
-      contactPhone: '9999999999',
+      ...(await this.raiserOf(customerId, 'Customer')),
       latitude: input.latitude,
       longitude: input.longitude,
       address: input.address,
@@ -255,8 +303,7 @@ export class SosCoreService {
       busRegistration: trip.bus?.registrationNumber ?? 'Bus',
       raisedBy: 'DRIVER',
       raisedById: new Types.ObjectId(actor.userId),
-      raisedByName: trip.driverName ?? 'Driver',
-      contactPhone: '',
+      ...(await this.raiserOf(new Types.ObjectId(actor.userId), trip.driverName ?? 'Driver')),
       latitude: input.latitude,
       longitude: input.longitude,
       address: input.address,

@@ -41,7 +41,7 @@ export class RedisIoAdapter extends IoAdapter {
   constructor(
     app: INestApplicationContext,
     private readonly redisUrl: string,
-    private readonly origins: readonly string[],
+    private readonly origins: readonly (string | RegExp)[],
   ) {
     super(app);
   }

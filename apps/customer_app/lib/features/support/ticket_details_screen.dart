@@ -4,9 +4,11 @@ import 'package:shared_localization/shared_localization.dart';
 import 'package:shared_theme/shared_theme.dart';
 import 'package:shared_ui/shared_ui.dart';
 
+import '../../core/page_refresh.dart';
 import '../../l10n/customer_strings.dart';
 import 'controllers/support_controller.dart';
 import 'models/support_models.dart';
+import 'ticket_labels.dart';
 
 class TicketDetailsScreen extends ConsumerStatefulWidget {
   const TicketDetailsScreen({required this.ticketId, super.key});
@@ -74,6 +76,10 @@ class _TicketDetailsScreenState extends ConsumerState<TicketDetailsScreen> {
     }
   }
 
+  /// This ticket and its messages, from the server.
+  Future<void> _refresh() =>
+      ref.refreshPage(context, [ticketDetailProvider(widget.ticketId)]);
+
   @override
   Widget build(BuildContext context) {
     final l10n = AbraLocalizations.of(context);
@@ -82,15 +88,17 @@ class _TicketDetailsScreenState extends ConsumerState<TicketDetailsScreen> {
     return Scaffold(
       appBar: AbraTopBar(
         title: '${l10n.text(CustomerStrings.routeTicketTitle)} ${ticketAsync.value?.number ?? ''}'.trim(),
-        onRefresh: () => ref.refresh(ticketDetailProvider(widget.ticketId).future),
+        onRefresh: _refresh,
       ),
       body: ticketAsync.when(
+        skipLoadingOnReload: true,
+        skipError: true,
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (Object err, StackTrace _) =>
-            const Center(child: Text('Could not load this ticket. Check your connection and try again.')),
+            Center(child: Text(l10n.text(CustomerStrings.supportTicketLoadFailed))),
         data: (SupportTicket? ticket) {
           if (ticket == null) {
-            return const Center(child: Text('This ticket could not be found.'));
+            return Center(child: Text(l10n.text(CustomerStrings.supportTicketNotFound)));
           }
 
           return Column(
@@ -133,7 +141,7 @@ class _TicketDetailsScreenState extends ConsumerState<TicketDetailsScreen> {
                             ),
                           ),
                           child: Text(
-                            ticket.status.replaceAll('_', ' '),
+                            ticketStatusLabel(l10n, ticket.status),
                             style: TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.w700,
@@ -145,7 +153,10 @@ class _TicketDetailsScreenState extends ConsumerState<TicketDetailsScreen> {
                     ),
                     const SizedBox(height: AbraSpacing.xs),
                     Text(
-                      'Category: ${ticket.category} • Priority: ${ticket.priority}',
+                      l10n.text(CustomerStrings.supportTicketMeta, <String, Object?>{
+                        'category': ticketCategoryLabel(l10n, ticket.category),
+                        'priority': ticketPriorityLabel(l10n, ticket.priority),
+                      }),
                       style: const TextStyle(
                         fontSize: 12,
                         color: AbraColors.textSecondary,
@@ -157,92 +168,99 @@ class _TicketDetailsScreenState extends ConsumerState<TicketDetailsScreen> {
 
               // Message Thread
               Expanded(
-                child: ListView.builder(
-                  controller: _scrollController,
-                  padding: const EdgeInsets.all(AbraSpacing.md),
-                  itemCount: ticket.messages.length,
-                  itemBuilder: (context, index) {
-                    final msg = ticket.messages[index];
-                    final isMe = msg.sender == 'customer';
+                child: AbraPullToRefresh(
+                  onRefresh: _refresh,
+                  child: ListView.builder(
+                    controller: _scrollController,
+                    padding: const EdgeInsets.all(AbraSpacing.md),
+                    itemCount: ticket.messages.length,
+                    itemBuilder: (context, index) {
+                      final msg = ticket.messages[index];
+                      final isMe = msg.sender == 'customer';
 
-                    return Align(
-                      alignment: isMe
-                          ? AlignmentDirectional.centerEnd
-                          : AlignmentDirectional.centerStart,
-                      child: Container(
-                        margin: const EdgeInsets.symmetric(vertical: AbraSpacing.xs),
-                        padding: const EdgeInsets.all(AbraSpacing.md),
-                        constraints: BoxConstraints(
-                          maxWidth: MediaQuery.of(context).size.width * 0.8,
-                        ),
-                        decoration: BoxDecoration(
-                          color: isMe ? AbraColors.blue : AbraColors.lightGray,
-                          borderRadius: BorderRadius.only(
-                            topLeft: const Radius.circular(16),
-                            topRight: const Radius.circular(16),
-                            bottomLeft: Radius.circular(isMe ? 16 : 4),
-                            bottomRight: Radius.circular(isMe ? 4 : 16),
+                      return Align(
+                        alignment: isMe
+                            ? AlignmentDirectional.centerEnd
+                            : AlignmentDirectional.centerStart,
+                        child: Container(
+                          margin: const EdgeInsets.symmetric(vertical: AbraSpacing.xs),
+                          padding: const EdgeInsets.all(AbraSpacing.md),
+                          constraints: BoxConstraints(
+                            maxWidth: MediaQuery.of(context).size.width * 0.8,
                           ),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: <Widget>[
-                            Text(
-                              isMe ? 'You' : 'Abra Support Agent',
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.bold,
-                                color: isMe
-                                    ? Colors.white.withValues(alpha: 0.85)
-                                    : AbraColors.blueDark,
-                              ),
+                          decoration: BoxDecoration(
+                            color: isMe ? AbraColors.blue : AbraColors.lightGray,
+                            borderRadius: BorderRadius.only(
+                              topLeft: const Radius.circular(16),
+                              topRight: const Radius.circular(16),
+                              bottomLeft: Radius.circular(isMe ? 16 : 4),
+                              bottomRight: Radius.circular(isMe ? 4 : 16),
                             ),
-                            const SizedBox(height: AbraSpacing.xs),
-                            Text(
-                              msg.text,
-                              style: TextStyle(
-                                fontSize: 14,
-                                color: isMe ? Colors.white : AbraColors.textPrimary,
-                              ),
-                            ),
-                            if (msg.attachments.isNotEmpty) ...<Widget>[
-                              const SizedBox(height: AbraSpacing.sm),
-                              Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: <Widget>[
-                                  Icon(
-                                    Icons.attach_file,
-                                    size: 14,
-                                    color: isMe ? Colors.white70 : Colors.black54,
-                                  ),
-                                  const SizedBox(width: 4),
-                                  Text(
-                                    msg.attachments.first,
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      fontStyle: FontStyle.italic,
-                                      color: isMe ? Colors.white70 : Colors.black54,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ],
-                            const SizedBox(height: AbraSpacing.xs),
-                            Align(
-                              alignment: AlignmentDirectional.bottomEnd,
-                              child: Text(
-                                '${msg.timestamp.hour.toString().padLeft(2, '0')}:${msg.timestamp.minute.toString().padLeft(2, '0')}',
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: <Widget>[
+                              Text(
+                                l10n.text(
+                                  isMe
+                                      ? CustomerStrings.supportYou
+                                      : CustomerStrings.supportAgent,
+                                ),
                                 style: TextStyle(
-                                  fontSize: 10,
-                                  color: isMe ? Colors.white60 : Colors.black38,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.bold,
+                                  color: isMe
+                                      ? Colors.white.withValues(alpha: 0.85)
+                                      : AbraColors.blueDark,
                                 ),
                               ),
-                            ),
-                          ],
+                              const SizedBox(height: AbraSpacing.xs),
+                              Text(
+                                msg.text,
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  color: isMe ? Colors.white : AbraColors.textPrimary,
+                                ),
+                              ),
+                              if (msg.attachments.isNotEmpty) ...<Widget>[
+                                const SizedBox(height: AbraSpacing.sm),
+                                Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: <Widget>[
+                                    Icon(
+                                      Icons.attach_file,
+                                      size: 14,
+                                      color: isMe ? Colors.white70 : Colors.black54,
+                                    ),
+                                    const SizedBox(width: 4),
+                                    Text(
+                                      msg.attachments.first,
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        fontStyle: FontStyle.italic,
+                                        color: isMe ? Colors.white70 : Colors.black54,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                              const SizedBox(height: AbraSpacing.xs),
+                              Align(
+                                alignment: AlignmentDirectional.bottomEnd,
+                                child: Text(
+                                  '${msg.timestamp.hour.toString().padLeft(2, '0')}:${msg.timestamp.minute.toString().padLeft(2, '0')}',
+                                  style: TextStyle(
+                                    fontSize: 10,
+                                    color: isMe ? Colors.white60 : Colors.black38,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
-                      ),
-                    );
-                  },
+                      );
+                    },
+                  ),
                 ),
               ),
 
@@ -261,7 +279,7 @@ class _TicketDetailsScreenState extends ConsumerState<TicketDetailsScreen> {
                         child: TextField(
                           controller: _replyController,
                           decoration: InputDecoration(
-                            hintText: 'Write a message...',
+                            hintText: l10n.text(CustomerStrings.supportWriteMessage),
                             hintStyle: const TextStyle(fontSize: 14),
                             contentPadding: const EdgeInsets.symmetric(
                               horizontal: AbraSpacing.md,
@@ -282,7 +300,7 @@ class _TicketDetailsScreenState extends ConsumerState<TicketDetailsScreen> {
                         style: IconButton.styleFrom(
                           backgroundColor: AbraColors.blue,
                         ),
-                        tooltip: 'Send',
+                        tooltip: l10n.text(CustomerStrings.supportSend),
                         icon: const Icon(Icons.send, size: 18),
                         onPressed: _sending ? null : _sendReply,
                       ),

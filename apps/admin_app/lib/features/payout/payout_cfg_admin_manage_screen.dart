@@ -60,7 +60,6 @@ typedef PayoutSend =
     Future<dynamic> Function(String method, String path, {Object? body});
 
 // ---- the app's colours (shared_theme), the same as the demo's ----------------
-const _navy = AbraColors.navy;
 const _blue = AbraColors.blue;
 const _line = AbraColors.divider;
 const _muted = AbraColors.textSecondary;
@@ -726,20 +725,6 @@ class _PayoutCfgAdminManageScreenState
     final title = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
-          'Commercial / Payout and fees',
-          style: TextStyle(color: _muted, fontSize: 13),
-        ),
-        const SizedBox(height: 4),
-        const Text(
-          'Payout modes and fees',
-          style: TextStyle(
-            fontSize: 24,
-            fontWeight: FontWeight.w800,
-            color: _navy,
-          ),
-        ),
-        const SizedBox(height: 2),
         const Text(
           'How operators are paid, and what customers pay on top.',
           style: TextStyle(color: _muted),

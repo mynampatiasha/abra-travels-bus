@@ -3,6 +3,22 @@ import 'package:meta/meta.dart';
 /// No position for longer than this and the bus is shown as "signal lost".
 const staleAfter = Duration(minutes: 3);
 
+/// A stop of the route that has map coordinates.
+@immutable
+final class TrackingStopPoint {
+  const TrackingStopPoint({
+    required this.name,
+    required this.latitude,
+    required this.longitude,
+    required this.arrived,
+  });
+
+  final String name;
+  final double latitude;
+  final double longitude;
+  final bool arrived;
+}
+
 /// Where the bus is, as the backend last knew it
 /// (`GET /bookings/:id/tracking`).
 @immutable
@@ -23,6 +39,15 @@ final class TrackingSnapshot {
     this.operatorPhone,
     this.lastKnownPlace,
     this.tripId,
+    this.status = 'LIVE',
+    this.hasPosition = true,
+    this.hasEta = true,
+    this.latitude,
+    this.longitude,
+    this.stops = const <TrackingStopPoint>[],
+    this.routePolyline,
+    this.etaWithTraffic = false,
+    this.passengerStop = false,
   });
 
   final String busNumber;
@@ -32,7 +57,26 @@ final class TrackingSnapshot {
   final String? driverPhone;
   final String? operatorPhone;
 
-  /// The customer's boarding point, the stop the ETA is for.
+  /// NOT_STARTED, LIVE, DELAYED, SIGNAL_LOST, ARRIVED or CANCELLED.
+  final String status;
+
+  /// False until the bus has sent a position.
+  final bool hasPosition;
+  final bool hasEta;
+  final double? latitude;
+  final double? longitude;
+  final List<TrackingStopPoint> stops;
+
+  /// The road through the stops (encoded polyline), when the server has it.
+  final String? routePolyline;
+
+  /// The ETA counts current traffic; otherwise it is the timetable plus delay.
+  final bool etaWithTraffic;
+
+  /// [stopName] is the passenger's own boarding or dropping point.
+  final bool passengerStop;
+
+  /// The stop the ETA is for: the passenger's own point, else the next stop.
   final String stopName;
   final int etaMinutes;
   final double? distanceKm;
@@ -52,8 +96,12 @@ final class TrackingSnapshot {
   /// The trip this tracking belongs to, for subscribing to live topic updates.
   final String? tripId;
 
-  /// No position for [staleAfter] or more at [now].
-  bool isStale(DateTime now) => now.difference(lastPingAt) >= staleAfter;
+  bool get isRunning =>
+      status == 'LIVE' || status == 'DELAYED' || status == 'SIGNAL_LOST';
+
+  /// No position for [staleAfter] or more at [now], or the server says so.
+  bool isStale(DateTime now) =>
+      status == 'SIGNAL_LOST' || now.difference(lastPingAt) >= staleAfter;
 
   TrackingSnapshot copyWith({
     String? busNumber,
@@ -71,6 +119,15 @@ final class TrackingSnapshot {
     bool? isDelayed,
     String? lastKnownPlace,
     String? tripId,
+    String? status,
+    bool? hasPosition,
+    bool? hasEta,
+    double? latitude,
+    double? longitude,
+    List<TrackingStopPoint>? stops,
+    String? routePolyline,
+    bool? etaWithTraffic,
+    bool? passengerStop,
   }) => TrackingSnapshot(
     busNumber: busNumber ?? this.busNumber,
     busTypeName: busTypeName ?? this.busTypeName,
@@ -87,6 +144,15 @@ final class TrackingSnapshot {
     isDelayed: isDelayed ?? this.isDelayed,
     lastKnownPlace: lastKnownPlace ?? this.lastKnownPlace,
     tripId: tripId ?? this.tripId,
+    status: status ?? this.status,
+    hasPosition: hasPosition ?? this.hasPosition,
+    hasEta: hasEta ?? this.hasEta,
+    latitude: latitude ?? this.latitude,
+    longitude: longitude ?? this.longitude,
+    stops: stops ?? this.stops,
+    routePolyline: routePolyline ?? this.routePolyline,
+    etaWithTraffic: etaWithTraffic ?? this.etaWithTraffic,
+    passengerStop: passengerStop ?? this.passengerStop,
   );
 }
 

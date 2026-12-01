@@ -706,15 +706,6 @@ class _AdminKycConfigurationPageState
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Text(
-                      'KYC questionnaire',
-                      style: Theme.of(context).textTheme.headlineSmall
-                          ?.copyWith(
-                            fontWeight: FontWeight.w800,
-                            color: const Color(0xFF12304A),
-                          ),
-                    ),
-                    const SizedBox(height: 6),
                     const Text(
                       'Questions the owner answers, and the rules that decide which documents are asked.',
                       style: TextStyle(color: Color(0xFF66798A)),

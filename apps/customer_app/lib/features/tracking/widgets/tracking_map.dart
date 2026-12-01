@@ -4,6 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_theme/shared_theme.dart';
 
+import '../models/tracking_models.dart';
+import 'google_trip_map.dart';
+
 /// What the map has to show: the route is drawn from its start to its end,
 /// the bus and the customer's stop sit at a point along it.
 @immutable
@@ -14,6 +17,10 @@ class MapSpec {
     required this.isStale,
     required this.stopLabel,
     required this.semanticsLabel,
+    this.latitude,
+    this.longitude,
+    this.stops = const <TrackingStopPoint>[],
+    this.routePolyline,
   });
 
   /// 0 (start of the route) to 1 (end).
@@ -24,16 +31,22 @@ class MapSpec {
   final bool isStale;
   final String stopLabel;
   final String semanticsLabel;
+
+  /// The real position and stops, when known.
+  final double? latitude;
+  final double? longitude;
+  final List<TrackingStopPoint> stops;
+  final String? routePolyline;
 }
 
-/// Builds the map for [MapSpec]. The app's map SDK (Google Maps or Mappls)
-/// is provided here when it is chosen and its key is available; until then
-/// [RouteMapPlaceholder] stands in. Everything that shows a map goes through
-/// this provider, so connecting the SDK changes one place.
+/// Builds the map for [MapSpec]: Google Maps when there are real coordinates,
+/// otherwise (previews and tests without coordinates) [RouteMapPlaceholder].
 final mapBuilderProvider =
     Provider<Widget Function(BuildContext context, MapSpec spec)>(
       (ref) =>
-          (context, spec) => RouteMapPlaceholder(spec: spec),
+          (context, spec) => spec.latitude != null || spec.stops.isNotEmpty
+              ? GoogleTripMap(spec: spec)
+              : RouteMapPlaceholder(spec: spec),
     );
 
 /// The map of a trip, from [mapBuilderProvider], filling the space it gets.

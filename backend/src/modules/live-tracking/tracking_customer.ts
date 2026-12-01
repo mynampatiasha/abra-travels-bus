@@ -49,6 +49,13 @@ export class TrackingCustomerController {
       );
     }
 
-    return this.trackingService.getTripTracking(booking.tripId.toHexString());
+    // The passenger does not get the driver phone's battery and network details
+    const { batteryLevel, networkStrength, ...view } = await this.trackingService.getPassengerTracking(
+      booking.tripId.toHexString(),
+      { boardingPointId: booking.boardingPointId, droppingPointId: booking.droppingPointId },
+    );
+    // A finished journey does not keep the driver's number
+    if (booking.status === 'COMPLETED') view.driverPhone = undefined;
+    return view;
   }
 }

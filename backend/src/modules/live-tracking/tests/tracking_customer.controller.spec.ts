@@ -32,7 +32,7 @@ describe('TrackingCustomerController', () => {
 
   beforeEach(() => {
     mockTrackingService = {
-      getTripTracking: jest.fn().mockResolvedValue({
+      getPassengerTracking: jest.fn().mockResolvedValue({
         tripId: tripId.toHexString(),
         latitude: 17.385,
         longitude: 78.486,
@@ -58,7 +58,10 @@ describe('TrackingCustomerController', () => {
   it('allows tracking for a CONFIRMED booking', async () => {
     const result = await controller.getBookingTracking(customerActor, bookingId.toHexString());
     expect(result).toBeDefined();
-    expect(mockTrackingService.getTripTracking).toHaveBeenCalledWith(tripId.toHexString());
+    expect(mockTrackingService.getPassengerTracking).toHaveBeenCalledWith(tripId.toHexString(), {
+      boardingPointId: undefined,
+      droppingPointId: undefined,
+    });
   });
 
   it('allows tracking for a PARTIALLY_CANCELLED or COMPLETED booking', async () => {

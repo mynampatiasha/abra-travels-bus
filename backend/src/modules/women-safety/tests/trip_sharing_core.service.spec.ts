@@ -72,7 +72,7 @@ describe('TripSharingCoreService', () => {
       });
 
       expect(res.shareId).toBe(shareId.toHexString());
-      expect(res.shareUrl).toContain('/public/share/');
+      expect(res.shareUrl).toMatch(/^https:\/\/[^/]+\/track\/share\/[0-9a-f]{32}$/);
       expect(mockEventRouter.handle).toHaveBeenCalledWith(
         expect.objectContaining({ type: 'trip.shared' }),
       );

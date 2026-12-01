@@ -1,7 +1,9 @@
 import 'dart:async';
 
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/page_refresh.dart';
 import '../../booking/repositories/booking_repository.dart';
 import '../models/trip_models.dart';
 import '../repositories/trips_repository.dart';
@@ -41,6 +43,14 @@ final bookingProvider = FutureProvider.autoDispose.family<Booking, String>((
   }
   return booking;
 });
+
+/// Reloads one booking from the server (its details, refund and status):
+/// the refresh of every screen that shows that booking.
+Future<void> refreshBooking(
+  BuildContext context,
+  WidgetRef ref,
+  String bookingId,
+) => ref.refreshPage(context, [bookingProvider(bookingId)]);
 
 /// The bookings that belong in [kind]. Upcoming and completed lists hold
 /// bookings that still have seats; the cancelled list holds bookings with any

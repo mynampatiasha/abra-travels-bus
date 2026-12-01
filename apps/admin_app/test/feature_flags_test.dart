@@ -1,3 +1,4 @@
+﻿import 'package:admin_app/features/settings/admin_feature_flags_page.dart';
 import 'package:admin_app/routing/admin_routes.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -35,7 +36,8 @@ void main() {
       await openFeatureFlags(tester, Persona.superAdmin);
 
       expect(locationOf(tester), AdminRoutes.featureFlags);
-      expect(find.text('Feature flags and maintenance'), findsOneWidget);
+      // The page title is in the top bar; the page has no second heading.
+      expect(find.byType(AdminFeatureFlagsPage), findsOneWidget);
       expect(find.text('Feature flags'), findsWidgets);
       expect(find.widgetWithText(SwitchListTile, 'Live tracking'), findsOneWidget);
       expect(find.text('Active'), findsWidgets);

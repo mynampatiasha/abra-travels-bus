@@ -6,6 +6,7 @@ import 'package:shared_theme/shared_theme.dart';
 import 'package:shared_ui/shared_ui.dart';
 
 import '../../../core/async_value_view.dart';
+import '../../../core/page_refresh.dart';
 import '../../../l10n/customer_strings.dart';
 import '../../../routing/app_routes.dart';
 import '../controllers/travel_dates.dart';
@@ -140,8 +141,11 @@ class _SearchResultsScreenState extends ConsumerState<SearchResultsScreen> {
         ? l10n.text(CustomerStrings.routeSearchResultsTitle)
         : text.route(arguments.fromName, arguments.toName);
 
+    // The same day, filters and order, from the first page again.
+    Future<void> refresh() => ref.refreshPage(context, [provider]);
+
     return Scaffold(
-      appBar: AbraTopBar(title: title),
+      appBar: AbraTopBar(title: title, onRefresh: refresh),
       body: Column(
         children: <Widget>[
           _DateBar(
@@ -167,35 +171,39 @@ class _SearchResultsScreenState extends ConsumerState<SearchResultsScreen> {
                 : AsyncValueView<TripSearchState>(
                     value: results,
                     onRetry: () => ref.invalidate(provider),
-                    data: (context, state) => state.trips.isEmpty
-                        ? AbraPageContainer(
-                            child: AbraStateView(
-                              kind: AbraStateKind.empty,
-                              title: l10n.text(
-                                CustomerStrings.resultsEmptyTitle,
+                    data: (context, state) => AbraPullToRefresh(
+                      onRefresh: refresh,
+                      scrollable: state.trips.isNotEmpty,
+                      child: state.trips.isEmpty
+                          ? AbraPageContainer(
+                              child: AbraStateView(
+                                kind: AbraStateKind.empty,
+                                title: l10n.text(
+                                  CustomerStrings.resultsEmptyTitle,
+                                ),
+                                message: l10n.text(
+                                  _filters.isEmpty
+                                      ? CustomerStrings.resultsEmptyMessage
+                                      : CustomerStrings
+                                            .resultsEmptyFilteredMessage,
+                                ),
+                                actionLabel: _filters.isEmpty
+                                    ? null
+                                    : l10n.text(
+                                        CustomerStrings.resultsClearFilters,
+                                      ),
+                                onAction: _filters.isEmpty
+                                    ? null
+                                    : () => setState(
+                                        () => _filters = TripFilters.none,
+                                      ),
                               ),
-                              message: l10n.text(
-                                _filters.isEmpty
-                                    ? CustomerStrings.resultsEmptyMessage
-                                    : CustomerStrings
-                                          .resultsEmptyFilteredMessage,
-                              ),
-                              actionLabel: _filters.isEmpty
-                                  ? null
-                                  : l10n.text(
-                                      CustomerStrings.resultsClearFilters,
-                                    ),
-                              onAction: _filters.isEmpty
-                                  ? null
-                                  : () => setState(
-                                      () => _filters = TripFilters.none,
-                                    ),
+                            )
+                          : _TripList(
+                              state: state,
+                              onLoadMore: ref.read(provider.notifier).loadMore,
                             ),
-                          )
-                        : _TripList(
-                            state: state,
-                            onLoadMore: ref.read(provider.notifier).loadMore,
-                          ),
+                    ),
                   ),
           ),
         ],

@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_localization/shared_localization.dart';
 import 'package:shared_theme/shared_theme.dart';
 
 import '../../core/ui/adaptive_sheet.dart';
+import '../../l10n/customer_strings.dart';
 import 'controllers/support_controller.dart';
 import 'models/support_models.dart';
 import 'proof_picker.dart';
 import 'repositories/support_repository.dart';
+import 'ticket_labels.dart';
 
 /// Raise a ticket: category, subject, what went wrong, and a screenshot or other proof if the
 /// customer has one. The proof is stored first, then the ticket is created with it.
@@ -38,14 +41,6 @@ class _CreateTicketSheetState extends ConsumerState<CreateTicketSheet> {
   PickedProof? _proof;
   bool _submitting = false;
   String? _problem;
-
-  static const _categories = <(String key, String label)>[
-    ('BOOKING', 'Booking issue'),
-    ('PAYMENT', 'Payment / Transaction'),
-    ('REFUND', 'Refund status'),
-    ('SAFETY', 'Safety / Driver conduct'),
-    ('APP', 'General app query'),
-  ];
 
   @override
   void initState() {
@@ -101,9 +96,10 @@ class _CreateTicketSheetState extends ConsumerState<CreateTicketSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AbraLocalizations.of(context);
     final attached = _proof != null;
     return SheetScaffold(
-      title: 'Create a support ticket',
+      title: l10n.text(CustomerStrings.supportSheetTitle),
       onClose: () => Navigator.of(context).pop(),
       body: Form(
         key: _formKey,
@@ -111,21 +107,25 @@ class _CreateTicketSheetState extends ConsumerState<CreateTicketSheet> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              const Text(
-                'Tell us what went wrong. Our team will reply here within a day.',
-                style: TextStyle(color: AbraColors.textSecondary, fontSize: 13),
+              Text(
+                l10n.text(CustomerStrings.supportSheetIntro),
+                style: const TextStyle(color: AbraColors.textSecondary, fontSize: 13),
               ),
               const SizedBox(height: AbraSpacing.md),
               DropdownButtonFormField<String>(
                 initialValue: _category,
                 isExpanded: true,
-                decoration: const InputDecoration(
-                  labelText: 'Category',
-                  border: OutlineInputBorder(borderRadius: AbraRadius.medium),
+                decoration: InputDecoration(
+                  labelText: l10n.text(CustomerStrings.supportCategoryLabel),
+                  border: const OutlineInputBorder(borderRadius: AbraRadius.medium),
                 ),
-                items: _categories.map((c) {
-                  return DropdownMenuItem(value: c.$1, child: Text(c.$2));
-                }).toList(),
+                items: [
+                  for (final code in ticketCategoryKeys.keys)
+                    DropdownMenuItem(
+                      value: code,
+                      child: Text(ticketCategoryLabel(l10n, code)),
+                    ),
+                ],
                 onChanged: (val) {
                   if (val != null) setState(() => _category = val);
                 },
@@ -135,23 +135,23 @@ class _CreateTicketSheetState extends ConsumerState<CreateTicketSheet> {
                 controller: _bookingController,
                 readOnly: widget.initialBookingId != null,
                 textCapitalization: TextCapitalization.characters,
-                decoration: const InputDecoration(
-                  labelText: 'Booking number (optional)',
-                  prefixIcon: Icon(Icons.confirmation_number_outlined),
-                  border: OutlineInputBorder(borderRadius: AbraRadius.medium),
+                decoration: InputDecoration(
+                  labelText: l10n.text(CustomerStrings.supportBookingNumberLabel),
+                  prefixIcon: const Icon(Icons.confirmation_number_outlined),
+                  border: const OutlineInputBorder(borderRadius: AbraRadius.medium),
                 ),
               ),
               const SizedBox(height: AbraSpacing.md),
               TextFormField(
                 controller: _subjectController,
-                decoration: const InputDecoration(
-                  labelText: 'Subject',
-                  hintText: 'e.g. Refund not received',
-                  border: OutlineInputBorder(borderRadius: AbraRadius.medium),
+                decoration: InputDecoration(
+                  labelText: l10n.text(CustomerStrings.supportSubjectLabel),
+                  hintText: l10n.text(CustomerStrings.supportSubjectHint),
+                  border: const OutlineInputBorder(borderRadius: AbraRadius.medium),
                 ),
                 validator: (val) {
                   if (val == null || val.trim().length < 4) {
-                    return 'Please enter a subject (min 4 chars)';
+                    return l10n.text(CustomerStrings.supportSubjectError);
                   }
                   return null;
                 },
@@ -160,15 +160,15 @@ class _CreateTicketSheetState extends ConsumerState<CreateTicketSheet> {
               TextFormField(
                 controller: _messageController,
                 maxLines: 4,
-                decoration: const InputDecoration(
-                  labelText: 'Describe the problem',
+                decoration: InputDecoration(
+                  labelText: l10n.text(CustomerStrings.supportDescribeLabel),
                   alignLabelWithHint: true,
-                  hintText: 'Please share details so we can help faster...',
-                  border: OutlineInputBorder(borderRadius: AbraRadius.medium),
+                  hintText: l10n.text(CustomerStrings.supportDescribeHint),
+                  border: const OutlineInputBorder(borderRadius: AbraRadius.medium),
                 ),
                 validator: (val) {
                   if (val == null || val.trim().length < 8) {
-                    return 'Please describe the problem with more details';
+                    return l10n.text(CustomerStrings.supportDescribeError);
                   }
                   return null;
                 },
@@ -195,8 +195,11 @@ class _CreateTicketSheetState extends ConsumerState<CreateTicketSheet> {
                       Expanded(
                         child: Text(
                           attached
-                              ? '${_proof!.name} - tap to remove'
-                              : 'Attach a screenshot or proof (optional)',
+                              ? l10n.text(
+                                  CustomerStrings.supportProofRemove,
+                                  <String, Object?>{'name': _proof!.name},
+                                )
+                              : l10n.text(CustomerStrings.supportProofAttach),
                           style: TextStyle(
                             fontSize: 13,
                             color: attached ? AbraColors.blueDark : AbraColors.textSecondary,
@@ -218,14 +221,20 @@ class _CreateTicketSheetState extends ConsumerState<CreateTicketSheet> {
                   Expanded(
                     child: OutlinedButton(
                       onPressed: _submitting ? null : () => Navigator.of(context).pop(),
-                      child: const Text('Cancel'),
+                      child: Text(l10n.text(AbraStrings.commonCancel)),
                     ),
                   ),
                   const SizedBox(width: AbraSpacing.md),
                   Expanded(
                     child: FilledButton(
                       onPressed: _submitting ? null : _submit,
-                      child: Text(_submitting ? 'Sending...' : 'Submit Ticket'),
+                      child: Text(
+                        l10n.text(
+                          _submitting
+                              ? CustomerStrings.supportSending
+                              : CustomerStrings.supportSubmit,
+                        ),
+                      ),
                     ),
                   ),
                 ],

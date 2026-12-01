@@ -1,3 +1,5 @@
+﻿import 'package:admin_app/features/safety/admin_incidents_page.dart';
+import 'package:admin_app/features/safety/admin_sos_page.dart';
 import 'package:admin_app/routing/admin_routes.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_network/shared_network.dart';
@@ -32,7 +34,7 @@ void main() {
     await app.pump(tester);
     await open(tester, AdminRoutes.sos);
 
-    expect(find.text('SOS board'), findsWidgets);
+    expect(find.byType(AdminSosPage), findsOneWidget);
     expect(find.text('Meera Rao'), findsWidgets);
     expect(find.text('Acknowledge'), findsOneWidget);
 
@@ -65,7 +67,7 @@ void main() {
     await app.pump(tester);
     await open(tester, AdminRoutes.sos);
 
-    expect(find.text('SOS board'), findsWidgets);
+    expect(find.byType(AdminSosPage), findsOneWidget);
     expect(find.text('Kiran Varma'), findsWidgets);
     // View-only support should NOT see manage actions
     expect(find.text('Acknowledge'), findsNothing);
@@ -125,7 +127,8 @@ void main() {
     await app.pump(tester);
     await open(tester, AdminRoutes.incidents);
 
-    expect(find.text('Incidents and trip sharing'), findsWidgets);
+    // The page title is in the top bar; the page has no second heading.
+    expect(find.byType(AdminIncidentsPage), findsOneWidget);
     expect(find.text('Minor luggage theft'), findsWidgets);
     expect(find.text('Log incident'), findsOneWidget);
   });

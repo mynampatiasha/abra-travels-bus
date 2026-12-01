@@ -29,9 +29,20 @@ class LiveTrackingScreen extends ConsumerWidget {
     final snapshot = value.value;
     return Scaffold(
       appBar: AbraTopBar(
+        // The live position keeps arriving by itself; this asks the server
+        // now. The map is not pulled down, so the icon is the only refresh.
+        onRefresh: () => AbraRefresh.run(
+          context,
+          key: trackingProvider(bookingId),
+          () => ref
+              .read(trackingProvider(bookingId).notifier)
+              .refresh(retry: true, reportFailure: true),
+        ),
         title: l10n.text(CustomerStrings.trackTitle),
         subtitle: snapshot == null
             ? null
+            : snapshot.operatorName.isEmpty
+            ? snapshot.busNumber
             : l10n.text(CustomerStrings.trackSubtitle, <String, Object?>{
                 'operator': snapshot.operatorName,
                 'bus': snapshot.busNumber,
@@ -42,12 +53,12 @@ class LiveTrackingScreen extends ConsumerWidget {
         data: (snapshot) =>
             _TrackBody(bookingId: bookingId, snapshot: snapshot),
         loading: () => const AbraLoadingView(),
-        error: (_, _) => const Center(
+        error: (_, _) => Center(
           child: Padding(
-            padding: EdgeInsets.all(AbraSpacing.xxl),
+            padding: const EdgeInsets.all(AbraSpacing.xxl),
             child: Text(
-              'Unable to load live bus tracking at this moment.',
-              style: TextStyle(color: AbraColors.textSecondary),
+              l10n.text(CustomerStrings.trackUnavailable),
+              style: const TextStyle(color: AbraColors.textSecondary),
             ),
           ),
         ),
@@ -68,11 +79,18 @@ class _TrackBody extends ConsumerWidget {
     final now = ref.watch(secondTickProvider).value ?? DateTime.now();
     final stale = snapshot.isStale(now);
     final minutesAgo = now.difference(snapshot.lastPingAt).inMinutes;
+    if (!snapshot.isRunning || !snapshot.hasPosition) {
+      return _NoPosition(bookingId: bookingId, snapshot: snapshot);
+    }
     final spec = MapSpec(
       busProgress: snapshot.busProgress,
       stopProgress: snapshot.stopProgress,
       isStale: stale,
       stopLabel: snapshot.stopName,
+      latitude: snapshot.latitude,
+      longitude: snapshot.longitude,
+      stops: snapshot.stops,
+      routePolyline: snapshot.routePolyline,
       semanticsLabel: stale
           ? l10n.text(CustomerStrings.trackMapStale, <String, Object?>{
               'minutes': minutesAgo,
@@ -127,7 +145,7 @@ class _TrackBody extends ConsumerWidget {
             ClipRRect(
               borderRadius: AbraRadius.large,
               child: AspectRatio(
-                aspectRatio: 360 / 250,
+                aspectRatio: 360 / 300,
                 child: TrackingMap(spec: spec),
               ),
             ),
@@ -140,6 +158,46 @@ class _TrackBody extends ConsumerWidget {
             ),
             const SizedBox(height: AbraSpacing.md),
             _DriverCard(snapshot: snapshot),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Not started, ended, or no position received yet: say so, draw no bus.
+class _NoPosition extends ConsumerWidget {
+  const _NoPosition({required this.bookingId, required this.snapshot});
+
+  final String bookingId;
+  final TrackingSnapshot snapshot;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final message = AbraLocalizations.of(context).text(switch (snapshot.status) {
+      'NOT_STARTED' => CustomerStrings.trackNotStartedMessage,
+      'ARRIVED' => CustomerStrings.trackEndedMessage,
+      'CANCELLED' => CustomerStrings.trackCancelledMessage,
+      _ => CustomerStrings.trackWaitingMessage,
+    });
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(AbraSpacing.xxl),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            const Icon(Icons.directions_bus_rounded, size: 48, color: AbraColors.blue),
+            const SizedBox(height: AbraSpacing.md),
+            Text(message, textAlign: TextAlign.center),
+            const SizedBox(height: AbraSpacing.md),
+            AbraButton(
+              label: AbraLocalizations.of(context).text(CustomerStrings.trackRetry),
+              icon: Icons.refresh_rounded,
+              variant: AbraButtonVariant.secondary,
+              onPressed: () => ref
+                  .read(trackingProvider(bookingId).notifier)
+                  .refresh(retry: true),
+            ),
           ],
         ),
       ),
@@ -255,9 +313,11 @@ class _EtaCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AbraLocalizations.of(context);
     final textTheme = Theme.of(context).textTheme;
-    final eta = stale
+    final eta = !snapshot.hasEta
+        ? '--'
+        : stale
         ? l10n.text(CustomerStrings.trackEtaApprox, <String, Object?>{
-            'from': snapshot.etaMinutes - 5,
+            'from': snapshot.etaMinutes < 5 ? 0 : snapshot.etaMinutes - 5,
             'to': snapshot.etaMinutes + 5,
           })
         : l10n.text(CustomerStrings.trackEtaMinutes, <String, Object?>{
@@ -333,6 +393,15 @@ class _EtaCard extends ConsumerWidget {
           ),
           const SizedBox(height: AbraSpacing.xs),
           Text(age, style: textTheme.bodySmall),
+          if (snapshot.hasEta && !stale)
+            Text(
+              l10n.text(
+                snapshot.etaWithTraffic
+                    ? CustomerStrings.trackEtaWithTraffic
+                    : CustomerStrings.trackEtaTimetable,
+              ),
+              style: textTheme.bodySmall,
+            ),
           if (stale) ...<Widget>[
             const SizedBox(height: AbraSpacing.md),
             Wrap(
@@ -410,6 +479,12 @@ class _DriverCard extends ConsumerWidget {
               ],
             ),
           ),
+          if (snapshot.operatorPhone != null)
+            IconButton(
+              tooltip: l10n.text(CustomerStrings.trackCallOperator),
+              onPressed: () => _call(ref, snapshot.operatorPhone!),
+              icon: const Icon(Icons.support_agent_rounded),
+            ),
           if (snapshot.driverPhone != null)
             IconButton.filled(
               tooltip: l10n.text(CustomerStrings.trackCallDriver),

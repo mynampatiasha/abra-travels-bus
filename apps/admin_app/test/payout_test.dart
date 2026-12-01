@@ -159,7 +159,7 @@ void main() {
     'shows the page texts and leaves out operators waiting for approval',
     (t) async {
       await pump(t, FakeServer());
-      expect(find.text('Payout modes and fees'), findsOneWidget);
+      expect(find.text('Payout modes and fees'), findsNothing); // the top bar names the page
       expect(
         find.text('How operators are paid, and what customers pay on top.'),
         findsOneWidget,

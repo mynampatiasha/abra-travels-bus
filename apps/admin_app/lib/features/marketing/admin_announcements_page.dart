@@ -310,66 +310,10 @@ class _AdminAnnouncementsPageState
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Breadcrumbs
-            Row(
-              children: [
-                Text(
-                  'Marketing',
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: isDark
-                        ? const Color(0xFF8BA2B9)
-                        : const Color(0xFF64748B),
-                  ),
-                ),
-                Text(
-                  ' / ',
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: isDark
-                        ? const Color(0xFF8BA2B9)
-                        : const Color(0xFF64748B),
-                  ),
-                ),
-                Text(
-                  'Announcements',
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: isDark ? Colors.white : const Color(0xFF0F172A),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-
             // Header Row
             Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              mainAxisAlignment: MainAxisAlignment.end,
               children: [
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Announcements',
-                      style: TextStyle(
-                        fontSize: 24,
-                        fontWeight: FontWeight.bold,
-                        color: isDark ? Colors.white : const Color(0xFF0F172A),
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'Send a message to customers by push and WhatsApp.',
-                      style: TextStyle(
-                        fontSize: 14,
-                        color: isDark
-                            ? const Color(0xFF8BA2B9)
-                            : const Color(0xFF64748B),
-                      ),
-                    ),
-                  ],
-                ),
                 ElevatedButton.icon(
                   onPressed: canManage ? () => _openAnnouncementDialog() : null,
                   icon: const Icon(Icons.add, size: 16),

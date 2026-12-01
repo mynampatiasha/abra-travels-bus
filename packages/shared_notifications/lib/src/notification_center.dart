@@ -269,8 +269,11 @@ class NotificationCenter extends ChangeNotifier with WidgetsBindingObserver {
     _lastFetch = DateTime.now();
     notifyListeners();
     try {
-      final page = await _repository.list();
-      final count = await _repository.unreadCount();
+      // The list and the unread count are asked for at the same time.
+      final (page, count) = await (
+        _repository.list(),
+        _repository.unreadCount(),
+      ).wait;
       _items
         ..clear()
         ..addAll(page.items);

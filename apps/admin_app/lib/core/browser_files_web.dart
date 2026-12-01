@@ -1,4 +1,5 @@
 import 'dart:js_interop';
+import 'dart:js_interop_unsafe';
 import 'dart:typed_data';
 
 import 'package:web/web.dart' as web;
@@ -45,6 +46,15 @@ void openFileInBrowser(Uint8List bytes, String mimeType) {
     web.BlobPropertyBag(type: mimeType),
   );
   web.window.open(web.URL.createObjectURL(blob), '_blank');
+}
+
+/// Whether this browser has a share sheet for [text] (Web Share API). Most
+/// desktop browsers outside Chrome/Edge/Safari do not.
+bool browserCanShare(String text) {
+  final navigator = web.window.navigator;
+  if (!navigator.has('share')) return false;
+  if (!navigator.has('canShare')) return true;
+  return navigator.canShare(web.ShareData(text: text));
 }
 
 /// Opens the browser's print dialog for the current page (Reports: Print).

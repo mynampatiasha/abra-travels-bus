@@ -21,9 +21,16 @@ void main() {
   group('Customer Zingbus features', () {
     testWidgets('WelcomeOfferBanner shows active offer and hides when null', (tester) async {
       await tester.pumpWidget(
-        const ProviderScope(
+        ProviderScope(
           child: MaterialApp(
-            home: Scaffold(
+            localizationsDelegates: [
+              AbraLocalizationsDelegate(
+                config: AbraLocaleConfig(),
+                source: englishTranslations,
+              ),
+              ...GlobalMaterialLocalizations.delegates,
+            ],
+            home: const Scaffold(
               body: Column(
                 children: [
                   WelcomeOfferBanner(
@@ -43,6 +50,7 @@ void main() {
           ),
         ),
       );
+      await tester.pumpAndSettle();
       expect(find.byKey(const Key('welcome-offer-banner')), findsOneWidget);
       expect(find.text('Flat ₹100 off'), findsOneWidget);
       expect(find.text('WELCOME100'), findsOneWidget);

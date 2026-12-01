@@ -716,3 +716,22 @@ footer h4 {
     padding: 36px 0 96px;
   }
 }
+
+/* Live bus tracking */
+.bus-map { width: 100%; height: 360px; border: 1px solid var(--ln); border-radius: 14px; overflow: hidden; margin-top: 12px; }
+.bus-map iframe { width: 100%; height: 100%; border: 0; }
+.progress { height: 8px; border-radius: 99px; background: var(--ln); overflow: hidden; margin-top: 12px; }
+.progress > div { height: 100%; background: var(--gr); transition: width 0.4s; }
+.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin-top: 12px; }
+.facts > div { border: 1px solid var(--ln); border-radius: 12px; padding: 10px 12px; }
+.facts b { display: block; font-size: 16px; }
+.stops { list-style: none; padding: 0; margin: 12px 0 0; }
+.stops li { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--ln); }
+@media (max-width: 600px) { .bus-map { height: 280px; } }
+/* Keeps the header inside a phone screen */
+@media (max-width: 480px) {
+  header.top .w { gap: 8px; }
+  header.top select.ch { max-width: 92px; padding-left: 8px; padding-right: 4px; }
+  header.top .cta { display: none; }
+  header.top .logo { font-size: 16px; }
+}

@@ -15,6 +15,9 @@ abstract final class CustomerStrings {
   static const languageTitle = 'languageTitle';
   static const languageChangeAction = 'languageChangeAction';
   static const languageSelected = 'languageSelected';
+  static const languageHeadline = 'languageHeadline';
+  static const languageSupporting = 'languageSupporting';
+  static const languageDeviceNow = 'languageDeviceNow';
   static const authLoginHeading = 'authLoginHeading';
   static const authLoginSubtitle = 'authLoginSubtitle';
   static const authPhoneLabel = 'authPhoneLabel';
@@ -710,6 +713,99 @@ abstract final class CustomerStrings {
   static const ratingSubmitButton = 'ratingSubmitButton';
   static const ratingUpdateButton = 'ratingUpdateButton';
   static const ratingSavedToast = 'ratingSavedToast';
+  static const trackUnavailable = 'trackUnavailable';
+  static const trackNotStartedMessage = 'trackNotStartedMessage';
+  static const trackEndedMessage = 'trackEndedMessage';
+  static const trackCancelledMessage = 'trackCancelledMessage';
+  static const trackWaitingMessage = 'trackWaitingMessage';
+  static const trackEtaWithTraffic = 'trackEtaWithTraffic';
+  static const trackEtaTimetable = 'trackEtaTimetable';
+  static const mapLastKnownPosition = 'mapLastKnownPosition';
+  static const mapBus = 'mapBus';
+  static const mapWholeRoute = 'mapWholeRoute';
+  static const mapTraffic = 'mapTraffic';
+  static const shareStopFailed = 'shareStopFailed';
+  static const shareWithTitle = 'shareWithTitle';
+  static const shareAddNewContact = 'shareAddNewContact';
+  static const shareAddContactTitle = 'shareAddContactTitle';
+  static const sharePhoneHint = 'sharePhoneHint';
+  static const shareSaveAndShare = 'shareSaveAndShare';
+  static const shareContactInvalid = 'shareContactInvalid';
+  static const shareLiveTrip = 'shareLiveTrip';
+  static const shareFamilyView = 'shareFamilyView';
+  static const relationMother = 'relationMother';
+  static const relationFather = 'relationFather';
+  static const relationSpouse = 'relationSpouse';
+  static const relationBrother = 'relationBrother';
+  static const relationSister = 'relationSister';
+  static const relationFriend = 'relationFriend';
+  static const relationOther = 'relationOther';
+  static const safetyDeleteContact = 'safetyDeleteContact';
+  static const offerWelcomeFirstBooking = 'offerWelcomeFirstBooking';
+  static const offerWelcomeGeneric = 'offerWelcomeGeneric';
+  static const offerWelcomeCodeLabel = 'offerWelcomeCodeLabel';
+  static const offerWelcomeCopyCode = 'offerWelcomeCopyCode';
+  static const offerWelcomeCodeCopied = 'offerWelcomeCodeCopied';
+  static const activeTripInProgress = 'activeTripInProgress';
+  static const activeTripTrack = 'activeTripTrack';
+
+  static const supportHelpLoadFailed = 'supportHelpLoadFailed';
+  static const supportNoArticlesTitle = 'supportNoArticlesTitle';
+  static const supportNoArticlesMessage = 'supportNoArticlesMessage';
+  static const supportCreateTicket = 'supportCreateTicket';
+  static const supportMyTickets = 'supportMyTickets';
+  static const supportTicketsLoadFailed = 'supportTicketsLoadFailed';
+  static const supportNoTickets = 'supportNoTickets';
+  static const supportGuestTitle = 'supportGuestTitle';
+  static const supportGuestMessage = 'supportGuestMessage';
+  static const supportPhone = 'supportPhone';
+  static const supportHours = 'supportHours';
+  static const supportContactMissing = 'supportContactMissing';
+  static const supportStatusOpen = 'supportStatusOpen';
+  static const supportStatusInProgress = 'supportStatusInProgress';
+  static const supportStatusResolved = 'supportStatusResolved';
+  static const supportStatusClosed = 'supportStatusClosed';
+  static const supportCategoryBooking = 'supportCategoryBooking';
+  static const supportCategoryPayment = 'supportCategoryPayment';
+  static const supportCategoryRefund = 'supportCategoryRefund';
+  static const supportCategorySafety = 'supportCategorySafety';
+  static const supportCategoryApp = 'supportCategoryApp';
+  static const supportPriorityLow = 'supportPriorityLow';
+  static const supportPriorityMedium = 'supportPriorityMedium';
+  static const supportPriorityHigh = 'supportPriorityHigh';
+  static const supportPriorityUrgent = 'supportPriorityUrgent';
+  static const supportSheetTitle = 'supportSheetTitle';
+  static const supportSheetIntro = 'supportSheetIntro';
+  static const supportCategoryLabel = 'supportCategoryLabel';
+  static const supportBookingNumberLabel = 'supportBookingNumberLabel';
+  static const supportSubjectLabel = 'supportSubjectLabel';
+  static const supportSubjectHint = 'supportSubjectHint';
+  static const supportSubjectError = 'supportSubjectError';
+  static const supportDescribeLabel = 'supportDescribeLabel';
+  static const supportDescribeHint = 'supportDescribeHint';
+  static const supportDescribeError = 'supportDescribeError';
+  static const supportProofRemove = 'supportProofRemove';
+  static const supportProofAttach = 'supportProofAttach';
+  static const supportSending = 'supportSending';
+  static const supportSubmit = 'supportSubmit';
+  static const supportTicketLoadFailed = 'supportTicketLoadFailed';
+  static const supportTicketNotFound = 'supportTicketNotFound';
+  static const supportTicketMeta = 'supportTicketMeta';
+  static const supportYou = 'supportYou';
+  static const supportAgent = 'supportAgent';
+  static const supportWriteMessage = 'supportWriteMessage';
+  static const supportSend = 'supportSend';
+  static const socialSignInFailedTitle = 'socialSignInFailedTitle';
+  static const socialSignInOtherAccount = 'socialSignInOtherAccount';
+
+  static const profileSignOutAll = 'profileSignOutAll';
+  static const profileSignOutAllConfirmTitle = 'profileSignOutAllConfirmTitle';
+  static const profileSignOutAllConfirmMessage = 'profileSignOutAllConfirmMessage';
+  static const profileSignOutAllConfirm = 'profileSignOutAllConfirm';
+  static const pushBlockedMessage = 'pushBlockedMessage';
+  static const pushAskMessage = 'pushAskMessage';
+  static const pushTurnOn = 'pushTurnOn';
+
   static const Set<String> all = <String>{
     appName,
     navHome,
@@ -723,6 +819,9 @@ abstract final class CustomerStrings {
     languageTitle,
     languageChangeAction,
     languageSelected,
+    languageHeadline,
+    languageSupporting,
+    languageDeviceNow,
     authLoginHeading,
     authLoginSubtitle,
     authPhoneLabel,
@@ -1399,5 +1498,95 @@ abstract final class CustomerStrings {
     ratingSubmitButton,
     ratingUpdateButton,
     ratingSavedToast,
+    trackUnavailable,
+    trackNotStartedMessage,
+    trackEndedMessage,
+    trackCancelledMessage,
+    trackWaitingMessage,
+    trackEtaWithTraffic,
+    trackEtaTimetable,
+    mapLastKnownPosition,
+    mapBus,
+    mapWholeRoute,
+    mapTraffic,
+    shareStopFailed,
+    shareWithTitle,
+    shareAddNewContact,
+    shareAddContactTitle,
+    sharePhoneHint,
+    shareSaveAndShare,
+    shareContactInvalid,
+    shareLiveTrip,
+    shareFamilyView,
+    relationMother,
+    relationFather,
+    relationSpouse,
+    relationBrother,
+    relationSister,
+    relationFriend,
+    relationOther,
+    safetyDeleteContact,
+    offerWelcomeFirstBooking,
+    offerWelcomeGeneric,
+    offerWelcomeCodeLabel,
+    offerWelcomeCopyCode,
+    offerWelcomeCodeCopied,
+    activeTripInProgress,
+    activeTripTrack,
+    supportHelpLoadFailed,
+    supportNoArticlesTitle,
+    supportNoArticlesMessage,
+    supportCreateTicket,
+    supportMyTickets,
+    supportTicketsLoadFailed,
+    supportNoTickets,
+    supportGuestTitle,
+    supportGuestMessage,
+    supportPhone,
+    supportHours,
+    supportContactMissing,
+    supportStatusOpen,
+    supportStatusInProgress,
+    supportStatusResolved,
+    supportStatusClosed,
+    supportCategoryBooking,
+    supportCategoryPayment,
+    supportCategoryRefund,
+    supportCategorySafety,
+    supportCategoryApp,
+    supportPriorityLow,
+    supportPriorityMedium,
+    supportPriorityHigh,
+    supportPriorityUrgent,
+    supportSheetTitle,
+    supportSheetIntro,
+    supportCategoryLabel,
+    supportBookingNumberLabel,
+    supportSubjectLabel,
+    supportSubjectHint,
+    supportSubjectError,
+    supportDescribeLabel,
+    supportDescribeHint,
+    supportDescribeError,
+    supportProofRemove,
+    supportProofAttach,
+    supportSending,
+    supportSubmit,
+    supportTicketLoadFailed,
+    supportTicketNotFound,
+    supportTicketMeta,
+    supportYou,
+    supportAgent,
+    supportWriteMessage,
+    supportSend,
+    socialSignInFailedTitle,
+    socialSignInOtherAccount,
+    profileSignOutAll,
+    profileSignOutAllConfirmTitle,
+    profileSignOutAllConfirmMessage,
+    profileSignOutAllConfirm,
+    pushBlockedMessage,
+    pushAskMessage,
+    pushTurnOn,
   };
 }

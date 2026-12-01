@@ -9,6 +9,7 @@ import { RealtimeModule } from '../realtime/live_updates_channel';
 import { TopicAuthorizerRegistry } from '../realtime/live_updates_channel.service';
 import { TRIP_MODEL, tripSchema } from '../trips/schemas/trip.schema';
 import { LiveTrackingCoreService } from './live_tracking_core.service';
+import { RoadRouteService } from './road_route.service';
 import {
   LIVE_BREADCRUMB_MODEL,
   LIVE_TRACKING_MODEL,
@@ -43,7 +44,7 @@ import { isUserCrewOfTrip } from '../drivers/driver_identity';
     TrackingAdminManageController,
     TrackingPublicController,
   ],
-  providers: [LiveTrackingCoreService, TrackingAssistantTools],
+  providers: [LiveTrackingCoreService, RoadRouteService, TrackingAssistantTools],
   exports: [LiveTrackingCoreService],
 })
 export class LiveTrackingModule implements OnModuleInit {

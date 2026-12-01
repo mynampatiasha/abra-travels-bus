@@ -1,4 +1,4 @@
-import 'package:dio/dio.dart';
+﻿import 'package:dio/dio.dart';
 import 'package:driver_app/app/driver_app.dart';
 import 'package:driver_app/app/providers.dart';
 import 'package:driver_app/routing/driver_router.dart';
@@ -6,6 +6,7 @@ import 'package:driver_app/routing/driver_routes.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'support/html_welcome.dart';
 import 'package:shared_authentication/shared_authentication.dart';
 import 'package:shared_core/shared_core.dart';
 import 'package:shared_localization/shared_localization.dart';
@@ -103,10 +104,7 @@ Future<ProviderContainer> _start(
 
 /// From the welcome page (a driver who opens the app signed out) to sign-in.
 Future<void> _openSignIn(WidgetTester tester) async {
-  if (find.text('Take the tour').evaluate().isNotEmpty) {
-    await tester.tap(find.text('Sign in').last);
-    await tester.pumpAndSettle();
-  }
+  if (htmlWelcome.evaluate().isNotEmpty) await welcomeSignIn(tester);
   expect(find.text('Driver Login'), findsOneWidget);
 }
 
@@ -149,7 +147,7 @@ void main() {
     testWidgets('phone: nothing stored opens the welcome page without calling the server', (tester) async {
       final backend = _backend();
       await _start(tester, backend: backend, store: InMemorySecureStore());
-      expect(find.text('Take the tour'), findsOneWidget);
+      expect(htmlWelcome, findsOneWidget);
       expect(backend.requests, isEmpty);
     });
 
@@ -186,7 +184,7 @@ void main() {
 
     testWidgets('browser: no cookie of the driver app means signed out (welcome, then sign-in)', (tester) async {
       await _start(tester, backend: _backend(), store: InMemorySecureStore(), clientType: ClientType.web);
-      expect(find.text('Take the tour'), findsOneWidget);
+      expect(htmlWelcome, findsOneWidget);
       await _openSignIn(tester);
     });
 

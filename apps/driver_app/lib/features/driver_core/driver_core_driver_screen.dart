@@ -6,6 +6,7 @@ import 'package:shared_theme/shared_theme.dart';
 import 'package:shared_ui/shared_ui.dart';
 import '../../app/providers.dart';
 import '../../core/l10n/driver_strings.dart';
+import '../../core/page_refresh.dart';
 import '../../routing/driver_routes.dart';
 import '../bus_documents/driver_bus_documents_screen.dart';
 import '../tracking/tracking_driver_screen.dart';
@@ -49,6 +50,8 @@ final driverTripsProvider = FutureProvider.autoDispose<List<Map<String, dynamic>
       };
     }).toList();
   } catch (_) {
+    // A refresh that fails keeps the trips on screen and says so.
+    if (ref.isRefresh) rethrow;
     return <Map<String, dynamic>>[];
   }
 });
@@ -72,6 +75,7 @@ final driverTripManifestProvider = FutureProvider.autoDispose.family<Map<String,
     final res = await client.get('/driver/trips/$tripId/manifest');
     return (res.data as Map<String, dynamic>?) ?? <String, dynamic>{};
   } catch (_) {
+    if (ref.isRefresh) rethrow;
     return <String, dynamic>{};
   }
 });
@@ -86,6 +90,7 @@ final driverProfileProvider = FutureProvider.autoDispose<Map<String, dynamic>>((
       final me = await client.get('/auth/me');
       return (me.data as Map<String, dynamic>?) ?? <String, dynamic>{};
     } catch (_) {
+      if (ref.isRefresh) rethrow;
       return <String, dynamic>{};
     }
   }
@@ -248,15 +253,17 @@ class DriverHomeScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final driverName = ref.watch(currentDriverProvider);
     final tripsAsync = ref.watch(driverTripsProvider);
     final current = ref.watch(driverCurrentTripProvider);
+    // Today's trips, from the server.
+    Future<void> refresh() => ref.refreshPage(context, [driverTripsProvider]);
 
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
       appBar: AbraHomeTopBar(
         appName: 'Abra Driver',
         actions: [
+          AbraRefreshButton(onRefresh: refresh),
           IconButton(
             tooltip: 'Bus documents',
             icon: const Icon(Icons.folder_open_outlined, color: Colors.white),
@@ -271,6 +278,8 @@ class DriverHomeScreen extends ConsumerWidget {
         ],
       ),
       body: tripsAsync.when(
+        skipLoadingOnReload: true,
+        skipError: true,
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (err, stack) => Center(
           child: Padding(
@@ -296,8 +305,8 @@ class DriverHomeScreen extends ConsumerWidget {
         data: (allTrips) {
           final nextTrips = allTrips.where((t) => t != current && t['status'] == 'SCHEDULED').toList();
 
-          return RefreshIndicator(
-            onRefresh: () async => ref.invalidate(driverTripsProvider),
+          return AbraPullToRefresh(
+            onRefresh: refresh,
             child: SingleChildScrollView(
               physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.all(16),
@@ -702,34 +711,41 @@ class DriverTripScreen extends ConsumerWidget {
     final trip = ref.watch(driverCurrentTripProvider);
 
     if (trip == null) {
+      Future<void> refreshTrips() =>
+          ref.refreshPage(context, [driverTripsProvider]);
       return Scaffold(
         appBar: AbraTopBar(
           title: l10n.text(DriverStrings.tabTrip),
-          onRefresh: () async => ref.invalidate(driverTripsProvider),
+          onRefresh: refreshTrips,
         ),
-        body: const Center(
-          child: Text('No active trip assigned for today.'),
+        body: AbraPullToRefresh(
+          onRefresh: refreshTrips,
+          scrollable: false,
+          child: const Center(
+            child: Text('No active trip assigned for today.'),
+          ),
         ),
       );
     }
 
     final tripId = trip['id'] as String;
     final manifestAsync = ref.watch(driverTripManifestProvider(tripId));
+    // This trip's passengers, its status and the server's tracking view,
+    // all at once. The 15-second tracking read goes on as before.
+    Future<void> refresh() => ref.refreshPage(context, [
+      driverTripManifestProvider(tripId),
+      driverTripsProvider,
+      driverTrackingProvider(tripId),
+    ]);
 
     return Scaffold(
       appBar: AbraTopBar(
         title: l10n.text(DriverStrings.tabTrip),
         subtitle: '${trip['code'] ?? trip['id']} · ${trip['route']}',
-        onRefresh: () async {
-          ref.invalidate(driverTripManifestProvider(tripId));
-          ref.invalidate(driverTripsProvider);
-        },
+        onRefresh: refresh,
       ),
-      body: RefreshIndicator(
-        onRefresh: () async {
-          ref.invalidate(driverTripManifestProvider(tripId));
-          ref.invalidate(driverTripsProvider);
-        },
+      body: AbraPullToRefresh(
+        onRefresh: refresh,
         child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.all(16),
@@ -742,6 +758,8 @@ class DriverTripScreen extends ConsumerWidget {
 
               // Passengers Section
               manifestAsync.when(
+                skipLoadingOnReload: true,
+                skipError: true,
                 loading: () => const Center(child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator())),
                 error: (err, _) => Card(
                   child: Padding(
@@ -951,139 +969,146 @@ class DriverProfileScreen extends ConsumerWidget {
     final licExp = profile['licenceExpiry'] as String? ?? profile['licExp'] as String? ?? '-';
     final operatorName = profile['operatorName'] as String? ?? '-';
     final phone = profile['phone'] as String? ?? '-';
+    // The driver's details (licence, operator, phone), from the server.
+    Future<void> refresh() => ref.refreshPage(context, [driverProfileProvider]);
 
     return Scaffold(
       appBar: AbraTopBar(
         title: l10n.text(DriverStrings.profile),
+        onRefresh: refresh,
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            // Avatar + Name card
-            Card(
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-              child: Padding(
-                padding: const EdgeInsets.all(18),
-                child: Row(
-                  children: [
-                    CircleAvatar(
-                      radius: 30,
-                      backgroundColor: AbraColors.navy,
-                      child: Text(
-                        driverName.isNotEmpty ? driverName[0] : '?',
-                        style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: Colors.white),
+      body: AbraPullToRefresh(
+        onRefresh: refresh,
+        child: SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // Avatar + Name card
+              Card(
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                child: Padding(
+                  padding: const EdgeInsets.all(18),
+                  child: Row(
+                    children: [
+                      CircleAvatar(
+                        radius: 30,
+                        backgroundColor: AbraColors.navy,
+                        child: Text(
+                          driverName.isNotEmpty ? driverName[0] : '?',
+                          style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: Colors.white),
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              driverName.isNotEmpty ? driverName : 'Driver',
+                              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              operatorName,
+                              style: const TextStyle(color: Color(0xFF1677C8), fontWeight: FontWeight.w600, fontSize: 13),
+                            ),
+                            Text(phone, style: const TextStyle(color: Color(0xFF64748B), fontSize: 12)),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+
+              // Licence card
+              Card(
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        l10n.text(DriverStrings.licence),
+                        style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+                      ),
+                      const SizedBox(height: 12),
+                      _kv(l10n.text(DriverStrings.licence), licenceNo),
+                      const SizedBox(height: 8),
+                      _kv(l10n.text(DriverStrings.validTill), licExp),
+                      const SizedBox(height: 8),
+                      _kv(l10n.text(DriverStrings.company), operatorName),
+                      const SizedBox(height: 8),
+                      _kv(l10n.text(DriverStrings.phone), phone),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+
+              // Language switcher
+              Card(
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        l10n.text(DriverStrings.language),
+                        style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+                      ),
+                      const SizedBox(height: 12),
+                      // The 8 languages of every Abra app, each in its own script
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
                         children: [
-                          Text(
-                            driverName.isNotEmpty ? driverName : 'Driver',
-                            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            operatorName,
-                            style: const TextStyle(color: Color(0xFF1677C8), fontWeight: FontWeight.w600, fontSize: 13),
-                          ),
-                          Text(phone, style: const TextStyle(color: Color(0xFF64748B), fontSize: 12)),
+                          for (final language in languages)
+                            _langChip(ref, lang, language.tag, language.nativeName),
                         ],
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(height: 16),
+              const SizedBox(height: 16),
 
-            // Licence card
-            Card(
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      l10n.text(DriverStrings.licence),
-                      style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
-                    ),
-                    const SizedBox(height: 12),
-                    _kv(l10n.text(DriverStrings.licence), licenceNo),
-                    const SizedBox(height: 8),
-                    _kv(l10n.text(DriverStrings.validTill), licExp),
-                    const SizedBox(height: 8),
-                    _kv(l10n.text(DriverStrings.company), operatorName),
-                    const SizedBox(height: 8),
-                    _kv(l10n.text(DriverStrings.phone), phone),
-                  ],
+              // Dark mode toggle
+              Card(
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                child: SwitchListTile(
+                  title: const Text('Dark Mode', style: TextStyle(fontWeight: FontWeight.w600)),
+                  subtitle: Text(isDark ? 'Dark theme active' : 'Light theme active',
+                      style: const TextStyle(fontSize: 12, color: Color(0xFF64748B))),
+                  secondary: Icon(isDark ? Icons.dark_mode : Icons.light_mode,
+                      color: isDark ? const Color(0xFF36BDF5) : const Color(0xFF1677C8)),
+                  value: isDark,
+                  activeThumbColor: const Color(0xFF1677C8),
+                  onChanged: (_) => ref.read(driverThemeModeProvider.notifier).toggle(),
                 ),
               ),
-            ),
-            const SizedBox(height: 16),
+              const SizedBox(height: 24),
 
-            // Language switcher
-            Card(
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      l10n.text(DriverStrings.language),
-                      style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
-                    ),
-                    const SizedBox(height: 12),
-                    // The 8 languages of every Abra app, each in its own script
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        for (final language in languages)
-                          _langChip(ref, lang, language.tag, language.nativeName),
-                      ],
-                    ),
-                  ],
+              // Sign out
+              OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: const Color(0xFFEF4444),
+                  side: const BorderSide(color: Color(0xFFFCA5A5)),
+                  minimumSize: const Size.fromHeight(50),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                 ),
+                icon: const Icon(Icons.logout_rounded),
+                label: Text(l10n.text(DriverStrings.signOut), style: const TextStyle(fontWeight: FontWeight.w700)),
+                // Ends the session on the server and on this device; the app returns to sign-in
+                onPressed: () => ref.read(driverAuthStateProvider.notifier).signOut(),
               ),
-            ),
-            const SizedBox(height: 16),
-
-            // Dark mode toggle
-            Card(
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-              child: SwitchListTile(
-                title: const Text('Dark Mode', style: TextStyle(fontWeight: FontWeight.w600)),
-                subtitle: Text(isDark ? 'Dark theme active' : 'Light theme active',
-                    style: const TextStyle(fontSize: 12, color: Color(0xFF64748B))),
-                secondary: Icon(isDark ? Icons.dark_mode : Icons.light_mode,
-                    color: isDark ? const Color(0xFF36BDF5) : const Color(0xFF1677C8)),
-                value: isDark,
-                activeThumbColor: const Color(0xFF1677C8),
-                onChanged: (_) => ref.read(driverThemeModeProvider.notifier).toggle(),
-              ),
-            ),
-            const SizedBox(height: 24),
-
-            // Sign out
-            OutlinedButton.icon(
-              style: OutlinedButton.styleFrom(
-                foregroundColor: const Color(0xFFEF4444),
-                side: const BorderSide(color: Color(0xFFFCA5A5)),
-                minimumSize: const Size.fromHeight(50),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-              ),
-              icon: const Icon(Icons.logout_rounded),
-              label: Text(l10n.text(DriverStrings.signOut), style: const TextStyle(fontWeight: FontWeight.w700)),
-              // Ends the session on the server and on this device; the app returns to sign-in
-              onPressed: () => ref.read(driverAuthStateProvider.notifier).signOut(),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

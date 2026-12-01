@@ -143,8 +143,11 @@ export class CustomersCustomerService {
       }
     }
     if (input.language !== undefined) set.preferredLanguage = input.language;
-    // The email is required: an account that has none must give one with its first save
-    if (!before.email && set.email === undefined) {
+    // The email is required: an account that has none must give one with its first save.
+    // Choosing only the language is the exception: a new account has no email yet, and
+    // its messages must still go out in the chosen language.
+    const onlyLanguage = input.name === undefined && input.email === undefined;
+    if (!onlyLanguage && !before.email && set.email === undefined) {
       throw fieldError('email', 'Enter your email address');
     }
     if (Object.keys(set).length === 0) return profileViewOf(before);

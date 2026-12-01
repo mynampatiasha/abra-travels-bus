@@ -39,6 +39,9 @@ void main() {
       tester,
     ) async {
       await openAs(tester, FakeBackend(Persona.superAdmin), AdminRoutes.trips);
+      // The menu keeps one group open at a time.
+      await tester.tap(find.byKey(const Key('nav-group-operators')));
+      await settle(tester);
       expect(
         find.descendant(
           of: find.byWidgetPredicate(

@@ -1,8 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
-import 'package:shared_localization/shared_localization.dart';
 import 'package:shared_theme/shared_theme.dart';
 
 import 'abra_brand.dart';
+import 'abra_refresh.dart';
 
 /// The plain top bar for every normal screen across Abra Travels apps.
 ///
@@ -12,7 +14,9 @@ import 'abra_brand.dart';
 ///   no centred title.
 /// - Shows [title] once (with optional [subtitle]).
 /// - Optional [onRefresh] callback: shows a small white refresh icon
-///   (Icons.refresh, size 22) on the right with a translated tooltip "Refresh".
+///   (Icons.refresh, size 22) on the right with a translated tooltip "Refresh"
+///   ([AbraRefreshButton]: it spins and ignores taps while the refresh runs,
+///   and a failed refresh keeps the data and shows a short message).
 class AbraTopBar extends StatelessWidget implements PreferredSizeWidget {
   const AbraTopBar({
     required this.title,
@@ -31,7 +35,7 @@ class AbraTopBar extends StatelessWidget implements PreferredSizeWidget {
   final Widget? leading;
   final bool automaticallyImplyLeading;
   final PreferredSizeWidget? bottom;
-  final VoidCallback? onRefresh;
+  final FutureOr<void> Function()? onRefresh;
 
   @override
   Size get preferredSize => Size.fromHeight(
@@ -42,16 +46,11 @@ class AbraTopBar extends StatelessWidget implements PreferredSizeWidget {
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
-    final l10n = AbraLocalizations.of(context);
 
     final actionList = <Widget>[
       ...?actions,
       if (onRefresh != null)
-        IconButton(
-          tooltip: l10n.text(AbraStrings.commonRefresh),
-          icon: const Icon(Icons.refresh, size: 22, color: AbraColors.white),
-          onPressed: onRefresh,
-        ),
+        AbraRefreshButton(onRefresh: onRefresh!),
       const SizedBox(width: AbraSpacing.xs),
     ];
 
@@ -119,6 +118,9 @@ class AbraHomeTopBar extends StatelessWidget implements PreferredSizeWidget {
     super.key,
   });
 
+  /// The narrowest title that still shows the name after the logo.
+  static const double _minTitleWithName = 96;
+
   final String appName;
   final Widget? logo;
   final List<Widget>? actions;
@@ -170,23 +172,35 @@ class AbraHomeTopBar extends StatelessWidget implements PreferredSizeWidget {
         decoration: BoxDecoration(gradient: AbraGradients.brandDeep),
       ),
       titleSpacing: gutter,
-      title: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          logoWidget,
-          const SizedBox(width: AbraSpacing.md),
-          Flexible(
-            child: Text(
-              appName,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: textTheme.titleLarge?.copyWith(
-                color: AbraColors.white,
-                fontWeight: FontWeight.bold,
+      // With many actions on a narrow phone (or large text) the name gives
+      // way first, then the logo shrinks: the bar never overflows.
+      title: LayoutBuilder(
+        builder: (context, constraints) {
+          final logoOnly = FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: AlignmentDirectional.centerStart,
+            child: logoWidget,
+          );
+          if (constraints.maxWidth < _minTitleWithName) return logoOnly;
+          return Row(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              logoWidget,
+              const SizedBox(width: AbraSpacing.md),
+              Flexible(
+                child: Text(
+                  appName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: textTheme.titleLarge?.copyWith(
+                    color: AbraColors.white,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
               ),
-            ),
-          ),
-        ],
+            ],
+          );
+        },
       ),
       actions: <Widget>[
         ...?actions,

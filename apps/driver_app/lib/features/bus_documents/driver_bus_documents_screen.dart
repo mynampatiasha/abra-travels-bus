@@ -1,3 +1,4 @@
+import '../../core/page_refresh.dart';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -144,14 +145,17 @@ class DriverBusesScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AbraLocalizations.of(context);
     final buses = ref.watch(driverBusesProvider);
+    Future<void> refresh() => ref.refreshPage(context, [driverBusesProvider]);
     return Scaffold(
       appBar: AbraTopBar(
         title: l10n.text(DriverStrings.myBuses),
-        onRefresh: () => ref.refresh(driverBusesProvider.future),
+        onRefresh: refresh,
       ),
-      body: RefreshIndicator(
-        onRefresh: () => ref.refresh(driverBusesProvider.future),
+      body: AbraPullToRefresh(
+        onRefresh: refresh,
         child: buses.when(
+          skipLoadingOnReload: true,
+          skipError: true,
           loading: () => const Center(child: CircularProgressIndicator()),
           error: (err, _) => _ErrorView(
             title: 'Unable to load your buses',
@@ -255,15 +259,20 @@ class DriverBusDocumentsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final docs = ref.watch(driverBusDocumentsProvider(bus.id));
+    // This bus's documents only.
+    Future<void> refresh() =>
+        ref.refreshPage(context, [driverBusDocumentsProvider(bus.id)]);
     return Scaffold(
       appBar: AbraTopBar(
         title: bus.registrationNumber,
         subtitle: bus.name.isNotEmpty ? bus.name : null,
-        onRefresh: () => ref.refresh(driverBusDocumentsProvider(bus.id).future),
+        onRefresh: refresh,
       ),
-      body: RefreshIndicator(
-        onRefresh: () => ref.refresh(driverBusDocumentsProvider(bus.id).future),
+      body: AbraPullToRefresh(
+        onRefresh: refresh,
         child: docs.when(
+          skipLoadingOnReload: true,
+          skipError: true,
           loading: () => const Center(child: CircularProgressIndicator()),
           error: (err, _) => _ErrorView(
             title: 'Unable to load the documents',

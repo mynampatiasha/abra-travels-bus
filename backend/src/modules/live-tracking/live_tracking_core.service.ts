@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { type Model, Types } from 'mongoose';
 import { ApiException } from '../../common/errors/api-exception';
@@ -15,6 +15,17 @@ import {
 } from './schemas/live-tracking.schema';
 import { isUserCrewOfTrip } from '../drivers/driver_identity';
 import { routeEndsOf } from '../trips/route_ends';
+import {
+  ACTIVE_TRIP_STATUSES,
+  STALE_AFTER_SECONDS,
+  busStatus,
+  isActiveTrip,
+  minutesUntil,
+  routeProgress,
+  type BusStatus,
+  type StopView,
+} from './route_progress';
+import { RoadRouteService, type LatLng } from './road_route.service';
 
 export interface LocationInput {
   latitude: number;
@@ -28,19 +39,32 @@ export interface LocationInput {
   etaMinutes?: number;
   batteryLevel?: number;
   networkStrength?: string;
+  /** When the phone took the fix (ISO). Missing means "now". */
+  recordedAt?: string;
 }
+
+export interface BatchResult {
+  accepted: number;
+  /** False once the trip is no longer running: the phone stops sharing. */
+  tripActive: boolean;
+}
+
+type TripDoc = Trip & { _id: Types.ObjectId };
 
 export interface LiveTrackingView {
   tripId: string;
   busRegistration: string;
   route: { from: string; to: string };
   driverName?: string;
-  latitude: number;
-  longitude: number;
+  /** Missing when no position has been received: never a placeholder. */
+  latitude?: number;
+  longitude?: number;
   address?: string;
   speed: number;
   heading: number;
   state: TrackingState;
+  status: BusStatus;
+  hasPosition: boolean;
   recordedAt: string;
   lastSeenSecondsAgo: number;
   isLive: boolean;
@@ -50,8 +74,41 @@ export interface LiveTrackingView {
   etaMinutes?: number;
   batteryLevel?: number;
   networkStrength?: string;
-  stops?: Array<{ name: string; arrived: boolean; etaMinutes?: number; arrivedAt?: string }>;
+  stops?: StopView[];
+  progressPercent?: number;
+  delayMinutes?: number;
+  busTypeName?: string;
+  checkedInCount?: number;
+  totalBooked?: number;
+  operatorName?: string;
+  operatorPhone?: string;
+  driverPhone?: string;
+  /** The road through the stops (Google encoded polyline); missing without a Maps key. */
+  routePolyline?: string;
+  /** Where `etaMinutes` comes from. */
+  etaSource?: 'TRAFFIC' | 'SCHEDULE';
 }
+
+/** The passenger's own boarding or dropping point. */
+export interface PassengerStop {
+  name: string;
+  address?: string;
+  latitude?: number;
+  longitude?: number;
+  /** Timetable time at this point, without the delay. */
+  scheduledAt?: string;
+  etaMinutes?: number;
+  etaSource?: 'TRAFFIC' | 'SCHEDULE';
+  passed: boolean;
+}
+
+export interface PassengerTrackingView extends LiveTrackingView {
+  boardingStop?: PassengerStop;
+  droppingStop?: PassengerStop;
+}
+
+const etaKey = (trip: { _id: Types.ObjectId }, target: StopView): string =>
+  `${String(trip._id)}:${target.pointId ?? target.name}`;
 
 @Injectable()
 export class LiveTrackingCoreService {
@@ -64,173 +121,226 @@ export class LiveTrackingCoreService {
     @InjectModel(BOOKING_MODEL) private readonly bookings: Model<BookingRow>,
     private readonly livePublisher: LivePublisher,
     private readonly rateLimiter: RateLimiterService,
+    @Optional() private readonly roads?: RoadRouteService,
   ) {}
 
   /**
    * C15 contract for Phase 7 (dashboard): Count of currently live trips.
    */
   async getLiveTripCount(): Promise<number> {
-    const fiveMinutesAgo = new Date(Date.now() - 5 * 60 * 1000);
-    return this.tracking.countDocuments({
-      recordedAt: { $gte: fiveMinutesAgo },
-      state: { $in: ['MOVING', 'IDLE'] },
+    const since = new Date(Date.now() - STALE_AFTER_SECONDS * 1000);
+    // A stopped bus (traffic, tea break) is still a live bus
+    const recent = await this.tracking.find({ recordedAt: { $gte: since } }).select({ tripId: 1 }).lean<LiveTracking[]>().exec();
+    if (recent.length === 0) return 0;
+    return this.trips.countDocuments({
+      _id: { $in: recent.map((d) => d.tripId) },
+      status: { $in: [...ACTIVE_TRIP_STATUSES] },
     });
   }
 
   /**
-   * Driver sends GPS ping every few seconds while trip is running.
+   * Driver sends one GPS ping while the trip is running.
    */
   async recordLocation(tripId: string, driverId: string, input: LocationInput): Promise<LiveTrackingView> {
-    if (!Types.ObjectId.isValid(tripId)) {
-      throw new ApiException('RESOURCE_NOT_FOUND', 'Trip not found.');
-    }
-    const tripObjectId = new Types.ObjectId(tripId);
-    const trip = await this.trips.findById(tripObjectId).lean<Trip & { _id: Types.ObjectId }>().exec();
-    if (!trip) {
-      throw new ApiException('RESOURCE_NOT_FOUND', 'Trip not found.');
-    }
-
-    const activeStatuses = ['BOARDING', 'DEPARTED', 'IN_TRANSIT', 'DELAYED'];
-    if (!activeStatuses.includes(trip.status)) {
+    const trip = await this.findTrip(tripId);
+    if (!isActiveTrip(trip.status)) {
       throw new ApiException(
         'VALIDATION_FAILED',
         `GPS location updates are only accepted while the trip is active (boarding, departed, in transit or delayed). Current status is ${trip.status}.`,
       );
     }
+    await this.assertCrew(trip, driverId);
+    await this.limit(['gps', 'driver', driverId || 'unknown'], 1, 2);
+    await this.store(trip, [input]);
+    return this.getTripTracking(tripId);
+  }
 
-    if (this.rateLimiter) {
-      const decision = await this.rateLimiter.hit(
-        this.rateLimiter.key('tracking', 'gps', 'driver', driverId || 'unknown'),
-        1,
-        2,
-      );
-      if (!decision.allowed) {
-        throw new ApiException('RATE_LIMITED', 'GPS location updates are rate limited to one per 2 seconds.', {
-          retryAfterSeconds: decision.retryAfterSeconds,
-        });
-      }
+  /**
+   * Several pings at once: what the phone kept while it had no network.
+   * A finished trip is answered with `tripActive: false`, not an error, so the phone can stop.
+   */
+  async recordLocations(tripId: string, driverId: string, points: LocationInput[]): Promise<BatchResult> {
+    const trip = await this.findTrip(tripId);
+    await this.assertCrew(trip, driverId);
+    if (!isActiveTrip(trip.status)) {
+      return { accepted: 0, tripActive: false };
     }
+    await this.limit(['gps-batch', 'driver', driverId || 'unknown'], 40, 60);
+    return { accepted: await this.store(trip, points), tripActive: true };
+  }
 
-    if (driverId && Types.ObjectId.isValid(driverId)) {
-      if (!(await isUserCrewOfTrip(this.trips.db, trip, driverId))) {
-        throw new ApiException('PERMISSION_DENIED', 'You are not assigned to this trip.');
-      }
-    }
-
-    const now = new Date();
-    const speed = input.speed ?? 0;
-    const heading = input.heading ?? 0;
-    const state: TrackingState = speed > 5 ? 'MOVING' : speed > 0 ? 'IDLE' : 'STOPPED';
-
-    const { from: routeFrom, to: routeTo } = await routeEndsOf(this.trips.db, trip);
-    const busReg = trip.bus?.registrationNumber ?? 'Bus';
-
-    const doc = await this.tracking.findOneAndUpdate(
-      { tripId: tripObjectId },
-      {
-        $set: {
-          operatorId: trip.operatorId,
-          busId: trip.busId,
-          busRegistration: busReg,
-          route: { from: routeFrom, to: routeTo },
-          driverId: trip.driverId,
-          driverName: trip.driverName ?? 'Driver',
-          latitude: input.latitude,
-          longitude: input.longitude,
-          address: input.address,
-          speed,
-          heading,
-          state,
-          recordedAt: now,
-          distanceCoveredKm: input.distanceCoveredKm,
-          distanceRemainingKm: input.distanceRemainingKm,
-          nextStopName: input.nextStopName,
-          etaMinutes: input.etaMinutes,
-          batteryLevel: input.batteryLevel,
-          networkStrength: input.networkStrength,
-        },
-      },
-      { upsert: true, new: true },
-    ).exec();
-
-    // Record breadcrumb for trip replay
-    void this.breadcrumbs.create({
-      tripId: tripObjectId,
-      latitude: input.latitude,
-      longitude: input.longitude,
-      speed,
-      heading,
-      recordedAt: now,
-    });
-
-    const view = this.mapToView(doc);
-
-    // Broadcast live updates
-    const topicPayload = {
-      tripId,
-      latitude: input.latitude,
-      longitude: input.longitude,
-      speed,
-      heading,
-      state,
-      recordedAt: now.toISOString(),
-      etaMinutes: input.etaMinutes,
-      nextStopName: input.nextStopName,
-    };
-
-    try {
-      this.livePublisher.toTopic('tracking', tripId, 'tracking.location', topicPayload);
-      this.livePublisher.toStaff('tracking.location', topicPayload);
-      if (trip.operatorId) {
-        this.livePublisher.toOperator(trip.operatorId.toHexString(), 'tracking.location', topicPayload);
-      }
-    } catch (err) {
-      this.logger.warn(`Failed to broadcast live tracking: ${String(err)}`);
-    }
-
-    return view;
+  /** The driver's own view of a trip they are crew of. */
+  async getDriverTracking(tripId: string, driverId: string): Promise<LiveTrackingView> {
+    await this.assertCrew(await this.findTrip(tripId), driverId);
+    return this.getTripTracking(tripId);
   }
 
   async getTripTracking(tripId: string): Promise<LiveTrackingView> {
-    if (!Types.ObjectId.isValid(tripId)) {
-      throw new ApiException('RESOURCE_NOT_FOUND', 'Trip not found.');
-    }
-    const doc = await this.tracking.findOne({ tripId: new Types.ObjectId(tripId) }).lean<LiveTracking>().exec();
-    if (!doc) {
-      // Fallback: check if trip exists
-      const trip = await this.trips.findById(new Types.ObjectId(tripId)).lean<Trip>().exec();
-      if (!trip) {
-        throw new ApiException('RESOURCE_NOT_FOUND', 'Trip not found.');
-      }
-      return {
-        tripId,
-        busRegistration: trip.bus?.registrationNumber ?? 'Bus',
-        route: await routeEndsOf(this.trips.db, trip),
-        driverName: trip.driverName,
-        latitude: trip.boardingPoints?.[0]?.location?.coordinates?.[1] ?? 17.385,
-        longitude: trip.boardingPoints?.[0]?.location?.coordinates?.[0] ?? 78.4867,
-        speed: 0,
-        heading: 0,
-        state: 'OFFLINE',
-        recordedAt: new Date().toISOString(),
-        lastSeenSecondsAgo: 9999,
-        isLive: false,
-      };
-    }
-
-    return this.mapToView(doc);
+    const trip = await this.findTrip(tripId);
+    return this.fullView(trip);
   }
 
+  /**
+   * What a passenger sees: the trip view plus the time to their own boarding and dropping
+   * points. The driver's phone number is given only while the trip is running.
+   */
+  async getPassengerTracking(
+    tripId: string,
+    points: { boardingPointId?: string; droppingPointId?: string },
+  ): Promise<PassengerTrackingView> {
+    const trip = await this.findTrip(tripId);
+    const view = await this.fullView(trip);
+    if (!isActiveTrip(trip.status)) view.driverPhone = undefined;
+    const [boardingStop, droppingStop] = await Promise.all([
+      this.passengerStop(trip, view, points.boardingPointId, 'boardingPoints'),
+      this.passengerStop(trip, view, points.droppingPointId, 'droppingPoints'),
+    ]);
+    return { ...view, boardingStop, droppingStop };
+  }
+
+  /** One trip with contacts, road line and traffic ETA. */
+  private async fullView(trip: TripDoc): Promise<LiveTrackingView> {
+    const doc = await this.tracking.findOne({ tripId: trip._id }).lean<LiveTracking>().exec();
+    const view = doc ? this.mapToView(doc, trip) : await this.viewWithoutPosition(trip);
+    await this.addContacts([view], [trip]);
+    await this.addRoadLine(view);
+
+    const last = view.stops?.[view.stops.length - 1];
+    if (last && view.isLive && !last.arrived) {
+      const minutes = await this.trafficMinutes(trip, view, last);
+      if (minutes !== undefined) {
+        view.etaMinutes = minutes;
+        view.etaSource = 'TRAFFIC';
+        last.etaMinutes = minutes;
+      }
+    }
+    return view;
+  }
+
+  private async passengerStop(
+    trip: TripDoc,
+    view: LiveTrackingView,
+    pointId: string | undefined,
+    list: 'boardingPoints' | 'droppingPoints',
+  ): Promise<PassengerStop | undefined> {
+    if (!pointId) return undefined;
+    const point = (trip[list] ?? []).find((p) => String(p.pointId) === pointId);
+    if (!point) return undefined;
+    const coordinates = point.location?.coordinates;
+    const located = view.stops?.find((s) => s.pointId === pointId);
+    const passed = trip.status === 'ARRIVED' || (located?.arrived ?? false);
+    const stop: PassengerStop = {
+      name: point.name,
+      address: point.address,
+      ...(coordinates?.length === 2 ? { longitude: coordinates[0], latitude: coordinates[1] } : {}),
+      ...(point.time ? { scheduledAt: new Date(point.time).toISOString() } : {}),
+      passed,
+    };
+    if (passed || !isActiveTrip(trip.status)) return stop;
+
+    const traffic = located && view.isLive ? await this.trafficMinutes(trip, view, located) : undefined;
+    const minutes = traffic ?? minutesUntil(point.time, trip.delayMinutes ?? 0, new Date());
+    if (minutes !== undefined) {
+      stop.etaMinutes = minutes;
+      stop.etaSource = traffic === undefined ? 'SCHEDULE' : 'TRAFFIC';
+    }
+    return stop;
+  }
+
+  /** By road from the bus, through the stops still ahead, to `target`. */
+  private async trafficMinutes(trip: TripDoc, view: LiveTrackingView, target: StopView): Promise<number | undefined> {
+    if (!this.roads || view.latitude === undefined || view.longitude === undefined) return undefined;
+    const stops = view.stops ?? [];
+    const index = stops.indexOf(target);
+    // Without progress along the route we cannot tell which stops are still ahead
+    if (index < 0 || view.progressPercent === undefined) return undefined;
+    const ahead: LatLng[] = stops.slice(0, index + 1).filter((s) => !s.arrived);
+    return this.roads.trafficMinutes(etaKey(trip, target), [
+      { latitude: view.latitude, longitude: view.longitude },
+      ...ahead,
+    ]);
+  }
+
+  private async addRoadLine(view: LiveTrackingView): Promise<void> {
+    if (!this.roads || !view.stops) return;
+    view.routePolyline = await this.roads.roadLine(view.stops);
+  }
+
+  /** Operator name and phone and the driver's phone, read in one go for all views. */
+  private async addContacts(views: LiveTrackingView[], trips: TripDoc[]): Promise<void> {
+    type Row = { _id: Types.ObjectId; displayName?: string; companyName?: string; phone?: string; contact?: { supportPhone?: string } };
+    const read = async (name: string, ids: Types.ObjectId[]): Promise<Map<string, Row>> => {
+      if (ids.length === 0) return new Map();
+      try {
+        const rows = await this.trips.db
+          .collection<Row>(name)
+          .find({ _id: { $in: ids } }, { projection: { displayName: 1, companyName: 1, phone: 1, contact: 1 } })
+          .toArray();
+        return new Map(rows.map((row) => [String(row._id), row]));
+      } catch (error) {
+        // Contacts are extra information: tracking still works without them
+        this.logger.warn(`Could not read ${name}: ${error instanceof Error ? error.message : 'error'}`);
+        return new Map();
+      }
+    };
+    const present = (ids: (Types.ObjectId | undefined)[]) => ids.filter((id): id is Types.ObjectId => Boolean(id));
+
+    const driverIds = present(trips.map((t) => t.driverId));
+    const [operators, crew] = await Promise.all([
+      read('operators', present(trips.map((t) => t.operatorId))),
+      read('operator_crew', driverIds),
+    ]);
+    // Older trips hold the driver's user id instead of the crew record's id
+    const users = await read('users', driverIds.filter((id) => !crew.has(String(id))));
+
+    const byTrip = new Map(trips.map((t) => [String(t._id), t]));
+    for (const view of views) {
+      const trip = byTrip.get(view.tripId);
+      if (!trip) continue;
+      const operator = operators.get(String(trip.operatorId));
+      view.operatorName = operator?.displayName || operator?.companyName || undefined;
+      view.operatorPhone = operator?.contact?.supportPhone || undefined;
+      const driver = String(trip.driverId);
+      view.driverPhone = crew.get(driver)?.phone || users.get(driver)?.phone || undefined;
+    }
+  }
+
+  private async viewWithoutPosition(trip: TripDoc): Promise<LiveTrackingView> {
+    const now = new Date();
+    const route = routeProgress(trip, undefined, now);
+    return {
+      tripId: String(trip._id),
+      busRegistration: trip.bus?.registrationNumber ?? 'Bus',
+      route: await routeEndsOf(this.trips.db, trip),
+      driverName: trip.driverName,
+      speed: 0,
+      heading: 0,
+      state: 'OFFLINE',
+      status: busStatus(trip.status, undefined),
+      hasPosition: false,
+      // Epoch, so that an older app never reads "no position" as a fresh one
+      recordedAt: new Date(0).toISOString(),
+      lastSeenSecondsAgo: Math.round(now.getTime() / 1000),
+      isLive: false,
+      etaMinutes: isActiveTrip(trip.status) ? minutesUntil(trip.arrivalAt, trip.delayMinutes ?? 0, now) : undefined,
+      ...this.tripFields(trip),
+      stops: route.stops,
+      progressPercent: route.progressPercent,
+    };
+  }
+
+  /** The latest 5000 points (about 11 hours at one every 8 seconds), oldest first. */
   async getTripReplay(tripId: string): Promise<LiveTrackingBreadcrumb[]> {
     if (!Types.ObjectId.isValid(tripId)) {
       throw new ApiException('RESOURCE_NOT_FOUND', 'Trip not found.');
     }
-    return this.breadcrumbs
+    const latest = await this.breadcrumbs
       .find({ tripId: new Types.ObjectId(tripId) })
-      .sort({ recordedAt: 1 })
-      .limit(1000)
+      .sort({ recordedAt: -1 })
+      .limit(5000)
       .lean<LiveTrackingBreadcrumb[]>()
       .exec();
+    return latest.reverse();
   }
 
   async getOperatorLiveBuses(operatorIds: string | readonly string[]): Promise<LiveTrackingView[]> {
@@ -238,28 +348,19 @@ export class LiveTrackingCoreService {
       .filter((id) => Types.ObjectId.isValid(id))
       .map((id) => new Types.ObjectId(id));
     if (list.length === 0) return [];
-    const docs = await this.tracking
-      .find({ operatorId: { $in: list } })
-      .sort({ recordedAt: -1 })
-      .lean<LiveTracking[]>()
-      .exec();
-    return docs.map((d) => this.mapToView(d));
+    return this.runningBuses({ operatorId: { $in: list } });
   }
 
   async getAdminTrackingTrips(filters?: { status?: string; search?: string }): Promise<LiveTrackingView[]> {
-    const query: Record<string, unknown> = {};
-    if (filters?.status) {
-      query.state = filters.status.toUpperCase();
+    let buses = await this.runningBuses({});
+    const text = filters?.search?.trim().toLowerCase();
+    if (text) {
+      buses = buses.filter((b) =>
+        [b.busRegistration, b.route.from, b.route.to].some((v) => v.toLowerCase().includes(text)),
+      );
     }
-    if (filters?.search) {
-      query.$or = [
-        { busRegistration: { $regex: filters.search, $options: 'i' } },
-        { 'route.from': { $regex: filters.search, $options: 'i' } },
-        { 'route.to': { $regex: filters.search, $options: 'i' } },
-      ];
-    }
-    const docs = await this.tracking.find(query).sort({ recordedAt: -1 }).limit(100).lean<LiveTracking[]>().exec();
-    return docs.map((d) => this.mapToView(d));
+    const wanted = filters?.status?.toUpperCase();
+    return wanted ? buses.filter((b) => b.status === wanted || b.state === wanted) : buses;
   }
 
   /**
@@ -299,13 +400,13 @@ export class LiveTrackingCoreService {
       .lean<BookingRow>()
       .exec();
 
-    if (!booking) {
+    if (!booking || !['CONFIRMED', 'PARTIALLY_CANCELLED'].includes(booking.status)) {
       return { found: false, message: 'No active trip found for this PNR.' };
     }
 
     const trip = await this.trips
       .findById(booking.tripId)
-      .select({ route: 1, departureAt: 1, status: 1 })
+      .select({ route: 1, routeId: 1, originCityId: 1, destinationCityId: 1, departureAt: 1, status: 1 })
       .lean<Trip>()
       .exec();
 
@@ -313,15 +414,15 @@ export class LiveTrackingCoreService {
       return { found: false, message: 'No active trip found for this PNR.' };
     }
 
-    const tracking = await this.tracking
-      .findOne({ tripId: booking.tripId })
-      .lean<LiveTracking>()
-      .exec();
+    // A position is shown only while the bus is running
+    const tracking = isActiveTrip(trip.status)
+      ? await this.tracking.findOne({ tripId: booking.tripId }).lean<LiveTracking>().exec()
+      : null;
 
     const secondsAgo = tracking
       ? Math.round((Date.now() - new Date(tracking.recordedAt).getTime()) / 1000)
       : 9999;
-    const isLive = secondsAgo < 300;
+    const isLive = secondsAgo < STALE_AFTER_SECONDS;
 
     return {
       found: true,
@@ -338,41 +439,213 @@ export class LiveTrackingCoreService {
     };
   }
 
-  private mapToView(doc: LiveTracking): LiveTrackingView {
-    const recordedAtDate = new Date(doc.recordedAt);
-    const secondsAgo = Math.max(0, Math.round((Date.now() - recordedAtDate.getTime()) / 1000));
-    const isLive = secondsAgo < 300; // Under 5 minutes is live
+  private async findTrip(tripId: string): Promise<TripDoc> {
+    if (!Types.ObjectId.isValid(tripId)) {
+      throw new ApiException('RESOURCE_NOT_FOUND', 'Trip not found.');
+    }
+    const trip = await this.trips.findById(new Types.ObjectId(tripId)).lean<TripDoc>().exec();
+    if (!trip) {
+      throw new ApiException('RESOURCE_NOT_FOUND', 'Trip not found.');
+    }
+    return trip;
+  }
 
-    const tid = doc.tripId?.toHexString ? doc.tripId.toHexString() : String(doc.tripId ?? '');
+  private async assertCrew(trip: TripDoc, driverId: string): Promise<void> {
+    if (driverId && Types.ObjectId.isValid(driverId)) {
+      if (!(await isUserCrewOfTrip(this.trips.db, trip, driverId))) {
+        throw new ApiException('PERMISSION_DENIED', 'You are not assigned to this trip.');
+      }
+    }
+  }
+
+  private async limit(parts: [string, string, string], max: number, seconds: number): Promise<void> {
+    if (!this.rateLimiter) return;
+    const decision = await this.rateLimiter.hit(this.rateLimiter.key('tracking', ...parts), max, seconds);
+    if (!decision.allowed) {
+      throw new ApiException('RATE_LIMITED', 'GPS location updates are rate limited. Please slow down.', {
+        retryAfterSeconds: decision.retryAfterSeconds,
+      });
+    }
+  }
+
+  /** Saves breadcrumbs, moves the bus to the newest point and tells the live screens. */
+  private async store(trip: TripDoc, inputs: LocationInput[]): Promise<number> {
+    const now = Date.now();
+    const points = inputs
+      .map((input) => {
+        const taken = input.recordedAt ? Date.parse(input.recordedAt) : now;
+        // A phone clock that runs ahead must not freeze the bus in the future
+        const at = new Date(Number.isNaN(taken) || taken > now ? now : taken);
+        return { ...input, at, speed: input.speed ?? 0, heading: input.heading ?? 0 };
+      })
+      // Nothing older than a day: that belongs to no running trip
+      .filter((p) => now - p.at.getTime() < 24 * 60 * 60 * 1000)
+      .sort((a, b) => a.at.getTime() - b.at.getTime());
+    const newest = points[points.length - 1];
+    if (!newest) return 0;
+
+    // Upsert on (trip, time): a batch sent twice leaves no duplicates
+    await this.breadcrumbs.bulkWrite(
+      points.map((p) => ({
+        updateOne: {
+          filter: { tripId: trip._id, recordedAt: p.at },
+          update: {
+            $setOnInsert: {
+              tripId: trip._id,
+              latitude: p.latitude,
+              longitude: p.longitude,
+              speed: p.speed,
+              heading: p.heading,
+              recordedAt: p.at,
+            },
+          },
+          upsert: true,
+        },
+      })),
+    );
+
+    const current = await this.tracking.findOne({ tripId: trip._id }).select({ recordedAt: 1 }).lean<LiveTracking>().exec();
+    // Late points go into the replay but never move the bus backwards
+    if (current && new Date(current.recordedAt).getTime() >= newest.at.getTime()) return points.length;
+
+    const state: TrackingState = newest.speed > 5 ? 'MOVING' : newest.speed > 0 ? 'IDLE' : 'STOPPED';
+    const { from, to } = await routeEndsOf(this.trips.db, trip);
+    const doc = await this.tracking
+      .findOneAndUpdate(
+        { tripId: trip._id },
+        {
+          $set: {
+            operatorId: trip.operatorId,
+            busId: trip.busId,
+            busRegistration: trip.bus?.registrationNumber ?? 'Bus',
+            route: { from, to },
+            driverId: trip.driverId,
+            driverName: trip.driverName ?? 'Driver',
+            latitude: newest.latitude,
+            longitude: newest.longitude,
+            address: newest.address,
+            speed: newest.speed,
+            heading: newest.heading,
+            state,
+            recordedAt: newest.at,
+            distanceCoveredKm: newest.distanceCoveredKm,
+            distanceRemainingKm: newest.distanceRemainingKm,
+            nextStopName: newest.nextStopName,
+            etaMinutes: newest.etaMinutes,
+            batteryLevel: newest.batteryLevel,
+            networkStrength: newest.networkStrength,
+          },
+        },
+        { upsert: true, new: true },
+      )
+      .lean<LiveTracking>()
+      .exec();
+
+    this.broadcast(trip, this.mapToView(doc!, trip));
+    return points.length;
+  }
+
+  private broadcast(trip: TripDoc, view: LiveTrackingView): void {
+    const payload = {
+      tripId: view.tripId,
+      latitude: view.latitude,
+      longitude: view.longitude,
+      speed: view.speed,
+      heading: view.heading,
+      state: view.state,
+      status: view.status,
+      recordedAt: view.recordedAt,
+      etaMinutes: view.etaMinutes,
+      etaSource: view.etaSource,
+      nextStopName: view.nextStopName,
+      nextStopEtaMinutes: view.stops?.find((s) => s.name === view.nextStopName)?.etaMinutes,
+      progressPercent: view.progressPercent,
+    };
+    try {
+      this.livePublisher.toTopic('tracking', view.tripId, 'tracking.location', payload);
+      this.livePublisher.toStaff('tracking.location', payload);
+      if (trip.operatorId) {
+        this.livePublisher.toOperator(trip.operatorId.toHexString(), 'tracking.location', payload);
+      }
+    } catch (err) {
+      this.logger.warn(`Failed to broadcast live tracking: ${String(err)}`);
+    }
+  }
+
+  /** Every running trip, also one whose phone has sent nothing yet (finished trips drop off). */
+  private async runningBuses(tripQuery: Record<string, unknown>): Promise<LiveTrackingView[]> {
+    const trips = await this.trips
+      .find({ ...tripQuery, status: { $in: [...ACTIVE_TRIP_STATUSES] } })
+      .lean<TripDoc[]>()
+      .exec();
+    if (trips.length === 0) return [];
+    const docs = await this.tracking
+      .find({ tripId: { $in: trips.map((t) => t._id) } })
+      .lean<LiveTracking[]>()
+      .exec();
+    const byTrip = new Map(docs.map((d) => [String(d.tripId), d]));
+    const views = await Promise.all(
+      trips.map((trip) => {
+        const doc = byTrip.get(String(trip._id));
+        return doc ? this.mapToView(doc, trip) : this.viewWithoutPosition(trip);
+      }),
+    );
+    await this.addContacts(views, trips);
+    await Promise.all(views.map((view) => this.addRoadLine(view)));
+    return views;
+  }
+
+  private tripFields(trip: TripDoc): Partial<LiveTrackingView> {
     return {
-      tripId: tid,
+      delayMinutes: trip.status === 'DELAYED' ? (trip.delayMinutes ?? 0) : 0,
+      busTypeName: trip.bus?.busTypeName,
+      checkedInCount: trip.checkedInCount ?? 0,
+      totalBooked: trip.seatCounts?.booked ?? 0,
+    };
+  }
+
+  private mapToView(doc: LiveTracking, trip: TripDoc): LiveTrackingView {
+    const now = new Date();
+    const recordedAt = new Date(doc.recordedAt);
+    const secondsAgo = Math.max(0, Math.round((now.getTime() - recordedAt.getTime()) / 1000));
+    const status = busStatus(trip.status, secondsAgo);
+    const isLive = status === 'LIVE' || status === 'DELAYED';
+    const route = routeProgress(trip, { latitude: doc.latitude, longitude: doc.longitude }, now);
+
+    // A recent traffic answer wins over the timetable, so live updates do not jump back and forth
+    const last = route.stops[route.stops.length - 1];
+    const traffic = isLive && last && !last.arrived ? this.roads?.peekMinutes(etaKey(trip, last)) : undefined;
+    const scheduled = isActiveTrip(trip.status)
+      ? minutesUntil(trip.arrivalAt, trip.delayMinutes ?? 0, now)
+      : undefined;
+    if (traffic !== undefined && last) last.etaMinutes = traffic;
+
+    return {
+      tripId: String(doc.tripId),
       busRegistration: doc.busRegistration ?? 'Bus',
-      route: {
-        from: doc.route?.from ?? '',
-        to: doc.route?.to ?? '',
-      },
+      route: { from: doc.route?.from ?? '', to: doc.route?.to ?? '' },
       driverName: doc.driverName,
       latitude: doc.latitude,
       longitude: doc.longitude,
       address: doc.address,
-      speed: doc.speed ?? 0,
+      speed: isLive ? (doc.speed ?? 0) : 0,
       heading: doc.heading ?? 0,
       state: isLive ? doc.state : 'OFFLINE',
-      recordedAt: recordedAtDate.toISOString(),
+      status,
+      hasPosition: true,
+      recordedAt: recordedAt.toISOString(),
       lastSeenSecondsAgo: secondsAgo,
       isLive,
       distanceCoveredKm: doc.distanceCoveredKm,
       distanceRemainingKm: doc.distanceRemainingKm,
-      nextStopName: doc.nextStopName,
-      etaMinutes: doc.etaMinutes,
+      nextStopName: route.nextStopName ?? doc.nextStopName,
+      etaMinutes: traffic ?? scheduled,
+      etaSource: traffic !== undefined ? 'TRAFFIC' : scheduled !== undefined ? 'SCHEDULE' : undefined,
       batteryLevel: doc.batteryLevel,
       networkStrength: doc.networkStrength,
-      stops: (doc.stops ?? []).map((s) => ({
-        name: s.name,
-        arrived: s.arrived,
-        etaMinutes: s.etaMinutes,
-        arrivedAt: s.arrivedAt ? new Date(s.arrivedAt).toISOString() : undefined,
-      })),
+      stops: route.stops,
+      progressPercent: route.progressPercent,
+      ...this.tripFields(trip),
     };
   }
 }

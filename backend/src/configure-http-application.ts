@@ -23,14 +23,15 @@ export function configureHttpApplication(app: NestExpressApplication): void {
   app.use(requestIdMiddleware);
   app.useLogger(app.get(Logger));
 
-  // Live notifications: web origins from CORS_ALLOWED_ORIGINS, rooms shared through Redis
+  // Live notifications: web origins from CORS_ALLOWED_ORIGINS (and local ports in development),
+  // rooms shared through Redis
   app.useWebSocketAdapter(
-    new RedisIoAdapter(app, config.get('REDIS_URL'), config.get('CORS_ALLOWED_ORIGINS')),
+    new RedisIoAdapter(app, config.get('REDIS_URL'), config.corsAllowedOrigins),
   );
 
   app.use(helmet());
   app.enableCors({
-    origin: config.get('CORS_ALLOWED_ORIGINS'),
+    origin: config.corsAllowedOrigins,
     credentials: true,
     exposedHeaders: ['X-Request-Id'],
   });

@@ -1,5 +1,6 @@
 // Phase 7B: Dashboard (D.1), Reports (D.32) and Popular routes (D.28) read everything from the
 // backend; these tests answer with a fake server shaped like the real one.
+import 'package:admin_app/features/dashboard/dashboard_detail_overlay.dart';
 import 'package:admin_app/features/dashboard/insights_api.dart';
 import 'package:admin_app/routing/admin_routes.dart';
 import 'package:flutter/material.dart';
@@ -238,7 +239,8 @@ void main() {
       await openAt(tester, Persona.superAdmin, AdminRoutes.dashboard);
       await tester.tap(find.byKey(const Key('card-bookings')));
       await settle(tester);
-      expect(find.byKey(const Key('card-bookings')), findsNothing);
+      // The records open in a panel on top of the dashboard.
+      expect(find.byType(DashboardDetailOverlay), findsOneWidget);
     });
   });
 

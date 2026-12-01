@@ -92,7 +92,18 @@ class AbraFormatters {
       DateFormat.yMMMEd(localeTag).format(value);
 
   /// A time of day in the locale's 12- or 24-hour convention.
-  String time(DateTime value) => DateFormat.jm(localeTag).format(value);
+  ///
+  /// The date data of some languages (Kannada, Marathi) marks the half of the
+  /// day with a lone "a" or "p", which reads as a cut-off word, so those are
+  /// written AM and PM.
+  String time(DateTime value) {
+    final text = DateFormat.jm(localeTag).format(value);
+    final half = DateFormat('a', localeTag).format(value);
+    if (half != 'a' && half != 'p') return text;
+    if (!text.endsWith(half)) return text;
+    return '${text.substring(0, text.length - half.length)}'
+        '${value.hour < 12 ? 'AM' : 'PM'}';
+  }
 
   String dateTime(DateTime value) => '${date(value)}, ${time(value)}';
 }

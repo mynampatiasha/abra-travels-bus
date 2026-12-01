@@ -1,4 +1,4 @@
-import 'package:flutter/widgets.dart';
+﻿import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -72,7 +72,6 @@ final customerRouterProvider = Provider<GoRouter>((ref) {
         AppRoutes.language,
         (state) => LanguageScreen(
           isFirstLaunch: state.uri.queryParameters['onboarding'] == '1',
-          continueToSignIn: state.uri.queryParameters['next'] == 'login',
         ),
       ),
       _page(AppRoutes.login, (_) => const LoginScreen()),

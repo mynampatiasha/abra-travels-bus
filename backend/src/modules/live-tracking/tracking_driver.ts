@@ -1,4 +1,4 @@
-import { Body, Controller, HttpCode, Param, Post } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, Post } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { z } from 'zod';
 import { CurrentActor } from '../../common/decorators/current-actor.decorator';
@@ -22,8 +22,14 @@ export const LocationUpdateSchema = z.object({
   etaMinutes: z.number().min(0).optional(),
   batteryLevel: z.number().min(0).max(100).optional(),
   networkStrength: z.string().optional(),
+  recordedAt: z.string().datetime().optional(),
 });
 export class LocationUpdateDto extends createZodDto(LocationUpdateSchema) {}
+
+export const LocationBatchSchema = z.object({
+  points: z.array(LocationUpdateSchema).min(1).max(100),
+});
+export class LocationBatchDto extends createZodDto(LocationBatchSchema) {}
 
 @ApiTags('Driver Tracking')
 @RequireFeature('live_tracking')
@@ -46,5 +52,33 @@ export class TrackingDriverController {
       throw new ApiException('PERMISSION_DENIED', 'Only drivers can send GPS location.');
     }
     return this.trackingService.recordLocation(id, actor.userId, body);
+  }
+
+  @Post(':id/locations')
+  @HttpCode(200)
+  @RequirePermission('tracking.send')
+  @ApiOperation({ summary: 'Driver sends several GPS points, including ones kept while offline' })
+  @ZodApiBody(LocationBatchDto)
+  async updateLocations(
+    @CurrentActor() actor: AuthenticatedUserActor,
+    @Param('id') id: string,
+    @Body() body: LocationBatchDto,
+  ) {
+    this.assertDriver(actor);
+    return this.trackingService.recordLocations(id, actor.userId, body.points);
+  }
+
+  @Get(':id/tracking')
+  @RequirePermission('tracking.send')
+  @ApiOperation({ summary: 'Tracking of a trip the driver is assigned to' })
+  async getTracking(@CurrentActor() actor: AuthenticatedUserActor, @Param('id') id: string) {
+    this.assertDriver(actor);
+    return this.trackingService.getDriverTracking(id, actor.userId);
+  }
+
+  private assertDriver(actor: AuthenticatedUserActor): void {
+    if (actor.userType !== 'DRIVER') {
+      throw new ApiException('PERMISSION_DENIED', 'Only drivers can use driver tracking.');
+    }
   }
 }

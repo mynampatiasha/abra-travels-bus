@@ -6,6 +6,7 @@ import 'package:shared_theme/shared_theme.dart';
 import 'package:shared_ui/shared_ui.dart';
 
 import '../../app/providers.dart';
+import '../../core/page_refresh.dart';
 import '../../l10n/customer_strings.dart';
 import '../../routing/app_routes.dart';
 
@@ -186,17 +187,21 @@ class MessagesArchiveScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AbraLocalizations.of(context);
     final state = ref.watch(customerMessagesProvider);
+    Future<void> refresh() =>
+        ref.refreshPage(context, [customerMessagesProvider]);
 
     return Scaffold(
       appBar: AbraTopBar(
         title: l10n.text(CustomerStrings.messagesArchiveTitle),
-        onRefresh: () => ref.refresh(customerMessagesProvider.future),
+        onRefresh: refresh,
       ),
-      body: RefreshIndicator(
-        onRefresh: () => ref.refresh(customerMessagesProvider.future),
+      body: AbraPullToRefresh(
+        onRefresh: refresh,
         child: AbraPageContainer(
           maxWidth: AbraSizes.maxFormWidth * 1.3,
           child: state.when(
+            skipLoadingOnReload: true,
+            skipError: true,
             loading: () => const Center(
               child: Padding(
                 padding: EdgeInsets.all(AbraSpacing.xxl),

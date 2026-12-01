@@ -63,60 +63,10 @@ class _AdminOffersPageState extends ConsumerState<AdminOffersPage>
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Breadcrumbs
-            Row(
-              children: [
-                Text(
-                  'Marketing',
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: isDark ? const Color(0xFF8BA2B9) : const Color(0xFF64748B),
-                  ),
-                ),
-                Text(
-                  ' / ',
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: isDark ? const Color(0xFF8BA2B9) : const Color(0xFF64748B),
-                  ),
-                ),
-                Text(
-                  'Offers and coupons',
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: isDark ? Colors.white : const Color(0xFF0F172A),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-
             // Header Row
             Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              mainAxisAlignment: MainAxisAlignment.end,
               children: [
-                Expanded(child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Offers and coupons',
-                      style: TextStyle(
-                        fontSize: 24,
-                        fontWeight: FontWeight.bold,
-                        color: isDark ? Colors.white : const Color(0xFF0F172A),
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'Discount codes. They are checked on the server when a booking is made.',
-                      style: TextStyle(
-                        fontSize: 14,
-                        color: isDark ? const Color(0xFF8BA2B9) : const Color(0xFF64748B),
-                      ),
-                    ),
-                  ],
-                )),
                 OutlinedButton.icon(
                   onPressed: _export,
                   icon: const Icon(Icons.download, size: 16),

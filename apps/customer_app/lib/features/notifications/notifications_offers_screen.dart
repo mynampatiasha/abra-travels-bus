@@ -10,6 +10,7 @@ import 'package:shared_ui/shared_ui.dart';
 
 import '../../core/async_value_view.dart';
 import '../../core/format/dates.dart';
+import '../../core/page_refresh.dart';
 import '../../core/ui/adaptive_sheet.dart';
 import '../../core/ui/chips.dart';
 import '../../core/ui/illustration.dart';
@@ -61,6 +62,9 @@ class NotificationsScreen extends ConsumerWidget {
     final filter = ref.watch(notificationFilterProvider);
     final unread = value.value?.where((item) => !item.read).length ?? 0;
     final gutter = AbraResponsive.gutter(context);
+    // The chosen filter stays; the list reloads from the server.
+    Future<void> refresh() =>
+        ref.refreshPage(context, [notificationsProvider]);
 
     return Scaffold(
       appBar: AbraTopBar(
@@ -70,7 +74,7 @@ class NotificationsScreen extends ConsumerWidget {
                 'count': unread,
               })
             : null,
-        onRefresh: () => ref.refresh(notificationsProvider.future),
+        onRefresh: refresh,
         actions: <Widget>[
           IconButton(
             tooltip: l10n.text(CustomerStrings.notifOffersAction),
@@ -79,8 +83,8 @@ class NotificationsScreen extends ConsumerWidget {
           ),
         ],
       ),
-      body: RefreshIndicator(
-        onRefresh: () => ref.refresh(notificationsProvider.future),
+      body: AbraPullToRefresh(
+        onRefresh: refresh,
         child: Align(
           alignment: Alignment.topCenter,
           child: ConstrainedBox(
@@ -569,24 +573,18 @@ class _OffersScreenState extends ConsumerState<OffersScreen> {
     final banners = ref.watch(offerBannersProvider);
     final now = ref.read(bookingClockProvider)();
     final gutter = AbraResponsive.gutter(context);
+    // Offers and their banners, both at once.
+    Future<void> refresh() =>
+        ref.refreshPage(context, [offersProvider, offerBannersProvider]);
 
     return Scaffold(
       appBar: AbraTopBar(
         title: l10n.text(CustomerStrings.offersTitle),
         subtitle: l10n.text(CustomerStrings.offersSubtitle),
-        onRefresh: () {
-          ref
-            ..invalidate(offersProvider)
-            ..invalidate(offerBannersProvider);
-        },
+        onRefresh: refresh,
       ),
-      body: RefreshIndicator(
-        onRefresh: () async {
-          ref
-            ..invalidate(offersProvider)
-            ..invalidate(offerBannersProvider);
-          await ref.read(offersProvider.future);
-        },
+      body: AbraPullToRefresh(
+        onRefresh: refresh,
         child: Align(
           alignment: Alignment.topCenter,
           child: ConstrainedBox(

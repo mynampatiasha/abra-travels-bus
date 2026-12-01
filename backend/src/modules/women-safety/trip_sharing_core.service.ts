@@ -13,6 +13,16 @@ import { AuditedChangeRunner } from '../rbac/services/audited-change.service';
 import { TRIP_MODEL, type Trip } from '../trips/schemas/trip.schema';
 import { TRIP_SHARE_MODEL, type TripShare } from './schemas/trip-share.schema';
 import { routeEndsOf } from '../trips/route_ends';
+import { AppConfigService } from '../../config/app-config.service';
+import {
+  STALE_AFTER_SECONDS,
+  busStatus,
+  isActiveTrip,
+  minutesUntil,
+  routeProgress,
+  type BusStatus,
+  type StopView,
+} from '../live-tracking/route_progress';
 
 export interface CreateTripShareInput {
   tripId: string;
@@ -35,12 +45,19 @@ export class TripSharingCoreService {
     @Optional() private readonly eventRouter?: EventRouter,
     @Optional() @InjectModel(BOOKING_MODEL) private readonly bookings?: Model<BookingRow>,
     @Optional() private readonly rateLimiter?: RateLimiterService,
+    @Optional() private readonly config?: AppConfigService,
   ) {}
+
+  /** The full web address family members open. */
+  private linkFor(token: string): string {
+    const site = (this.config?.get('PUBLIC_WEBSITE_URL') ?? 'https://abratravels.in').replace(/\/+$/, '');
+    return `${site}/track/share/${token}`;
+  }
 
   async createShare(
     actor: AuthenticatedUserActor,
     input: CreateTripShareInput,
-  ): Promise<{ shareId: string; token: string; shareUrl: string }> {
+  ): Promise<{ shareId: string; token: string; shareUrl: string; expiresAt: string }> {
     if (!Types.ObjectId.isValid(input.tripId)) {
       throw new ApiException('RESOURCE_NOT_FOUND', 'Trip not found.');
     }
@@ -94,7 +111,7 @@ export class TripSharingCoreService {
       isRevoked: false,
     });
 
-    const shareUrl = `/public/share/${token}`;
+    const shareUrl = this.linkFor(token);
 
     if (this.auditedChanges) {
       void this.auditedChanges
@@ -128,6 +145,7 @@ export class TripSharingCoreService {
       shareId: share._id.toHexString(),
       token,
       shareUrl,
+      expiresAt: expiresAt.toISOString(),
     };
   }
 
@@ -145,11 +163,19 @@ export class TripSharingCoreService {
     route?: { from: string; to: string };
     status?: string;
     busRegistration?: string;
+    operatorName?: string;
     latitude?: number;
     longitude?: number;
     speed?: number;
     heading?: number;
     isLive?: boolean;
+    busStatus?: BusStatus;
+    lastSeenSecondsAgo?: number;
+    etaMinutes?: number;
+    delayMinutes?: number;
+    nextStopName?: string;
+    progressPercent?: number;
+    stops?: StopView[];
     message?: string;
   }> {
     if (clientIp && this.rateLimiter) {
@@ -173,20 +199,47 @@ export class TripSharingCoreService {
       return { active: false, message: 'Trip sharing has ended because the bus has arrived at its destination.' };
     }
 
-    const track = await this.tracking.findOne({ tripId: share.tripId }).lean<LiveTracking>().exec();
-    const isLive = track ? Math.round((Date.now() - new Date(track.recordedAt).getTime()) / 1000) < 300 : false;
+    // A position is shown only while the bus is running, never an old one from before
+    const track = isActiveTrip(trip.status)
+      ? await this.tracking.findOne({ tripId: share.tripId }).lean<LiveTracking>().exec()
+      : null;
+    const now = new Date();
+    const secondsAgo = track ? Math.max(0, Math.round((now.getTime() - new Date(track.recordedAt).getTime()) / 1000)) : undefined;
+    const isLive = secondsAgo !== undefined && secondsAgo < STALE_AFTER_SECONDS;
+    const delayMinutes = trip.status === 'DELAYED' ? (trip.delayMinutes ?? 0) : 0;
+    const progress = routeProgress(trip, track ?? undefined, now);
 
     return {
       active: true,
       route: await routeEndsOf(this.trips.db, trip),
       status: trip.status,
       busRegistration: trip.bus?.registrationNumber ?? 'Bus',
+      operatorName: await this.operatorName(trip.operatorId),
       latitude: track?.latitude,
       longitude: track?.longitude,
-      speed: track?.speed ?? 0,
+      speed: isLive ? (track?.speed ?? 0) : 0,
       heading: track?.heading ?? 0,
       isLive,
+      busStatus: busStatus(trip.status, secondsAgo),
+      lastSeenSecondsAgo: secondsAgo,
+      etaMinutes: isActiveTrip(trip.status) ? minutesUntil(trip.arrivalAt, delayMinutes, now) : undefined,
+      delayMinutes,
+      nextStopName: progress.nextStopName,
+      progressPercent: progress.progressPercent,
+      stops: progress.stops,
     };
+  }
+
+  private async operatorName(operatorId?: Types.ObjectId): Promise<string | undefined> {
+    if (!operatorId) return undefined;
+    try {
+      const operator = await this.trips.db
+        .collection<{ displayName?: string; companyName?: string }>('operators')
+        .findOne({ _id: operatorId }, { projection: { displayName: 1, companyName: 1 } });
+      return operator?.displayName || operator?.companyName;
+    } catch {
+      return undefined;
+    }
   }
 
   async revokeShare(
@@ -236,7 +289,7 @@ export class TripSharingCoreService {
 
   async listCustomerShares(customerId: string): Promise<TripShare[]> {
     if (!Types.ObjectId.isValid(customerId)) return [];
-    return this.shares
+    const shares = await this.shares
       .find({
         customerId: new Types.ObjectId(customerId),
         isRevoked: false,
@@ -245,6 +298,7 @@ export class TripSharingCoreService {
       .sort({ createdAt: -1 })
       .lean<TripShare[]>()
       .exec();
+    return shares.map((share) => ({ ...share, shareUrl: this.linkFor(share.token) }));
   }
 
   private routeDomainEvent(eventType: string, payload: Record<string, unknown>) {

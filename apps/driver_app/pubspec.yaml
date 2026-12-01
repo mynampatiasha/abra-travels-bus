@@ -1,4 +1,4 @@
-name: driver_app
+﻿name: driver_app
 description: "Abra Travels mobile app for bus drivers and conductors."
 publish_to: none
 version: 0.1.0+1
@@ -17,6 +17,10 @@ dependencies:
   go_router: ^16.0.0
   dio: ^5.7.0
   file_picker: ^11.0.0
+  url_launcher: ^6.3.0
+  geolocator: 14.0.2
+  geolocator_android: any
+  geolocator_apple: any
   meta: ^1.16.0
   shared_authentication:
   shared_core:

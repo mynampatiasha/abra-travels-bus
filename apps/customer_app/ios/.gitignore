@@ -32,3 +32,6 @@ Runner/GeneratedPluginRegistrant.*
 !default.mode2v3
 !default.pbxuser
 !default.perspectivev3
+
+# Google Maps key for iPhone builds (see Flutter/Secrets.xcconfig.example)
+Flutter/Secrets.xcconfig

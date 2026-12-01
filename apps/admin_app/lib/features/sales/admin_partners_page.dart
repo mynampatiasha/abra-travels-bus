@@ -68,28 +68,18 @@ class _AdminPartnersPageState extends ConsumerState<AdminPartnersPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          Row(
-            children: <Widget>[
-              const Expanded(
-                child: Text(
-                  'Partners',
-                  style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
-                ),
+          if (_can(PermissionKeys.partnersCreate)) ...<Widget>[
+            Align(
+              alignment: Alignment.centerRight,
+              child: FilledButton.icon(
+                key: const Key('add-partner'),
+                onPressed: _add,
+                icon: const Icon(Icons.add),
+                label: const Text('Add partner'),
               ),
-              if (_can(PermissionKeys.partnersCreate))
-                FilledButton.icon(
-                  key: const Key('add-partner'),
-                  onPressed: _add,
-                  icon: const Icon(Icons.add),
-                  label: const Text('Add partner'),
-                ),
-            ],
-          ),
-          const Text(
-            'Agents and companies that book seats through the partner API, paid from their prepaid wallet.',
-            style: TextStyle(color: AbraColors.textSecondary),
-          ),
-          const SizedBox(height: AbraSpacing.lg),
+            ),
+            const SizedBox(height: AbraSpacing.lg),
+          ],
           Expanded(
             child: FutureBuilder<List<JsonMap>>(
               future: _future,

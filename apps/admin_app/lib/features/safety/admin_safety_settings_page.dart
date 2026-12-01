@@ -203,62 +203,10 @@ class _AdminSafetySettingsPageState extends ConsumerState<AdminSafetySettingsPag
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Breadcrumbs
-            Row(
-              children: [
-                Text(
-                  'Safety',
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: isDark ? const Color(0xFF8BA2B9) : const Color(0xFF64748B),
-                  ),
-                ),
-                Text(
-                  ' / ',
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: isDark ? const Color(0xFF8BA2B9) : const Color(0xFF64748B),
-                  ),
-                ),
-                Text(
-                  'Settings',
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: isDark ? Colors.white : const Color(0xFF0F172A),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-
             // Header Row
             Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              mainAxisAlignment: MainAxisAlignment.end,
               children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Safety settings',
-                        style: TextStyle(
-                          fontSize: 24,
-                          fontWeight: FontWeight.bold,
-                          color: isDark ? Colors.white : const Color(0xFF0F172A),
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        'How SOS alerts are handled. Legal review is still needed for these contacts.',
-                        style: TextStyle(
-                          fontSize: 14,
-                          color: isDark ? const Color(0xFF8BA2B9) : const Color(0xFF64748B),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
                 if (canManage)
                   ElevatedButton.icon(
                     onPressed: _saveSettings,

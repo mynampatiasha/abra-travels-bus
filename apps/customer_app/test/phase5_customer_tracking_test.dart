@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:customer_app/features/tracking/controllers/tracking_controller.dart';
+import 'package:customer_app/features/tracking/widgets/tracking_map.dart';
 import 'package:customer_app/routing/customer_router.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -51,6 +52,7 @@ class _FakeLiveSource implements LiveNotificationSource, LiveTopicFollower, Live
         'etaMinutes': etaMinutes,
         'nextStopName': nextStopName,
         'state': 'MOVING',
+        'status': 'LIVE',
         'recordedAt': DateTime.now().toIso8601String(),
       },
     });
@@ -155,6 +157,8 @@ void main() {
             'nextStopName': 'Initial Stop',
             'etaMinutes': 25,
             'state': 'MOVING',
+            'status': 'LIVE',
+            'hasPosition': true,
             'recordedAt': DateTime.now().toIso8601String(),
           });
         }
@@ -174,6 +178,10 @@ void main() {
       ),
       extraOverrides: [
         secondTickProvider.overrideWith((ref) => Stream.value(DateTime.now())),
+        // No Google map in widget tests: there is no platform view to draw it
+        mapBuilderProvider.overrideWithValue(
+          (context, spec) => RouteMapPlaceholder(spec: spec),
+        ),
       ],
     );
 

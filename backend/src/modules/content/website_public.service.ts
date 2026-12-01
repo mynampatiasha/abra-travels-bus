@@ -9,6 +9,14 @@ import { type AuthenticatedUserActor } from '../../common/request-context/reques
 import { OutboxService } from '../../events/outbox.service';
 import { AuditedChangeRunner } from '../rbac/services/audited-change.service';
 import { routeEndsOf } from '../trips/route_ends';
+import {
+  STALE_AFTER_SECONDS,
+  isActiveTrip,
+  minutesUntil,
+  routeProgress,
+  type PointLike,
+  type StopView,
+} from '../live-tracking/route_progress';
 
 /**
  * Public website (Phase 10, master plan Appendix H): enquiries from the Contact and Partner pages,
@@ -147,6 +155,11 @@ export interface PublicTrackView {
   lastSeenSecondsAgo?: number;
   isLive?: boolean;
   etaMinutes?: number;
+  speed?: number;
+  delayMinutes?: number;
+  nextStopName?: string;
+  progressPercent?: number;
+  stops?: StopView[];
 }
 
 export interface OperatorPageView {
@@ -375,8 +388,9 @@ export class WebsitePublicService {
         pnr: string;
         tripId: Types.ObjectId;
         contact?: { mobile?: string };
+        status?: string;
       }>('bookings')
-      .findOne({ pnr }, { projection: { tripId: 1, contact: 1, pnr: 1 } });
+      .findOne({ pnr }, { projection: { tripId: 1, contact: 1, pnr: 1, status: 1 } });
     if (!booking || tenDigits(booking.contact?.mobile ?? '') !== phone) {
       return { found: false, message: NOT_FOUND_TRACK };
     }
@@ -388,6 +402,10 @@ export class WebsitePublicService {
         departureAt?: Date;
         status: string;
         bus?: { busTypeName?: string };
+        arrivalAt?: Date;
+        delayMinutes?: number;
+        boardingPoints?: PointLike[];
+        droppingPoints?: PointLike[];
       }>('trips')
       .findOne({ _id: booking.tripId });
     if (!trip) return { found: false, message: NOT_FOUND_TRACK };
@@ -395,12 +413,22 @@ export class WebsitePublicService {
       .collection<{ displayName?: string; companyName?: string }>('operators')
       .findOne({ _id: trip.operatorId }, { projection: { displayName: 1, companyName: 1 } });
 
-    // The last GPS point the driver app sent (Phase 5); none yet means no position is shown
-    const live = await this.connection
-      .collection<{ latitude: number; longitude: number; recordedAt: Date; etaMinutes?: number }>(
-        'live_tracking',
-      )
-      .findOne({ tripId: trip._id });
+    // The last GPS point the driver app sent (Phase 5); none yet means no position is shown.
+    // A finished trip or a cancelled ticket shows no position at all.
+    const over =
+      ['ARRIVED', 'CANCELLED'].includes(trip.status) ||
+      ['CANCELLED', 'REFUNDED'].includes(booking.status ?? '');
+    const live = over
+      ? null
+      : await this.connection
+          .collection<{
+            latitude: number;
+            longitude: number;
+            recordedAt: Date;
+            speed?: number;
+            etaMinutes?: number;
+          }>('live_tracking')
+          .findOne({ tripId: trip._id });
     const { from, to } = await routeEndsOf(this.connection, trip);
     const view: PublicTrackView = {
       found: true,
@@ -419,10 +447,22 @@ export class WebsitePublicService {
       view.latitude = live.latitude;
       view.longitude = live.longitude;
       view.lastSeenSecondsAgo = secondsAgo;
-      view.isLive = secondsAgo < 300;
+      view.isLive = secondsAgo < STALE_AFTER_SECONDS;
+      view.speed = view.isLive ? (live.speed ?? 0) : 0;
       if (typeof live.etaMinutes === 'number') view.etaMinutes = live.etaMinutes;
     } else {
       view.isLive = false;
+    }
+    if (!over) {
+      const now = new Date();
+      view.delayMinutes = trip.status === 'DELAYED' ? (trip.delayMinutes ?? 0) : 0;
+      if (isActiveTrip(trip.status) && view.etaMinutes === undefined) {
+        view.etaMinutes = minutesUntil(trip.arrivalAt, view.delayMinutes, now);
+      }
+      const progress = routeProgress(trip, live ?? undefined, now);
+      view.nextStopName = progress.nextStopName;
+      view.progressPercent = progress.progressPercent;
+      view.stops = progress.stops;
     }
     return view;
   }

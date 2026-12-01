@@ -57,7 +57,7 @@ export class CustomersCustomerController {
   @ApiOperation({
     summary: 'Save my profile',
     description:
-      'Name, email or language. The email is required and must not belong to another account; ' +
+      'Name, email or language. The email is required (except when only the language is saved) and must not belong to another account; ' +
       'a changed email has to be verified again. The phone number cannot be changed here. Audited.',
   })
   update(

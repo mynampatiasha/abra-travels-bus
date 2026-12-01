@@ -10,6 +10,7 @@ import 'package:shared_ui/shared_ui.dart';
 import '../../core/async_value_view.dart';
 import '../../core/format/dates.dart';
 import '../../core/format/rupees.dart';
+import '../../core/page_refresh.dart';
 import '../../core/ui/responsive.dart';
 import '../../core/ui/tonal_button.dart';
 import '../../l10n/customer_strings.dart';
@@ -19,7 +20,6 @@ import '../discovery/widgets/discovery_text.dart';
 import 'controllers/ticket_actions.dart';
 import 'controllers/url_launcher_provider.dart';
 import 'models/ticket_models.dart';
-import 'services/ticket_pdf.dart';
 import 'widgets/ticket_widgets.dart';
 
 /// What the ticket says, written for sharing.
@@ -78,6 +78,8 @@ class BookingConfirmedScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AbraLocalizations.of(context);
     final value = ref.watch(ticketProvider(bookingId));
+    Future<void> refresh() =>
+        ref.refreshPage(context, [ticketProvider(bookingId)]);
     // The booking steps are over: back leads home, not into them.
     return PopScope(
       canPop: false,
@@ -93,11 +95,15 @@ class BookingConfirmedScreen extends ConsumerWidget {
             tooltip: l10n.text(CustomerStrings.seatClose),
             onPressed: () => context.go(AppRoutes.home),
           ),
+          onRefresh: refresh,
         ),
         body: AsyncValueView<Ticket>(
           value: value,
           onRetry: () => ref.invalidate(ticketProvider(bookingId)),
-          data: (context, ticket) => _ConfirmedBody(ticket: ticket),
+          data: (context, ticket) => AbraPullToRefresh(
+            onRefresh: refresh,
+            child: _ConfirmedBody(ticket: ticket),
+          ),
         ),
       ),
     );
@@ -339,49 +345,11 @@ class _TicketScreenState extends ConsumerState<TicketScreen> {
   Future<void> _downloadPdf(Ticket ticket) async {
     if (_preparingPdf) return;
     final l10n = AbraLocalizations.of(context);
-    final text = DiscoveryText(l10n);
-    final date = DateTime.tryParse(ticket.travelDate);
     setState(() => _preparingPdf = true);
     try {
-      final pdfText = TicketPdfText(
-        title: l10n.text(CustomerStrings.ticketBarTitle),
-        pnrLine: l10n.text(CustomerStrings.ticketBarSubtitle, <String, Object?>{
-          'pnr': ticket.pnr,
-        }),
-        departureTime: text.time(ticket.departureAt, ticket.timezone),
-        arrivalTime: text.time(ticket.arrivalAt, ticket.timezone),
-        date: date == null
-            ? ticket.travelDate
-            : formatShortDate(l10n, TravelDates.asLocalDate(date)),
-        duration: text.duration(ticket.durationMinutes),
-        qrHint: l10n.text(CustomerStrings.ticketQrHint),
-        passengersTitle: l10n.text(CustomerStrings.ticketPassengersTitle),
-        passengerLines: <(String, String)>[
-          for (final p in ticket.passengers)
-            (
-              p.name.isEmpty ? '-' : p.name,
-              l10n.text(CustomerStrings.ticketSeat, <String, Object?>{
-                'seat': p.seatId,
-              }),
-            ),
-        ],
-        boardingTitle: l10n.text(CustomerStrings.ticketBoardingPoint),
-        boardingLine:
-            '${ticket.boarding.name}, '
-            '${text.time(ticket.boarding.time, ticket.timezone)}',
-        boardingAddress: ticket.boarding.address ?? '',
-        reportEarly: l10n.text(CustomerStrings.ticketReportEarly),
-        contactTitle: l10n.text(CustomerStrings.ticketOperatorContact),
-        contactValue: ticket.operatorPhone ?? '-',
-        paidLine: l10n.text(CustomerStrings.ticketPaid, <String, Object?>{
-          'amount': formatRupees(
-            l10n,
-            ticket.paidPaise,
-            currencyCode: ticket.currency,
-          ),
-        }),
-      );
-      final bytes = await buildTicketPdf(ticket, pdfText);
+      // The server's ticket: the same file that goes out with the messages,
+      // in English whatever language the app is in.
+      final bytes = await ref.read(ticketPdfDownloadProvider)(ticket.bookingId);
       await ref.read(pdfSaverProvider)(bytes, 'abra-ticket-${ticket.pnr}.pdf');
     } on Object {
       if (mounted) _toast(context, l10n.text(CustomerStrings.ticketPdfFailed));
@@ -396,6 +364,9 @@ class _TicketScreenState extends ConsumerState<TicketScreen> {
     final value = ref.watch(ticketProvider(widget.bookingId));
     final ticket = value.value;
     final gutter = AbraResponsive.gutter(context);
+    // This ticket only (status, seats, PNR), from the server.
+    Future<void> refresh() =>
+        ref.refreshPage(context, [ticketProvider(widget.bookingId)]);
     return Scaffold(
       appBar: AbraTopBar(
         title: l10n.text(CustomerStrings.ticketBarTitle),
@@ -404,6 +375,7 @@ class _TicketScreenState extends ConsumerState<TicketScreen> {
             : l10n.text(CustomerStrings.ticketBarSubtitle, <String, Object?>{
                 'pnr': ticket.pnr,
               }),
+        onRefresh: refresh,
       ),
       bottomNavigationBar: ticket == null
           ? null
@@ -455,22 +427,25 @@ class _TicketScreenState extends ConsumerState<TicketScreen> {
       body: AsyncValueView<Ticket>(
         value: value,
         onRetry: () => ref.invalidate(ticketProvider(widget.bookingId)),
-        data: (context, ticket) => Align(
-          alignment: Alignment.topCenter,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 560),
-            child: ListView(
-              padding: AbraResponsive.pagePadding(context),
-              children: <Widget>[
-                TicketCard(
-                  ticket: ticket,
-                  onCall: ticket.operatorPhone == null
-                      ? null
-                      : () => _call(ticket),
-                ),
-                const SizedBox(height: AbraSpacing.sm),
-                _TicketShareActions(ticket: ticket),
-              ],
+        data: (context, ticket) => AbraPullToRefresh(
+          onRefresh: refresh,
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 560),
+              child: ListView(
+                padding: AbraResponsive.pagePadding(context),
+                children: <Widget>[
+                  TicketCard(
+                    ticket: ticket,
+                    onCall: ticket.operatorPhone == null
+                        ? null
+                        : () => _call(ticket),
+                  ),
+                  const SizedBox(height: AbraSpacing.sm),
+                  _TicketShareActions(ticket: ticket),
+                ],
+              ),
             ),
           ),
         ),

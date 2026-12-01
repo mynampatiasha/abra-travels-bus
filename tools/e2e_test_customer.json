@@ -1,0 +1,8 @@
+{
+  "_comment": "Made-up customer for the live browser test. Exists only in the abra_ui1201_test database; development providers send no real messages.",
+  "database": "abra_ui1201_test",
+  "mobile": "9000012031",
+  "name": "E2E Test Customer",
+  "email": "e2e.customer@example.com",
+  "passengerAge": 30
+}

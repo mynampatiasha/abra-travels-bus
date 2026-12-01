@@ -7,6 +7,7 @@ import 'package:shared_theme/shared_theme.dart';
 import 'package:shared_ui/shared_ui.dart';
 
 import '../../../core/async_value_view.dart';
+import '../../../core/page_refresh.dart';
 import '../../../core/ui/sticky_action_bar.dart';
 import '../../../l10n/customer_strings.dart';
 import '../../../routing/app_routes.dart';
@@ -48,13 +49,18 @@ class TripDetailsScreen extends ConsumerWidget {
       }
     }
 
+    // This trip only (fares, seats left, points), from the server.
+    Future<void> refresh() => ref.refreshPage(context, [provider]);
+
     return Scaffold(
       appBar: AbraTopBar(
         title: loaded == null
             ? l10n.text(CustomerStrings.routeTripTitle)
             : text.route(loaded.origin.name, loaded.destination.name),
+        onRefresh: refresh,
       ),
-      bottomNavigationBar: loaded == null || failure != null
+      // A refresh that failed keeps the trip and its action bar.
+      bottomNavigationBar: loaded == null || (failure != null && !trip.hasValue)
           ? null
           : StickyActionBar(
               title: text.fareFrom(loaded),
@@ -82,7 +88,10 @@ class TripDetailsScreen extends ConsumerWidget {
           : AsyncValueView<TripDetail>(
               value: trip,
               onRetry: () => ref.invalidate(provider),
-              data: (context, trip) => _TripDetails(trip: trip),
+              data: (context, trip) => AbraPullToRefresh(
+                onRefresh: refresh,
+                child: _TripDetails(trip: trip),
+              ),
             ),
     );
   }

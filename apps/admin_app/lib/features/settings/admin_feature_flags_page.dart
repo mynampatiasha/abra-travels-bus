@@ -283,30 +283,6 @@ class _AdminFeatureFlagsPageState extends ConsumerState<AdminFeatureFlagsPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            // Page Header
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Text(
-                  'Feature flags and maintenance',
-                  style: TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.bold,
-                    color: isDark ? const Color(0xFFE6EEF5) : AbraColors.navy,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  'Switch features on and off, or put an app into maintenance.',
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: isDark ? const Color(0xFF9FB6C9) : Colors.grey.shade600,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 20),
-
             // Feature Flags Card
             Card(
               elevation: 0,
@@ -322,15 +298,6 @@ class _AdminFeatureFlagsPageState extends ConsumerState<AdminFeatureFlagsPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    Text(
-                      'Feature flags',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                        color: isDark ? const Color(0xFFE6EEF5) : AbraColors.navy,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
                     Text(
                       'Toggles take effect immediately across mobile apps and web portals upon next sync.',
                       style: TextStyle(

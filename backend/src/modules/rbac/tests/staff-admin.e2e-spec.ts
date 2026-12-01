@@ -43,97 +43,82 @@ describe('Staff admin manage e2e', () => {
     });
   });
 
-  describe('POST /api/v1/admin/staff & invitation flow', () => {
-    const inviteEmail = uniqueEmail();
-    let inviteToken: string;
+  describe('POST /api/v1/admin/staff (create with password)', () => {
+    const staffEmail = uniqueEmail();
+    const staffPhone = `+9198${String(Date.now()).slice(-8)}`;
+    const password = 'Kx7#mQ2!vR9p';
     let staffId: string;
 
-    it('invites a new staff member', async () => {
+    it('creates an active staff member with the password given, and sends no email', async () => {
       const res = await api()
         .post('/api/v1/admin/staff')
         .set(...bearer(superAdminTokens))
         .send({
           name: 'Priya Sharma',
-          email: inviteEmail,
+          email: staffEmail,
+          phone: staffPhone.slice(3),
           role: 'SUPPORT',
+          password,
+          mustChangePassword: true,
         })
         .expect(201);
 
-      const staff = dataOf<{ id: string; email: string; status: string; inviteUrl?: string }>(res);
-      expect(staff.email).toBe(inviteEmail);
-      expect(staff.status).toBe('INVITED');
-      staffId = staff.id;
+      const staff = dataOf<Record<string, unknown>>(res);
+      expect(staff.email).toBe(staffEmail);
+      expect(staff.phone).toBe(staffPhone);
+      expect(staff.status).toBe('ACTIVE');
+      expect(JSON.stringify(staff)).not.toContain(password);
+      expect(staff).not.toHaveProperty('inviteUrl');
+      staffId = staff.id as string;
 
-      // Extract token from inviteUrl
-      expect(staff.inviteUrl).toBeDefined();
-      const url = new URL(staff.inviteUrl!);
-      inviteToken = url.searchParams.get('token')!;
-      expect(inviteToken).toBeTruthy();
+      const stored = await context.connection.collection('users').findOne({ email: staffEmail });
+      expect(stored?.passwordHash).toBeTruthy();
+      expect(stored?.passwordHash).not.toBe(password);
+      expect(stored?.mustChangePassword).toBe(true);
+      expect(JSON.stringify(stored)).not.toContain(password);
 
-      // The emailed copy in the messages log never holds the link (whoever has it sets the password)
-      const logged = await context.connection
+      const emailed = await context.connection
         .collection('messages')
-        .find({ address: inviteEmail })
+        .find({ address: staffEmail })
         .toArray();
-      expect(logged.length).toBeGreaterThan(0);
-      expect(JSON.stringify(logged)).not.toContain(inviteToken);
+      expect(emailed).toHaveLength(0);
     });
 
-    it('resending gives the inviter a fresh link, and the old one stops working', async () => {
-      const email = `resend-${Date.now()}@abra.test`;
-      const invited = dataOf<{ id: string; inviteUrl?: string }>(
-        await api()
-          .post('/api/v1/admin/staff')
-          .set(...bearer(superAdminTokens))
-          .send({ name: 'Resend Person', email, role: 'SUPPORT' })
-          .expect(201),
-      );
-      const resent = dataOf<{ resent: boolean; inviteUrl?: string }>(
-        await api()
-          .post(`/api/v1/admin/staff/${invited.id}/resend`)
-          .set(...bearer(superAdminTokens))
-          .expect(200),
-      );
-      expect(resent.inviteUrl).toBeDefined();
-      const tokenIn = (link?: string) => new URL(link!).searchParams.get('token')!;
-      expect(tokenIn(resent.inviteUrl)).not.toBe(tokenIn(invited.inviteUrl));
-      await api()
-        .post('/api/v1/staff-invitations/inspect')
-        .send({ token: tokenIn(invited.inviteUrl) })
-        .expect(404);
-      await api()
-        .post('/api/v1/staff-invitations/inspect')
-        .send({ token: tokenIn(resent.inviteUrl) })
+    it('the person signs in with that password and is asked to change it', async () => {
+      const login = await api()
+        .post('/api/v1/auth/login')
+        .send({ identifier: staffEmail, password, device: { clientType: 'WEB', deviceName: 'e2e' } })
         .expect(200);
-      const logged = await context.connection
-        .collection('messages')
-        .find({ address: email })
-        .toArray();
-      expect(JSON.stringify(logged)).not.toContain(tokenIn(resent.inviteUrl));
+      const tokens = dataOf<{ accessToken: string }>(login);
+      const me = await api().get('/api/v1/me').set(...bearer(tokens)).expect(200);
+      expect(dataOf<{ user: { mustChangePassword: boolean } }>(me).user.mustChangePassword).toBe(true);
     });
 
-    it('refuses to invite with existing email', async () => {
+    it('refuses an email or phone number that already has an account', async () => {
+      const base = { name: 'Another Person', role: 'ADMIN', password: 'Zq4$wL8!nT2b' };
       await api()
         .post('/api/v1/admin/staff')
         .set(...bearer(superAdminTokens))
-        .send({
-          name: 'Another Person',
-          email: inviteEmail,
-          role: 'ADMIN',
-        })
+        .send({ ...base, email: staffEmail, phone: `+9197${String(Date.now()).slice(-8)}` })
+        .expect(409);
+      await api()
+        .post('/api/v1/admin/staff')
+        .set(...bearer(superAdminTokens))
+        .send({ ...base, email: uniqueEmail(), phone: staffPhone })
         .expect(409);
     });
 
-    it('inspects invitation link publicly', async () => {
-      const res = await api()
-        .post('/api/v1/staff-invitations/inspect')
-        .send({ token: inviteToken })
-        .expect(200);
-
-      const preview = dataOf<{ name: string; email: string; roleKey: string }>(res);
-      expect(preview.name).toBe('Priya Sharma');
-      expect(preview.email).toBe(inviteEmail);
-      expect(preview.roleKey).toBe('SUPPORT');
+    it('refuses a short password or a missing phone number', async () => {
+      await api()
+        .post('/api/v1/admin/staff')
+        .set(...bearer(superAdminTokens))
+        .send({ name: 'Short Pw', email: uniqueEmail(), phone: '9876501234', role: 'SUPPORT', password: 'short' })
+        .expect(400);
+      await api()
+        .post('/api/v1/admin/staff')
+        .set(...bearer(superAdminTokens))
+        .send({ name: 'No Phone', email: uniqueEmail(), role: 'SUPPORT', password: 'Zq4$wL8!nT2b' })
+        .expect(400);
     });
 
     it('refuses to inspect invalid token', async () => {
@@ -141,28 +126,6 @@ describe('Staff admin manage e2e', () => {
         .post('/api/v1/staff-invitations/inspect')
         .send({ token: 'invalid-non-existent-token' })
         .expect(404);
-    });
-
-    it('accepts invitation and sets password', async () => {
-      const res = await api()
-        .post('/api/v1/staff-invitations/accept')
-        .send({
-          token: inviteToken,
-          password: 'CorrectHorseBatteryStaple99!',
-        })
-        .expect(200);
-
-      const result = dataOf<{ email: string }>(res);
-      expect(result.email).toBe(inviteEmail);
-
-      // Now staff member should be ACTIVE
-      const staffRes = await api()
-        .get(`/api/v1/admin/staff/${staffId}`)
-        .set(...bearer(superAdminTokens))
-        .expect(200);
-
-      const staff = dataOf<{ status: string }>(staffRes);
-      expect(staff.status).toBe('ACTIVE');
     });
 
     it('updates staff member details', async () => {
