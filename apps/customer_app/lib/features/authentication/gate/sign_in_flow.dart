@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:shared_notifications/shared_notifications.dart';
 import 'package:shared_authentication/shared_authentication.dart';
 import 'package:shared_localization/shared_localization.dart';
 import 'package:shared_models/shared_models.dart';
@@ -170,6 +171,7 @@ class _PhoneStepState extends ConsumerState<PhoneStep>
               width: 48,
               height: 48,
               child: GoogleSignInButton(
+                firebaseOptions: AbraFirebaseConfig.options,
                 iconOnly: true,
                 showTerms: false,
                 termsAccepted: _socialTerms,
@@ -193,6 +195,7 @@ class _PhoneStepState extends ConsumerState<PhoneStep>
               width: 48,
               height: 48,
               child: GoogleSignInButton(
+                firebaseOptions: AbraFirebaseConfig.options,
                 iconOnly: true,
                 showTerms: false,
                 termsAccepted: _socialTerms,
@@ -422,9 +425,10 @@ class _CodeStepState extends ConsumerState<CodeStep>
           Padding(
             padding: const EdgeInsets.symmetric(vertical: AbraSpacing.md),
             child: Text(
-              l10n.text(CustomerStrings.authOtpResendCountdown, <String, Object?>{
-                'time': _formatCountdown(resendSeconds),
-              }),
+              l10n.text(
+                CustomerStrings.authOtpResendCountdown,
+                <String, Object?>{'time': _formatCountdown(resendSeconds)},
+              ),
               textAlign: TextAlign.center,
               style: textTheme.bodyMedium?.copyWith(
                 color: AbraColors.textSecondary,

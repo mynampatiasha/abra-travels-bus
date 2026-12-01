@@ -21,8 +21,16 @@ class GoogleSignInButton extends StatefulWidget {
     this.errorTitle = 'Unable to sign in',
     this.okLabel = 'OK',
     this.translateError,
+    this.firebaseOptions,
     super.key,
   });
+
+  /// The app's own Firebase web project, used in a browser when the build was
+  /// started without the ABRA_FIREBASE_* values (a plain `flutter run`).
+  /// Values passed with --dart-define always win, so a staging or production
+  /// build can point sign-in at another project. Phones use their own
+  /// Firebase files instead (see `_startFirebase`).
+  final FirebaseOptions? firebaseOptions;
 
   /// The title and button of the popup shown when sign-in fails, and the app's
   /// wording for an error message (return the message itself when there is none).
@@ -57,29 +65,7 @@ class _GoogleSignInButtonState extends State<GoogleSignInButton> {
     GoogleSignIn? native;
     try {
       Future<String?> firebaseToken() async {
-        const apiKey = String.fromEnvironment('ABRA_FIREBASE_API_KEY');
-        const project = String.fromEnvironment('ABRA_FIREBASE_PROJECT_ID');
-        if (apiKey.isEmpty || project.isEmpty) {
-          throw StateError(
-            'Google sign-in is not configured. Contact support.',
-          );
-        }
-        if (Firebase.apps.isEmpty) {
-          await Firebase.initializeApp(
-            options: const FirebaseOptions(
-              apiKey: apiKey,
-              projectId: project,
-              appId: String.fromEnvironment('ABRA_FIREBASE_APP_ID'),
-              messagingSenderId: String.fromEnvironment(
-                'ABRA_FIREBASE_MESSAGING_SENDER_ID',
-              ),
-              authDomain: String.fromEnvironment('ABRA_FIREBASE_AUTH_DOMAIN'),
-              storageBucket: String.fromEnvironment(
-                'ABRA_FIREBASE_STORAGE_BUCKET',
-              ),
-            ),
-          );
-        }
+        await _startFirebase();
         final firebaseAuth = FirebaseAuth.instance;
         auth = firebaseAuth;
         UserCredential credential;
@@ -133,12 +119,21 @@ class _GoogleSignInButtonState extends State<GoogleSignInButton> {
     } on FirebaseAuthException catch (e) {
       if (mounted) {
         setState(() {
+          // Written for Google; an Apple button shows "Apple" instead.
           _error = switch (e.code) {
             'popup-closed-by-user' ||
-            'cancelled-popup-request' => 'Google sign-in was cancelled.',
+            'cancelled-popup-request' ||
+            'web-context-canceled' ||
+            'canceled' => 'Google sign-in was cancelled.',
             'popup-blocked' => 'Allow pop-ups for this site and try again.',
             'network-request-failed' => 'Check your connection and try again.',
             'user-disabled' => 'This Google account is disabled.',
+            // The provider is not switched on in Firebase yet.
+            'operation-not-allowed' =>
+              'Google sign-in is not switched on yet. Use your mobile number for now.',
+            // This website is not in Firebase's authorised domains.
+            'unauthorized-domain' =>
+              'Google sign-in is not allowed on this website yet. Use your mobile number for now.',
             _ => 'Google sign-in failed. Please try again.',
           };
         });
@@ -183,6 +178,44 @@ class _GoogleSignInButtonState extends State<GoogleSignInButton> {
           if (mounted) setState(() => _error = null);
         }
       }
+    }
+  }
+
+  /// Starts Firebase the same way push notifications do. In a browser: the
+  /// ABRA_FIREBASE_* values given with --dart-define, or else the app's own
+  /// [GoogleSignInButton.firebaseOptions]. On a phone: the phone's own
+  /// Firebase files (google-services.json on Android, GoogleService-Info.plist
+  /// on iPhone), because Apple and Google sign-in there need the phone app
+  /// registered in Firebase, not the web app.
+  Future<void> _startFirebase() async {
+    if (Firebase.apps.isNotEmpty) return;
+    const notConfigured = 'Google sign-in is not configured. Contact support.';
+    if (kIsWeb) {
+      const apiKey = String.fromEnvironment('ABRA_FIREBASE_API_KEY');
+      const project = String.fromEnvironment('ABRA_FIREBASE_PROJECT_ID');
+      final options = apiKey.isNotEmpty && project.isNotEmpty
+          ? const FirebaseOptions(
+              apiKey: apiKey,
+              projectId: project,
+              appId: String.fromEnvironment('ABRA_FIREBASE_APP_ID'),
+              messagingSenderId: String.fromEnvironment(
+                'ABRA_FIREBASE_MESSAGING_SENDER_ID',
+              ),
+              authDomain: String.fromEnvironment('ABRA_FIREBASE_AUTH_DOMAIN'),
+              storageBucket: String.fromEnvironment(
+                'ABRA_FIREBASE_STORAGE_BUCKET',
+              ),
+            )
+          : widget.firebaseOptions;
+      if (options == null) throw StateError(notConfigured);
+      await Firebase.initializeApp(options: options);
+      return;
+    }
+    try {
+      await Firebase.initializeApp();
+    } on Object {
+      // No google-services.json / GoogleService-Info.plist in this build.
+      throw StateError(notConfigured);
     }
   }
 

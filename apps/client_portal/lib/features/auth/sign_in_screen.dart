@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_notifications/shared_notifications.dart';
 import 'package:shared_authentication/shared_authentication.dart';
 import 'package:shared_localization/shared_localization.dart';
 import 'package:shared_models/shared_models.dart';
@@ -25,9 +26,7 @@ class StartupScreen extends ConsumerWidget {
     ref.watch(startupProvider);
     return const Scaffold(
       backgroundColor: AbraColors.lightGray,
-      body: Center(
-        child: CircularProgressIndicator(color: AbraColors.blue),
-      ),
+      body: Center(child: CircularProgressIndicator(color: AbraColors.blue)),
     );
   }
 }
@@ -84,7 +83,11 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
     final changed = await showClientForgotPassword(context);
     if (changed != true || !context.mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Password changed. Sign in with your email and the new password.')),
+      const SnackBar(
+        content: Text(
+          'Password changed. Sign in with your email and the new password.',
+        ),
+      ),
     );
   }
 
@@ -242,6 +245,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                   SizedBox(
                     width: 48,
                     child: GoogleSignInButton(
+                      firebaseOptions: AbraFirebaseConfig.options,
                       iconOnly: true,
                       showTerms: false,
                       termsAccepted: _terms,
@@ -732,7 +736,11 @@ class _ClientLoginMethodsState extends ConsumerState<_ClientLoginMethods> {
     final changed = await showClientForgotPassword(context);
     if (changed != true || !mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Password changed. You are signed out; sign in with the new password.')),
+      const SnackBar(
+        content: Text(
+          'Password changed. You are signed out; sign in with the new password.',
+        ),
+      ),
     );
   }
 
@@ -820,6 +828,7 @@ class _ClientLoginMethodsState extends ConsumerState<_ClientLoginMethods> {
                 const Divider(height: 32),
                 for (final provider in SocialSignInProvider.values)
                   GoogleSignInButton(
+                    firebaseOptions: AbraFirebaseConfig.options,
                     enabled: !_busy,
                     provider: provider,
                     exchange: (token, password) async {
@@ -861,7 +870,9 @@ class _ClientLoginMethodsState extends ConsumerState<_ClientLoginMethods> {
                     alignment: AlignmentDirectional.centerStart,
                     child: TextButton(
                       onPressed: _busy ? null : _forgotCurrentPassword,
-                      child: const Text('Forgot your current password? Use a WhatsApp code'),
+                      child: const Text(
+                        'Forgot your current password? Use a WhatsApp code',
+                      ),
                     ),
                   ),
                 const SizedBox(height: 12),
