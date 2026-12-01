@@ -44,6 +44,7 @@ export class AuthSessionRepository {
     currentHash: string,
     next: { refreshTokenHash: string; expiresAt: Date; ip?: string; userAgent?: string },
     now: Date,
+    options: { missedAnswer?: boolean } = {},
   ): Promise<StoredAuthSession | null> {
     return this.model
       .findOneAndUpdate(
@@ -54,6 +55,7 @@ export class AuthSessionRepository {
             expiresAt: next.expiresAt,
             rotatedAt: now,
             lastUsedAt: now,
+            recoveredAt: options.missedAnswer ? now : null,
             ...(next.ip ? { ip: next.ip } : {}),
             ...(next.userAgent ? { userAgent: next.userAgent } : {}),
           },

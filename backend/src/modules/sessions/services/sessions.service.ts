@@ -19,12 +19,19 @@ import {
 } from './refresh-token.codec';
 
 /**
- * Two requests that refresh with the same token at the same moment (app resumed on two isolates,
- * retry after a network timeout) are not theft. Within this window the loser of the race gets a
- * plain rejection and can continue with the token the winner received; after it, a replaced
- * token is treated as stolen.
+ * Two requests that refresh with the same token at the same moment (two browser tabs, retry after a
+ * network timeout) are not theft. Within this window the loser of the race is told to try again and
+ * can continue with the token the winner received; the session stays.
  */
 export const REFRESH_REUSE_GRACE_MS = 10_000;
+
+/**
+ * A phone can miss the answer to a renewal (weak network, app closed at that moment) and is left
+ * holding the token just replaced. For this long, while the replacement has never been used, that
+ * token is exchanged once more. If the unused replacement shows up afterwards, two parties hold the
+ * sign-in, and it is revoked.
+ */
+export const REFRESH_LOST_ANSWER_MS = 24 * 60 * 60 * 1000;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -62,6 +69,10 @@ function invalidRefreshToken(): ApiException {
     'UNAUTHENTICATED',
     'The session is no longer valid. Please sign in again.',
   );
+}
+
+function refreshInProgress(): ApiException {
+  return new ApiException('REFRESH_IN_PROGRESS', 'The sign-in is being renewed. Please try again.');
 }
 
 /** Signed-in devices and their refresh tokens. MongoDB is the source of truth for sessions. */
@@ -123,16 +134,16 @@ export class SessionsService {
     const now = new Date();
     if (!existing || existing.revokedAt || existing.expiresAt <= now) throw invalidRefreshToken();
 
-    if (existing.refreshTokenHash !== parsed.secretHash) {
-      await this.handleNonCurrentToken(existing, parsed.secretHash, now);
-      throw invalidRefreshToken();
-    }
+    // True when the client missed the answer to its last renewal and is given a new token
+    const missedAnswer =
+      existing.refreshTokenHash !== parsed.secretHash &&
+      (await this.handleNonCurrentToken(existing, parsed.secretHash, now));
 
     const userType = await userTypeOf(existing.userId.toHexString());
     const { secret, secretHash } = newRefreshTokenSecret();
     const rotated = await this.repository.rotate(
       parsed.sessionId,
-      parsed.secretHash,
+      existing.refreshTokenHash,
       {
         refreshTokenHash: secretHash,
         expiresAt: new Date(now.getTime() + this.refreshTokenLifetimeMs(userType)),
@@ -140,25 +151,37 @@ export class SessionsService {
         ...(client.userAgent ? { userAgent: client.userAgent } : {}),
       },
       now,
+      { missedAnswer },
     );
-    // Lost a race with a concurrent rotation of the same token (or the session was just revoked)
-    if (!rotated) throw invalidRefreshToken();
+    // Lost a race with a concurrent rotation of the same token, or the session was just revoked
+    if (!rotated) {
+      const latest = await this.repository.findById(parsed.sessionId);
+      throw latest && !latest.revokedAt && latest.expiresAt > now ? refreshInProgress() : invalidRefreshToken();
+    }
 
     return { session: rotated, refreshToken: formatRefreshToken(parsed.sessionId, secret) };
   }
 
-  /** A token that is not the current one: either a replaced token used again, or garbage. */
+  /**
+   * A token that is not the current one: a replaced token used again, or garbage. Answers true for a
+   * missed renewal answer (the caller then issues a new token) and otherwise refuses.
+   */
   private async handleNonCurrentToken(
     session: StoredAuthSession,
     presentedHash: string,
     now: Date,
-  ): Promise<void> {
+  ): Promise<boolean> {
     const replaced = session.previousRefreshTokenHashes;
-    if (!replaced.includes(presentedHash)) return; // never issued for this session: just invalid
+    // Never issued for this session: just invalid
+    if (!replaced.includes(presentedHash)) throw invalidRefreshToken();
 
     const justReplaced = replaced.at(-1) === presentedHash;
-    const withinGrace = now.getTime() - session.rotatedAt.getTime() <= REFRESH_REUSE_GRACE_MS;
-    if (justReplaced && withinGrace) return; // concurrent refresh, not theft
+    const sinceRotation = now.getTime() - session.rotatedAt.getTime();
+    // A concurrent refresh, not theft
+    if (justReplaced && sinceRotation <= REFRESH_REUSE_GRACE_MS) throw refreshInProgress();
+    // The token replaced last is one the current token's holder never used. Allowed once: after
+    // that, the same sight means two holders
+    if (justReplaced && sinceRotation <= REFRESH_LOST_ANSWER_MS && !session.recoveredAt) return true;
 
     const userId = session.userId.toHexString();
     await this.repository.revoke(session._id.toHexString(), userId, 'REFRESH_TOKEN_REUSE', now);
@@ -166,6 +189,7 @@ export class SessionsService {
       { userId, sessionId: session._id.toHexString() },
       'Refresh token reuse detected; session revoked',
     );
+    throw invalidRefreshToken();
   }
 
   /** The session behind an access token, or null if it is revoked, expired or not this user's. */

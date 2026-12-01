@@ -2,6 +2,7 @@
 // backend; these tests answer with a fake server shaped like the real one.
 import 'package:admin_app/features/dashboard/dashboard_detail_overlay.dart';
 import 'package:admin_app/features/dashboard/insights_api.dart';
+import 'package:admin_app/features/sales/admin_bookings_page.dart';
 import 'package:admin_app/routing/admin_routes.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -239,8 +240,16 @@ void main() {
       await openAt(tester, Persona.superAdmin, AdminRoutes.dashboard);
       await tester.tap(find.byKey(const Key('card-bookings')));
       await settle(tester);
-      // The records open in a panel on top of the dashboard.
+      // The records open in a pop-up over the dashboard...
       expect(find.byType(DashboardDetailOverlay), findsOneWidget);
+      expect(find.byType(AdminBookingsPage), findsOneWidget);
+      expect(locationOf(tester), AdminRoutes.dashboard);
+
+      // ...and "Open full page" goes to the page itself.
+      await tester.tap(find.byKey(const Key('overlay-open-full')));
+      await settle(tester);
+      expect(find.byType(DashboardDetailOverlay), findsNothing);
+      expect(locationOf(tester), AdminRoutes.bookings);
     });
   });
 

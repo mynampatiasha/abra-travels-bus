@@ -196,12 +196,17 @@ export class DriverRulesDriverService {
         .exec();
 
       const checkedInCount = trip.checkedInCount ?? 0;
-      const totalBookings = activeBookings.length;
-      const miss = Math.max(0, totalBookings - checkedInCount);
+      // Check-ins are counted per passenger, so compare with passengers, not bookings
+      const totalPassengers = activeBookings.reduce(
+        (sum, booking) =>
+          sum + (booking.passengers ?? []).filter((passenger) => passenger.status !== 'CANCELLED').length,
+        0,
+      );
+      const miss = Math.max(0, totalPassengers - checkedInCount);
       if (miss > 0) {
         return {
           ok: false,
-          msg: `${miss} booking(s) not checked in. They become no-shows.`,
+          msg: `${miss} passenger(s) not checked in. They become no-shows.`,
         };
       }
       return { ok: true, msg: 'Everyone is checked in' };

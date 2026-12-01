@@ -111,8 +111,11 @@ describe('Authentication e2e: tokens and sessions', () => {
       expect(second.sessionId).toBe(first.sessionId);
       await me(second).expect(200);
 
-      const replayed = await refresh(first.refreshToken).expect(401);
-      expect(errorCodeOf(replayed)).toBe('UNAUTHENTICATED');
+      // At once: refused with "try again" (two renewals racing), and no new token is given
+      const replayed = await refresh(first.refreshToken).expect(409);
+      expect(errorCodeOf(replayed)).toBe('REFRESH_IN_PROGRESS');
+      expect(dataOf<Tokens | undefined>(replayed)?.refreshToken).toBeUndefined();
+      await refresh(second.refreshToken).expect(200);
     });
 
     it('stores only a hash of the refresh token', async () => {
@@ -142,7 +145,7 @@ describe('Authentication e2e: tokens and sessions', () => {
     it('does not revoke the session for a just-replaced token (concurrent refresh)', async () => {
       const first = await signInWithOtp(context, uniquePhone());
       const second = dataOf<Tokens>(await refresh(first.refreshToken).expect(200));
-      await refresh(first.refreshToken).expect(401); // the loser of the race
+      await refresh(first.refreshToken).expect(409); // the loser of the race: try again
       await refresh(second.refreshToken).expect(200); // the winner carries on
     });
 
@@ -185,12 +188,14 @@ describe('Authentication e2e: tokens and sessions', () => {
       expect(dataOf<Tokens>(withHeader).refreshToken).toBe('');
       await me(dataOf<Tokens>(withHeader)).expect(200);
 
-      // The replaced cookie no longer works; logout with the current cookie (no body) ends it
-      await caller
+      // The replaced cookie gives no new sign-in. Told to try again, and the cookie is not
+      // deleted: the browser may already hold the new one (two tabs renewing at once)
+      const raced = await caller
         .post('/api/v1/auth/refresh')
         .set('Cookie', cookie)
         .set('X-Abra-Client', 'web')
-        .expect(401);
+        .expect(409);
+      expect(raced.headers['set-cookie']).toBeUndefined();
       // Without the anti-CSRF header the cookie is ignored: nothing is revoked or cleared
       const forged = await caller.post('/api/v1/auth/logout').set('Cookie', rotatedCookie);
       expect(forged.status).toBe(401);

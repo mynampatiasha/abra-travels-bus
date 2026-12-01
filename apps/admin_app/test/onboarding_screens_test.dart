@@ -64,24 +64,8 @@ void main() {
 
     testWidgets('does not offer them to read-only staff', (tester) async {
       await openAs(tester, FakeBackend(Persona.support), AdminRoutes.trips);
-      expect(
-        find.descendant(
-          of: find.byWidgetPredicate(
-            (w) => w.runtimeType.toString() == '_SideNavigation',
-          ),
-          matching: find.text('Invitations'),
-        ),
-        findsNothing,
-      );
-      expect(
-        find.descendant(
-          of: find.byWidgetPredicate(
-            (w) => w.runtimeType.toString() == '_SideNavigation',
-          ),
-          matching: find.text('KYC reviews'),
-        ),
-        findsNothing,
-      );
+      expect(await showNavItem(tester, 'Invitations'), isFalse);
+      expect(await showNavItem(tester, 'KYC reviews'), isFalse);
       await open(tester, AdminRoutes.reviews);
       expect(find.text('Alpha Lines'), findsNothing);
     });

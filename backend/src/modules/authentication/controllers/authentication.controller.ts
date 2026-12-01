@@ -20,6 +20,7 @@ import {
 import {
   clearRefreshTokenCookie,
   deliverRefreshToken,
+  endsSignIn,
   refreshTokenFrom,
 } from '../refresh-token-cookie';
 import {
@@ -204,7 +205,9 @@ export class AuthenticationController {
       const result = await this.tokenRefresh.refresh(token, clientRequestInfo(request));
       return deliverRefreshToken(response, this.config, result, fromCookie ? 'WEB' : 'MOBILE');
     } catch (error) {
-      if (fromCookie) clearRefreshTokenCookie(response, this.config);
+      // Only when the server has really ended the sign-in. A passing fault, or the refused half
+      // of two renewals at once, must not delete the cookie the browser still needs
+      if (fromCookie && endsSignIn(error)) clearRefreshTokenCookie(response, this.config);
       throw error;
     }
   }

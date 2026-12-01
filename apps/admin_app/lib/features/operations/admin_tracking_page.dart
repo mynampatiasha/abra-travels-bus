@@ -105,7 +105,7 @@ class _AdminTrackingPageState extends ConsumerState<AdminTrackingPage> {
       return ['${t['busRegistration']}', _route(t), '${t['driverName']}', '${t['operatorName']}']
           .any((v) => v.toLowerCase().contains(query));
     }).toList();
-    final needsLook = all.where((t) => t['status'] != 'LIVE').toList();
+    final needsLook = all.where((t) => t['status'] != 'LIVE' || t['offRoute'] == true).toList();
     final matching = shown.where((t) => '${t['tripId']}' == _selected);
     final selected = matching.isNotEmpty ? matching.first : (shown.isNotEmpty ? shown.first : null);
     final theme = Theme.of(context);
@@ -177,7 +177,7 @@ class _AdminTrackingPageState extends ConsumerState<AdminTrackingPage> {
                 padding: const EdgeInsets.all(12),
                 child: Text(
                   '${needsLook.length} bus(es) need a look: '
-                  '${needsLook.map((t) => '${t['busRegistration']} (${_statusLabels[t['status']] ?? t['status']})').join(', ')}',
+                  '${needsLook.map((t) => '${t['busRegistration']} (${t['offRoute'] == true ? 'Off route' : _statusLabels[t['status']] ?? t['status']})').join(', ')}',
                   style: const TextStyle(color: AbraColors.danger, fontWeight: FontWeight.w700),
                 ),
               ),

@@ -26,7 +26,7 @@ class ActiveTripBanner extends ConsumerWidget {
     final running = bookings.where((b) {
       return b.status == BookingStatus.confirmed &&
           b.ticket.departureAt.isBefore(DateTime.now().add(const Duration(hours: 1))) &&
-          b.ticket.arrivalAt.isAfter(DateTime.now());
+          (b.isRunning || b.ticket.arrivalAt.isAfter(DateTime.now()));
     }).firstOrNull;
 
     if (running == null) return const SizedBox.shrink();

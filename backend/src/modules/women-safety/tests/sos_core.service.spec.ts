@@ -106,6 +106,31 @@ describe('SosCoreService', () => {
     });
   });
 
+  describe('raiseCustomerSos: what the app may tell the customer', () => {
+    const raise = () =>
+      service.raiseCustomerSos({ userId: new Types.ObjectId().toHexString() } as any, { reason: 'Feeling unsafe' });
+    const savedContacts = (contacts: unknown[]) =>
+      mockContactsModel.find.mockReturnValue({ lean: () => ({ exec: () => Promise.resolve(contacts) }) });
+
+    beforeEach(() => {
+      mockSosAlertsModel.create.mockResolvedValue({ _id: new Types.ObjectId(), status: 'TRIGGERED' });
+    });
+
+    it('reports zero when no emergency contact is saved', async () => {
+      savedContacts([]);
+      await expect(raise()).resolves.toMatchObject({ emergencyContactCount: 0 });
+    });
+
+    it('reports how many saved contacts a message was asked for', async () => {
+      savedContacts([
+        { name: 'Mother', phone: '9876500001' },
+        { name: 'Friend', phone: '9876500002' },
+      ]);
+      await expect(raise()).resolves.toMatchObject({ emergencyContactCount: 2 });
+      expect(mockEventRouter.handle).toHaveBeenCalledTimes(2);
+    });
+  });
+
   describe('acknowledgeSos', () => {
     it('acknowledges an alert and records audit log', async () => {
       const alertId = new Types.ObjectId();

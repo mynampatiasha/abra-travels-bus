@@ -204,6 +204,8 @@ export interface SharedJourneyView {
   nextStopName?: string;
   progressPercent?: number;
   stops?: JourneyStop[];
+  /** The road through the stops (Google encoded polyline), when the server has it. */
+  routePolyline?: string;
   operatorName?: string;
   lastSeenSecondsAgo?: number;
   etaMinutes?: number;

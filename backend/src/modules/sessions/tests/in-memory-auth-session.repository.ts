@@ -44,6 +44,7 @@ export class InMemoryAuthSessionRepository {
     currentHash: string,
     next: { refreshTokenHash: string; expiresAt: Date; ip?: string; userAgent?: string },
     now: Date,
+    options: { missedAnswer?: boolean } = {},
   ): Promise<StoredAuthSession | null> {
     const session = this.sessions.get(id);
     if (
@@ -62,6 +63,7 @@ export class InMemoryAuthSessionRepository {
       expiresAt: next.expiresAt,
       rotatedAt: now,
       lastUsedAt: now,
+      recoveredAt: options.missedAnswer ? now : null,
     });
     return Promise.resolve(snapshot(session));
   }

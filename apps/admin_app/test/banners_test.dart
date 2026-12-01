@@ -180,7 +180,7 @@ void main() {
         }),
       );
 
-      expect(navItem('Banners'), findsNothing);
+      expect(await showNavItem(tester, 'Banners'), isFalse);
       expect(find.text('No access'), findsOneWidget);
       expect(
         app.adapter.requests.where((r) => r.path.startsWith('admin/')),

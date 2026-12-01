@@ -2,6 +2,10 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>NSCameraUsageDescription</key>
+	<string>The camera reads the QR code on a passenger's ticket at boarding.</string>
+	<key>GMSApiKey</key>
+	<string>$(MAPS_API_KEY)</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Abra Driver shares the bus location while your trip is running, so passengers and the operator can follow the bus.</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>

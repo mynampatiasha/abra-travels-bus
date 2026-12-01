@@ -23,6 +23,8 @@ final clientKycProvider = FutureProvider.autoDispose<JsonMap>(
   (ref) async =>
       (await ref.watch(appDependenciesProvider).apiClient.get('client/kyc'))
           .decodeObject((j) => j),
+  // No silent retries: they kept the spinner up instead of the error and "Try again"
+  retry: (_, _) => null,
 );
 
 /// How often the waiting screen asks the server for the decision.

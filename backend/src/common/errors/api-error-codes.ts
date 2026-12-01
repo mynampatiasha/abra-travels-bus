@@ -13,6 +13,8 @@ export const API_ERROR_STATUS = {
   OTP_INVALID: 401,
   MFA_INVALID: 401,
   PERMISSIONS_CHANGED: 401,
+  /** Another request is renewing this sign-in right now: try again. The session stays. */
+  REFRESH_IN_PROGRESS: 409,
   PERMISSION_DENIED: 403,
   ACCOUNT_DISABLED: 403,
   /** The session may only complete MFA enrolment until MFA is enabled. */

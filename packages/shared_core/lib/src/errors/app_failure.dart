@@ -49,6 +49,12 @@ final class ApiFailure extends AppFailure {
   /// Signed in, but not allowed to do this.
   bool get isForbidden => statusCode == 403;
 
+  /// A wrong password or one-time code: about the request, not the sign-in.
+  bool get isAboutWhatWasTyped =>
+      code == ApiErrorCodes.invalidCredentials ||
+      code == ApiErrorCodes.otpInvalid ||
+      code == ApiErrorCodes.mfaInvalid;
+
   bool get isNotFound => statusCode == 404;
 
   bool get isValidation => code == ApiErrorCodes.validationFailed;

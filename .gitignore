@@ -55,3 +55,6 @@ infrastructure/load-tests/results/
 **/*service-account*.json
 
 **/*firebase-adminsdk*.json
+
+# The Google Maps web key, written by documentation/_tools/set_maps_key.py
+apps/*/web/maps_key.js

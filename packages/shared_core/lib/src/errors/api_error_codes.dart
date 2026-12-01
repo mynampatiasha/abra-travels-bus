@@ -10,6 +10,7 @@ abstract final class ApiErrorCodes {
   static const otpInvalid = 'OTP_INVALID';
   static const mfaInvalid = 'MFA_INVALID';
   static const permissionsChanged = 'PERMISSIONS_CHANGED';
+  static const refreshInProgress = 'REFRESH_IN_PROGRESS';
   static const permissionDenied = 'PERMISSION_DENIED';
   static const accountDisabled = 'ACCOUNT_DISABLED';
   static const mfaEnrollmentRequired = 'MFA_ENROLLMENT_REQUIRED';

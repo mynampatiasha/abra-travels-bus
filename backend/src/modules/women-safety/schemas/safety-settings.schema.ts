@@ -32,7 +32,7 @@ export const safetySettingsSchema = new Schema<SafetySettings>(
     escalateAfterMinutes: { type: Number, default: 5 },
     policeNumber: { type: String, default: '112' },
     ambulanceNumber: { type: String, default: '108' },
-    safetyHelpline: { type: String, default: '1800-200-2272' },
+    safetyHelpline: { type: String, default: '9686774946' },
     autoAlertPoliceOnSos: { type: Boolean, default: false },
     safetyTeam: [
       {

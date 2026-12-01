@@ -38,6 +38,14 @@ export class DriverCoreDriverController {
     }
   }
 
+  @Get('profile')
+  @RequirePermission('trips.read')
+  @ApiOperation({ summary: "The logged-in driver's own profile, company and licence" })
+  async getProfile(@CurrentActor() actor: AuthenticatedUserActor) {
+    this.assertDriver(actor);
+    return this.driverService.getProfile(actor.userId);
+  }
+
   @Get('trips')
   @RequirePermission('trips.read')
   @ApiOperation({ summary: 'List trips assigned to the logged-in driver' })

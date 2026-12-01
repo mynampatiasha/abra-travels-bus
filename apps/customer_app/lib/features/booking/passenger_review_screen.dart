@@ -309,7 +309,7 @@ class _BookingReviewScreenState extends ConsumerState<BookingReviewScreen> {
             ],
           ),
         ),
-        if (rules != null) CancellationPolicyCard(rules: rules),
+        if (rules != null && rules.isNotEmpty) CancellationPolicyCard(rules: rules),
         TermsCheckbox(
           value: draft.termsAccepted,
           onChanged: notifier.setTermsAccepted,

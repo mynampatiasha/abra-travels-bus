@@ -6,6 +6,7 @@ import { configOf } from '../../../common/rate-limit/tests/in-memory-rate-limite
 import { parseRefreshToken } from '../services/refresh-token.codec';
 import {
   type NewSessionInput,
+  REFRESH_LOST_ANSWER_MS,
   REFRESH_REUSE_GRACE_MS,
   SessionsService,
 } from '../services/sessions.service';
@@ -19,7 +20,7 @@ function setup() {
   const repository = new InMemoryAuthSessionRepository();
   const service = new SessionsService(
     repository.asRepository(),
-    configOf({ REFRESH_TOKEN_TTL_DAYS: 30, REFRESH_TOKEN_TTL_DAYS_STAFF: 7 }),
+    configOf({ REFRESH_TOKEN_TTL_DAYS: 30, REFRESH_TOKEN_TTL_DAYS_STAFF: 30 }),
   );
   const userId = new Types.ObjectId();
   const input = (overrides: Partial<NewSessionInput> = {}): NewSessionInput => ({
@@ -63,16 +64,16 @@ describe('SessionsService', () => {
     expect(stored).toMatchObject({ deviceName: 'Pixel 9', ip: CLIENT.ip, clientType: 'MOBILE' });
   });
 
-  it('gives customers 30 days and staff 7 days', async () => {
+  it('gives everyone 30 days', async () => {
     const { service, input } = setup();
     const customer = await service.create(input());
     const staff = await service.create(input({ userType: 'STAFF' }));
     const lifetime = (expiresAt: Date): number =>
       Math.round((expiresAt.getTime() - Date.now()) / DAY_MS);
     expect(lifetime(customer.session.expiresAt)).toBe(30);
-    expect(lifetime(staff.session.expiresAt)).toBe(7);
+    expect(lifetime(staff.session.expiresAt)).toBe(30);
     expect(service.refreshTokenLifetimeMs('DRIVER')).toBe(30 * DAY_MS);
-    expect(service.refreshTokenLifetimeMs('PARTNER_USER')).toBe(7 * DAY_MS);
+    expect(service.refreshTokenLifetimeMs('PARTNER_USER')).toBe(30 * DAY_MS);
   });
 
   it('rotation returns a new token and the old one stops working', async () => {
@@ -87,12 +88,12 @@ describe('SessionsService', () => {
     expect(third.refreshToken).not.toBe(second.refreshToken);
   });
 
-  it('reuse of a replaced token after the grace window revokes the whole session', async () => {
+  it('a replaced token that shows up a day later revokes the whole session', async () => {
     const { service, repository, input } = setup();
     const first = await service.create(input());
     const second = await service.rotate(first.refreshToken, CLIENT, customerType);
 
-    jest.useFakeTimers({ now: Date.now() + REFRESH_REUSE_GRACE_MS + 1000 });
+    jest.useFakeTimers({ now: Date.now() + REFRESH_LOST_ANSWER_MS + 1000 });
     expect((await rejection(service.rotate(first.refreshToken, CLIENT, customerType))).code).toBe(
       'UNAUTHENTICATED',
     );
@@ -114,13 +115,43 @@ describe('SessionsService', () => {
     );
   });
 
+  it('a phone that missed the answer gets a new token and stays signed in', async () => {
+    const { service, repository, input } = setup();
+    const first = await service.create(input());
+    await service.rotate(first.refreshToken, CLIENT, customerType); // the answer never arrives
+
+    jest.useFakeTimers({ now: Date.now() + REFRESH_REUSE_GRACE_MS + 1000 });
+    const again = await service.rotate(first.refreshToken, CLIENT, customerType);
+    expect(repository.sessions.get(first.session._id.toHexString())?.revokedAt).toBeNull();
+    // It carries on as usual afterwards
+    const next = await service.rotate(again.refreshToken, CLIENT, customerType);
+    await expect(service.rotate(next.refreshToken, CLIENT, customerType)).resolves.toBeDefined();
+  });
+
+  it('if the unused replacement then shows up, two hold the sign-in: revoked', async () => {
+    const { service, repository, input } = setup();
+    const first = await service.create(input());
+    const second = await service.rotate(first.refreshToken, CLIENT, customerType);
+
+    jest.useFakeTimers({ now: Date.now() + REFRESH_REUSE_GRACE_MS + 1000 });
+    const other = await service.rotate(first.refreshToken, CLIENT, customerType);
+    jest.setSystemTime(Date.now() + REFRESH_REUSE_GRACE_MS + 1000);
+    await rejection(service.rotate(second.refreshToken, CLIENT, customerType));
+    expect(repository.sessions.get(first.session._id.toHexString())?.revokedReason).toBe(
+      'REFRESH_TOKEN_REUSE',
+    );
+    await rejection(service.rotate(other.refreshToken, CLIENT, customerType));
+  });
+
   it('a concurrent double refresh is rejected without revoking the session', async () => {
     const { service, repository, input } = setup();
     const first = await service.create(input());
     const winner = await service.rotate(first.refreshToken, CLIENT, customerType);
 
-    // Same token again a moment later (retry / second isolate): refused, session stays alive
-    await rejection(service.rotate(first.refreshToken, CLIENT, customerType));
+    // Same token again a moment later (retry / second tab): told to try again, session stays alive
+    expect((await rejection(service.rotate(first.refreshToken, CLIENT, customerType))).code).toBe(
+      'REFRESH_IN_PROGRESS',
+    );
     expect(repository.sessions.get(first.session._id.toHexString())?.revokedAt).toBeNull();
     await expect(service.rotate(winner.refreshToken, CLIENT, customerType)).resolves.toBeDefined();
   });

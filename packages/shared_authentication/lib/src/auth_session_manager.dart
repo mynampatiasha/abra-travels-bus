@@ -27,7 +27,9 @@ class AuthSessionManager implements AuthTokenSource {
     required AuthTokenStore tokenStore,
     required ClientType clientType,
     AppLogger logger = const SilentLogger(),
+    Duration retryDelay = const Duration(seconds: 1),
   }) : _api = api,
+       _retryDelay = retryDelay,
        _tokenStore = tokenStore,
        _clientType = clientType,
        _logger = logger {
@@ -38,6 +40,7 @@ class AuthSessionManager implements AuthTokenSource {
   final AuthTokenStore _tokenStore;
   final ClientType _clientType;
   final AppLogger _logger;
+  final Duration _retryDelay;
 
   final StreamController<AuthState> _states =
       StreamController<AuthState>.broadcast();
@@ -195,7 +198,7 @@ class AuthSessionManager implements AuthTokenSource {
     );
   }
 
-  Future<bool> _refresh() async {
+  Future<bool> _refresh({bool isSecondTry = false}) async {
     final refreshToken = await _tokenStore.readRefreshToken();
     if (refreshToken == null && _clientType == ClientType.mobile) {
       await _endSession(expired: true);
@@ -211,10 +214,20 @@ class AuthSessionManager implements AuthTokenSource {
       return true;
     } on AppException catch (exception) {
       final failure = exception.failure;
-      // Only a definite answer from the server ends the session. Offline,
-      // timeouts and server errors keep it, so the user is not signed out
-      // by a bad connection.
-      final rejected = failure is ApiFailure && failure.statusCode < 500;
+      // Another request (a second tab) is renewing right now: ask once more,
+      // by which time the new token is in place.
+      if (!isSecondTry &&
+          failure is ApiFailure &&
+          failure.code == ApiErrorCodes.refreshInProgress) {
+        await Future<void>.delayed(_retryDelay);
+        return _refresh(isSecondTry: true);
+      }
+      // Only the server really refusing the sign-in ends it. Offline,
+      // timeouts, server errors and passing refusals ("too many requests")
+      // keep it, so the user is not signed out by a bad moment.
+      final rejected =
+          failure is ApiFailure &&
+          const <int>{400, 401, 403}.contains(failure.statusCode);
       if (!rejected) rethrow;
       await _endSession(expired: true);
       return false;

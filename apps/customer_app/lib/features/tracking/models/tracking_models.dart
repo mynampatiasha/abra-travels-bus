@@ -46,6 +46,7 @@ final class TrackingSnapshot {
     this.longitude,
     this.stops = const <TrackingStopPoint>[],
     this.routePolyline,
+    this.heading,
     this.etaWithTraffic = false,
     this.passengerStop = false,
   });
@@ -69,6 +70,9 @@ final class TrackingSnapshot {
 
   /// The road through the stops (encoded polyline), when the server has it.
   final String? routePolyline;
+
+  /// The way the bus is heading, in degrees from north.
+  final double? heading;
 
   /// The ETA counts current traffic; otherwise it is the timetable plus delay.
   final bool etaWithTraffic;
@@ -126,6 +130,7 @@ final class TrackingSnapshot {
     double? longitude,
     List<TrackingStopPoint>? stops,
     String? routePolyline,
+    double? heading,
     bool? etaWithTraffic,
     bool? passengerStop,
   }) => TrackingSnapshot(
@@ -151,6 +156,7 @@ final class TrackingSnapshot {
     longitude: longitude ?? this.longitude,
     stops: stops ?? this.stops,
     routePolyline: routePolyline ?? this.routePolyline,
+    heading: heading ?? this.heading,
     etaWithTraffic: etaWithTraffic ?? this.etaWithTraffic,
     passengerStop: passengerStop ?? this.passengerStop,
   );
@@ -178,12 +184,18 @@ final class SosAlert {
   const SosAlert({
     required this.id,
     required this.sentAt,
-    required this.contactsNotified,
+    required this.contactsMessaged,
+    required this.locationSent,
   });
 
   final String id;
   final DateTime sentAt;
-  final int contactsNotified;
+  /// Saved emergency contacts the server asked a message for; null when the
+  /// server did not say. Delivery is not confirmed.
+  final int? contactsMessaged;
+
+  /// Whether the saved alert has a position from this phone.
+  final bool locationSent;
 }
 
 /// A person who can follow the trip through the share link.

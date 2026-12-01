@@ -205,7 +205,8 @@ class ApiClient {
       requestIdHeader: response.requestId ?? requestId,
     );
     if (failure is ApiFailure && failure.isUnauthenticated && tokenSource != null) {
-      if (failure.isRefreshable && !isRetryAfterRefresh) {
+      if (failure.isAboutWhatWasTyped) throw AppException(failure);
+      if (!isRetryAfterRefresh) {
         if (await tokenSource.refreshAccessToken()) {
           return _postStream(path, body, isRetryAfterRefresh: true);
         }
@@ -269,7 +270,8 @@ class ApiClient {
     if (failure is ApiFailure &&
         failure.isUnauthenticated &&
         tokenSource != null) {
-      if (failure.isRefreshable && !isRetryAfterRefresh) {
+      if (failure.isAboutWhatWasTyped) throw AppException(failure);
+      if (!isRetryAfterRefresh) {
         if (await tokenSource.refreshAccessToken()) {
           return _download(path, isRetryAfterRefresh: true);
         }
@@ -398,8 +400,8 @@ class ApiClient {
     throw AppException(failure);
   }
 
-  /// A 401 on an authenticated request: refresh once and retry when the
-  /// token merely expired; otherwise the session is over.
+  /// A 401 on an authenticated request: renew the sign-in once and retry. It is
+  /// over only when the renewal is refused, or the new token is refused too.
   Future<ApiSuccess> _recoverFromUnauthenticated(
     ApiFailure failure, {
     required bool isRetryAfterRefresh,
@@ -407,8 +409,10 @@ class ApiClient {
   }) async {
     final tokenSource = _tokenSource;
     if (tokenSource == null) throw AppException(failure);
+    // A wrong password or code typed while signed in says nothing about the session
+    if (failure.isAboutWhatWasTyped) throw AppException(failure);
 
-    if (failure.isRefreshable && !isRetryAfterRefresh) {
+    if (!isRetryAfterRefresh) {
       // Throws when offline; the session is kept in that case.
       if (await tokenSource.refreshAccessToken()) return retry();
       throw const AppException(SessionExpiredFailure());

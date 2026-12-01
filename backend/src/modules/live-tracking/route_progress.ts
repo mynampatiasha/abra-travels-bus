@@ -63,15 +63,91 @@ function toXY(latitude: number, longitude: number, refLatitude: number): XY {
   };
 }
 
+type Place = { latitude: number; longitude: number };
+
+/** The points of a Google encoded polyline (precision 5); none when the text is broken. */
+export function decodeRoadLine(encoded: string | undefined): Place[] {
+  if (!encoded) return [];
+  const points: Place[] = [];
+  let index = 0;
+  let latitude = 0;
+  let longitude = 0;
+  const next = (): number | undefined => {
+    let shift = 0;
+    let result = 0;
+    while (index < encoded.length && shift < 35) {
+      const chunk = encoded.charCodeAt(index++) - 63;
+      if (chunk < 0 || chunk > 63) return undefined;
+      result += (chunk % 32) * 2 ** shift;
+      shift += 5;
+      if (chunk < 32) return result % 2 === 1 ? -((result + 1) / 2) : result / 2;
+    }
+    return undefined;
+  };
+  while (index < encoded.length) {
+    const dLat = next();
+    const dLng = next();
+    if (dLat === undefined || dLng === undefined) return [];
+    latitude += dLat;
+    longitude += dLng;
+    points.push({ latitude: latitude / 1e5, longitude: longitude / 1e5 });
+  }
+  return points;
+}
+
 /**
- * Progress along straight lines joining the stops that have coordinates, in time order.
- * It is approximate (not road distance). Returns no progress rather than a guess when
- * there are fewer than two located stops or the bus is more than 50 km from that line.
+ * The nearest place on a line, from segment `from` on: how far off it is and how far along the
+ * line it lies (both in km).
+ */
+function nearestOnLine(line: XY[], along: number[], here: XY, from = 0): { offRoute: number; at: number; segment: number } {
+  let best = { offRoute: Number.POSITIVE_INFINITY, at: 0, segment: from };
+  for (let i = from + 1; i < line.length; i++) {
+    const a = line[i - 1]!;
+    const b = line[i]!;
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const length = Math.hypot(dx, dy);
+    const t = length === 0 ? 0 : Math.min(1, Math.max(0, ((here.x - a.x) * dx + (here.y - a.y) * dy) / (length * length)));
+    const offRoute = Math.hypot(here.x - (a.x + t * dx), here.y - (a.y + t * dy));
+    if (offRoute < best.offRoute) best = { offRoute, at: along[i - 1]! + t * length, segment: i - 1 };
+  }
+  return best;
+}
+
+function lengthsAlong(line: XY[]): number[] {
+  const along = [0];
+  for (let i = 1; i < line.length; i++) {
+    along.push(along[i - 1]! + Math.hypot(line[i]!.x - line[i - 1]!.x, line[i]!.y - line[i - 1]!.y));
+  }
+  return along;
+}
+
+/** How far a position is from the road line, in metres. */
+export function metresFromLine(road: Place[], position: Place): number {
+  const ref = position.latitude;
+  const line = road.map((p) => toXY(p.latitude, p.longitude, ref));
+  return nearestOnLine(line, lengthsAlong(line), toXY(position.latitude, position.longitude, ref)).offRoute * 1000;
+}
+
+/** Further than this from the planned road, with weak GPS allowed for, is off the route. */
+export const OFF_ROUTE_METRES = 750;
+
+/** Off route only when each of the latest positions is far from the road: one bad GPS fix is not enough. */
+export function isOffRoute(road: Place[], latest: Place[], needed = 3): boolean {
+  if (road.length < 2 || latest.length < needed) return false;
+  return latest.slice(0, needed).every((p) => metresFromLine(road, p) > OFF_ROUTE_METRES);
+}
+
+/**
+ * Progress along the road line when there is one, else along straight lines joining the stops
+ * that have coordinates, in time order (approximate). Returns no progress rather than a guess
+ * when there are fewer than two located stops or the bus is more than 50 km from the line.
  */
 export function routeProgress(
   trip: RouteTrip,
-  position: { latitude: number; longitude: number } | undefined,
+  position: Place | undefined,
   now: Date,
+  road: Place[] = [],
 ): { progressPercent?: number; nextStopName?: string; stops: StopView[] } {
   const located = [...(trip.boardingPoints ?? []), ...(trip.droppingPoints ?? [])]
     .filter((p) => p.location?.coordinates?.length === 2)
@@ -92,24 +168,21 @@ export function routeProgress(
   if (!active || !position || stops.length < 2) return { stops };
 
   const ref = stops[0]!.latitude;
-  const line = stops.map((s) => toXY(s.latitude, s.longitude, ref));
-  const here = toXY(position.latitude, position.longitude, ref);
+  const onRoad = road.length > 1;
+  const line = (onRoad ? road : stops).map((p) => toXY(p.latitude, p.longitude, ref));
+  const lengths = lengthsAlong(line);
+  const best = nearestOnLine(line, lengths, toXY(position.latitude, position.longitude, ref));
 
-  const along: number[] = [0];
-  let best = { offRoute: Number.POSITIVE_INFINITY, at: 0 };
-  for (let i = 1; i < line.length; i++) {
-    const a = line[i - 1]!;
-    const b = line[i]!;
-    const dx = b.x - a.x;
-    const dy = b.y - a.y;
-    const length = Math.hypot(dx, dy);
-    const t = length === 0 ? 0 : Math.min(1, Math.max(0, ((here.x - a.x) * dx + (here.y - a.y) * dy) / (length * length)));
-    const offRoute = Math.hypot(here.x - (a.x + t * dx), here.y - (a.y + t * dy));
-    if (offRoute < best.offRoute) best = { offRoute, at: along[i - 1]! + t * length };
-    along.push(along[i - 1]! + length);
-  }
+  // Where each stop lies on that line, searched forwards so a road that doubles back stays in order
+  let segment = 0;
+  const along = stops.map((stop, i) => {
+    if (!onRoad) return lengths[i]!;
+    const found = nearestOnLine(line, lengths, toXY(stop.latitude, stop.longitude, ref), segment);
+    segment = found.segment;
+    return found.at;
+  });
 
-  const total = along[along.length - 1]!;
+  const total = lengths[lengths.length - 1]!;
   if (total === 0 || best.offRoute > 50) return { stops };
 
   stops.forEach((stop, i) => {

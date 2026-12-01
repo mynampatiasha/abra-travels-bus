@@ -117,6 +117,44 @@ abstract final class DriverStrings {
   static const myBuses = 'driverMyBuses';
   static const beforeYouStart = 'driverBeforeYouStart';
 
+  static const shareOff = 'driverShareOff';
+  static const shareStarting = 'driverShareStarting';
+  static const sharePhoneOff = 'driverSharePhoneOff';
+  static const shareNeedsPermission = 'driverShareNeedsPermission';
+  static const shareBlocked = 'driverShareBlocked';
+  static const shareStopped = 'driverShareStopped';
+  static const shareSendFailed = 'driverShareSendFailed';
+  static const shareWeakGps = 'driverShareWeakGps';
+  static const shareOn = 'driverShareOn';
+  static const shareWaitingGps = 'driverShareWaitingGps';
+  static const shareTryAgain = 'driverShareTryAgain';
+  static const shareOpenLocation = 'driverShareOpenLocation';
+  static const shareOpenApp = 'driverShareOpenApp';
+  static const sharePointsWaiting = 'driverSharePointsWaiting';
+  static const shareDelay = 'driverShareDelay';
+  static const shareProgress = 'driverShareProgress';
+  static const shareNextStop = 'driverShareNextStop';
+  static const shareEta = 'driverShareEta';
+  static const shareEtaPassed = 'driverShareEtaPassed';
+  static const shareOffRoute = 'driverShareOffRoute';
+  static const shareLoadFailed = 'driverShareLoadFailed';
+  static const shareNotificationsOff = 'driverShareNotificationsOff';
+  static const shareTurnOnNotifications = 'driverShareTurnOnNotifications';
+  static const shareNoticeTitle = 'driverShareNoticeTitle';
+  static const shareNoticeText = 'driverShareNoticeText';
+  static const mapTitle = 'driverMapTitle';
+  static const mapSemantics = 'driverMapSemantics';
+  static const mapNavigate = 'driverMapNavigate';
+  static const mapMyBus = 'driverMapMyBus';
+  static const mapWholeRoute = 'driverMapWholeRoute';
+  static const mapTraffic = 'driverMapTraffic';
+  static const mapRefresh = 'driverMapRefresh';
+  static const mapFullScreen = 'driverMapFullScreen';
+  static const mapNoData = 'driverMapNoData';
+  static const mapNoGoogle = 'driverMapNoGoogle';
+  static const mapLastPosition = 'driverMapLastPosition';
+  static const mapYourBus = 'driverMapYourBus';
+  static const mapStop = 'driverMapStop';
   static const Set<String> all = <String>{
     tabHome,
     tabTrip,
@@ -226,5 +264,43 @@ abstract final class DriverStrings {
     welcomeBrandName,
     myBuses,
     beforeYouStart,
+    shareOff,
+    shareStarting,
+    sharePhoneOff,
+    shareNeedsPermission,
+    shareBlocked,
+    shareStopped,
+    shareSendFailed,
+    shareWeakGps,
+    shareOn,
+    shareWaitingGps,
+    shareTryAgain,
+    shareOpenLocation,
+    shareOpenApp,
+    sharePointsWaiting,
+    shareDelay,
+    shareProgress,
+    shareNextStop,
+    shareEta,
+    shareEtaPassed,
+    shareOffRoute,
+    shareLoadFailed,
+    shareNotificationsOff,
+    shareTurnOnNotifications,
+    shareNoticeTitle,
+    shareNoticeText,
+    mapTitle,
+    mapSemantics,
+    mapNavigate,
+    mapMyBus,
+    mapWholeRoute,
+    mapTraffic,
+    mapRefresh,
+    mapFullScreen,
+    mapNoData,
+    mapNoGoogle,
+    mapLastPosition,
+    mapYourBus,
+    mapStop,
 };
 }

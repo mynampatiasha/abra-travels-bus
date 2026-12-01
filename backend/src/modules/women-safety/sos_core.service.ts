@@ -277,6 +277,8 @@ export class SosCoreService {
       ...docObj,
       id: alert._id.toHexString(),
       alertId: alert._id.toHexString(),
+      // Saved contacts a message was asked for above. Not proof that it arrived.
+      emergencyContactCount: allContacts?.length ?? 0,
     } as any;
   }
 

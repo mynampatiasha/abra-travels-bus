@@ -240,6 +240,13 @@ export const REFUND_STATUS_LABELS: Readonly<Record<RefundStatus, string>> = {
   FAILED: 'failed',
 };
 
+/** Why seats can no longer be cancelled in the app, once the trip is past "scheduled". */
+export function appCancelClosed(tripStatus: string): string {
+  return tripStatus === 'BOARDING'
+    ? 'Boarding has started for this trip, so seats cannot be cancelled in the app.'
+    : 'This trip has started, so seats cannot be cancelled in the app.';
+}
+
 // ===== 3. VIEWS =====
 
 export interface CancelQuoteView {
@@ -472,6 +479,13 @@ export class RefundsCoreService {
    * are back on sale at once, the trip counts are recounted from the seats, a refund is recorded
    * (INITIATED, waiting for approval) when money comes back, and booking.cancelled is sent.
    */
+  async assertAppCancelOpen(booking: BookingDoc): Promise<void> {
+    const trip = await this.trips().findOne({ _id: booking.tripId });
+    if (trip && trip.status !== 'SCHEDULED') {
+      throw new ApiException('INVALID_STATE_TRANSITION', appCancelClosed(trip.status));
+    }
+  }
+
   async cancel(
     actor: AuthenticatedUserActor | null,
     client: ClientRequestInfo,
@@ -505,10 +519,7 @@ export class RefundsCoreService {
           input.cancelledBy === 'PARTNER' ||
           input.cancelledBy === 'OPERATOR')
       ) {
-        throw new ApiException(
-          'INVALID_STATE_TRANSITION',
-          'This trip has started, so seats cannot be cancelled in the app.',
-        );
+        throw new ApiException('INVALID_STATE_TRANSITION', appCancelClosed(trip.status));
       }
     }
     const seats = this.pickSeats(before, input.seatIds);
@@ -831,6 +842,8 @@ export class RefundsCustomerService {
         'This booking can no longer be cancelled.',
       );
     }
+    // No refund is offered for a cancellation that would then be refused
+    await this.core.assertAppCancelOpen(booking);
     return this.core.quote(booking, seatIds);
   }
 

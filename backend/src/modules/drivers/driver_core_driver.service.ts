@@ -46,6 +46,15 @@ export interface DriverTripView {
   }>;
 }
 
+export interface DriverProfileView {
+  name: string;
+  phone?: string;
+  email?: string;
+  operatorName?: string;
+  licenceNumber?: string;
+  licenceExpiry?: string;
+}
+
 @Injectable()
 export class DriverCoreDriverService {
   constructor(
@@ -95,6 +104,59 @@ export class DriverCoreDriverService {
         landmark: dp.landmark,
         time: dp.time ? new Date(dp.time).toISOString() : '',
       })),
+    };
+  }
+
+  /** What the driver's Profile screen shows: their own account, company and driving licence. */
+  async getProfile(userId: string): Promise<DriverProfileView> {
+    if (!Types.ObjectId.isValid(userId)) throw new ApiException('RESOURCE_NOT_FOUND', 'Driver not found.');
+    const db = this.trips.db;
+    const user = await db
+      .collection<{ _id: Types.ObjectId; name?: string; phone?: string; email?: string; operatorId?: Types.ObjectId }>('users')
+      .findOne({ _id: new Types.ObjectId(userId) });
+    if (!user) throw new ApiException('RESOURCE_NOT_FOUND', 'Driver not found.');
+    const crew = await db
+      .collection<{
+        _id: Types.ObjectId;
+        operatorId?: Types.ObjectId;
+        licenseNumber?: string;
+        licenseExpiryDate?: Date;
+      }>('operator_crew')
+      .findOne({ userId: user._id, isDeleted: { $ne: true } });
+    const operatorId = crew?.operatorId ?? user.operatorId;
+    const operator = operatorId
+      ? await db
+          .collection<{ displayName?: string; companyName?: string }>('operators')
+          .findOne({ _id: operatorId })
+      : null;
+    // The latest end date wins, as in the check made before a trip starts
+    const documents = crew
+      ? await db
+          .collection<{ validTill?: Date; documentNumber?: string }>('crew_documents')
+          .find({ crewId: crew._id, docType: 'DRIVING_LICENCE', isDeleted: { $ne: true } })
+          .toArray()
+      : [];
+    const dates = [...documents.map((d) => d.validTill), crew?.licenseExpiryDate]
+      .filter((d): d is Date => !!d)
+      .map((d) => new Date(d).getTime());
+    const number = crew?.licenseNumber ?? documents.find((d) => d.documentNumber)?.documentNumber;
+    const company = operator?.displayName ?? operator?.companyName;
+    return {
+      name: user.name ?? '',
+      ...(user.phone ? { phone: user.phone } : {}),
+      ...(user.email ? { email: user.email } : {}),
+      ...(company ? { operatorName: company } : {}),
+      ...(number ? { licenceNumber: number } : {}),
+      ...(dates.length
+        ? {
+            licenceExpiry: new Date(Math.max(...dates)).toLocaleDateString('en-IN', {
+              day: 'numeric',
+              month: 'short',
+              year: 'numeric',
+              timeZone: 'Asia/Kolkata',
+            }),
+          }
+        : {}),
     };
   }
 

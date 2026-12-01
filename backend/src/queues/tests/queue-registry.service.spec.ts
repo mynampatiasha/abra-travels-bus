@@ -131,6 +131,8 @@ describe('QueueRegistry', () => {
   it('F: repeated failed recoveries never hold more than one live instance per queue', async () => {
     const queues = registry();
     let now = Date.now();
+    // Freeze the clock first, so every step below is exactly one interval.
+    setNow(now);
     for (let round = 0; round < 10; round++) {
       queues.get(QUEUE_NAMES.DOMAIN_EVENTS);
       created.at(-1)!.rejectReady(new Error('still down'));

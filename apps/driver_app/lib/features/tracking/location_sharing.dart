@@ -9,6 +9,7 @@ import 'package:geolocator_apple/geolocator_apple.dart';
 import 'package:shared_authentication/shared_authentication.dart';
 
 import '../../app/providers.dart';
+import 'notification_access.dart';
 
 enum SharingPhase { off, starting, on, locationOff, permissionDenied, permissionBlocked, failed }
 
@@ -23,6 +24,9 @@ class LocationSharingState {
     this.waiting = 0,
     this.sendFailed = false,
     this.weakGps = false,
+    this.latitude,
+    this.longitude,
+    this.notificationsBlocked = false,
   });
 
   final SharingPhase phase;
@@ -36,6 +40,13 @@ class LocationSharingState {
   final bool sendFailed;
   final bool weakGps;
 
+  /// The last good fix of this phone.
+  final double? latitude;
+  final double? longitude;
+
+  /// Sharing works, but Android is hiding the app's notifications.
+  final bool notificationsBlocked;
+
   LocationSharingState copyWith({
     SharingPhase? phase,
     DateTime? lastFixAt,
@@ -44,6 +55,9 @@ class LocationSharingState {
     int? waiting,
     bool? sendFailed,
     bool? weakGps,
+    double? latitude,
+    double? longitude,
+    bool? notificationsBlocked,
   }) => LocationSharingState(
     phase: phase ?? this.phase,
     tripId: tripId,
@@ -53,6 +67,9 @@ class LocationSharingState {
     waiting: waiting ?? this.waiting,
     sendFailed: sendFailed ?? this.sendFailed,
     weakGps: weakGps ?? this.weakGps,
+    latitude: latitude ?? this.latitude,
+    longitude: longitude ?? this.longitude,
+    notificationsBlocked: notificationsBlocked ?? this.notificationsBlocked,
   );
 }
 
@@ -77,6 +94,11 @@ class LocationSharingController extends Notifier<LocationSharingState> {
   DateTime? _lastKept;
   bool _sending = false;
   int _run = 0;
+
+  /// The words of Android's "trip running" notice, in the driver's language.
+  /// Set by the host, which knows the language.
+  String noticeTitle = 'Trip in progress';
+  String noticeText = 'Abra Driver is sharing the bus location.';
 
   @override
   LocationSharingState build() {
@@ -120,6 +142,11 @@ class LocationSharingController extends Notifier<LocationSharingState> {
         return;
       }
 
+      // Asked before sharing starts, so its notice can be seen. A "no" does
+      // not stop sharing.
+      final notificationsAllowed = await ref.read(notificationAccessProvider).request();
+      if (run != _run) return;
+
       _restore(tripId);
       _positions = Geolocator.getPositionStream(locationSettings: _settings()).listen(
         _onPosition,
@@ -131,10 +158,23 @@ class LocationSharingController extends Notifier<LocationSharingState> {
       );
       // A parked bus may produce no new fixes: ask for one so it is not shown as lost
       _heartbeat = Timer.periodic(const Duration(seconds: 20), (_) => unawaited(_beat()));
-      state = state.copyWith(phase: SharingPhase.on, waiting: _queue.length);
+      state = state.copyWith(
+        phase: SharingPhase.on,
+        waiting: _queue.length,
+        notificationsBlocked: !notificationsAllowed,
+      );
       unawaited(_beat());
     } on Object {
       if (run == _run) state = state.copyWith(phase: SharingPhase.failed);
+    }
+  }
+
+  /// The driver may have changed the answer in the phone's settings.
+  Future<void> refreshNotificationAccess() async {
+    if (state.phase != SharingPhase.on) return;
+    final allowed = await ref.read(notificationAccessProvider).isAllowed();
+    if (ref.mounted && state.phase == SharingPhase.on) {
+      state = state.copyWith(notificationsBlocked: !allowed);
     }
   }
 
@@ -163,9 +203,9 @@ class LocationSharingController extends Notifier<LocationSharingState> {
       return AndroidSettings(
         accuracy: LocationAccuracy.high,
         intervalDuration: _every,
-        foregroundNotificationConfig: const ForegroundNotificationConfig(
-          notificationTitle: 'Trip in progress',
-          notificationText: 'Abra Driver is sharing the bus location.',
+        foregroundNotificationConfig: ForegroundNotificationConfig(
+          notificationTitle: noticeTitle,
+          notificationText: noticeText,
           enableWakeLock: true,
           setOngoing: true,
         ),
@@ -228,6 +268,8 @@ class LocationSharingController extends Notifier<LocationSharingState> {
       speedKmh: speed.round(),
       waiting: _queue.length,
       weakGps: false,
+      latitude: position.latitude,
+      longitude: position.longitude,
     );
     unawaited(_save());
     unawaited(_flush());

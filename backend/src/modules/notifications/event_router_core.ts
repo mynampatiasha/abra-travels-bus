@@ -625,7 +625,7 @@ export const CORE_EVENT_RULES: readonly EventRule[] = [
       {
         to: [DRIVER],
         title: 'SOS on your bus',
-        body: 'A passenger raised an SOS. Stop safely and check. The Abra safety team is calling.',
+        body: 'A passenger raised an SOS. Stop safely and check. The Abra safety team has been alerted.',
         goTo: '/trip',
         when: (p) => !raisedByDriver(p),
       },
@@ -655,7 +655,7 @@ export const CORE_EVENT_RULES: readonly EventRule[] = [
         title: 'SOS {statusLabel}',
         body: (p) =>
           p.status === 'ACKNOWLEDGED'
-            ? 'Our safety team has your alert and is calling you.'
+            ? 'Our safety team has seen your alert. If you are in danger, call 112 now.'
             : `Your SOS is now ${text(p.statusLabel).toLowerCase()}.`,
         goTo: '/sos',
       },

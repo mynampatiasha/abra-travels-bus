@@ -422,6 +422,13 @@ class _ClientLiveTrackingScreenState extends ConsumerState<ClientLiveTrackingScr
                 ),
                 const SizedBox(height: 4),
                 Text('${_routeOf(l)} · $driver', style: const TextStyle(color: AbraColors.textSecondary, fontSize: 12)),
+                if (l['offRoute'] == true) ...[
+                  const SizedBox(height: 6),
+                  const Text(
+                    'Off the planned route',
+                    style: TextStyle(color: AbraColors.danger, fontWeight: FontWeight.w700, fontSize: 12),
+                  ),
+                ],
                 const SizedBox(height: 10),
                 if (percent != null) ...[
                   LinearProgressIndicator(
@@ -494,7 +501,7 @@ class _ClientLiveTrackingScreenState extends ConsumerState<ClientLiveTrackingScr
                   dataTextStyle: const TextStyle(color: AbraColors.textPrimary, fontSize: 13),
                   columns: const [
                     DataColumn(label: Text('When')),
-                    DataColumn(label: Text('Passenger')),
+                    DataColumn(label: Text('Raised by')),
                     DataColumn(label: Text('Trip')),
                     DataColumn(label: Text('Problem')),
                     DataColumn(label: Text('Status')),
@@ -505,7 +512,8 @@ class _ClientLiveTrackingScreenState extends ConsumerState<ClientLiveTrackingScr
                         cells: [
                           DataCell(Text(_sosWhen('${s['at'] ?? s['reportedAt'] ?? ''}'))),
                           DataCell(Text(
-                            displayText(s['customer'] ?? s['reportedByName'], fallback: 'Passenger'),
+                            '${displayText(s['customer'] ?? s['reportedByName'], fallback: 'Passenger')}'
+                            '${s['raisedBy'] == 'DRIVER' ? ' (driver)' : ''}',
                             style: const TextStyle(fontWeight: FontWeight.w700),
                           )),
                           DataCell(Text(displayText(s['trip'] ?? s['tripId']))),

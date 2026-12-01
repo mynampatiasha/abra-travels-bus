@@ -38,6 +38,8 @@ export interface TicketView {
   timezone: string;
   departureAt: string;
   arrivalAt: string;
+  /** When the driver ended the trip; absent until then. */
+  arrivedAt?: string;
   durationMinutes: number;
   passengers: Array<{ name: string; seatId: string; age: number; gender: string; status: string }>;
   boarding: TicketPointView;
@@ -67,6 +69,7 @@ interface TripDoc {
   timezone?: string;
   departureAt: Date;
   arrivalAt?: Date;
+  arrivedAt?: Date;
   durationMinutes?: number;
   originCityId?: Types.ObjectId;
   destinationCityId?: Types.ObjectId;
@@ -213,6 +216,7 @@ export class TicketsCustomerService {
       timezone: trip.timezone ?? 'Asia/Kolkata',
       departureAt: trip.departureAt.toISOString(),
       arrivalAt: arrivalAt.toISOString(),
+      ...(trip.arrivedAt ? { arrivedAt: trip.arrivedAt.toISOString() } : {}),
       durationMinutes:
         trip.durationMinutes ??
         Math.round((arrivalAt.getTime() - trip.departureAt.getTime()) / 60_000),

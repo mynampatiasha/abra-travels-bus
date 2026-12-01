@@ -89,7 +89,7 @@ void main() {
     test('every key of DriverStrings is in driver_en.arb and nothing else', () {
       final english = driverArb('en').keys.toSet();
       expect(english, DriverStrings.all);
-      expect(english.length, 108);
+      expect(english.length, 146);
       expect(english.intersection(AbraStrings.all), isEmpty);
     });
 

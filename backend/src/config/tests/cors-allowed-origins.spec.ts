@@ -15,10 +15,10 @@ function configFor(nodeEnv: AppEnvironment['NODE_ENV']): AppConfigService {
 function allowedOrigin(origins: (string | RegExp)[], requestOrigin: string): string | undefined {
   const headers: Record<string, string> = {};
   const response = {
+    getHeader: (name: string) => headers[name.toLowerCase()],
     setHeader: (name: string, value: string) => {
       headers[name.toLowerCase()] = value;
     },
-    getHeader: (name: string) => headers[name.toLowerCase()],
     end: () => undefined,
   };
   cors({ origin: origins, credentials: true })(

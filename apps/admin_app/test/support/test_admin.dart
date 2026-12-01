@@ -1210,6 +1210,40 @@ class TestAdmin {
   }
 }
 
+/// Looks for [label] in the side menu. Only one menu group is open at a time,
+/// so each group is opened in turn. Returns true with that group left open;
+/// false means no group offers the label.
+Future<bool> showNavItem(WidgetTester tester, String label) async {
+  final menu = find.byWidgetPredicate(
+    (w) => w.runtimeType.toString() == '_SideNavigation',
+  );
+  final item = find.descendant(of: menu, matching: find.text(label));
+  if (item.evaluate().isNotEmpty) return true;
+  final headers = <Key>[
+    for (final element in find
+        .descendant(
+          of: menu,
+          matching: find.byWidgetPredicate((w) {
+            final key = w.key;
+            return w is InkWell &&
+                key is ValueKey<String> &&
+                key.value.startsWith('nav-group-');
+          }),
+        )
+        .evaluate())
+      element.widget.key!,
+  ];
+  for (final key in headers) {
+    final header = find.byKey(key);
+    await tester.ensureVisible(header);
+    await tester.pump();
+    await tester.tap(header);
+    await settle(tester);
+    if (item.evaluate().isNotEmpty) return true;
+  }
+  return false;
+}
+
 /// Lets requests in flight finish, then the UI settle.
 Future<void> settle(WidgetTester tester) async {
   for (var i = 0; i < 6; i++) {

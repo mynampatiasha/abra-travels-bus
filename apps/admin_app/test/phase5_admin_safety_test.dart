@@ -1,6 +1,10 @@
-﻿import 'package:admin_app/features/safety/admin_incidents_page.dart';
+import 'dart:typed_data';
+
+import 'package:admin_app/features/safety/admin_incidents_page.dart';
 import 'package:admin_app/features/safety/admin_sos_page.dart';
+import 'package:admin_app/features/sales/admin_refunds_page.dart';
 import 'package:admin_app/routing/admin_routes.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_network/shared_network.dart';
 
@@ -160,4 +164,41 @@ void main() {
 
     expect(app.requestsTo('admin/safety/settings', 'PUT').length, 1);
   });
+
+  testWidgets('Resolving an SOS alert sends the attached proof file', (WidgetTester tester) async {
+    final original = pickRefundProof;
+    pickRefundProof = () async => ('call-log.png', Uint8List.fromList(<int>[1, 2, 3]));
+    addTearDown(() => pickRefundProof = original);
+
+    final backend = FakeBackend(Persona.superAdmin);
+    backend.overrides['GET admin/sos'] = (req) => FakeResponse.ok(<String, dynamic>{
+      'alerts': [
+        {'id': 'alert-3', 'customerName': 'Meera Rao', 'status': 'ACKNOWLEDGED'},
+      ],
+    });
+    backend.overrides['POST files/proofs'] = (req) => FakeResponse.ok(<String, dynamic>{'id': 'proof-1'});
+    backend.overrides['POST admin/sos/alert-3/resolve'] = (req) => FakeResponse.ok(<String, dynamic>{'success': true});
+
+    final app = TestAdmin.signedIn(backend);
+    await app.pump(tester);
+    await open(tester, AdminRoutes.sos);
+
+    await tester.ensureVisible(find.text('Resolve'));
+    await tester.tap(find.text('Resolve'));
+    await settle(tester);
+    await tester.enterText(find.byType(TextField).last, 'CALL-1');
+    await tester.enterText(find.widgetWithText(TextField, 'How was it resolved?'), 'Passenger is safe');
+    await tester.tap(find.text('Add proof'));
+    await settle(tester);
+    expect(find.text('call-log.png'), findsOneWidget);
+
+    await tester.tap(find.text('Save'));
+    await settle(tester);
+
+    expect(app.requestsTo('admin/sos/alert-3/resolve', 'POST').single.body, {
+      'reason': 'Passenger is safe (Reference: CALL-1)',
+      'proofFileIds': ['proof-1'],
+    });
+  });
+
 }

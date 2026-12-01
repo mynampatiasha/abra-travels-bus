@@ -260,7 +260,11 @@ describe('Booking held seats e2e (abra_supply_test)', () => {
       const cancelled = dataOf<BookingView>(await book(ben, { lockId: h3.lockId, passengers: [passenger('14')], contact }).expect(201));
       const id = (b: BookingView) => new Types.ObjectId(b.bookingId);
       await bookings.updateOne({ _id: id(upcoming) }, { $set: { status: 'CONFIRMED' } });
-      await bookings.updateOne({ _id: id(done) }, { $set: { status: 'CONFIRMED', departureAt: new Date(Date.now() - 86_400_000) } });
+      // The finished journey is on a trip of its own that has really arrived
+      const arrivedTripId = new Types.ObjectId();
+      const yesterday = new Date(Date.now() - 86_400_000);
+      await trips().insertOne({ _id: arrivedTripId, operatorId, status: 'ARRIVED', departureAt: yesterday });
+      await bookings.updateOne({ _id: id(done) }, { $set: { status: 'CONFIRMED', tripId: arrivedTripId, departureAt: yesterday } });
       await bookings.updateOne({ _id: id(cancelled) }, { $set: { status: 'CANCELLED' } });
 
       const get = async (bucket?: string, caller: Caller = ben) =>
@@ -274,6 +278,14 @@ describe('Booking held seats e2e (abra_supply_test)', () => {
       expect((await get('completed')).items.map((i) => i.bookingId)).toEqual([done.bookingId]);
       expect((await get('cancelled')).items.map((i) => i.bookingId)).toEqual([cancelled.bookingId]);
       expect((await get('upcoming')).items[0]?.seatIds).toEqual(['12']);
+      // A bus on the road is still the current trip, although its departure time has passed
+      await trips().updateOne(
+        { _id: arrivedTripId },
+        { $set: { status: 'IN_TRANSIT', arrivalAt: new Date(Date.now() - 3_600_000) } },
+      );
+      expect((await get()).items.map((i) => i.bookingId).sort()).toEqual([done.bookingId, upcoming.bookingId].sort());
+      expect((await get('completed')).items).toEqual([]);
+      await trips().deleteMany({ _id: arrivedTripId });
       // Not someone else's, and a booking still waiting for payment is no trip yet
       expect((await get('upcoming', anna)).items.find((i) => i.bookingId === upcoming.bookingId)).toBeUndefined();
       await client(context).get(`${API}/bookings?bucket=nonsense`).set(...auth(ben)).expect(400);

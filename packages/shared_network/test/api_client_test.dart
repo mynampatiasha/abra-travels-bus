@@ -345,7 +345,7 @@ void main() {
     );
 
     test(
-      'UNAUTHENTICATED (revoked session) is not refreshed; the session is rejected',
+      'UNAUTHENTICATED gets one renewal; refused again, the session is rejected',
       () async {
         final tokens = FakeTokenSource();
         final h = harness(
@@ -356,10 +356,21 @@ void main() {
           await failureOf(h.client.get('me')),
           isA<SessionExpiredFailure>(),
         );
-        expect(tokens.refreshCalls, 0);
+        expect(tokens.refreshCalls, 1);
         expect(tokens.rejectedCalls, 1);
       },
     );
+
+    test('a wrong password typed while signed in does not end the session', () async {
+      final tokens = FakeTokenSource();
+      final h = harness(
+        (_) async => FakeResponse.error(401, ApiErrorCodes.invalidCredentials),
+        tokens: tokens,
+      );
+      final failure = await failureOf(h.client.post('me/password'));
+      expect((failure as ApiFailure).code, ApiErrorCodes.invalidCredentials);
+      expect(tokens.refreshCalls + tokens.rejectedCalls, 0);
+    });
 
     test(
       'a 401 on a public request (wrong password) is returned as it is',

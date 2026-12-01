@@ -6,6 +6,7 @@ import { FeatureFlagsModule } from '../feature-flags/flags_admin_manage';
 import { FilesModule } from '../files/files.module';
 import { LIVE_TRACKING_MODEL, liveTrackingSchema } from '../live-tracking/schemas/live-tracking.schema';
 import { NotificationsModule } from '../notifications/notifications.module';
+import { RoadRouteService } from '../live-tracking/road_route.service';
 import { RbacModule } from '../rbac/rbac.module';
 import { RealtimeModule } from '../realtime/live_updates_channel';
 import { TRIP_MODEL, tripSchema } from '../trips/schemas/trip.schema';
@@ -55,6 +56,8 @@ import { TripSharingCoreService } from './trip_sharing_core.service';
     IncidentsAdminManageController,
   ],
   providers: [
+    // The same road line as live tracking, for the family page
+    RoadRouteService,
     SosCoreService,
     SafetySettingsAdminManageService,
     TripSharingCoreService,

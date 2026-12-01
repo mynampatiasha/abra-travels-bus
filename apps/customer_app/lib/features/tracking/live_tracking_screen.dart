@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:shared_core/shared_core.dart';
 import 'package:shared_localization/shared_localization.dart';
 import 'package:shared_theme/shared_theme.dart';
 import 'package:shared_ui/shared_ui.dart';
@@ -91,6 +92,7 @@ class _TrackBody extends ConsumerWidget {
       longitude: snapshot.longitude,
       stops: snapshot.stops,
       routePolyline: snapshot.routePolyline,
+      heading: snapshot.heading,
       semanticsLabel: stale
           ? l10n.text(CustomerStrings.trackMapStale, <String, Object?>{
               'minutes': minutesAgo,
@@ -149,6 +151,10 @@ class _TrackBody extends ConsumerWidget {
                 child: TrackingMap(spec: spec),
               ),
             ),
+            if (_roadMissing(snapshot)) ...<Widget>[
+              const SizedBox(height: AbraSpacing.sm),
+              const _NoRoadLine(),
+            ],
             const SizedBox(height: AbraSpacing.md),
             _EtaCard(
               bookingId: bookingId,
@@ -156,6 +162,10 @@ class _TrackBody extends ConsumerWidget {
               stale: stale,
               now: now,
             ),
+            if (snapshot.stops.isNotEmpty) ...<Widget>[
+              const SizedBox(height: AbraSpacing.md),
+              _StopsCard(stops: snapshot.stops),
+            ],
             const SizedBox(height: AbraSpacing.md),
             _DriverCard(snapshot: snapshot),
           ],
@@ -230,16 +240,99 @@ class _Panel extends StatelessWidget {
         ),
         const SizedBox(height: AbraSpacing.md),
       ],
+      if (_roadMissing(snapshot)) ...<Widget>[
+        const _NoRoadLine(),
+        const SizedBox(height: AbraSpacing.md),
+      ],
       _EtaCard(
         bookingId: bookingId,
         snapshot: snapshot,
         stale: stale,
         now: now,
       ),
+      if (snapshot.stops.isNotEmpty) ...<Widget>[
+        const SizedBox(height: AbraSpacing.md),
+        _StopsCard(stops: snapshot.stops),
+      ],
       const SizedBox(height: AbraSpacing.md),
       _DriverCard(snapshot: snapshot),
     ],
   );
+}
+
+/// There are stops to show but the server sent no road between them.
+bool _roadMissing(TrackingSnapshot snapshot) =>
+    snapshot.stops.length > 1 && decodePolyline(snapshot.routePolyline).length < 2;
+
+class _NoRoadLine extends StatelessWidget {
+  const _NoRoadLine();
+
+  @override
+  Widget build(BuildContext context) => Text(
+    AbraLocalizations.of(context).text(CustomerStrings.trackNoRoadLine),
+    style: Theme.of(context).textTheme.bodySmall,
+  );
+}
+
+/// The stops by number, as on the map, and which the bus has passed.
+class _StopsCard extends StatelessWidget {
+  const _StopsCard({required this.stops});
+
+  final List<TrackingStopPoint> stops;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AbraLocalizations.of(context);
+    final textTheme = Theme.of(context).textTheme;
+    final next = stops.indexWhere((s) => !s.arrived);
+    return AbraCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Semantics(
+            header: true,
+            child: Text(l10n.text(CustomerStrings.trackStops), style: textTheme.titleSmall),
+          ),
+          for (var i = 0; i < stops.length; i++)
+            Padding(
+              padding: const EdgeInsets.only(top: AbraSpacing.sm),
+              child: Row(
+                children: <Widget>[
+                  CircleAvatar(
+                    radius: 13,
+                    backgroundColor: stops[i].arrived
+                        ? const Color(0xFF1B8A5A)
+                        : i == next
+                        ? AbraColors.orangeDark
+                        : AbraColors.blueContainer,
+                    child: Text(
+                      '${i + 1}',
+                      style: textTheme.labelMedium?.copyWith(
+                        color: stops[i].arrived || i == next ? AbraColors.white : AbraColors.navy,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: AbraSpacing.md),
+                  Expanded(child: Text(stops[i].name, style: textTheme.bodyMedium)),
+                  const SizedBox(width: AbraSpacing.sm),
+                  Text(
+                    l10n.text(
+                      stops[i].arrived
+                          ? CustomerStrings.trackStopPassed
+                          : i == next
+                          ? CustomerStrings.trackStopNext
+                          : CustomerStrings.trackStopAhead,
+                    ),
+                    style: textTheme.bodySmall,
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
 }
 
 class _StaleBanner extends StatelessWidget {
@@ -313,7 +406,10 @@ class _EtaCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AbraLocalizations.of(context);
     final textTheme = Theme.of(context).textTheme;
-    final eta = !snapshot.hasEta
+    // The estimate stops at nought once the timetable time has gone by; a bus that
+    // is still far from the stop must not be shown as "0 min" away
+    final overdue = snapshot.hasEta && !stale && snapshot.etaMinutes <= 0 && snapshot.busProgress < 0.95;
+    final eta = !snapshot.hasEta || overdue
         ? '--'
         : stale
         ? l10n.text(CustomerStrings.trackEtaApprox, <String, Object?>{
@@ -393,7 +489,9 @@ class _EtaCard extends ConsumerWidget {
           ),
           const SizedBox(height: AbraSpacing.xs),
           Text(age, style: textTheme.bodySmall),
-          if (snapshot.hasEta && !stale)
+          if (overdue)
+            Text(l10n.text(CustomerStrings.trackEtaPassed), style: textTheme.bodySmall)
+          else if (snapshot.hasEta && !stale)
             Text(
               l10n.text(
                 snapshot.etaWithTraffic

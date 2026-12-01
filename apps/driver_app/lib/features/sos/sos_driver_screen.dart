@@ -284,7 +284,7 @@ class _SosDriverSheetState extends ConsumerState<SosDriverSheet> {
                 SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    "Abra's safety team and your company get your location at once. Call 112 if anyone is hurt.",
+                    "Your alert goes to Abra's safety team and your company. Your location is added only if this phone allows it. Call 112 if anyone is hurt.",
                     style: TextStyle(fontSize: 13, color: Color(0xFF991B1B)),
                   ),
                 ),
