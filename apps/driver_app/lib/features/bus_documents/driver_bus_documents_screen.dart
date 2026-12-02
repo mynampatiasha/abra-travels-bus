@@ -110,29 +110,31 @@ final driverBusDocumentsProvider =
 });
 
 /// What to tell the driver when a request fails: the server's own words for input problems.
-String _errorText(Object error) {
+String _errorText(AbraLocalizations l10n, Object error) {
   final failure = switch (error) {
     AppFailure() => error,
     AppException(:final failure) => failure,
     _ => UnexpectedFailure(error.runtimeType.toString()),
   };
   if (failure is ApiFailure && failure.message.isNotEmpty && failure.statusCode < 500) return failure.message;
-  if (failure is NetworkFailure) return 'No connection. Check the internet and try again.';
-  return 'Something went wrong. Please try again.';
+  if (failure is NetworkFailure) return l10n.text(DriverStrings.noConnection);
+  return l10n.text(DriverStrings.somethingWrong);
 }
 
 String _size(int bytes) =>
     bytes >= 1024 * 1024 ? '${(bytes / 1024 / 1024).toStringAsFixed(1)} MB' : '${(bytes / 1024).ceil()} KB';
 
-({String text, Color color}) _chipOf(DriverBusDocument doc) => switch (doc.status) {
-      'EXPIRED' => (text: 'Expired on ${doc.validTill}', color: const Color(0xFFDC2626)),
+({String text, Color color}) _chipOf(AbraLocalizations l10n, DriverBusDocument doc) => switch (doc.status) {
+      'EXPIRED' => (text: l10n.text(DriverStrings.docExpiredOn, <String, Object?>{'date': doc.validTill}), color: const Color(0xFFDC2626)),
       'EXPIRING' => (
           text: doc.daysLeft == 0
-              ? 'Expires today'
-              : 'Expires in ${doc.daysLeft} day${doc.daysLeft == 1 ? '' : 's'} (${doc.validTill})',
+              ? l10n.text(DriverStrings.docExpiresToday)
+              : doc.daysLeft == 1
+              ? l10n.text(DriverStrings.docExpiresInOneDay, <String, Object?>{'date': doc.validTill})
+              : l10n.text(DriverStrings.docExpiresInDays, <String, Object?>{'count': doc.daysLeft, 'date': doc.validTill}),
           color: const Color(0xFFEA580C),
         ),
-      _ => (text: 'Valid till ${doc.validTill}', color: const Color(0xFF0F766E)),
+      _ => (text: l10n.text(DriverStrings.docValidTill, <String, Object?>{'date': doc.validTill}), color: const Color(0xFF0F766E)),
     };
 
 // ===== 3. THE BUSES =====
@@ -158,24 +160,24 @@ class DriverBusesScreen extends ConsumerWidget {
           skipError: true,
           loading: () => const Center(child: CircularProgressIndicator()),
           error: (err, _) => _ErrorView(
-            title: 'Unable to load your buses',
-            message: _errorText(err),
+            title: l10n.text(DriverStrings.busesLoadFailed),
+            message: _errorText(l10n, err),
             onRetry: () => ref.invalidate(driverBusesProvider),
           ),
           data: (list) => list.isEmpty
               ? ListView(
                   physics: const AlwaysScrollableScrollPhysics(),
-                  children: const [
-                    SizedBox(height: 120),
-                    Icon(Icons.directions_bus_outlined, size: 56, color: Color(0xFF94A3B8)),
-                    SizedBox(height: 12),
-                    Center(child: Text('No bus yet', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16))),
+                  children: [
+                    const SizedBox(height: 120),
+                    const Icon(Icons.directions_bus_outlined, size: 56, color: Color(0xFF94A3B8)),
+                    const SizedBox(height: 12),
+                    Center(child: Text(l10n.text(DriverStrings.noBusYet), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16))),
                     Padding(
-                      padding: EdgeInsets.all(24),
+                      padding: const EdgeInsets.all(24),
                       child: Text(
-                        'When your operator puts you on a bus or a trip, its documents show here.',
+                        l10n.text(DriverStrings.noBusExplain),
                         textAlign: TextAlign.center,
-                        style: TextStyle(color: Color(0xFF64748B)),
+                        style: const TextStyle(color: Color(0xFF64748B)),
                       ),
                     ),
                   ],
@@ -193,10 +195,21 @@ class DriverBusesScreen extends ConsumerWidget {
   }
 
   Widget _busCard(BuildContext context, DriverBusItem bus) {
+    final l10n = AbraLocalizations.of(context);
     final warning = bus.documentsExpired > 0
-        ? ('${bus.documentsExpired} document${bus.documentsExpired == 1 ? '' : 's'} expired', const Color(0xFFDC2626))
+        ? (
+            bus.documentsExpired == 1
+                ? l10n.text(DriverStrings.oneDocExpired)
+                : l10n.text(DriverStrings.docsExpired, <String, Object?>{'count': bus.documentsExpired}),
+            const Color(0xFFDC2626),
+          )
         : bus.documentsExpiring > 0
-            ? ('${bus.documentsExpiring} document${bus.documentsExpiring == 1 ? '' : 's'} expiring soon', const Color(0xFFEA580C))
+            ? (
+                bus.documentsExpiring == 1
+                    ? l10n.text(DriverStrings.oneDocExpiring)
+                    : l10n.text(DriverStrings.docsExpiring, <String, Object?>{'count': bus.documentsExpiring}),
+                const Color(0xFFEA580C),
+              )
             : null;
     return Card(
       child: ListTile(
@@ -227,6 +240,7 @@ class DriverBusDocumentsScreen extends ConsumerWidget {
 
   Future<void> _open(BuildContext context, WidgetRef ref, DriverBusDocument doc, DriverBusFile file, {required bool download}) async {
     final messenger = ScaffoldMessenger.of(context);
+    final l10n = AbraLocalizations.of(context);
     try {
       final Uint8List bytes = await ref.read(driverApiClientProvider).getBytes('$_base/${doc.id}/files/${file.id}');
       if (!context.mounted) return;
@@ -252,13 +266,14 @@ class DriverBusDocumentsScreen extends ConsumerWidget {
         openFileInBrowser(bytes, file.mimeType);
       }
     } catch (err) {
-      messenger.showSnackBar(SnackBar(content: Text(_errorText(err))));
+      messenger.showSnackBar(SnackBar(content: Text(_errorText(l10n, err))));
     }
   }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final docs = ref.watch(driverBusDocumentsProvider(bus.id));
+    final l10n = AbraLocalizations.of(context);
     // This bus's documents only.
     Future<void> refresh() =>
         ref.refreshPage(context, [driverBusDocumentsProvider(bus.id)]);
@@ -275,22 +290,22 @@ class DriverBusDocumentsScreen extends ConsumerWidget {
           skipError: true,
           loading: () => const Center(child: CircularProgressIndicator()),
           error: (err, _) => _ErrorView(
-            title: 'Unable to load the documents',
-            message: _errorText(err),
+            title: l10n.text(DriverStrings.docsLoadFailed),
+            message: _errorText(l10n, err),
             onRetry: () => ref.invalidate(driverBusDocumentsProvider(bus.id)),
           ),
           data: (list) => list.isEmpty
               ? ListView(
                   physics: const AlwaysScrollableScrollPhysics(),
-                  children: const [
-                    SizedBox(height: 120),
-                    Center(child: Text('No documents yet', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16))),
+                  children: [
+                    const SizedBox(height: 120),
+                    Center(child: Text(l10n.text(DriverStrings.noDocsYet), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16))),
                     Padding(
-                      padding: EdgeInsets.all(24),
+                      padding: const EdgeInsets.all(24),
                       child: Text(
-                        'Your operator has not added documents for this bus.',
+                        l10n.text(DriverStrings.noDocsExplain),
                         textAlign: TextAlign.center,
-                        style: TextStyle(color: Color(0xFF64748B)),
+                        style: const TextStyle(color: Color(0xFF64748B)),
                       ),
                     ),
                   ],
@@ -306,7 +321,8 @@ class DriverBusDocumentsScreen extends ConsumerWidget {
   }
 
   Widget _docCard(BuildContext context, WidgetRef ref, DriverBusDocument doc) {
-    final chip = _chipOf(doc);
+    final l10n = AbraLocalizations.of(context);
+    final chip = _chipOf(l10n, doc);
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
       child: Padding(
@@ -329,13 +345,13 @@ class DriverBusDocumentsScreen extends ConsumerWidget {
                   const SizedBox(width: 8),
                   Expanded(child: Text('${file.name} (${_size(file.sizeBytes)})', overflow: TextOverflow.ellipsis)),
                   IconButton(
-                    tooltip: 'View',
+                    tooltip: l10n.text(DriverStrings.viewAction),
                     visualDensity: VisualDensity.compact,
                     icon: const Icon(Icons.visibility_outlined, size: 20),
                     onPressed: () => _open(context, ref, doc, file, download: false),
                   ),
                   IconButton(
-                    tooltip: 'Download',
+                    tooltip: l10n.text(DriverStrings.downloadAction),
                     visualDensity: VisualDensity.compact,
                     icon: const Icon(Icons.download_outlined, size: 20),
                     onPressed: () => _open(context, ref, doc, file, download: true),
@@ -369,7 +385,10 @@ class _ErrorView extends StatelessWidget {
               const SizedBox(height: 8),
               Text(message, textAlign: TextAlign.center, style: const TextStyle(fontSize: 12, color: Color(0xFF64748B))),
               const SizedBox(height: 16),
-              ElevatedButton(onPressed: onRetry, child: const Text('Retry')),
+              ElevatedButton(
+                onPressed: onRetry,
+                child: Text(AbraLocalizations.of(context).text(DriverStrings.retry)),
+              ),
             ],
           ),
         ),

@@ -8,6 +8,7 @@ import 'package:driver_app/routing/driver_router.dart';
 import 'package:driver_app/routing/driver_routes.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:driver_app/features/driver_core/driver_core_driver_screen.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/signed_in_driver.dart';
@@ -89,7 +90,7 @@ void main() {
     test('every key of DriverStrings is in driver_en.arb and nothing else', () {
       final english = driverArb('en').keys.toSet();
       expect(english, DriverStrings.all);
-      expect(english.length, 108);
+      expect(english.length, 275);
       expect(english.intersection(AbraStrings.all), isEmpty);
     });
 
@@ -165,6 +166,27 @@ void main() {
       expect(find.text('భాష'), findsOneWidget);
       expect(find.text('సైన్ అవుట్'), findsOneWidget);
       expect(find.text('Driver Profile'), findsNothing);
+    });
+
+    test('the departure date is written in the chosen language', () async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      const departure = '2026-12-01T11:36:00.000Z';
+      Future<String> written(String language) async {
+        final config = AbraLocaleConfig();
+        final l10n = await AbraLocalizationsDelegate(
+          config: config,
+          source: MemoryTranslationSource({
+            language: driverArb(language),
+            'en': driverArb('en'),
+          }),
+        ).load(config.resolve(userSelected: LocaleTags.tryParse(language)));
+        return departureText(l10n, departure);
+      }
+
+      expect(await written('en'), '1 Dec 2026, 5:06 pm');
+      for (final language in ['hi', 'te', 'kn', 'ta', 'ml', 'mr', 'bn']) {
+        expect(await written(language), isNot(contains('Dec')), reason: language);
+      }
     });
 
     testWidgets('Kannada shows its bundled text', (tester) async {

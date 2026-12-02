@@ -13,21 +13,46 @@ import 'package:shared_notifications/shared_notifications.dart';
 import 'package:shared_storage/shared_storage.dart';
 import 'package:shared_ui/shared_ui.dart';
 
-/// The driver app's configuration. In a browser the refresh token is an
-/// HttpOnly cookie of its own (the web flow, like the other Abra web apps);
-/// on Android and iOS it is kept in the platform keystore.
-final driverAppConfigProvider = Provider<AppConfig>((ref) {
-  const baseUrl = String.fromEnvironment(
-    'ABRA_API_BASE_URL',
-    defaultValue: 'http://localhost:4000',
-  );
-  return AppConfig(
-    environment: AppEnvironment.development,
-    appKind: AppKind.driver,
-    apiBaseUrl: Uri.parse(baseUrl),
-    clientType: kIsWeb ? ClientType.web : ClientType.mobile,
-  );
-});
+/// The live server (the same for every Abra app). The live updates use it too:
+/// Socket.IO connects to this address over wss.
+const driverLiveApiBaseUrl = 'https://api.abra-travels.com';
+
+/// A release build (the .aab for the Play Store) is production and talks to
+/// [driverLiveApiBaseUrl]; debug and profile runs talk to the backend on the
+/// developer machine. `--dart-define=ABRA_API_BASE_URL=...` always wins.
+/// Production accepts HTTPS addresses only.
+///
+/// In a browser the refresh token is an HttpOnly cookie of its own (the web
+/// flow, like the other Abra web apps); on Android and iOS it is kept in the
+/// platform keystore.
+AppConfig driverAppConfig({
+  String configuredUrl = const String.fromEnvironment('ABRA_API_BASE_URL'),
+  bool isReleaseBuild = kReleaseMode,
+  bool isWeb = kIsWeb,
+  TargetPlatform? platform,
+}) => AppConfig(
+  environment: isReleaseBuild
+      ? AppEnvironment.production
+      : AppEnvironment.development,
+  appKind: AppKind.driver,
+  apiBaseUrl: Uri.parse(
+    configuredUrl.isNotEmpty
+        ? configuredUrl
+        : isReleaseBuild
+        ? driverLiveApiBaseUrl
+        : _driverDevelopmentUrl(isWeb, platform ?? defaultTargetPlatform),
+  ),
+  clientType: isWeb ? ClientType.web : ClientType.mobile,
+);
+
+/// The backend on this machine. The Android emulator reaches the machine at
+/// 10.0.2.2; a browser, the iOS simulator and a desktop share its localhost.
+String _driverDevelopmentUrl(bool isWeb, TargetPlatform platform) =>
+    !isWeb && platform == TargetPlatform.android
+    ? 'http://10.0.2.2:4000'
+    : 'http://localhost:4000';
+
+final driverAppConfigProvider = Provider<AppConfig>((ref) => driverAppConfig());
 
 /// The HTTP engine. Null uses the real one; tests put a fake adapter in.
 final driverDioProvider = Provider<Dio?>((ref) => null);

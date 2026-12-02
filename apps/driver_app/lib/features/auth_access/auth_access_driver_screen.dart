@@ -3,9 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_authentication/shared_authentication.dart';
 import 'package:shared_core/shared_core.dart';
+import 'package:shared_localization/shared_localization.dart';
 import 'package:shared_theme/shared_theme.dart';
 import 'package:shared_models/shared_models.dart';
 import '../../app/providers.dart';
+import '../../core/l10n/driver_strings.dart';
 import '../../routing/driver_routes.dart';
 
 class AuthAccessDriverScreen extends ConsumerStatefulWidget {
@@ -34,6 +36,9 @@ class _AuthAccessDriverScreenState extends ConsumerState<AuthAccessDriverScreen>
     super.dispose();
   }
 
+  /// The driver's words in the chosen language.
+  AbraLocalizations get _l10n => AbraLocalizations.of(context);
+
   String _cleanPhone() {
     final raw = _phoneController.text.trim().replaceAll(RegExp(r'[\s()-]+'), '');
     if (raw.startsWith('+')) return raw;
@@ -45,7 +50,7 @@ class _AuthAccessDriverScreenState extends ConsumerState<AuthAccessDriverScreen>
     final digits = _phoneController.text.trim().replaceAll(RegExp(r'\D'), '');
     if (digits.length < 10) {
       setState(() {
-        _errorMessage = 'Please enter a valid 10-digit mobile number';
+        _errorMessage = _l10n.text(DriverStrings.phoneInvalid);
       });
       return;
     }
@@ -75,7 +80,7 @@ class _AuthAccessDriverScreenState extends ConsumerState<AuthAccessDriverScreen>
       });
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('OTP sent to $phone via SMS/WhatsApp'),
+          content: Text(_l10n.text(DriverStrings.otpSentTo, <String, Object?>{'phone': phone})),
           backgroundColor: const Color(0xFF10B981),
         ),
       );
@@ -83,7 +88,7 @@ class _AuthAccessDriverScreenState extends ConsumerState<AuthAccessDriverScreen>
       if (!mounted) return;
       final msg = e.failure is ApiFailure
           ? (e.failure as ApiFailure).message
-          : 'Unable to send OTP. Please try again.';
+          : _l10n.text(DriverStrings.otpSendFailed);
       setState(() {
         _isLoading = false;
         _errorMessage = msg;
@@ -92,7 +97,7 @@ class _AuthAccessDriverScreenState extends ConsumerState<AuthAccessDriverScreen>
       if (!mounted) return;
       setState(() {
         _isLoading = false;
-        _errorMessage = 'Unable to send OTP. Please try again.';
+        _errorMessage = _l10n.text(DriverStrings.otpSendFailed);
       });
     }
   }
@@ -101,13 +106,13 @@ class _AuthAccessDriverScreenState extends ConsumerState<AuthAccessDriverScreen>
     final otp = _otpController.text.trim();
     if (otp.length < 4) {
       setState(() {
-        _errorMessage = 'Please enter the verification code';
+        _errorMessage = _l10n.text(DriverStrings.codeRequired);
       });
       return;
     }
     await _signIn(
       (session) => session.signInWithOtp(phone: _cleanPhone(), code: otp),
-      failedText: 'Verification failed. Please check the code and try again.',
+      failedText: _l10n.text(DriverStrings.codeFailed),
     );
   }
 
@@ -115,16 +120,16 @@ class _AuthAccessDriverScreenState extends ConsumerState<AuthAccessDriverScreen>
     final digits = _phoneController.text.trim().replaceAll(RegExp(r'\D'), '');
     final password = _passwordController.text;
     if (digits.length < 10) {
-      setState(() => _errorMessage = 'Please enter a valid 10-digit mobile number');
+      setState(() => _errorMessage = _l10n.text(DriverStrings.phoneInvalid));
       return;
     }
     if (password.isEmpty) {
-      setState(() => _errorMessage = 'Please enter your password');
+      setState(() => _errorMessage = _l10n.text(DriverStrings.passwordRequired));
       return;
     }
     await _signIn(
       (session) => session.signInWithPassword(identifier: _cleanPhone(), password: password),
-      failedText: 'Sign-in failed. Please check your number and password.',
+      failedText: _l10n.text(DriverStrings.signInFailed),
       password: password,
     );
   }
@@ -163,7 +168,7 @@ class _AuthAccessDriverScreenState extends ConsumerState<AuthAccessDriverScreen>
         if (!mounted) return;
         setState(() {
           _isLoading = false;
-          _errorMessage = 'This app is for registered Abra drivers only.';
+          _errorMessage = _l10n.text(DriverStrings.driversOnly);
         });
         return;
       }
@@ -181,7 +186,7 @@ class _AuthAccessDriverScreenState extends ConsumerState<AuthAccessDriverScreen>
             if (!mounted) return;
             setState(() {
               _isLoading = false;
-              _errorMessage = 'Please choose your own password to continue.';
+              _errorMessage = _l10n.text(DriverStrings.chooseOwnPasswordFirst);
             });
             return;
           }
@@ -223,32 +228,32 @@ class _AuthAccessDriverScreenState extends ConsumerState<AuthAccessDriverScreen>
     String? problem;
     bool busy = false;
     final client = ref.read(driverApiClientProvider);
+    final l10n = _l10n;
     final saved = await showDialog<bool>(
       context: context,
       barrierDismissible: false,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialog) => AlertDialog(
-          title: const Text('Choose your own password'),
+          title: Text(l10n.text(DriverStrings.choosePasswordTitle)),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                'You signed in with a temporary password. Choose a new one that only you know '
-                '(at least 10 characters).',
-                style: TextStyle(fontSize: 13),
+              Text(
+                l10n.text(DriverStrings.choosePasswordBody),
+                style: const TextStyle(fontSize: 13),
               ),
               const SizedBox(height: 12),
               TextField(
                 controller: first,
                 obscureText: true,
-                decoration: const InputDecoration(labelText: 'New password'),
+                decoration: InputDecoration(labelText: l10n.text(DriverStrings.newPassword)),
               ),
               const SizedBox(height: 8),
               TextField(
                 controller: second,
                 obscureText: true,
-                decoration: const InputDecoration(labelText: 'Type it again'),
+                decoration: InputDecoration(labelText: l10n.text(DriverStrings.typeItAgain)),
               ),
               if (problem != null) ...[
                 const SizedBox(height: 8),
@@ -259,18 +264,18 @@ class _AuthAccessDriverScreenState extends ConsumerState<AuthAccessDriverScreen>
           actions: [
             TextButton(
               onPressed: busy ? null : () => Navigator.pop(ctx, false),
-              child: const Text('Cancel'),
+              child: Text(l10n.text(AbraStrings.commonCancel)),
             ),
             FilledButton(
               onPressed: busy
                   ? null
                   : () async {
                       if (first.text.length < 10) {
-                        setDialog(() => problem = 'The password must have at least 10 characters.');
+                        setDialog(() => problem = l10n.text(DriverStrings.passwordTooShort));
                         return;
                       }
                       if (first.text != second.text) {
-                        setDialog(() => problem = 'The two passwords are not the same.');
+                        setDialog(() => problem = l10n.text(DriverStrings.passwordsDiffer));
                         return;
                       }
                       setDialog(() {
@@ -292,16 +297,16 @@ class _AuthAccessDriverScreenState extends ConsumerState<AuthAccessDriverScreen>
                           busy = false;
                           problem = failure is ApiFailure && failure.message.isNotEmpty
                               ? failure.message
-                              : 'Could not save the password. Please try again.';
+                              : l10n.text(DriverStrings.passwordSaveFailed);
                         });
                       } catch (_) {
                         setDialog(() {
                           busy = false;
-                          problem = 'Could not save the password. Please try again.';
+                          problem = l10n.text(DriverStrings.passwordSaveFailed);
                         });
                       }
                     },
-              child: const Text('Save password'),
+              child: Text(l10n.text(DriverStrings.savePassword)),
             ),
           ],
         ),
@@ -314,6 +319,7 @@ class _AuthAccessDriverScreenState extends ConsumerState<AuthAccessDriverScreen>
 
   @override
   Widget build(BuildContext context) {
+    final l10n = _l10n;
     return Scaffold(
       body: Container(
         width: double.infinity,
@@ -333,26 +339,32 @@ class _AuthAccessDriverScreenState extends ConsumerState<AuthAccessDriverScreen>
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    const Align(
+                      alignment: AlignmentDirectional.centerEnd,
+                      child: _SignInLanguageButton(),
+                    ),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.center,
-                      children: const [
-                        Icon(Icons.directions_bus_rounded, color: Colors.white, size: 36),
-                        SizedBox(width: 12),
-                        Text(
-                          'Abra Driver',
-                          style: TextStyle(
-                            fontSize: 26,
-                            fontWeight: FontWeight.w800,
-                            color: Colors.white,
+                      children: [
+                        const Icon(Icons.directions_bus_rounded, color: Colors.white, size: 36),
+                        const SizedBox(width: 12),
+                        Flexible(
+                          child: Text(
+                            l10n.text(DriverStrings.brandDriver),
+                            style: const TextStyle(
+                              fontSize: 26,
+                              fontWeight: FontWeight.w800,
+                              color: Colors.white,
+                            ),
                           ),
                         ),
                       ],
                     ),
                     const SizedBox(height: 8),
-                    const Text(
-                      'Sign in with your registered mobile number to access your assigned trips.',
+                    Text(
+                      l10n.text(DriverStrings.signInIntro),
                       textAlign: TextAlign.center,
-                      style: TextStyle(
+                      style: const TextStyle(
                         fontSize: 14,
                         color: Color(0xFFDDF3FC),
                       ),
@@ -371,9 +383,9 @@ class _AuthAccessDriverScreenState extends ConsumerState<AuthAccessDriverScreen>
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            const Text(
-                              'Driver Login',
-                              style: TextStyle(
+                            Text(
+                              l10n.text(DriverStrings.loginTitle),
+                              style: const TextStyle(
                                 fontSize: 18,
                                 fontWeight: FontWeight.w700,
                                 color: AbraColors.navy,
@@ -382,8 +394,8 @@ class _AuthAccessDriverScreenState extends ConsumerState<AuthAccessDriverScreen>
                             const SizedBox(height: 6),
                             Text(
                               _usePassword
-                                  ? 'Sign in with your mobile number and the password from your operator.'
-                                  : 'Enter your mobile number to receive a one-time verification code.',
+                                  ? l10n.text(DriverStrings.loginWithPassword)
+                                  : l10n.text(DriverStrings.loginWithCode),
                               style: TextStyle(fontSize: 13, color: Color(0xFF64748B)),
                             ),
                             const SizedBox(height: 18),
@@ -394,7 +406,7 @@ class _AuthAccessDriverScreenState extends ConsumerState<AuthAccessDriverScreen>
                               keyboardType: TextInputType.phone,
                               enabled: !_otpSent && !_isLoading,
                               decoration: InputDecoration(
-                                labelText: 'Mobile Number',
+                                labelText: l10n.text(DriverStrings.mobileNumber),
                                 prefixText: '+91 ',
                                 prefixIcon: const Icon(Icons.phone_android_rounded, color: Color(0xFF1677C8)),
                                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
@@ -418,10 +430,12 @@ class _AuthAccessDriverScreenState extends ConsumerState<AuthAccessDriverScreen>
                                 enabled: !_isLoading,
                                 onSubmitted: (_) => _isLoading ? null : _signInWithPassword(),
                                 decoration: InputDecoration(
-                                  labelText: 'Password',
+                                  labelText: l10n.text(DriverStrings.passwordLabel),
                                   prefixIcon: const Icon(Icons.lock_outline, color: Color(0xFF1677C8)),
                                   suffixIcon: IconButton(
-                                    tooltip: _showPassword ? 'Hide password' : 'Show password',
+                                    tooltip: _showPassword
+                                        ? l10n.text(DriverStrings.hidePassword)
+                                        : l10n.text(DriverStrings.showPassword),
                                     icon: Icon(_showPassword ? Icons.visibility_off : Icons.visibility),
                                     onPressed: () => setState(() => _showPassword = !_showPassword),
                                   ),
@@ -438,8 +452,8 @@ class _AuthAccessDriverScreenState extends ConsumerState<AuthAccessDriverScreen>
                                 keyboardType: TextInputType.number,
                                 enabled: !_isLoading,
                                 decoration: InputDecoration(
-                                  labelText: '6-digit OTP Code',
-                                  hintText: 'Enter OTP sent to mobile',
+                                  labelText: l10n.text(DriverStrings.otpCodeLabel),
+                                  hintText: l10n.text(DriverStrings.otpCodeHint),
                                   prefixIcon: const Icon(Icons.lock_clock_outlined, color: Color(0xFF1677C8)),
                                   border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                                   enabledBorder: OutlineInputBorder(
@@ -483,8 +497,10 @@ class _AuthAccessDriverScreenState extends ConsumerState<AuthAccessDriverScreen>
                                     )
                                   : Text(
                                       _usePassword
-                                          ? 'Sign in'
-                                          : (_otpSent ? 'Verify & Start Shift' : 'Send Verification Code'),
+                                          ? l10n.text(AbraStrings.commonSignIn)
+                                          : (_otpSent
+                                                ? l10n.text(DriverStrings.verifyStartShift)
+                                                : l10n.text(DriverStrings.sendCode)),
                                       style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
                                     ),
                             ),
@@ -501,9 +517,9 @@ class _AuthAccessDriverScreenState extends ConsumerState<AuthAccessDriverScreen>
                                           _errorMessage = null;
                                         });
                                       },
-                                child: const Text(
-                                  'Change mobile number',
-                                  style: TextStyle(color: Color(0xFF1677C8), fontWeight: FontWeight.w600),
+                                child: Text(
+                                  l10n.text(DriverStrings.changeNumber),
+                                  style: const TextStyle(color: Color(0xFF1677C8), fontWeight: FontWeight.w600),
                                 ),
                               ),
                             ],
@@ -533,6 +549,50 @@ class _AuthAccessDriverScreenState extends ConsumerState<AuthAccessDriverScreen>
               ),
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The language, chosen before signing in. The same choice as on the Profile
+/// tab, and the same 8 languages, each in its own script.
+class _SignInLanguageButton extends ConsumerWidget {
+  const _SignInLanguageButton();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AbraLocalizations.of(context);
+    final current = ref.watch(driverLanguageProvider);
+    final languages = ref.watch(driverLocaleConfigProvider).languages;
+    final name = languages
+        .where((language) => language.tag == current)
+        .map((language) => language.nativeName)
+        .firstOrNull;
+    return PopupMenuButton<String>(
+      key: const Key('driver-sign-in-language'),
+      tooltip: l10n.text(DriverStrings.language),
+      onSelected: ref.read(driverLanguageProvider.notifier).set,
+      // Wide enough for the longest language name on one line.
+      constraints: const BoxConstraints(minWidth: 200),
+      itemBuilder: (context) => [
+        for (final language in languages)
+          CheckedPopupMenuItem<String>(
+            key: ValueKey<String>('driver-sign-in-language-${language.tag}'),
+            value: language.tag,
+            checked: language.tag == current,
+            child: Text(language.nativeName),
+          ),
+      ],
+      child: Padding(
+        padding: const EdgeInsets.all(8),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.language, color: Colors.white),
+            const SizedBox(width: 6),
+            Text(name ?? 'English', style: const TextStyle(color: Colors.white)),
+          ],
         ),
       ),
     );

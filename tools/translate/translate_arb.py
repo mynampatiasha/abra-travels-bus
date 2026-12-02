@@ -43,6 +43,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 SETS = [
     (ROOT / 'apps/customer_app/l10n', 'customer_'),
+    (ROOT / 'apps/driver_app/l10n', 'driver_'),
     (ROOT / 'packages/shared_localization/l10n', 'app_'),
 ]
 LANGUAGES = ['hi', 'te', 'kn', 'ta', 'ml', 'mr', 'bn']
@@ -54,8 +55,8 @@ NAMES = {'en': 'English', 'hi': 'Hindi', 'te': 'Telugu', 'kn': 'Kannada',
 MONTHLY_CAP = 500_000          # characters of app wording
 DAILY_REQUESTS = 40
 SECONDS_BETWEEN_REQUESTS = 13  # under five requests a minute
-BATCH_TEXTS = 40
-BATCH_CHARS = 4_000
+BATCH_TEXTS = 60
+BATCH_CHARS = 6_000
 KEY_FILE = Path.home() / 'abra_gemini_key.txt'  # outside the project on purpose
 USAGE_FILE = Path(__file__).with_name('usage.json')
 OUTPUT = Path(__file__).with_name('output')
@@ -90,6 +91,10 @@ def problems(english, translated):
     found = []
     if not translated:
         found.append('empty')
+    # A service that fails can answer with one stray letter for a whole sentence.
+    if (translated and len(re.findall(r'[A-Za-z]', english)) >= 4
+            and len([c for c in translated if c.isalpha()]) < 2):
+        found.append('too short to be a translation')
     if sorted(PLACEHOLDER.findall(english)) != sorted(PLACEHOLDER.findall(translated)):
         found.append('placeholders changed')
     if translated.count('{') != english.count('{') or translated.count('}') != english.count('}'):

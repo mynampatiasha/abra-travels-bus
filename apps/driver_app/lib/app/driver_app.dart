@@ -20,6 +20,9 @@ class DriverApp extends ConsumerWidget {
     final translations = ref.watch(driverTranslationsProvider);
     final overrides = ref.watch(driverTranslationOverridesProvider);
     final welcomeBack = ref.watch(driverWelcomeBackProvider);
+    // Keeps the chosen language's words ready for the places with no screen
+    // to read them from (the location notice on Android).
+    ref.watch(driverTextsProvider(language));
 
     // The driver has just signed in (the name is set by sign-in): "Welcome
     // back" with today's numbers, then the app.

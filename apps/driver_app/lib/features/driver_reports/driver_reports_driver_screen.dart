@@ -38,13 +38,21 @@ const _stateColors = <String, Color>{
   'RETURNED': Color(0xFFDC2626),
 };
 
-const _stateWords = <String, String>{
-  'DUE': 'Due',
-  'OVERDUE': 'Late',
-  'DRAFT': 'Draft',
-  'SUBMITTED': 'Sent, waiting',
-  'APPROVED': 'Approved',
-  'RETURNED': 'Sent back',
+const _stateKeys = <String, String>{
+  'DUE': DriverStrings.stateDue,
+  'OVERDUE': DriverStrings.stateLate,
+  'DRAFT': DriverStrings.stateDraft,
+  'SUBMITTED': DriverStrings.stateSentWaiting,
+  'APPROVED': DriverStrings.stateApproved,
+  'RETURNED': DriverStrings.stateSentBack,
+};
+
+/// The answer as the driver reads it. "Yes" and "No" are saved in English; an
+/// option the company wrote is shown as written.
+String _answerLabel(AbraLocalizations l10n, String value) => switch (value) {
+  'Yes' => l10n.text(DriverStrings.yesAnswer),
+  'No' => l10n.text(DriverStrings.noAnswer),
+  _ => value,
 };
 
 class _StateChip extends StatelessWidget {
@@ -57,7 +65,9 @@ class _StateChip extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
       decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(20)),
-      child: Text(_stateWords[state] ?? state, style: TextStyle(color: color, fontSize: 12, fontWeight: FontWeight.w700)),
+      child: Text(
+        _stateKeys[state] == null ? state : AbraLocalizations.of(context).text(_stateKeys[state]!),
+        style: TextStyle(color: color, fontSize: 12, fontWeight: FontWeight.w700)),
     );
   }
 }
@@ -74,11 +84,11 @@ class DriverReportsScreen extends ConsumerWidget {
     ref.invalidate(driverReportsListProvider);
   }
 
-  Widget _error(Object e, VoidCallback retry) => Padding(
+  Widget _error(AbraLocalizations l10n, Object e, VoidCallback retry) => Padding(
         padding: const EdgeInsets.all(12),
         child: Row(children: [
-          Expanded(child: Text(plainError(e), style: const TextStyle(color: Color(0xFFB91C1C)))),
-          TextButton(onPressed: retry, child: const Text('Try again')),
+          Expanded(child: Text(plainError(l10n, e), style: const TextStyle(color: Color(0xFFB91C1C)))),
+          TextButton(onPressed: retry, child: Text(l10n.text(AbraStrings.commonRetry))),
         ]),
       );
 
@@ -104,16 +114,16 @@ class DriverReportsScreen extends ConsumerWidget {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            const Text('To send', style: TextStyle(fontWeight: FontWeight.w800)),
+            Text(l10n.text(DriverStrings.toSend), style: TextStyle(fontWeight: FontWeight.w800)),
           due.when(
             skipLoadingOnReload: true,
             skipError: true,
             loading: () => const Padding(padding: EdgeInsets.all(16), child: LinearProgressIndicator()),
-            error: (e, _) => _error(e, () => ref.invalidate(driverDueReportsProvider)),
+            error: (e, _) => _error(l10n, e, () => ref.invalidate(driverDueReportsProvider)),
             data: (list) {
               final open = list.where((d) => d['state'] != 'SUBMITTED' && d['state'] != 'APPROVED').toList();
               if (open.isEmpty) {
-                return const Padding(padding: EdgeInsets.symmetric(vertical: 12), child: Text('Nothing is due. You are up to date.'));
+                return Padding(padding: const EdgeInsets.symmetric(vertical: 12), child: Text(l10n.text(DriverStrings.nothingDue)));
               }
               return Column(children: [
                 for (final d in open)
@@ -129,12 +139,12 @@ class DriverReportsScreen extends ConsumerWidget {
             },
           ),
           const SizedBox(height: 16),
-          const Text('Report something now', style: TextStyle(fontWeight: FontWeight.w800)),
+          Text(l10n.text(DriverStrings.reportNow), style: TextStyle(fontWeight: FontWeight.w800)),
           events.when(
             skipLoadingOnReload: true,
             skipError: true,
             loading: () => const Padding(padding: EdgeInsets.all(16), child: LinearProgressIndicator()),
-            error: (e, _) => _error(e, () => ref.invalidate(driverEventReportTypesProvider)),
+            error: (e, _) => _error(l10n, e, () => ref.invalidate(driverEventReportTypesProvider)),
             data: (types) => Wrap(
               spacing: 8,
               children: [
@@ -149,21 +159,21 @@ class DriverReportsScreen extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: 16),
-          const Text('Sent by you', style: TextStyle(fontWeight: FontWeight.w800)),
+          Text(l10n.text(DriverStrings.sentByYou), style: TextStyle(fontWeight: FontWeight.w800)),
           mine.when(
             skipLoadingOnReload: true,
             skipError: true,
             loading: () => const Padding(padding: EdgeInsets.all(16), child: LinearProgressIndicator()),
-            error: (e, _) => _error(e, () => ref.invalidate(driverReportsListProvider)),
+            error: (e, _) => _error(l10n, e, () => ref.invalidate(driverReportsListProvider)),
             data: (list) => list.isEmpty
-                ? const Padding(padding: EdgeInsets.symmetric(vertical: 12), child: Text('You have not sent a report yet.'))
+                ? Padding(padding: const EdgeInsets.symmetric(vertical: 12), child: Text(l10n.text(DriverStrings.noReportSent)))
                 : Column(children: [
                     for (final r in list)
                       Card(
                         key: Key('report-${r['id']}'),
                         child: ListTile(
                           title: Text('${r['typeName']} · ${r['period']}'),
-                          subtitle: r['status'] == 'RETURNED' && '${r['reviewComment'] ?? ''}'.isNotEmpty ? Text('Your company says: ${r['reviewComment']}') : null,
+                          subtitle: r['status'] == 'RETURNED' && '${r['reviewComment'] ?? ''}'.isNotEmpty ? Text(l10n.text(DriverStrings.companySays, <String, Object?>{'comment': r['reviewComment']})) : null,
                           trailing: _StateChip('${r['status']}'),
                           onTap: () => _open(context, ref, {'id': r['typeId'], 'name': r['typeName']}, '${r['period']}', r),
                         ),
@@ -237,7 +247,7 @@ class _ReportFormState extends ConsumerState<DriverReportFormScreen> {
           .get('/driver/reports/preview', query: {'type': widget.typeId, 'period': widget.period});
       setState(() => _preview = (res.data as Map).cast<String, dynamic>());
     } catch (e) {
-      setState(() => _loadError = plainError(e));
+      if (mounted) setState(() => _loadError = plainError(AbraLocalizations.of(context), e));
     }
   }
 
@@ -254,6 +264,7 @@ class _ReportFormState extends ConsumerState<DriverReportFormScreen> {
   }
 
   Future<void> _save(List<Map<String, dynamic>> questions, {required bool send}) async {
+    final l10n = AbraLocalizations.of(context);
     setState(() {
       _busy = true;
       _error = null;
@@ -268,9 +279,9 @@ class _ReportFormState extends ConsumerState<DriverReportFormScreen> {
       });
       if (!mounted) return;
       Navigator.of(context).pop();
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(send ? 'Report sent to your company.' : 'Draft saved.')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(send ? l10n.text(DriverStrings.reportSent) : l10n.text(DriverStrings.draftSaved))));
     } catch (e) {
-      if (mounted) setState(() => _error = plainError(e));
+      if (mounted) setState(() => _error = plainError(l10n, e));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -283,11 +294,12 @@ class _ReportFormState extends ConsumerState<DriverReportFormScreen> {
       final ids = <String>[for (final f in picked) await uploadProof(ref, f)];
       setState(() => _files[id] = [...?_files[id], ...ids]);
     } catch (e) {
-      setState(() => _error = plainError(e));
+      if (mounted) setState(() => _error = plainError(AbraLocalizations.of(context), e));
     }
   }
 
   Widget _field(Map<String, dynamic> q) {
+    final l10n = AbraLocalizations.of(context);
     final id = '${q['id']}';
     final type = '${q['type']}';
     final label = '${q['label']}${q['required'] == true ? ' *' : ''}';
@@ -311,7 +323,7 @@ class _ReportFormState extends ConsumerState<DriverReportFormScreen> {
             for (final o in options)
               ChoiceChip(
                 key: Key('q-$id-$o'),
-                label: Text(o),
+                label: Text(_answerLabel(l10n, o)),
                 selected: _choice[id] == o,
                 onSelected: enabled ? (_) => setState(() => _choice[id] = o) : null,
               ),
@@ -321,11 +333,11 @@ class _ReportFormState extends ConsumerState<DriverReportFormScreen> {
       case 'file':
         return Row(children: [
           Expanded(child: Text(label, style: const TextStyle(fontWeight: FontWeight.w600))),
-          if ((_files[id] ?? const []).isNotEmpty) Padding(padding: const EdgeInsets.only(right: 8), child: Text('${_files[id]!.length} attached')),
+          if ((_files[id] ?? const []).isNotEmpty) Padding(padding: const EdgeInsets.only(right: 8), child: Text(l10n.text(DriverStrings.filesAttached, <String, Object?>{'count': _files[id]!.length}))),
           OutlinedButton.icon(
             key: Key('q-$id'),
             icon: const Icon(Icons.attach_file, size: 18),
-            label: const Text('Attach'),
+            label: Text(l10n.text(DriverStrings.attachAction)),
             onPressed: enabled ? () => _attach(id) : null,
           ),
         ]);
@@ -343,6 +355,7 @@ class _ReportFormState extends ConsumerState<DriverReportFormScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AbraLocalizations.of(context);
     final questions = _maps(_preview?['questions']);
     final status = '${widget.existing?['status'] ?? ''}';
     return Scaffold(
@@ -362,9 +375,9 @@ class _ReportFormState extends ConsumerState<DriverReportFormScreen> {
                         margin: const EdgeInsets.only(bottom: 12),
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(color: const Color(0xFFFEF2F2), borderRadius: BorderRadius.circular(10)),
-                        child: Text('Sent back by your company: ${widget.existing?['reviewComment'] ?? ''}'),
+                        child: Text(l10n.text(DriverStrings.sentBackBy, <String, Object?>{'comment': widget.existing?['reviewComment'] ?? ''})),
                       ),
-                    if (_locked) Padding(padding: const EdgeInsets.only(bottom: 12), child: Text(status == 'APPROVED' ? 'Approved by your company.' : 'Sent. Waiting for your company.')),
+                    if (_locked) Padding(padding: const EdgeInsets.only(bottom: 12), child: Text(status == 'APPROVED' ? l10n.text(DriverStrings.approvedByCompany) : l10n.text(DriverStrings.sentWaitingCompany))),
                     if (_error != null)
                       Container(
                         key: const Key('report-error'),
@@ -382,7 +395,7 @@ class _ReportFormState extends ConsumerState<DriverReportFormScreen> {
                             key: const Key('save-draft'),
                             style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(50)),
                             onPressed: _busy ? null : () => _save(questions, send: false),
-                            child: const Text('Save draft'),
+                            child: Text(l10n.text(DriverStrings.saveDraft)),
                           ),
                         ),
                         const SizedBox(width: 12),
@@ -391,7 +404,7 @@ class _ReportFormState extends ConsumerState<DriverReportFormScreen> {
                             key: const Key('send-report'),
                             style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)),
                             onPressed: _busy ? null : () => _save(questions, send: true),
-                            child: const Text('Send report'),
+                            child: Text(l10n.text(DriverStrings.sendReport)),
                           ),
                         ),
                       ]),

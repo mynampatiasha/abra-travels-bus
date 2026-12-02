@@ -198,6 +198,7 @@ void main() {
 
     testWidgets('DriverTripScreen lists manifest passengers and allows manual check-in', (tester) async {
       var checkInCalled = false;
+      Object? checkInBody;
       final (adapter, app) = await _screen((req) async {
         final path = _pathOf(req);
         if (path == 'driver/trips') {
@@ -238,6 +239,7 @@ void main() {
         }
         if (path == 'driver/trips/trip-103/check-in' && req.method == 'POST') {
           checkInCalled = true;
+          checkInBody = req.body;
           return FakeResponse.ok(<String, Object?>{'success': true, 'seatId': '1A', 'checkedIn': true});
         }
         return FakeResponse.error(404, 'NOT_FOUND');
@@ -259,6 +261,8 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
 
       expect(checkInCalled, isTrue);
+      // The server refuses a request with any other field
+      expect(checkInBody, <String, Object?>{'bookingId': 'b-103', 'seatId': '1A'});
     });
 
     testWidgets('TrackingDriverWidget shows the real sharing state and the server progress', (tester) async {

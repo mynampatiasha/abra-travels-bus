@@ -15,12 +15,16 @@ import 'driver_notification_opener.dart';
 class NotificationsDriverScreen extends ConsumerWidget {
   const NotificationsDriverScreen({super.key});
 
-  static String _formatTime(DateTime time) {
+  static String _formatTime(AbraLocalizations l10n, DateTime time) {
     final difference = DateTime.now().difference(time);
-    if (difference.inMinutes < 1) return 'Just now';
-    if (difference.inMinutes < 60) return '${difference.inMinutes}m ago';
-    if (difference.inHours < 24) return '${difference.inHours}h ago';
-    return '${difference.inDays}d ago';
+    if (difference.inMinutes < 1) return l10n.text(DriverStrings.justNow);
+    if (difference.inMinutes < 60) {
+      return l10n.text(DriverStrings.minutesAgo, <String, Object?>{'count': difference.inMinutes});
+    }
+    if (difference.inHours < 24) {
+      return l10n.text(DriverStrings.hoursAgo, <String, Object?>{'count': difference.inHours});
+    }
+    return l10n.text(DriverStrings.daysAgo, <String, Object?>{'count': difference.inDays});
   }
 
   /// The list from the server again. The center keeps its items when that
@@ -54,9 +58,12 @@ class NotificationsDriverScreen extends ConsumerWidget {
                 children: [
                   const Icon(Icons.error_outline, size: 48, color: AbraColors.danger),
                   const SizedBox(height: 12),
-                  Text('Unable to load notifications', style: text.titleMedium),
+                  Text(l10n.text(DriverStrings.notificationsLoadFailed), style: text.titleMedium),
                   const SizedBox(height: 16),
-                  ElevatedButton(onPressed: center.refresh, child: const Text('Retry')),
+                  ElevatedButton(
+                    onPressed: center.refresh,
+                    child: Text(l10n.text(DriverStrings.retry)),
+                  ),
                 ],
               ),
             ),
@@ -72,10 +79,10 @@ class NotificationsDriverScreen extends ConsumerWidget {
                   children: [
                     const Icon(Icons.notifications_none, size: 54, color: AbraColors.textSecondary),
                     const SizedBox(height: 12),
-                    Text('No notifications', style: text.titleMedium),
+                    Text(l10n.text(DriverStrings.noNotifications), style: text.titleMedium),
                     const SizedBox(height: 4),
                     Text(
-                      'Trip updates from your operator and Abra appear here.',
+                      l10n.text(DriverStrings.notificationsEmptyBody),
                       style: text.bodyMedium?.copyWith(color: AbraColors.textSecondary),
                     ),
                   ],
@@ -93,7 +100,7 @@ class NotificationsDriverScreen extends ConsumerWidget {
               final item = list[index];
               return _NotificationCard(
                 item: item,
-                time: _formatTime(item.createdAt),
+                time: _formatTime(l10n, item.createdAt),
                 onTap: () => DriverNotificationOpener.open(context, item),
               );
             },
@@ -107,9 +114,16 @@ class NotificationsDriverScreen extends ConsumerWidget {
               if (center.unreadCount > 0)
                 TextButton(
                   onPressed: center.markAllRead,
-                  child: Text(
-                    l10n.text(DriverStrings.markAllRead),
-                    style: const TextStyle(color: AbraColors.sky),
+                  // At most two lines: the words are long in some languages
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 104),
+                    child: Text(
+                      l10n.text(DriverStrings.markAllRead),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(color: AbraColors.sky, fontSize: 12, height: 1.2),
+                    ),
                   ),
                 ),
             ],

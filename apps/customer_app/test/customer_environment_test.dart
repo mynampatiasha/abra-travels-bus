@@ -29,6 +29,18 @@ void main() {
     expect(environment.apiBaseUrl, isEmpty);
   });
 
+  test('the live address is accepted by a production release build', () {
+    final live = config(
+      'production',
+      CustomerEnvironment.liveApiBaseUrl,
+      release: true,
+    );
+    expect(
+      live.apiV1Url,
+      Uri.parse('https://api.abra-travels.com/api/v1/'),
+    );
+  });
+
   test('development without a URL targets the backend on the developer '
       'machine', () {
     final android = config('development', '');

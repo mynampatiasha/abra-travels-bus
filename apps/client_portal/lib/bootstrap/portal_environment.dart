@@ -19,10 +19,16 @@ class ConfigurationException implements Exception {
 ///             --dart-define=ABRA_API_BASE_URL=http://10.0.2.2:4000
 /// ```
 ///
-/// - `ABRA_ENV`: development (default), test, staging or production.
+/// A release build (`flutter build ... --release`) needs neither: it is
+/// production and talks to the live server, [PortalEnvironment.liveApiBaseUrl]. Debug and
+/// profile runs use the backend on this machine. A value passed with
+/// `--dart-define` always wins.
+///
+/// - `ABRA_ENV`: development (default; production in a release build), test,
+///   staging or production.
 /// - `ABRA_API_BASE_URL`: origin of the backend. Required outside
-///   development. Must be HTTPS in staging, in production and in every
-///   release build.
+///   development (a release build has the live address). Must be HTTPS in
+///   staging, in production and in every release build.
 ///
 /// Only public values belong here. Secrets are never compiled into the app.
 @immutable
@@ -36,9 +42,15 @@ class PortalEnvironment {
   const PortalEnvironment.fromDartDefines()
     : environmentName = const String.fromEnvironment(
         'ABRA_ENV',
-        defaultValue: 'development',
+        defaultValue: kReleaseMode ? 'production' : 'development',
       ),
-      apiBaseUrl = const String.fromEnvironment('ABRA_API_BASE_URL');
+      apiBaseUrl = const String.fromEnvironment(
+        'ABRA_API_BASE_URL',
+        defaultValue: kReleaseMode ? liveApiBaseUrl : '',
+      );
+
+  /// The live server (the same for every Abra app).
+  static const liveApiBaseUrl = 'https://api.abra-travels.com';
 
   final String environmentName;
   final String apiBaseUrl;

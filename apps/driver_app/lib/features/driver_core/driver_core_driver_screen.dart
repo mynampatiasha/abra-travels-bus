@@ -5,11 +5,34 @@ import 'package:shared_localization/shared_localization.dart';
 import 'package:shared_theme/shared_theme.dart';
 import 'package:shared_ui/shared_ui.dart';
 import '../../app/providers.dart';
+import '../driver_rules/driver_api_helpers.dart';
 import '../../core/l10n/driver_strings.dart';
 import '../../core/page_refresh.dart';
 import '../../routing/driver_routes.dart';
 import '../bus_documents/driver_bus_documents_screen.dart';
 import '../tracking/tracking_driver_screen.dart';
+
+/// When a trip leaves, in India time, with the month and AM/PM written the way
+/// the chosen language writes them. English keeps its "24 Nov 2026, 9:30 pm".
+String departureText(AbraLocalizations l10n, Object? value) {
+  final time = parseIndiaTime(value);
+  if (time == null) return '-';
+  return l10n.locale.languageCode == 'en'
+      ? formatIndiaDayTime(value)
+      : l10n.formatters.dateTime(time);
+}
+
+/// The passenger list of a trip. The server sends the passengers as a list;
+/// the count of those checked in is worked out from it.
+Map<String, dynamic> manifestOf(Object? data) {
+  if (data is List) {
+    return <String, dynamic>{
+      'manifest': data,
+      'checkedInCount': data.where((p) => p is Map && p['checkedIn'] == true).length,
+    };
+  }
+  return data is Map<String, dynamic> ? data : <String, dynamic>{};
+}
 
 // ===== 1. PROVIDERS & CONTROLLER =====
 
@@ -33,13 +56,11 @@ final driverTripsProvider = FutureProvider.autoDispose<List<Map<String, dynamic>
               : null) ??
           (map['bus'] is String ? map['bus'] : 'Bus');
       final rawDepart = map['departureAt'] ?? map['scheduledDeparture'] ?? map['departureTime'] ?? '';
-      final depart = formatIndiaDayTime(rawDepart);
       return {
         'id': map['_id'] ?? map['id'] ?? '',
         'route': routeName,
         'bus': bus,
         'status': map['status'] ?? 'SCHEDULED',
-        'depart': depart,
         'departureAt': rawDepart,
         'code': map['tripCode'] ?? map['code'] ?? map['id'] ?? '',
         'delay': map['delayMinutes'] ?? 0,
@@ -73,7 +94,7 @@ final driverTripManifestProvider = FutureProvider.autoDispose.family<Map<String,
   final client = ref.watch(driverApiClientProvider);
   try {
     final res = await client.get('/driver/trips/$tripId/manifest');
-    return (res.data as Map<String, dynamic>?) ?? <String, dynamic>{};
+    return manifestOf(res.data);
   } catch (_) {
     if (ref.isRefresh) rethrow;
     return <String, dynamic>{};
@@ -87,8 +108,9 @@ final driverProfileProvider = FutureProvider.autoDispose<Map<String, dynamic>>((
     return (res.data as Map<String, dynamic>?) ?? <String, dynamic>{};
   } catch (_) {
     try {
-      final me = await client.get('/auth/me');
-      return (me.data as Map<String, dynamic>?) ?? <String, dynamic>{};
+      final me = await client.get('/me');
+      final data = (me.data as Map<String, dynamic>?) ?? <String, dynamic>{};
+      return (data['user'] as Map<String, dynamic>?) ?? data;
     } catch (_) {
       if (ref.isRefresh) rethrow;
       return <String, dynamic>{};
@@ -101,41 +123,43 @@ class DriverCoreController {
   final Ref ref;
 
   Future<void> startBoarding(BuildContext context, String tripId) async {
+    final l10n = AbraLocalizations.of(context);
     try {
       final client = ref.read(driverApiClientProvider);
       await client.post('/driver/trips/$tripId/board');
       ref.invalidate(driverTripsProvider);
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Boarding started! Passenger check-in is now open.'),
+        SnackBar(
+          content: Text(l10n.text(DriverStrings.boardingStartedToast)),
           backgroundColor: Color(0xFF10B981),
         ),
       );
     } catch (e) {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Failed to start boarding: $e'), backgroundColor: const Color(0xFFEF4444)),
+        SnackBar(content: Text(l10n.text(DriverStrings.boardingFailed, <String, Object?>{'error': e})), backgroundColor: const Color(0xFFEF4444)),
       );
     }
   }
 
   Future<void> startTrip(BuildContext context, String tripId) async {
+    final l10n = AbraLocalizations.of(context);
     try {
       final client = ref.read(driverApiClientProvider);
       await client.post('/driver/trips/$tripId/start');
       ref.invalidate(driverTripsProvider);
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Trip started! Live location sharing active.'),
+        SnackBar(
+          content: Text(l10n.text(DriverStrings.tripStartedToast)),
           backgroundColor: Color(0xFF10B981),
         ),
       );
     } catch (e) {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Failed to start trip: $e'), backgroundColor: const Color(0xFFEF4444)),
+        SnackBar(content: Text(l10n.text(DriverStrings.tripStartFailed, <String, Object?>{'error': e})), backgroundColor: const Color(0xFFEF4444)),
       );
     }
   }
@@ -145,6 +169,7 @@ class DriverCoreController {
   }
 
   Future<void> reportDelay(BuildContext context, String tripId, int mins, String reason, String? note) async {
+    final l10n = AbraLocalizations.of(context);
     try {
       final client = ref.read(driverApiClientProvider);
       await client.post('/driver/trips/$tripId/delay', body: {
@@ -156,34 +181,35 @@ class DriverCoreController {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Delay of $mins min reported. Passengers notified.'),
+          content: Text(l10n.text(DriverStrings.delayReportedToast, <String, Object?>{'minutes': mins})),
           backgroundColor: const Color(0xFFF59E0B),
         ),
       );
     } catch (e) {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Failed to report delay: $e'), backgroundColor: const Color(0xFFEF4444)),
+        SnackBar(content: Text(l10n.text(DriverStrings.delayFailed, <String, Object?>{'error': e})), backgroundColor: const Color(0xFFEF4444)),
       );
     }
   }
 
   Future<void> endTrip(BuildContext context, String tripId) async {
+    final l10n = AbraLocalizations.of(context);
     try {
       final client = ref.read(driverApiClientProvider);
       await client.post('/driver/trips/$tripId/end');
       ref.invalidate(driverTripsProvider);
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Trip ended. Well done!'),
+        SnackBar(
+          content: Text(l10n.text(DriverStrings.tripEndedToast)),
           backgroundColor: Color(0xFF10B981),
         ),
       );
     } catch (e) {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Failed to end trip: $e'), backgroundColor: const Color(0xFFEF4444)),
+        SnackBar(content: Text(l10n.text(DriverStrings.tripEndFailed, <String, Object?>{'error': e})), backgroundColor: const Color(0xFFEF4444)),
       );
     }
   }
@@ -195,57 +221,86 @@ class DriverCoreController {
     String seatId,
     String name,
   ) async {
+    final l10n = AbraLocalizations.of(context);
     try {
       final client = ref.read(driverApiClientProvider);
       await client.post('/driver/trips/$tripId/check-in', body: {
         'bookingId': bookingId,
         'seatId': seatId,
-        'checkInMethod': 'MANUAL',
       });
       ref.invalidate(driverTripManifestProvider(tripId));
       ref.invalidate(driverTripsProvider);
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('$name checked in successfully.'),
+          content: Text(l10n.text(DriverStrings.passengerCheckedIn, <String, Object?>{'name': name})),
           backgroundColor: const Color(0xFF10B981),
         ),
       );
     } catch (e) {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Check-in failed: $e'), backgroundColor: const Color(0xFFEF4444)),
+        SnackBar(content: Text(l10n.text(DriverStrings.checkInFailed, <String, Object?>{'error': e})), backgroundColor: const Color(0xFFEF4444)),
       );
     }
   }
 
   Future<void> scanTicket(BuildContext context, String tripId, String qrText) async {
+    final l10n = AbraLocalizations.of(context);
     try {
       final client = ref.read(driverApiClientProvider);
       await client.post('/driver/trips/$tripId/check-in', body: {
-        'qrPayload': qrText,
-        'checkInMethod': 'QR',
+        'qrCode': qrText,
       });
       ref.invalidate(driverTripManifestProvider(tripId));
       ref.invalidate(driverTripsProvider);
       if (!context.mounted) return;
       Navigator.of(context).pop();
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Ticket verified & checked in successfully.'),
+        SnackBar(
+          content: Text(l10n.text(DriverStrings.ticketVerified)),
           backgroundColor: Color(0xFF10B981),
         ),
       );
     } catch (e) {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Invalid ticket or check-in error: $e'), backgroundColor: const Color(0xFFEF4444)),
+        SnackBar(content: Text(l10n.text(DriverStrings.ticketInvalid, <String, Object?>{'error': e})), backgroundColor: const Color(0xFFEF4444)),
       );
     }
   }
 }
 
 final driverCoreControllerProvider = Provider<DriverCoreController>((ref) => DriverCoreController(ref));
+
+/// A trip status the server sends, in the driver's language; one this version
+/// does not know is shown as the server sent it.
+String tripStatusLabel(AbraLocalizations l10n, String status) {
+  final key = switch (status) {
+    'SCHEDULED' => DriverStrings.statusScheduled,
+    'BOARDING' => DriverStrings.statusBoardingOpen,
+    'IN_TRANSIT' => DriverStrings.statusInTransit,
+    'DELAYED' => DriverStrings.statusDelayed,
+    'COMPLETED' => DriverStrings.statusCompleted,
+    'CANCELLED' => DriverStrings.statusCancelled,
+    _ => null,
+  };
+  return key == null ? status.replaceAll('_', ' ') : l10n.text(key);
+}
+
+/// The delay reasons the app offers. The server records the English word; only
+/// what the driver reads is translated. Anything else is shown as sent.
+String delayReasonLabel(AbraLocalizations l10n, String reason) {
+  final key = switch (reason) {
+    'Traffic' => DriverStrings.traffic,
+    'Breakdown' => DriverStrings.breakdown,
+    'Weather' => DriverStrings.weather,
+    'Road block' => DriverStrings.reasonRoadBlock,
+    'Passenger medical' => DriverStrings.reasonPassengerMedical,
+    _ => null,
+  };
+  return key == null ? reason : l10n.text(key);
+}
 
 // ===== 2. HOME SCREEN (TAB 1) =====
 class DriverHomeScreen extends ConsumerWidget {
@@ -255,17 +310,18 @@ class DriverHomeScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final tripsAsync = ref.watch(driverTripsProvider);
     final current = ref.watch(driverCurrentTripProvider);
+    final l10n = AbraLocalizations.of(context);
     // Today's trips, from the server.
     Future<void> refresh() => ref.refreshPage(context, [driverTripsProvider]);
 
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
       appBar: AbraHomeTopBar(
-        appName: 'Abra Driver',
+        appName: l10n.text(DriverStrings.brandDriver),
         actions: [
           AbraRefreshButton(onRefresh: refresh),
           IconButton(
-            tooltip: 'Bus documents',
+            tooltip: l10n.text(DriverStrings.busDocuments),
             icon: const Icon(Icons.folder_open_outlined, color: Colors.white),
             onPressed: () => Navigator.of(context).push(
               MaterialPageRoute<void>(builder: (_) => const DriverBusesScreen()),
@@ -289,13 +345,13 @@ class DriverHomeScreen extends ConsumerWidget {
               children: [
                 const Icon(Icons.cloud_off_rounded, size: 48, color: Color(0xFF94A3B8)),
                 const SizedBox(height: 12),
-                Text('Could not load trips', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+                Text(l10n.text(DriverStrings.tripsLoadFailed), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
                 const SizedBox(height: 4),
-                Text('$err', textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFF64748B), fontSize: 12)),
+                Text(plainError(l10n, err), textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFF64748B), fontSize: 12)),
                 const SizedBox(height: 16),
                 ElevatedButton.icon(
                   icon: const Icon(Icons.refresh),
-                  label: const Text('Retry'),
+                  label: Text(l10n.text(DriverStrings.retry)),
                   onPressed: () => ref.invalidate(driverTripsProvider),
                 ),
               ],
@@ -324,26 +380,28 @@ class DriverHomeScreen extends ConsumerWidget {
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                       ),
                       icon: const Icon(Icons.directions_bus, color: Color(0xFF1677C8)),
-                      label: const Text(
-                        'Open Trip Details & Passengers',
-                        style: TextStyle(fontWeight: FontWeight.w700, color: Color(0xFF1677C8)),
+                      label: Text(
+                        l10n.text(DriverStrings.openTrip),
+                        style: const TextStyle(fontWeight: FontWeight.w700, color: Color(0xFF1677C8)),
                       ),
                       onPressed: () => context.go(DriverRoutes.trip),
                     ),
                   ] else ...[
                     Card(
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                      child: const Padding(
-                        padding: EdgeInsets.symmetric(vertical: 36, horizontal: 16),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 36, horizontal: 16),
                         child: Column(
                           children: [
-                            Icon(Icons.directions_bus_outlined, size: 48, color: Color(0xFF94A3B8)),
-                            SizedBox(height: 12),
-                            Text('No Active Trip Today',
-                                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
-                            SizedBox(height: 4),
-                            Text('Assigned trips will appear here when scheduled.',
-                                style: TextStyle(color: Color(0xFF64748B), fontSize: 13)),
+                            const Icon(Icons.directions_bus_outlined, size: 48, color: Color(0xFF94A3B8)),
+                            const SizedBox(height: 12),
+                            Text(l10n.text(DriverStrings.noTripToday),
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+                            const SizedBox(height: 4),
+                            Text(l10n.text(DriverStrings.assignedTripsAppear),
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(color: Color(0xFF64748B), fontSize: 13)),
                           ],
                         ),
                       ),
@@ -351,17 +409,17 @@ class DriverHomeScreen extends ConsumerWidget {
                   ],
 
                   const SizedBox(height: 24),
-                  const Text(
-                    'Upcoming Assigned Trips',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: Color(0xFF0F172A)),
+                  Text(
+                    l10n.text(DriverStrings.upcomingTrips),
+                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: Color(0xFF0F172A)),
                   ),
                   const SizedBox(height: 10),
 
                   if (nextTrips.isEmpty)
-                    const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 8),
-                      child: Text('No other assigned trips.',
-                          style: TextStyle(color: Color(0xFF64748B), fontSize: 13)),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      child: Text(l10n.text(DriverStrings.noOtherTrips),
+                          style: const TextStyle(color: Color(0xFF64748B), fontSize: 13)),
                     )
                   else
                     for (final t in nextTrips) ...[
@@ -372,14 +430,14 @@ class DriverHomeScreen extends ConsumerWidget {
                             backgroundColor: Color(0xFFF1F5F9),
                             child: Icon(Icons.calendar_today_outlined, color: Color(0xFF475569), size: 18),
                           ),
-                          title: Text(t['route'] as String? ?? 'Trip', style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
-                          subtitle: Text('Departs: ${t['depart']} · ${t['bus']}',
+                          title: Text(t['route'] as String? ?? l10n.text(DriverStrings.tripWord), style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
+                          subtitle: Text(l10n.text(DriverStrings.departsLine, <String, Object?>{'time': departureText(l10n, t['departureAt']), 'bus': t['bus']}),
                               style: const TextStyle(fontSize: 12, color: Color(0xFF64748B))),
                           trailing: Container(
                             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                             decoration: BoxDecoration(color: const Color(0xFFF1F5F9), borderRadius: BorderRadius.circular(6)),
                             child: Text(
-                              t['status'] as String? ?? 'SCHEDULED',
+                              tripStatusLabel(l10n, t['status'] as String? ?? 'SCHEDULED'),
                               style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF475569)),
                             ),
                           ),
@@ -398,20 +456,18 @@ class DriverHomeScreen extends ConsumerWidget {
   Widget _buildTripHeroCard(BuildContext context, WidgetRef ref, Map<String, dynamic> trip) {
     final status = trip['status'] as String? ?? 'SCHEDULED';
     final isDelayed = status == 'DELAYED';
+    final l10n = AbraLocalizations.of(context);
 
     Color statusBg = const Color(0xFF1E3A8A);
     Color statusFg = Colors.white;
-    String statusLabel = status;
+    final statusLabel = tripStatusLabel(l10n, status);
 
     if (status == 'BOARDING') {
       statusBg = const Color(0xFF059669);
-      statusLabel = 'BOARDING OPEN';
     } else if (status == 'IN_TRANSIT') {
       statusBg = const Color(0xFF0284C7);
-      statusLabel = 'IN TRANSIT';
     } else if (status == 'DELAYED') {
       statusBg = const Color(0xFFD97706);
-      statusLabel = 'DELAYED';
     }
 
     return Container(
@@ -464,7 +520,7 @@ class DriverHomeScreen extends ConsumerWidget {
           const SizedBox(height: 14),
 
           Text(
-            trip['route'] as String? ?? 'Route',
+            trip['route'] as String? ?? l10n.text(DriverStrings.routeWord),
             style: const TextStyle(
               color: Colors.white,
               fontWeight: FontWeight.w800,
@@ -473,7 +529,7 @@ class DriverHomeScreen extends ConsumerWidget {
           ),
           const SizedBox(height: 6),
           Text(
-            'Bus: ${trip['bus']} · Departs: ${trip['depart']}',
+            l10n.text(DriverStrings.busDepartsLine, <String, Object?>{'bus': trip['bus'], 'time': departureText(l10n, trip['departureAt'])}),
             style: const TextStyle(color: Colors.white70, fontSize: 13),
           ),
           const SizedBox(height: 16),
@@ -491,7 +547,7 @@ class DriverHomeScreen extends ConsumerWidget {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      'Delay: ${trip['delay']} min — ${trip['delayReason']}',
+                      l10n.text(DriverStrings.delayLine, <String, Object?>{'minutes': trip['delay'], 'reason': delayReasonLabel(l10n, '${trip['delayReason']}')}),
                       style: const TextStyle(color: Color(0xFF92400E), fontWeight: FontWeight.w700, fontSize: 12),
                     ),
                   ),
@@ -511,6 +567,7 @@ class DriverHomeScreen extends ConsumerWidget {
     final status = trip['status'] as String? ?? 'SCHEDULED';
     final tripId = trip['id'] as String;
     final controller = ref.read(driverCoreControllerProvider);
+    final l10n = AbraLocalizations.of(context);
 
     if (status == 'SCHEDULED') {
       return ElevatedButton.icon(
@@ -521,7 +578,7 @@ class DriverHomeScreen extends ConsumerWidget {
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         ),
         icon: const Icon(Icons.group_add_rounded),
-        label: const Text('Start Boarding', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+        label: Text(l10n.text(DriverStrings.startBoarding), style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
         onPressed: () => controller.startBoarding(context, tripId),
       );
     }
@@ -535,7 +592,7 @@ class DriverHomeScreen extends ConsumerWidget {
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         ),
         icon: const Icon(Icons.play_arrow_rounded, size: 24),
-        label: const Text('Start Trip (In Transit)', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+        label: Text(l10n.text(DriverStrings.startTripInTransit), style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
         onPressed: () => context.push(DriverRoutes.preTripPath(tripId)),
       );
     }
@@ -552,7 +609,7 @@ class DriverHomeScreen extends ConsumerWidget {
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
               ),
               icon: const Icon(Icons.access_time_rounded, size: 18),
-              label: const Text('Report Delay'),
+              label: Text(l10n.text(DriverStrings.reportDelay)),
               onPressed: () => _showDelaySheet(context, ref, tripId),
             ),
           ),
@@ -566,7 +623,7 @@ class DriverHomeScreen extends ConsumerWidget {
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
               ),
               icon: const Icon(Icons.flag_rounded, size: 18),
-              label: const Text('End Trip'),
+              label: Text(l10n.text(DriverStrings.endTrip)),
               onPressed: () => context.push(DriverRoutes.endTripPath(tripId)),
             ),
           ),
@@ -586,7 +643,7 @@ class DriverHomeScreen extends ConsumerWidget {
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
               ),
               icon: const Icon(Icons.play_arrow_rounded, size: 18),
-              label: const Text('Resume Trip'),
+              label: Text(l10n.text(DriverStrings.resumeTrip)),
               onPressed: () => controller.resumeTrip(context, tripId),
             ),
           ),
@@ -600,7 +657,7 @@ class DriverHomeScreen extends ConsumerWidget {
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
               ),
               icon: const Icon(Icons.flag_rounded, size: 18),
-              label: const Text('End Trip'),
+              label: Text(l10n.text(DriverStrings.endTrip)),
               onPressed: () => context.push(DriverRoutes.endTripPath(tripId)),
             ),
           ),
@@ -615,6 +672,7 @@ class DriverHomeScreen extends ConsumerWidget {
     int selectedMins = 30;
     String selectedReason = 'Traffic';
     final noteCtrl = TextEditingController();
+    final l10n = AbraLocalizations.of(context);
 
     showModalBottomSheet<void>(
       context: context,
@@ -623,7 +681,8 @@ class DriverHomeScreen extends ConsumerWidget {
       builder: (context) {
         return StatefulBuilder(
           builder: (context, setState) {
-            return Padding(
+            // Scrolls: in some languages the sheet is taller than a small phone
+            return SingleChildScrollView(
               padding: EdgeInsets.only(
                 left: 20,
                 right: 20,
@@ -634,28 +693,28 @@ class DriverHomeScreen extends ConsumerWidget {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Text('Report Trip Delay', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
+                  Text(l10n.text(DriverStrings.reportDelayTitle), style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
                   const SizedBox(height: 14),
-                  const Text('Estimated delay (minutes):', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+                  Text(l10n.text(DriverStrings.estimatedDelay), style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
                   const SizedBox(height: 8),
                   Wrap(
                     spacing: 8,
                     children: [15, 30, 45, 60, 90].map((mins) {
                       return ChoiceChip(
-                        label: Text('$mins min'),
+                        label: Text(l10n.text(DriverStrings.minutesShort, <String, Object?>{'count': mins})),
                         selected: selectedMins == mins,
                         onSelected: (_) => setState(() => selectedMins = mins),
                       );
                     }).toList(),
                   ),
                   const SizedBox(height: 14),
-                  const Text('Reason:', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+                  Text(l10n.text(DriverStrings.reasonLabel), style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
                   const SizedBox(height: 8),
                   Wrap(
                     spacing: 8,
                     children: ['Traffic', 'Breakdown', 'Weather', 'Road block', 'Passenger medical'].map((r) {
                       return ChoiceChip(
-                        label: Text(r),
+                        label: Text(delayReasonLabel(l10n, r)),
                         selected: selectedReason == r,
                         onSelected: (_) => setState(() => selectedReason = r),
                       );
@@ -665,8 +724,8 @@ class DriverHomeScreen extends ConsumerWidget {
                   TextField(
                     controller: noteCtrl,
                     decoration: InputDecoration(
-                      labelText: 'Proof note / explanation (required)',
-                      hintText: 'e.g. Heavy traffic jam at Toll Plaza',
+                      labelText: l10n.text(DriverStrings.delayNoteLabel),
+                      hintText: l10n.text(DriverStrings.delayNoteHint),
                       border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
                     ),
                   ),
@@ -689,7 +748,7 @@ class DriverHomeScreen extends ConsumerWidget {
                           );
                       Navigator.of(context).pop();
                     },
-                    child: const Text('Confirm & Notify Passengers', style: TextStyle(fontWeight: FontWeight.w700)),
+                    child: Text(l10n.text(DriverStrings.confirmNotify), style: TextStyle(fontWeight: FontWeight.w700)),
                   ),
                 ],
               ),
@@ -721,8 +780,8 @@ class DriverTripScreen extends ConsumerWidget {
         body: AbraPullToRefresh(
           onRefresh: refreshTrips,
           scrollable: false,
-          child: const Center(
-            child: Text('No active trip assigned for today.'),
+          child: Center(
+            child: Text(l10n.text(DriverStrings.noActiveTripToday)),
           ),
         ),
       );
@@ -764,7 +823,7 @@ class DriverTripScreen extends ConsumerWidget {
                 error: (err, _) => Card(
                   child: Padding(
                     padding: const EdgeInsets.all(16),
-                    child: Text('Could not load passengers manifest: $err'),
+                    child: Text(l10n.text(DriverStrings.manifestFailed, <String, Object?>{'error': err})),
                   ),
                 ),
                 data: (manifestData) {
@@ -777,10 +836,13 @@ class DriverTripScreen extends ConsumerWidget {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Text(
-                            'Passengers ($checkedInCount/${list.length} checked in)',
-                            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
+                          Expanded(
+                            child: Text(
+                              l10n.text(DriverStrings.passengersCount, <String, Object?>{'checked': checkedInCount, 'total': list.length}),
+                              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
+                            ),
                           ),
+                          const SizedBox(width: 8),
                           ElevatedButton.icon(
                             style: ElevatedButton.styleFrom(
                               backgroundColor: const Color(0xFF1677C8),
@@ -788,7 +850,7 @@ class DriverTripScreen extends ConsumerWidget {
                               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                             ),
                             icon: const Icon(Icons.qr_code_scanner, size: 18),
-                            label: const Text('Scan Ticket'),
+                            label: Text(l10n.text(DriverStrings.scanTicket)),
                             onPressed: () => _showScanTicketSheet(context, ref, tripId),
                           ),
                         ],
@@ -796,11 +858,11 @@ class DriverTripScreen extends ConsumerWidget {
                       const SizedBox(height: 12),
 
                       if (list.isEmpty)
-                        const Padding(
-                          padding: EdgeInsets.symmetric(vertical: 24),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 24),
                           child: Center(
-                            child: Text('No booked passengers for this trip.',
-                                style: TextStyle(color: Color(0xFF64748B), fontSize: 13)),
+                            child: Text(l10n.text(DriverStrings.noBookedPassengers),
+                                style: const TextStyle(color: Color(0xFF64748B), fontSize: 13)),
                           ),
                         )
                       else
@@ -820,12 +882,13 @@ class DriverTripScreen extends ConsumerWidget {
   }
 
   Widget _buildPassengerCard(BuildContext context, WidgetRef ref, String tripId, Map<String, dynamic> p) {
-    final customerName = p['passengerName'] ?? p['customerName'] ?? 'Passenger';
+    final l10n = AbraLocalizations.of(context);
+    final customerName = p['name'] ?? p['passengerName'] ?? p['customerName'] ?? l10n.text(DriverStrings.passengerWord);
     final seatId = p['seatId'] ?? p['seatNumber'] ?? '';
     final bookingId = p['bookingId'] ?? '';
     final isCheckedIn = p['checkedIn'] == true;
     final pnr = p['pnr'] ?? '';
-    final board = p['boardingPoint'] ?? 'Origin';
+    final board = p['boardingPointName'] ?? p['boardingPoint'] ?? '-';
 
     return Card(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -847,11 +910,11 @@ class DriverTripScreen extends ConsumerWidget {
                 children: [
                   Text(customerName, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
                   Text(
-                    'PNR: $pnr · Seat: $seatId',
+                    l10n.text(DriverStrings.pnrSeatLine, <String, Object?>{'pnr': pnr, 'seat': seatId}),
                     style: const TextStyle(color: Color(0xFF64748B), fontSize: 12),
                   ),
                   Text(
-                    'Boarding: $board',
+                    l10n.text(DriverStrings.boardingLine, <String, Object?>{'point': board}),
                     style: const TextStyle(color: Color(0xFF0284C7), fontSize: 11, fontWeight: FontWeight.w600),
                   ),
                 ],
@@ -861,7 +924,7 @@ class DriverTripScreen extends ConsumerWidget {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                 decoration: BoxDecoration(color: const Color(0xFFDCFCE7), borderRadius: BorderRadius.circular(8)),
-                child: const Text('Checked In', style: TextStyle(color: Color(0xFF166534), fontWeight: FontWeight.w700, fontSize: 12)),
+                child: Text(l10n.text(DriverStrings.checkedIn), style: TextStyle(color: Color(0xFF166534), fontWeight: FontWeight.w700, fontSize: 12)),
               )
             else
               ElevatedButton(
@@ -880,7 +943,7 @@ class DriverTripScreen extends ConsumerWidget {
                         customerName,
                       );
                 },
-                child: const Text('Check In'),
+                child: Text(l10n.text(DriverStrings.checkIn)),
               ),
           ],
         ),
@@ -890,6 +953,7 @@ class DriverTripScreen extends ConsumerWidget {
 
   void _showScanTicketSheet(BuildContext context, WidgetRef ref, String tripId) {
     final pnrController = TextEditingController();
+    final l10n = AbraLocalizations.of(context);
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -908,21 +972,22 @@ class DriverTripScreen extends ConsumerWidget {
             children: [
               const Center(child: Icon(Icons.qr_code_scanner, size: 54, color: Color(0xFF1677C8))),
               const SizedBox(height: 8),
-              const Center(
-                child: Text('Scan Ticket QR Code', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
+              Center(
+                child: Text(l10n.text(DriverStrings.scanTitle), textAlign: TextAlign.center, style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
               ),
               const SizedBox(height: 4),
-              const Center(
+              Center(
                 child: Text(
-                  'Point camera at passenger ticket QR or enter PNR',
-                  style: TextStyle(color: Color(0xFF64748B), fontSize: 13),
+                  l10n.text(DriverStrings.scanHelp),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: Color(0xFF64748B), fontSize: 13),
                 ),
               ),
               const SizedBox(height: 16),
               TextField(
                 controller: pnrController,
                 decoration: InputDecoration(
-                  hintText: 'Enter PNR or Scanned QR String',
+                  hintText: l10n.text(DriverStrings.scanHint),
                   border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
                 ),
               ),
@@ -940,7 +1005,7 @@ class DriverTripScreen extends ConsumerWidget {
                     ref.read(driverCoreControllerProvider).scanTicket(context, tripId, text);
                   }
                 },
-                child: const Text('Verify & Check In', style: TextStyle(fontWeight: FontWeight.w700)),
+                child: Text(l10n.text(DriverStrings.verifyCheckIn), style: TextStyle(fontWeight: FontWeight.w700)),
               ),
             ],
           ),
@@ -961,8 +1026,9 @@ class DriverProfileScreen extends ConsumerWidget {
     final lang = ref.watch(driverLanguageProvider);
     final l10n = AbraLocalizations.of(context);
     final languages = ref.watch(driverLocaleConfigProvider).languages;
-    final themeMode = ref.watch(driverThemeModeProvider);
-    final isDark = themeMode == ThemeMode.dark;
+    // Needed again if the Dark mode switch below is brought back.
+    // final themeMode = ref.watch(driverThemeModeProvider);
+    // final isDark = themeMode == ThemeMode.dark;
 
     final profile = profileAsync.value ?? <String, dynamic>{};
     final licenceNo = profile['licenceNumber'] as String? ?? profile['licence'] as String? ?? '-';
@@ -1006,7 +1072,7 @@ class DriverProfileScreen extends ConsumerWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              driverName.isNotEmpty ? driverName : 'Driver',
+                              driverName.isNotEmpty ? driverName : l10n.text(DriverStrings.driverWord),
                               style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18),
                             ),
                             const SizedBox(height: 2),
@@ -1078,22 +1144,21 @@ class DriverProfileScreen extends ConsumerWidget {
               ),
               const SizedBox(height: 16),
 
-              // Dark mode toggle
-              Card(
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                child: SwitchListTile(
-                  title: const Text('Dark Mode', style: TextStyle(fontWeight: FontWeight.w600)),
-                  subtitle: Text(isDark ? 'Dark theme active' : 'Light theme active',
-                      style: const TextStyle(fontSize: 12, color: Color(0xFF64748B))),
-                  secondary: Icon(isDark ? Icons.dark_mode : Icons.light_mode,
-                      color: isDark ? const Color(0xFF36BDF5) : const Color(0xFF1677C8)),
-                  value: isDark,
-                  activeThumbColor: const Color(0xFF1677C8),
-                  onChanged: (_) => ref.read(driverThemeModeProvider.notifier).toggle(),
-                ),
-              ),
-              const SizedBox(height: 24),
-
+              // Dark mode toggle: switched off for now. To bring it back, remove the
+              // comment marks here and on the two lines at the top of build().
+              // Card(
+              //   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+              //   child: SwitchListTile(
+              //     title: Text(l10n.text(DriverStrings.darkMode), style: const TextStyle(fontWeight: FontWeight.w600)),
+              //     subtitle: Text(isDark ? l10n.text(DriverStrings.darkActive) : l10n.text(DriverStrings.lightActive),
+              //         style: const TextStyle(fontSize: 12, color: Color(0xFF64748B))),
+              //     secondary: Icon(isDark ? Icons.dark_mode : Icons.light_mode,
+              //         color: isDark ? const Color(0xFF36BDF5) : const Color(0xFF1677C8)),
+              //     value: isDark,
+              //     activeThumbColor: const Color(0xFF1677C8),
+              //     onChanged: (_) => ref.read(driverThemeModeProvider.notifier).toggle(),
+              //   ),
+              // ),
               // Sign out
               OutlinedButton.icon(
                 style: OutlinedButton.styleFrom(

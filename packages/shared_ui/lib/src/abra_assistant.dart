@@ -815,7 +815,7 @@ class _AbraAssistantPanelState extends State<AbraAssistantPanel> {
   /// What is read aloud for one answer: the text, and each proposed change
   /// with the reminder that it needs the on-screen Confirm.
   String _spokenText(AssistantLine line) => <String>[
-    line.text,
+    assistantPlainReply(line.text),
     for (final p in line.proposals.where((p) => p.status == 'WAITING'))
       '${p.description}. ${widget.text.proposalNote}',
   ].join(' ');
@@ -933,6 +933,60 @@ class _AbraAssistantPanelState extends State<AbraAssistantPanel> {
     final text = widget.text;
     final available = _chat.available != false;
     final lines = _chat.lines;
+    final heading = <Widget>[
+      Icon(Icons.auto_awesome, color: scheme.primary),
+      const SizedBox(width: AbraSpacing.sm),
+      Expanded(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Text(text.title, style: Theme.of(context).textTheme.titleMedium),
+            Text(
+              text.subtitle,
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+            ),
+          ],
+        ),
+      ),
+    ];
+    final controls = <Widget>[
+      if (_canSpeak)
+        Tooltip(
+          message: text.speakReplies,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              const Icon(Icons.volume_up_outlined, size: 18),
+              Switch(
+                key: const Key('assistant-speak-replies'),
+                value: _speakReplies,
+                onChanged: _setSpeakReplies,
+              ),
+            ],
+          ),
+        ),
+      if (_hasInbox)
+        AssistantInboxButton(
+          unread: _inbox.unread,
+          tooltip: text.inbox,
+          selected: _showInbox,
+          onPressed: _toggleInbox,
+        ),
+      TextButton.icon(
+        onPressed: lines.isEmpty ? null : _chat.newChat,
+        icon: const Icon(Icons.refresh, size: 18),
+        label: Text(text.newChat),
+      ),
+    ];
+    final close = widget.onClose == null
+        ? null
+        : IconButton(
+            tooltip: text.close,
+            icon: const Icon(Icons.close),
+            onPressed: widget.onClose,
+          );
     return Material(
       color: scheme.surface,
       child: Column(
@@ -945,58 +999,22 @@ class _AbraAssistantPanelState extends State<AbraAssistantPanel> {
               AbraSpacing.sm,
               AbraSpacing.sm,
             ),
-            child: Row(
-              children: <Widget>[
-                Icon(Icons.auto_awesome, color: scheme.primary),
-                const SizedBox(width: AbraSpacing.sm),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      Text(text.title, style: Theme.of(context).textTheme.titleMedium),
-                      Text(
-                        text.subtitle,
-                        style: Theme.of(
-                          context,
-                        ).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
-                      ),
-                    ],
-                  ),
-                ),
-                if (_canSpeak)
-                  Tooltip(
-                    message: text.speakReplies,
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
+            // On a phone the buttons go on a line of their own, so the title
+            // is not squeezed into a narrow column.
+            child: LayoutBuilder(
+              builder: (context, size) => size.maxWidth < 480
+                  ? Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: <Widget>[
-                        const Icon(Icons.volume_up_outlined, size: 18),
-                        Switch(
-                          key: const Key('assistant-speak-replies'),
-                          value: _speakReplies,
-                          onChanged: _setSpeakReplies,
+                        Row(children: <Widget>[...heading, ?close]),
+                        Wrap(
+                          alignment: WrapAlignment.end,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: controls,
                         ),
                       ],
-                    ),
-                  ),
-                if (_hasInbox)
-                  AssistantInboxButton(
-                    unread: _inbox.unread,
-                    tooltip: text.inbox,
-                    selected: _showInbox,
-                    onPressed: _toggleInbox,
-                  ),
-                TextButton.icon(
-                  onPressed: lines.isEmpty ? null : _chat.newChat,
-                  icon: const Icon(Icons.refresh, size: 18),
-                  label: Text(text.newChat),
-                ),
-                if (widget.onClose != null)
-                  IconButton(
-                    tooltip: text.close,
-                    icon: const Icon(Icons.close),
-                    onPressed: widget.onClose,
-                  ),
-              ],
+                    )
+                  : Row(children: <Widget>[...heading, ...controls, ?close]),
             ),
           ),
           const Divider(height: 1),
@@ -1261,11 +1279,52 @@ class _Bubble extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: AbraSpacing.md, vertical: AbraSpacing.sm),
         constraints: const BoxConstraints(maxWidth: 440),
         decoration: BoxDecoration(color: background, borderRadius: AbraRadius.medium),
-        child: SelectableText(text, style: TextStyle(color: foreground, height: 1.35)),
+        child: fromPerson || isError
+            ? SelectableText(text, style: TextStyle(color: foreground, height: 1.35))
+            : SelectableText.rich(
+                TextSpan(children: assistantReplySpans(text)),
+                style: TextStyle(color: foreground, height: 1.35),
+              ),
       ),
     );
   }
 }
+
+/// A reply line made readable: "# " heading marks dropped, "- " / "* " list
+/// items shown as "• ". The model writes a little markdown; the bubble shows
+/// only plain text, so these marks would otherwise show as they are.
+String _assistantLine(String line) {
+  final heading = RegExp(r'^\s{0,3}#{1,6}\s+').firstMatch(line);
+  if (heading != null) return line.substring(heading.end);
+  final bullet = RegExp(r'^(\s*)[-*]\s+').firstMatch(line);
+  if (bullet != null) return '${bullet.group(1)}• ${line.substring(bullet.end)}';
+  return line;
+}
+
+/// The assistant's reply as text spans: `**bold**` (and `__bold__`) shown in
+/// bold without the stars, headings and list marks tidied (see
+/// [_assistantLine]). An unclosed `**` (an answer still streaming in) is
+/// left out rather than shown.
+List<TextSpan> assistantReplySpans(String text) {
+  final spans = <TextSpan>[];
+  final lines = text.split('\n').map(_assistantLine).join('\n');
+  final bold = RegExp(r'\*\*(.+?)\*\*|__(.+?)__', dotAll: true);
+  var at = 0;
+  for (final match in bold.allMatches(lines)) {
+    if (match.start > at) spans.add(TextSpan(text: lines.substring(at, match.start).replaceAll('**', '')));
+    spans.add(TextSpan(
+      text: match.group(1) ?? match.group(2),
+      style: const TextStyle(fontWeight: FontWeight.w600),
+    ));
+    at = match.end;
+  }
+  if (at < lines.length) spans.add(TextSpan(text: lines.substring(at).replaceAll('**', '')));
+  return spans;
+}
+
+/// The reply as plain words, for reading aloud: no stars, heading or list marks.
+String assistantPlainReply(String text) =>
+    assistantReplySpans(text).map((span) => span.text ?? '').join();
 
 class _ProposalCard extends StatelessWidget {
   const _ProposalCard({

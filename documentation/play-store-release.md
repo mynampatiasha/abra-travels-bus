@@ -1,4 +1,16 @@
-# Play Store release: customer app
+# Play Store release: customer app and driver app
+
+Release builds use the live server without any `--dart-define`:
+
+| App | Folder |
+|---|---|
+| Customer | `apps/customer_app` |
+| Driver | `apps/driver_app` |
+
+Both use `https://api.abra-travels.com` (the Abra backend at `/api/v1/`; the live updates connect
+to the same address over `wss://`). Both apps therefore use the same live database.
+The driver app signs the same way as the customer app: do the steps below in
+`apps/driver_app/android` too, and build with `flutter build appbundle --release`.
 
 ## One-time: upload key
 

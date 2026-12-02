@@ -55,3 +55,7 @@ infrastructure/load-tests/results/
 **/*service-account*.json
 
 **/*firebase-adminsdk*.json
+
+# Translation tool output
+tools/translate/output/
+tools/translate/usage.json

@@ -2,19 +2,21 @@ import 'package:dio/dio.dart' show FormData, MultipartFile;
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_core/shared_core.dart';
+import 'package:shared_localization/shared_localization.dart';
 import '../../app/providers.dart';
+import '../../core/l10n/driver_strings.dart';
 
 /// The plain sentence to show the driver for a failed call (the server's own words when it gave one).
-String plainError(Object error) {
+String plainError(AbraLocalizations l10n, Object error) {
   if (error is AppException) {
     final failure = error.failure;
     if (failure is ApiFailure) return failure.message;
     if (failure is NetworkFailure || failure is TimeoutFailure) {
-      return 'No connection. Check your internet and try again.';
+      return l10n.text(DriverStrings.noConnectionYours);
     }
-    if (failure is SessionExpiredFailure) return 'Please sign in again.';
+    if (failure is SessionExpiredFailure) return l10n.text(DriverStrings.signInAgain);
   }
-  return 'Something went wrong. Please try again.';
+  return l10n.text(DriverStrings.somethingWrong);
 }
 
 /// Lets the driver pick a photo or PDF. Tests replace it.

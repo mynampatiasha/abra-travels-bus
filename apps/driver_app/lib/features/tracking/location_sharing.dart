@@ -9,6 +9,7 @@ import 'package:geolocator_apple/geolocator_apple.dart';
 import 'package:shared_authentication/shared_authentication.dart';
 
 import '../../app/providers.dart';
+import '../../core/l10n/driver_strings.dart';
 
 enum SharingPhase { off, starting, on, locationOff, permissionDenied, permissionBlocked, failed }
 
@@ -159,13 +160,18 @@ class LocationSharingController extends Notifier<LocationSharingState> {
   }
 
   LocationSettings _settings() {
+    // The driver's words if they are loaded; English until then.
+    final texts = ref.read(driverTextsProvider(ref.read(driverLanguageProvider))).value;
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
       return AndroidSettings(
         accuracy: LocationAccuracy.high,
         intervalDuration: _every,
-        foregroundNotificationConfig: const ForegroundNotificationConfig(
-          notificationTitle: 'Trip in progress',
-          notificationText: 'Abra Driver is sharing the bus location.',
+        foregroundNotificationConfig: ForegroundNotificationConfig(
+          notificationTitle:
+              texts?.text(DriverStrings.tripNotificationTitle) ?? 'Trip in progress',
+          notificationText:
+              texts?.text(DriverStrings.tripNotificationBody) ??
+              'Abra Driver is sharing the bus location.',
           enableWakeLock: true,
           setOngoing: true,
         ),

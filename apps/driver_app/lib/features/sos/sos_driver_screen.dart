@@ -1,18 +1,25 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:shared_localization/shared_localization.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../app/providers.dart';
+import '../../core/l10n/driver_strings.dart';
 
 // ===== 1. MODELS =====
 enum SosCategory {
-  accident('Accident'),
-  breakdown('Breakdown'),
-  medical('Medical emergency'),
-  threat('Threat or fight');
+  accident('Accident', DriverStrings.sosAccident),
+  breakdown('Breakdown', DriverStrings.sosBreakdown),
+  medical('Medical emergency', DriverStrings.sosMedical),
+  threat('Threat or fight', DriverStrings.sosThreat);
 
-  const SosCategory(this.label);
+  const SosCategory(this.label, this.textKey);
+
+  /// What the server records and the safety team reads: always English.
   final String label;
+
+  /// What the driver reads, in their language.
+  final String textKey;
 }
 
 // ===== 2. CONTROLLER & SHEET =====
@@ -42,12 +49,13 @@ final sosPositionProvider = Provider<Future<SosPosition?> Function()>((ref) {
 
 Future<void> _call112(BuildContext context) async {
   final messenger = ScaffoldMessenger.maybeOf(context);
+  final dial = AbraLocalizations.of(context).text(DriverStrings.sosDial112);
   var opened = false;
   try {
     opened = await launchUrl(Uri(scheme: 'tel', path: '112'));
   } catch (_) {}
   if (!opened) {
-    messenger?.showSnackBar(const SnackBar(content: Text('Dial 112 from your phone.')));
+    messenger?.showSnackBar(SnackBar(content: Text(dial)));
   }
 }
 
@@ -78,6 +86,7 @@ class _SosDriverSheetState extends ConsumerState<SosDriverSheet> {
   String? _errorMessage;
 
   Future<void> _submitSos() async {
+    final l10n = AbraLocalizations.of(context);
     setState(() {
       _sending = true;
       _errorMessage = null;
@@ -104,8 +113,8 @@ class _SosDriverSheetState extends ConsumerState<SosDriverSheet> {
               Expanded(
                 child: Text(
                   position == null
-                      ? 'SOS alert sent without your location. Tell the safety team where you are.'
-                      : 'SOS alert sent with your location.',
+                      ? l10n.text(DriverStrings.sosSentNoLocation)
+                      : l10n.text(DriverStrings.sosSentWithLocation),
                   style: const TextStyle(fontWeight: FontWeight.bold),
                 ),
               ),
@@ -119,13 +128,14 @@ class _SosDriverSheetState extends ConsumerState<SosDriverSheet> {
       if (!mounted) return;
       setState(() {
         _sending = false;
-        _errorMessage = 'Could not send SOS to server. Please retry or call directly.';
+        _errorMessage = l10n.text(DriverStrings.sosFailed);
       });
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AbraLocalizations.of(context);
     return Container(
       decoration: const BoxDecoration(
         color: Colors.white,
@@ -145,19 +155,23 @@ class _SosDriverSheetState extends ConsumerState<SosDriverSheet> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Row(
-                children: const [
-                  Icon(Icons.warning_amber_rounded, color: Color(0xFFEF4444), size: 28),
-                  SizedBox(width: 8),
-                  Text(
-                    'Emergency SOS',
-                    style: TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.w800,
-                      color: Color(0xFF1E293B),
+              Expanded(
+                child: Row(
+                  children: [
+                    const Icon(Icons.warning_amber_rounded, color: Color(0xFFEF4444), size: 28),
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Text(
+                        l10n.text(DriverStrings.sosTitle),
+                        style: const TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.w800,
+                          color: Color(0xFF1E293B),
+                        ),
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
               IconButton(
                 icon: const Icon(Icons.close),
@@ -199,7 +213,7 @@ class _SosDriverSheetState extends ConsumerState<SosDriverSheet> {
                           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                         ),
                         icon: const Icon(Icons.refresh, size: 16),
-                        label: const Text('Retry'),
+                        label: Text(l10n.text(DriverStrings.retry)),
                         onPressed: _sending ? null : _submitSos,
                       ),
                       const SizedBox(width: 12),
@@ -209,7 +223,7 @@ class _SosDriverSheetState extends ConsumerState<SosDriverSheet> {
                           side: const BorderSide(color: Color(0xFFDC2626)),
                         ),
                         icon: const Icon(Icons.phone, size: 16),
-                        label: const Text('Call 112'),
+                        label: Text(l10n.text(DriverStrings.sosCall112)),
                         onPressed: () => _call112(context),
                       ),
                     ],
@@ -219,9 +233,9 @@ class _SosDriverSheetState extends ConsumerState<SosDriverSheet> {
             ),
           ],
           const SizedBox(height: 16),
-          const Text(
-            'What happened?',
-            style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+          Text(
+            l10n.text(DriverStrings.whatHappened),
+            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
           ),
           const SizedBox(height: 10),
           for (final cat in SosCategory.values)
@@ -255,13 +269,15 @@ class _SosDriverSheetState extends ConsumerState<SosDriverSheet> {
                         size: 20,
                       ),
                       const SizedBox(width: 12),
-                      Text(
-                        cat.label,
-                        style: TextStyle(
-                          fontWeight: FontWeight.w600,
-                          color: _selectedCategory == cat
-                              ? const Color(0xFF991B1B)
-                              : const Color(0xFF334155),
+                      Expanded(
+                        child: Text(
+                          l10n.text(cat.textKey),
+                          style: TextStyle(
+                            fontWeight: FontWeight.w600,
+                            color: _selectedCategory == cat
+                                ? const Color(0xFF991B1B)
+                                : const Color(0xFF334155),
+                          ),
                         ),
                       ),
                     ],
@@ -279,13 +295,13 @@ class _SosDriverSheetState extends ConsumerState<SosDriverSheet> {
             ),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
-              children: const [
-                Icon(Icons.info_outline, color: Color(0xFFDC2626), size: 20),
-                SizedBox(width: 10),
+              children: [
+                const Icon(Icons.info_outline, color: Color(0xFFDC2626), size: 20),
+                const SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    "Abra's safety team and your company get your location at once. Call 112 if anyone is hurt.",
-                    style: TextStyle(fontSize: 13, color: Color(0xFF991B1B)),
+                    l10n.text(DriverStrings.sosExplain),
+                    style: const TextStyle(fontSize: 13, color: Color(0xFF991B1B)),
                   ),
                 ),
               ],
@@ -300,7 +316,7 @@ class _SosDriverSheetState extends ConsumerState<SosDriverSheet> {
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
             ),
             icon: const Icon(Icons.local_police_outlined),
-            label: const Text('Phone the police (112)'),
+            label: Text(l10n.text(DriverStrings.sosPhonePolice)),
             onPressed: () => _call112(context),
           ),
           const SizedBox(height: 18),
@@ -309,7 +325,10 @@ class _SosDriverSheetState extends ConsumerState<SosDriverSheet> {
               Expanded(
                 child: TextButton(
                   onPressed: () => Navigator.of(context).pop(),
-                  child: const Text('Cancel', style: TextStyle(color: Color(0xFF64748B))),
+                  child: Text(
+                    l10n.text(AbraStrings.commonCancel),
+                    style: const TextStyle(color: Color(0xFF64748B)),
+                  ),
                 ),
               ),
               const SizedBox(width: 12),
@@ -331,7 +350,10 @@ class _SosDriverSheetState extends ConsumerState<SosDriverSheet> {
                           width: 20,
                           child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
                         )
-                      : const Text('Send SOS', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+                      : Text(
+                          l10n.text(DriverStrings.sendSos),
+                          style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
+                        ),
                   onPressed: _sending ? null : _submitSos,
                 ),
               ),

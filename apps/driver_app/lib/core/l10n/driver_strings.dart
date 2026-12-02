@@ -117,6 +117,177 @@ abstract final class DriverStrings {
   static const myBuses = 'driverMyBuses';
   static const beforeYouStart = 'driverBeforeYouStart';
 
+  static const phoneInvalid = 'driverPhoneInvalid';
+  static const otpSentTo = 'driverOtpSentTo';
+  static const otpSendFailed = 'driverOtpSendFailed';
+  static const codeRequired = 'driverCodeRequired';
+  static const codeFailed = 'driverCodeFailed';
+  static const passwordRequired = 'driverPasswordRequired';
+  static const signInFailed = 'driverSignInFailed';
+  static const driversOnly = 'driverDriversOnly';
+  static const chooseOwnPasswordFirst = 'driverChooseOwnPasswordFirst';
+  static const choosePasswordTitle = 'driverChoosePasswordTitle';
+  static const choosePasswordBody = 'driverChoosePasswordBody';
+  static const newPassword = 'driverNewPassword';
+  static const typeItAgain = 'driverTypeItAgain';
+  static const passwordTooShort = 'driverPasswordTooShort';
+  static const passwordsDiffer = 'driverPasswordsDiffer';
+  static const passwordSaveFailed = 'driverPasswordSaveFailed';
+  static const savePassword = 'driverSavePassword';
+  static const brandDriver = 'driverBrandDriver';
+  static const signInIntro = 'driverSignInIntro';
+  static const loginTitle = 'driverLoginTitle';
+  static const loginWithPassword = 'driverLoginWithPassword';
+  static const loginWithCode = 'driverLoginWithCode';
+  static const mobileNumber = 'driverMobileNumber';
+  static const passwordLabel = 'driverPasswordLabel';
+  static const hidePassword = 'driverHidePassword';
+  static const showPassword = 'driverShowPassword';
+  static const otpCodeLabel = 'driverOtpCodeLabel';
+  static const otpCodeHint = 'driverOtpCodeHint';
+  static const verifyStartShift = 'driverVerifyStartShift';
+  static const sendCode = 'driverSendCode';
+  static const changeNumber = 'driverChangeNumber';
+  static const sosDial112 = 'driverSosDial112';
+  static const sosSentNoLocation = 'driverSosSentNoLocation';
+  static const sosSentWithLocation = 'driverSosSentWithLocation';
+  static const sosFailed = 'driverSosFailed';
+  static const sosCall112 = 'driverSosCall112';
+  static const sosExplain = 'driverSosExplain';
+  static const sosPhonePolice = 'driverSosPhonePolice';
+  static const justNow = 'driverJustNow';
+  static const minutesAgo = 'driverMinutesAgo';
+  static const hoursAgo = 'driverHoursAgo';
+  static const daysAgo = 'driverDaysAgo';
+  static const notificationsLoadFailed = 'driverNotificationsLoadFailed';
+  static const notificationsEmptyBody = 'driverNotificationsEmptyBody';
+
+  static const retry = 'driverRetry';
+
+  static const boardingStartedToast = 'driverBoardingStartedToast';
+  static const boardingFailed = 'driverBoardingFailed';
+  static const tripStartedToast = 'driverTripStartedToast';
+  static const tripStartFailed = 'driverTripStartFailed';
+  static const delayReportedToast = 'driverDelayReportedToast';
+  static const delayFailed = 'driverDelayFailed';
+  static const tripEndedToast = 'driverTripEndedToast';
+  static const tripEndFailed = 'driverTripEndFailed';
+  static const passengerCheckedIn = 'driverPassengerCheckedIn';
+  static const checkInFailed = 'driverCheckInFailed';
+  static const ticketVerified = 'driverTicketVerified';
+  static const ticketInvalid = 'driverTicketInvalid';
+  static const busDocuments = 'driverBusDocuments';
+  static const tripsLoadFailed = 'driverTripsLoadFailed';
+  static const assignedTripsAppear = 'driverAssignedTripsAppear';
+  static const noOtherTrips = 'driverNoOtherTrips';
+  static const tripWord = 'driverTripWord';
+  static const departsLine = 'driverDepartsLine';
+  static const statusScheduled = 'driverStatusScheduled';
+  static const statusBoardingOpen = 'driverStatusBoardingOpen';
+  static const statusInTransit = 'driverStatusInTransit';
+  static const statusDelayed = 'driverStatusDelayed';
+  static const statusCompleted = 'driverStatusCompleted';
+  static const statusCancelled = 'driverStatusCancelled';
+  static const routeWord = 'driverRouteWord';
+  static const busDepartsLine = 'driverBusDepartsLine';
+  static const delayLine = 'driverDelayLine';
+  static const startTripInTransit = 'driverStartTripInTransit';
+  static const estimatedDelay = 'driverEstimatedDelay';
+  static const minutesShort = 'driverMinutesShort';
+  static const reasonLabel = 'driverReasonLabel';
+  static const reasonRoadBlock = 'driverReasonRoadBlock';
+  static const reasonPassengerMedical = 'driverReasonPassengerMedical';
+  static const delayNoteLabel = 'driverDelayNoteLabel';
+  static const delayNoteHint = 'driverDelayNoteHint';
+  static const noActiveTripToday = 'driverNoActiveTripToday';
+  static const manifestFailed = 'driverManifestFailed';
+  static const passengersCount = 'driverPassengersCount';
+  static const noBookedPassengers = 'driverNoBookedPassengers';
+  static const passengerWord = 'driverPassengerWord';
+  static const pnrSeatLine = 'driverPnrSeatLine';
+  static const boardingLine = 'driverBoardingLine';
+  static const scanTitle = 'driverScanTitle';
+  static const scanHelp = 'driverScanHelp';
+  static const scanHint = 'driverScanHint';
+  static const driverWord = 'driverDriverWord';
+  static const darkMode = 'driverDarkMode';
+  static const darkActive = 'driverDarkActive';
+  static const lightActive = 'driverLightActive';
+
+  static const noConnection = 'driverNoConnection';
+  static const noConnectionYours = 'driverNoConnectionYours';
+  static const somethingWrong = 'driverSomethingWrong';
+  static const signInAgain = 'driverSignInAgain';
+  static const docExpiredOn = 'driverDocExpiredOn';
+  static const docExpiresToday = 'driverDocExpiresToday';
+  static const docExpiresInOneDay = 'driverDocExpiresInOneDay';
+  static const docExpiresInDays = 'driverDocExpiresInDays';
+  static const docValidTill = 'driverDocValidTill';
+  static const busesLoadFailed = 'driverBusesLoadFailed';
+  static const noBusYet = 'driverNoBusYet';
+  static const noBusExplain = 'driverNoBusExplain';
+  static const oneDocExpired = 'driverOneDocExpired';
+  static const docsExpired = 'driverDocsExpired';
+  static const oneDocExpiring = 'driverOneDocExpiring';
+  static const docsExpiring = 'driverDocsExpiring';
+  static const docsLoadFailed = 'driverDocsLoadFailed';
+  static const noDocsYet = 'driverNoDocsYet';
+  static const noDocsExplain = 'driverNoDocsExplain';
+  static const viewAction = 'driverViewAction';
+  static const downloadAction = 'driverDownloadAction';
+  static const sharingOff = 'driverSharingOff';
+  static const sharingStarting = 'driverSharingStarting';
+  static const sharingPhoneOff = 'driverSharingPhoneOff';
+  static const sharingPermissionNeeded = 'driverSharingPermissionNeeded';
+  static const sharingBlocked = 'driverSharingBlocked';
+  static const sharingStopped = 'driverSharingStopped';
+  static const sharingSendFailed = 'driverSharingSendFailed';
+  static const sharingWeakGps = 'driverSharingWeakGps';
+  static const sharingOn = 'driverSharingOn';
+  static const sharingWaitingGps = 'driverSharingWaitingGps';
+  static const openLocationSettings = 'driverOpenLocationSettings';
+  static const openAppSettings = 'driverOpenAppSettings';
+  static const pointsWaiting = 'driverPointsWaiting';
+  static const delayReportedLine = 'driverDelayReportedLine';
+  static const routePercent = 'driverRoutePercent';
+  static const nextStopLine = 'driverNextStopLine';
+  static const arrivalIn = 'driverArrivalIn';
+  static const trackingLoadFailed = 'driverTrackingLoadFailed';
+  static const tripNotificationTitle = 'driverTripNotificationTitle';
+  static const tripNotificationBody = 'driverTripNotificationBody';
+  static const stateDue = 'driverStateDue';
+  static const stateLate = 'driverStateLate';
+  static const stateDraft = 'driverStateDraft';
+  static const stateSentWaiting = 'driverStateSentWaiting';
+  static const stateApproved = 'driverStateApproved';
+  static const stateSentBack = 'driverStateSentBack';
+  static const nothingDue = 'driverNothingDue';
+  static const noReportSent = 'driverNoReportSent';
+  static const companySays = 'driverCompanySays';
+  static const reportSent = 'driverReportSent';
+  static const draftSaved = 'driverDraftSaved';
+  static const yesAnswer = 'driverYesAnswer';
+  static const noAnswer = 'driverNoAnswer';
+  static const filesAttached = 'driverFilesAttached';
+  static const attachAction = 'driverAttachAction';
+  static const sentBackBy = 'driverSentBackBy';
+  static const approvedByCompany = 'driverApprovedByCompany';
+  static const sentWaitingCompany = 'driverSentWaitingCompany';
+  static const addPhoto = 'driverAddPhoto';
+  static const addProof = 'driverAddProof';
+  static const odometer = 'driverOdometer';
+  static const mustPass = 'driverMustPass';
+  static const warningWord = 'driverWarningWord';
+  static const tripStartedLocationOn = 'driverTripStartedLocationOn';
+  static const automaticChecks = 'driverAutomaticChecks';
+  static const answerThese = 'driverAnswerThese';
+  static const mustPassExplain = 'driverMustPassExplain';
+  static const overrideReason = 'driverOverrideReason';
+  static const abraMinimum = 'driverAbraMinimum';
+  static const startTripButton = 'driverStartTripButton';
+  static const answerToStart = 'driverAnswerToStart';
+  static const endTripButton = 'driverEndTripButton';
+
   static const Set<String> all = <String>{
     tabHome,
     tabTrip,
@@ -226,5 +397,172 @@ abstract final class DriverStrings {
     welcomeBrandName,
     myBuses,
     beforeYouStart,
+    phoneInvalid,
+    otpSentTo,
+    otpSendFailed,
+    codeRequired,
+    codeFailed,
+    passwordRequired,
+    signInFailed,
+    driversOnly,
+    chooseOwnPasswordFirst,
+    choosePasswordTitle,
+    choosePasswordBody,
+    newPassword,
+    typeItAgain,
+    passwordTooShort,
+    passwordsDiffer,
+    passwordSaveFailed,
+    savePassword,
+    brandDriver,
+    signInIntro,
+    loginTitle,
+    loginWithPassword,
+    loginWithCode,
+    mobileNumber,
+    passwordLabel,
+    hidePassword,
+    showPassword,
+    otpCodeLabel,
+    otpCodeHint,
+    verifyStartShift,
+    sendCode,
+    changeNumber,
+    sosDial112,
+    sosSentNoLocation,
+    sosSentWithLocation,
+    sosFailed,
+    sosCall112,
+    sosExplain,
+    sosPhonePolice,
+    justNow,
+    minutesAgo,
+    hoursAgo,
+    daysAgo,
+    notificationsLoadFailed,
+    notificationsEmptyBody,
+    retry,
+    boardingStartedToast,
+    boardingFailed,
+    tripStartedToast,
+    tripStartFailed,
+    delayReportedToast,
+    delayFailed,
+    tripEndedToast,
+    tripEndFailed,
+    passengerCheckedIn,
+    checkInFailed,
+    ticketVerified,
+    ticketInvalid,
+    busDocuments,
+    tripsLoadFailed,
+    assignedTripsAppear,
+    noOtherTrips,
+    tripWord,
+    departsLine,
+    statusScheduled,
+    statusBoardingOpen,
+    statusInTransit,
+    statusDelayed,
+    statusCompleted,
+    statusCancelled,
+    routeWord,
+    busDepartsLine,
+    delayLine,
+    startTripInTransit,
+    estimatedDelay,
+    minutesShort,
+    reasonLabel,
+    reasonRoadBlock,
+    reasonPassengerMedical,
+    delayNoteLabel,
+    delayNoteHint,
+    noActiveTripToday,
+    manifestFailed,
+    passengersCount,
+    noBookedPassengers,
+    passengerWord,
+    pnrSeatLine,
+    boardingLine,
+    scanTitle,
+    scanHelp,
+    scanHint,
+    driverWord,
+    darkMode,
+    darkActive,
+    lightActive,
+    noConnection,
+    noConnectionYours,
+    somethingWrong,
+    signInAgain,
+    docExpiredOn,
+    docExpiresToday,
+    docExpiresInOneDay,
+    docExpiresInDays,
+    docValidTill,
+    busesLoadFailed,
+    noBusYet,
+    noBusExplain,
+    oneDocExpired,
+    docsExpired,
+    oneDocExpiring,
+    docsExpiring,
+    docsLoadFailed,
+    noDocsYet,
+    noDocsExplain,
+    viewAction,
+    downloadAction,
+    sharingOff,
+    sharingStarting,
+    sharingPhoneOff,
+    sharingPermissionNeeded,
+    sharingBlocked,
+    sharingStopped,
+    sharingSendFailed,
+    sharingWeakGps,
+    sharingOn,
+    sharingWaitingGps,
+    openLocationSettings,
+    openAppSettings,
+    pointsWaiting,
+    delayReportedLine,
+    routePercent,
+    nextStopLine,
+    arrivalIn,
+    trackingLoadFailed,
+    tripNotificationTitle,
+    tripNotificationBody,
+    stateDue,
+    stateLate,
+    stateDraft,
+    stateSentWaiting,
+    stateApproved,
+    stateSentBack,
+    nothingDue,
+    noReportSent,
+    companySays,
+    reportSent,
+    draftSaved,
+    yesAnswer,
+    noAnswer,
+    filesAttached,
+    attachAction,
+    sentBackBy,
+    approvedByCompany,
+    sentWaitingCompany,
+    addPhoto,
+    addProof,
+    odometer,
+    mustPass,
+    warningWord,
+    tripStartedLocationOn,
+    automaticChecks,
+    answerThese,
+    mustPassExplain,
+    overrideReason,
+    abraMinimum,
+    startTripButton,
+    answerToStart,
+    endTripButton,
 };
 }

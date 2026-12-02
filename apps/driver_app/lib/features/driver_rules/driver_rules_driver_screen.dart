@@ -122,7 +122,7 @@ mixin _ChecklistAnswers<T extends ConsumerStatefulWidget> on ConsumerState<T> {
       }
       setState(() => proofs[key] = [...?proofs[key], ...ids]);
     } catch (e) {
-      setState(() => error = plainError(e));
+      if (mounted) setState(() => error = plainError(AbraLocalizations.of(context), e));
     }
   }
 
@@ -158,7 +158,11 @@ mixin _ChecklistAnswers<T extends ConsumerStatefulWidget> on ConsumerState<T> {
         for (final option in item.choices)
           ChoiceChip(
             key: Key('answer-${item.id}-$option'),
-            label: Text(option),
+            label: Text(switch (option) {
+              'Yes' => AbraLocalizations.of(context).text(DriverStrings.yesAnswer),
+              'No' => AbraLocalizations.of(context).text(DriverStrings.noAnswer),
+              _ => option,
+            }),
             selected: answers[item.id] == option,
             onSelected: (_) => setState(() => answers[item.id] = option),
           ),
@@ -167,6 +171,7 @@ mixin _ChecklistAnswers<T extends ConsumerStatefulWidget> on ConsumerState<T> {
   }
 
   Widget itemTile(ChecklistItem item) {
+    final l10n = AbraLocalizations.of(context);
     final bad = isBad(item);
     return Card(
       margin: const EdgeInsets.only(bottom: 10),
@@ -198,12 +203,12 @@ mixin _ChecklistAnswers<T extends ConsumerStatefulWidget> on ConsumerState<T> {
                   OutlinedButton.icon(
                     key: Key('photo-${item.id}'),
                     icon: const Icon(Icons.attach_file, size: 18),
-                    label: Text(item.photo ? 'Add photo' : 'Add proof'),
+                    label: Text(item.photo ? l10n.text(DriverStrings.addPhoto) : l10n.text(DriverStrings.addProof)),
                     onPressed: () => attach(item.id),
                   ),
                   const SizedBox(width: 8),
                   if ((proofs[item.id] ?? const <String>[]).isNotEmpty)
-                    Text('${proofs[item.id]!.length} attached', style: const TextStyle(color: Color(0xFF16A34A))),
+                    Text(l10n.text(DriverStrings.filesAttached, <String, Object?>{'count': proofs[item.id]!.length}), style: const TextStyle(color: Color(0xFF16A34A))),
                 ],
               ),
             ],
@@ -217,9 +222,9 @@ mixin _ChecklistAnswers<T extends ConsumerStatefulWidget> on ConsumerState<T> {
         key: const Key('odometer'),
         controller: odometer,
         keyboardType: TextInputType.number,
-        decoration: const InputDecoration(
-          labelText: 'Odometer (km)',
-          border: OutlineInputBorder(),
+        decoration: InputDecoration(
+          labelText: AbraLocalizations.of(context).text(DriverStrings.odometer),
+          border: const OutlineInputBorder(),
         ),
       );
 
@@ -248,7 +253,7 @@ class _LevelBadge extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
       decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(20)),
-      child: Text(blocks ? 'Must pass' : 'Warning', style: TextStyle(color: color, fontSize: 11, fontWeight: FontWeight.w700)),
+      child: Text(blocks ? AbraLocalizations.of(context).text(DriverStrings.mustPass) : AbraLocalizations.of(context).text(DriverStrings.warningWord), style: TextStyle(color: color, fontSize: 11, fontWeight: FontWeight.w700)),
     );
   }
 }
@@ -274,6 +279,7 @@ class _PreTripState extends ConsumerState<DriverPreTripChecklistScreen> with _Ch
   }
 
   Future<void> _start(ChecklistData data) async {
+    final l10n = AbraLocalizations.of(context);
     setState(() {
       busy = true;
       error = null;
@@ -290,10 +296,10 @@ class _PreTripState extends ConsumerState<DriverPreTripChecklistScreen> with _Ch
       await client.post('/driver/trips/${widget.tripId}/start');
       ref.invalidate(driverTripsProvider);
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Trip started. Live location is on.')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.text(DriverStrings.tripStartedLocationOn))));
       context.go(DriverRoutes.home);
     } catch (e) {
-      if (mounted) setState(() => error = plainError(e));
+      if (mounted) setState(() => error = plainError(l10n, e));
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -313,9 +319,9 @@ class _PreTripState extends ConsumerState<DriverPreTripChecklistScreen> with _Ch
           child: Padding(
             padding: const EdgeInsets.all(24),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
-              Text(plainError(e), textAlign: TextAlign.center),
+              Text(plainError(l10n, e), textAlign: TextAlign.center),
               const SizedBox(height: 12),
-              OutlinedButton(onPressed: () => ref.invalidate(preTripChecklistProvider(widget.tripId)), child: const Text('Try again')),
+              OutlinedButton(onPressed: () => ref.invalidate(preTripChecklistProvider(widget.tripId)), child: Text(l10n.text(AbraStrings.commonRetry))),
             ]),
           ),
         ),
@@ -334,7 +340,7 @@ class _PreTripState extends ConsumerState<DriverPreTripChecklistScreen> with _Ch
               const SizedBox(height: 14),
               errorBanner(),
               if (autos.isNotEmpty) ...[
-                const Text('Automatic checks', style: TextStyle(fontWeight: FontWeight.w800)),
+                Text(l10n.text(DriverStrings.automaticChecks), style: TextStyle(fontWeight: FontWeight.w800)),
                 const SizedBox(height: 8),
                 for (final item in autos)
                   ListTile(
@@ -352,7 +358,7 @@ class _PreTripState extends ConsumerState<DriverPreTripChecklistScreen> with _Ch
                 const SizedBox(height: 12),
               ],
               if (questions.isNotEmpty) ...[
-                const Text('Answer these', style: TextStyle(fontWeight: FontWeight.w800)),
+                Text(l10n.text(DriverStrings.answerThese), style: TextStyle(fontWeight: FontWeight.w800)),
                 const SizedBox(height: 8),
                 for (final item in questions) itemTile(item),
               ],
@@ -360,32 +366,32 @@ class _PreTripState extends ConsumerState<DriverPreTripChecklistScreen> with _Ch
               odometerField(),
               if (needsOverride && lockedBad.isEmpty) ...[
                 const SizedBox(height: 14),
-                const Text('A must-pass item is not OK. If you must still go, write why and add a photo.', style: TextStyle(color: Color(0xFFB91C1C))),
+                Text(l10n.text(DriverStrings.mustPassExplain), style: const TextStyle(color: Color(0xFFB91C1C))),
                 const SizedBox(height: 8),
                 TextField(
                   key: const Key('override-reason'),
                   controller: _reason,
                   maxLines: 2,
                   onChanged: (_) => setState(() {}),
-                  decoration: const InputDecoration(labelText: 'Reason', border: OutlineInputBorder()),
+                  decoration: InputDecoration(labelText: l10n.text(DriverStrings.overrideReason), border: const OutlineInputBorder()),
                 ),
                 const SizedBox(height: 8),
                 Row(children: [
                   OutlinedButton.icon(
                     key: const Key('photo-override'),
                     icon: const Icon(Icons.attach_file, size: 18),
-                    label: const Text('Add photo'),
+                    label: Text(l10n.text(DriverStrings.addPhoto)),
                     onPressed: () => attach('override'),
                   ),
                   const SizedBox(width: 8),
-                  if ((proofs['override'] ?? const <String>[]).isNotEmpty) Text('${proofs['override']!.length} attached'),
+                  if ((proofs['override'] ?? const <String>[]).isNotEmpty) Text(l10n.text(DriverStrings.filesAttached, <String, Object?>{'count': proofs['override']!.length})),
                 ]),
               ],
               if (lockedBad.isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.only(top: 12),
                   child: Text(
-                    '${lockedBad.first.label} is part of the Abra minimum. Fix it before you start.',
+                    l10n.text(DriverStrings.abraMinimum, <String, Object?>{'item': lockedBad.first.label}),
                     style: const TextStyle(color: Color(0xFFB91C1C), fontWeight: FontWeight.w700),
                   ),
                 ),
@@ -397,13 +403,13 @@ class _PreTripState extends ConsumerState<DriverPreTripChecklistScreen> with _Ch
                 icon: busy
                     ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
                     : const Icon(Icons.play_arrow_rounded),
-                label: const Text('Start trip', style: TextStyle(fontWeight: FontWeight.w800)),
+                label: Text(l10n.text(DriverStrings.startTripButton), style: TextStyle(fontWeight: FontWeight.w800)),
                 onPressed: canStart ? () => _start(data) : null,
               ),
               if (unanswered.isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.only(top: 8),
-                  child: Text('Answer the ${unanswered.length} must-pass item(s) above to start.', textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFF64748B))),
+                  child: Text(l10n.text(DriverStrings.answerToStart, <String, Object?>{'count': unanswered.length}), textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFF64748B))),
                 ),
             ],
           );
@@ -431,6 +437,7 @@ class _EndTripState extends ConsumerState<DriverEndTripChecklistScreen> with _Ch
   }
 
   Future<void> _end(ChecklistData data) async {
+    final l10n = AbraLocalizations.of(context);
     setState(() {
       busy = true;
       error = null;
@@ -442,10 +449,10 @@ class _EndTripState extends ConsumerState<DriverEndTripChecklistScreen> with _Ch
       });
       ref.invalidate(driverTripsProvider);
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Trip ended. Well done!')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.text(DriverStrings.tripEndedToast))));
       context.go(DriverRoutes.home);
     } catch (e) {
-      if (mounted) setState(() => error = plainError(e));
+      if (mounted) setState(() => error = plainError(l10n, e));
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -465,9 +472,9 @@ class _EndTripState extends ConsumerState<DriverEndTripChecklistScreen> with _Ch
           child: Padding(
             padding: const EdgeInsets.all(24),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
-              Text(plainError(e), textAlign: TextAlign.center),
+              Text(plainError(l10n, e), textAlign: TextAlign.center),
               const SizedBox(height: 12),
-              OutlinedButton(onPressed: () => ref.invalidate(endTripChecklistProvider(widget.tripId)), child: const Text('Try again')),
+              OutlinedButton(onPressed: () => ref.invalidate(endTripChecklistProvider(widget.tripId)), child: Text(l10n.text(AbraStrings.commonRetry))),
             ]),
           ),
         ),
@@ -484,7 +491,7 @@ class _EndTripState extends ConsumerState<DriverEndTripChecklistScreen> with _Ch
               key: const Key('end-trip'),
               style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52), backgroundColor: const Color(0xFFEF4444)),
               icon: const Icon(Icons.flag_rounded),
-              label: const Text('End trip', style: TextStyle(fontWeight: FontWeight.w800)),
+              label: Text(l10n.text(DriverStrings.endTripButton), style: TextStyle(fontWeight: FontWeight.w800)),
               onPressed: busy ? null : () => _end(data),
             ),
           ],
