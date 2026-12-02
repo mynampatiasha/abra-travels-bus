@@ -2,7 +2,9 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_localization/shared_localization.dart';
 
+import '../../core/l10n/driver_strings.dart';
 import '../driver_core/driver_core_driver_screen.dart';
 import 'location_sharing.dart';
 
@@ -46,6 +48,7 @@ class _LocationSharingHostState extends ConsumerState<LocationSharingHost>
     // Back from the phone's settings or from another app: check again
     if (lifecycle == AppLifecycleState.resumed) {
       ref.invalidate(driverTripsProvider);
+      unawaited(ref.read(locationSharingProvider.notifier).refreshNotificationAccess());
       _sync(ref.read(driverTripsProvider).value);
     }
   }
@@ -71,6 +74,11 @@ class _LocationSharingHostState extends ConsumerState<LocationSharingHost>
 
   @override
   Widget build(BuildContext context) {
+    // Used by Android's notice from the next time sharing starts
+    final l10n = AbraLocalizations.of(context);
+    ref.read(locationSharingProvider.notifier)
+      ..noticeTitle = l10n.text(DriverStrings.shareNoticeTitle)
+      ..noticeText = l10n.text(DriverStrings.shareNoticeText);
     ref.listen(driverTripsProvider, (_, next) => _sync(next.value));
     return widget.child;
   }

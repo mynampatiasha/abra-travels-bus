@@ -132,7 +132,9 @@ Booking myTripFromJson(JsonMap json, DateTime now) {
   final BookingStatus kind;
   if (const <String>['CANCELLED', 'REFUND_PENDING', 'REFUNDED'].contains(status)) {
     kind = BookingStatus.cancelled;
-  } else if (status == 'COMPLETED' || departed) {
+  } else if (status == 'COMPLETED' ||
+      (json['tripOver'] is bool ? json['tripOver']! as bool : departed)) {
+    // A bus on the road, or running late, is still the customer's current trip
     kind = BookingStatus.completed;
   } else {
     kind = BookingStatus.confirmed;
@@ -143,6 +145,8 @@ Booking myTripFromJson(JsonMap json, DateTime now) {
     bookedAt: DateTime.tryParse('${json['bookedAt']}') ?? now,
     seatFarePaise: fares,
     cancelledSeatIds: cancelled,
+    tripStatus: json['tripStatus'] as String?,
+    canCancel: json['canCancel'] as bool?,
     refund: refunds.isEmpty ? null : _refundFromJson(asJsonMap(refunds.first)),
   );
 }

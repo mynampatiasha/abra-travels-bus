@@ -469,6 +469,7 @@ abstract final class CustomerStrings {
   static const cancelKeep = 'cancelKeep';
   static const cancelConfirm = 'cancelConfirm';
   static const cancelFailed = 'cancelFailed';
+  static const cancelClosed = 'cancelClosed';
   static const refundTitle = 'refundTitle';
   static const refundAmountLabel = 'refundAmountLabel';
   static const refundDoneLabel = 'refundDoneLabel';
@@ -497,6 +498,13 @@ abstract final class CustomerStrings {
   static const trackTitle = 'trackTitle';
   static const trackSubtitle = 'trackSubtitle';
   static const trackArriving = 'trackArriving';
+  static const trackStops = 'trackStops';
+  static const trackStopPassed = 'trackStopPassed';
+  static const trackStopNext = 'trackStopNext';
+  static const trackStopAhead = 'trackStopAhead';
+  static const trackNoRoadLine = 'trackNoRoadLine';
+  static const trackMapUnavailable = 'trackMapUnavailable';
+  static const trackEtaPassed = 'trackEtaPassed';
   static const trackEtaMinutes = 'trackEtaMinutes';
   static const trackEtaApprox = 'trackEtaApprox';
   static const trackStaleEta = 'trackStaleEta';
@@ -546,6 +554,9 @@ abstract final class CustomerStrings {
   static const sosAlertSubtitle = 'sosAlertSubtitle';
   static const sosAlertMessage = 'sosAlertMessage';
   static const sosAlertContacts = 'sosAlertContacts';
+  static const sosAlertContactsNone = 'sosAlertContactsNone';
+  static const sosAlertContactsUnknown = 'sosAlertContactsUnknown';
+  static const sosAlertLocationNotSent = 'sosAlertLocationNotSent';
   static const sosAlertLocation = 'sosAlertLocation';
   static const sosAlertPolice = 'sosAlertPolice';
   static const sosAlertTeam = 'sosAlertTeam';
@@ -708,6 +719,8 @@ abstract final class CustomerStrings {
   static const ratingCommentLabel = 'ratingCommentLabel';
   static const ratingCommentHint = 'ratingCommentHint';
   static const ratingEditHint = 'ratingEditHint';
+  static const ratingYouRated = 'ratingYouRated';
+  static const ratingViewButton = 'ratingViewButton';
   static const ratingEditClosed = 'ratingEditClosed';
   static const ratingNotReady = 'ratingNotReady';
   static const ratingSubmitButton = 'ratingSubmitButton';
@@ -1258,6 +1271,7 @@ abstract final class CustomerStrings {
     cancelKeep,
     cancelConfirm,
     cancelFailed,
+    cancelClosed,
     refundTitle,
     refundAmountLabel,
     refundDoneLabel,
@@ -1284,6 +1298,13 @@ abstract final class CustomerStrings {
     trackTitle,
     trackSubtitle,
     trackArriving,
+    trackStops,
+    trackStopPassed,
+    trackStopNext,
+    trackStopAhead,
+    trackNoRoadLine,
+    trackMapUnavailable,
+    trackEtaPassed,
     trackEtaMinutes,
     trackEtaApprox,
     trackStaleEta,
@@ -1333,6 +1354,9 @@ abstract final class CustomerStrings {
     sosAlertSubtitle,
     sosAlertMessage,
     sosAlertContacts,
+    sosAlertContactsNone,
+    sosAlertContactsUnknown,
+    sosAlertLocationNotSent,
     sosAlertLocation,
     sosAlertPolice,
     sosAlertTeam,
@@ -1493,6 +1517,8 @@ abstract final class CustomerStrings {
     ratingCommentLabel,
     ratingCommentHint,
     ratingEditHint,
+    ratingYouRated,
+    ratingViewButton,
     ratingEditClosed,
     ratingNotReady,
     ratingSubmitButton,

@@ -116,6 +116,13 @@ export function deliverRefreshToken(
   return { ...result, refreshToken: '' };
 }
 
+/** True when a failed renewal means the sign-in is over (refused, or the account may not sign in). */
+export function endsSignIn(error: unknown): boolean {
+  if (!(error instanceof ApiException)) return false;
+  const status = error.status;
+  return status === 401 || status === 403;
+}
+
 /** Clears the calling app's refresh cookie only; the other apps stay signed in. */
 export function clearRefreshTokenCookie(response: Response, config: AppConfigService): void {
   response.clearCookie(refreshCookieName(requestOf(response)), cookieOptions(config));

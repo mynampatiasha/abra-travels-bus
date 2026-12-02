@@ -2,24 +2,28 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>NSCameraUsageDescription</key>
+	<string>The camera reads the QR code on a passenger's ticket at boarding.</string>
+	<key>GMSApiKey</key>
+	<string>$(MAPS_API_KEY)</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>Abra Driver shares the bus location while your trip is running, so passengers and the operator can follow the bus.</string>
+	<string>Abra Travels Captain shares the bus location while your trip is running, so passengers and the operator can follow the bus.</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
-	<string>Abra Driver keeps sharing the bus location during a running trip, also when the screen is locked.</string>
+	<string>Abra Travels Captain keeps sharing the bus location during a running trip, also when the screen is locked.</string>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>location</string>
 	</array>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Abra Driver uses the microphone only when you tap the microphone in the assistant, so you can ask your question by speaking. Your voice is not recorded.</string>
+	<string>Abra Travels Captain uses the microphone only when you tap the microphone in the assistant, so you can ask your question by speaking. Your voice is not recorded.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
-	<string>Abra Driver turns your spoken question to the assistant into text, which you see and can change before it is sent. The audio is not kept.</string>
+	<string>Abra Travels Captain turns your spoken question to the assistant into text, which you see and can change before it is sent. The audio is not kept.</string>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>Abra Driver</string>
+	<string>Abra Travels Captain</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -27,7 +31,7 @@
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>Abra Driver</string>
+	<string>Abra Travels Captain</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>

@@ -31,6 +31,23 @@ describe('Live bus tracking on the website', () => {
     expect(screen.getByRole('link', { name: 'Open the bus position on a map' })).toBeInTheDocument();
   });
 
+  it('does not say "0 min" for a late bus that is still far away', () => {
+    render(
+      <LivePosition
+        latitude={16.2}
+        longitude={78}
+        isLive
+        etaMinutes={0}
+        progressPercent={29}
+        nextStopName="Majestic"
+        stops={[{ name: 'Majestic', latitude: 12.98, longitude: 77.57, arrived: false, etaMinutes: 0 }]}
+        waitingText="waiting"
+      />,
+    );
+    expect(screen.getByText('Scheduled time has passed')).toBeInTheDocument();
+    expect(screen.queryByText(/0 min/)).not.toBeInTheDocument();
+  });
+
   it('draws no map without a position', () => {
     render(<LivePosition waitingText="The bus has not started." />);
     expect(screen.getByText('The bus has not started.')).toBeInTheDocument();

@@ -3,6 +3,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:shared_core/shared_core.dart';
+import 'package:shared_ui/shared_ui.dart';
 
 /// The running buses on Google Maps, at the positions their drivers' phones sent.
 /// Green is live, orange delayed, red signal lost (last known position), violet an SOS.
@@ -39,6 +40,14 @@ class _LiveBusesMapState extends State<LiveBusesMap> {
   GoogleMapController? _map;
   bool _traffic = false;
   bool _satellite = false;
+  late final MapMarkerImages _images = MapMarkerImages(() {
+    if (mounted) setState(() {});
+  });
+
+  /// The drawn picture, or the plain pin for the moment it takes to draw.
+  BitmapDescriptor _icon(Uint8List? bytes, double size) => bytes == null
+      ? BitmapDescriptor.defaultMarker
+      : BitmapDescriptor.bytes(bytes, width: size);
 
   List<Map<dynamic, dynamic>> get _located => widget.buses
       .whereType<Map<dynamic, dynamic>>()
@@ -103,6 +112,7 @@ class _LiveBusesMapState extends State<LiveBusesMap> {
 
   @override
   void dispose() {
+    _images.dispose();
     _map = null;
     super.dispose();
   }
@@ -114,6 +124,10 @@ class _LiveBusesMapState extends State<LiveBusesMap> {
     if (located.isEmpty && alerts.isEmpty) {
       return const Center(child: Text('No bus has sent a location yet.'));
     }
+    // A browser without the Google script (no key) would show only an error box
+    if (!googleMapsScriptReady) {
+      return const Center(child: Text('The map is not available right now.'));
+    }
     final selected = _selectedIn(widget.buses);
     final road = decodePolyline(selected?['routePolyline'] as String?)
         .map((p) => LatLng(p.latitude, p.longitude))
@@ -122,6 +136,14 @@ class _LiveBusesMapState extends State<LiveBusesMap> {
         .whereType<Map<dynamic, dynamic>>()
         .where((s) => _positionOf(s) != null)
         .toList();
+    final nextStop = stops.indexWhere((s) => s['arrived'] != true);
+    final chosenAt = selected == null ? null : _positionOf(selected);
+    final split = splitRoute(
+      <GeoPosition>[for (final p in road) (latitude: p.latitude, longitude: p.longitude)],
+      chosenAt == null ? null : (latitude: chosenAt.latitude, longitude: chosenAt.longitude),
+    );
+    List<LatLng> points(List<GeoPosition> from) =>
+        <LatLng>[for (final p in from) LatLng(p.latitude, p.longitude)];
 
     return Column(
       children: <Widget>[
@@ -166,10 +188,13 @@ class _LiveBusesMapState extends State<LiveBusesMap> {
               Factory<OneSequenceGestureRecognizer>(EagerGestureRecognizer.new),
             },
             polylines: <Polyline>{
+              if (split.covered.length > 1)
+                Polyline(polylineId: const PolylineId('covered'), points: points(split.covered), width: 5, color: const Color(0xFF94A3B8)),
               if (road.length > 1)
-                Polyline(polylineId: const PolylineId('road'), points: road, width: 5, color: const Color(0xFF1677C8))
-              else if (stops.length > 1)
+                Polyline(polylineId: const PolylineId('road'), points: points(split.remaining), width: 5, color: const Color(0xFF1677C8))
+              else if (!kIsWeb && stops.length > 1)
                 // Without a road line: straight dashes between the stops, so it does not look like a road
+                // (a browser draws no dashes, so there the numbered stops stand alone)
                 Polyline(
                   polylineId: const PolylineId('stops'),
                   points: <LatLng>[for (final s in stops) _positionOf(s)!],
@@ -190,6 +215,17 @@ class _LiveBusesMapState extends State<LiveBusesMap> {
                 ),
             },
             markers: <Marker>{
+              for (var i = 0; i < stops.length; i++)
+                Marker(
+                  markerId: MarkerId('stop$i'),
+                  position: _positionOf(stops[i])!,
+                  anchor: const Offset(0.5, 0.5),
+                  infoWindow: InfoWindow(title: '${i + 1}. ${stops[i]['name'] ?? ''}'),
+                  icon: _icon(
+                    _images.stop(number: i + 1, passed: stops[i]['arrived'] == true, next: i == nextStop),
+                    MapMarkerImages.stopSize,
+                  ),
+                ),
               for (final b in located)
                 Marker(
                   markerId: MarkerId('${b['tripId']}'),
@@ -198,11 +234,18 @@ class _LiveBusesMapState extends State<LiveBusesMap> {
                     title: '${b['busRegistration']}',
                     snippet: '${b['status']} | ${b['speed'] ?? 0} km/h',
                   ),
-                  icon: BitmapDescriptor.defaultMarkerWithHue(switch (b['status']) {
-                    'LIVE' => BitmapDescriptor.hueGreen,
-                    'DELAYED' => BitmapDescriptor.hueOrange,
-                    _ => BitmapDescriptor.hueRed,
-                  }),
+                  anchor: const Offset(0.5, 0.5),
+                  icon: _icon(
+                    _images.bus(
+                      headingDegrees: (b['heading'] as num?)?.toDouble(),
+                      colour: switch (b['status']) {
+                        'LIVE' => 0xFF1B8A5A,
+                        'DELAYED' => 0xFFD97706,
+                        _ => 0xFFDC2626,
+                      },
+                    ),
+                    MapMarkerImages.busSize,
+                  ),
                   zIndexInt: '${b['tripId']}' == widget.selectedTripId ? 2 : 1,
                   onTap: () => widget.onSelect?.call('${b['tripId']}'),
                 ),
@@ -210,7 +253,9 @@ class _LiveBusesMapState extends State<LiveBusesMap> {
                 Marker(
                   markerId: MarkerId('sos$i'),
                   position: _positionOf(alerts[i])!,
-                  icon: BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueViolet),
+                  // Drawn just above its point, so a bus at the same place stays visible
+                  anchor: const Offset(0.5, 1.15),
+                  icon: _icon(_images.alert(), MapMarkerImages.busSize),
                   infoWindow: InfoWindow(title: 'SOS: ${alerts[i]['trip'] ?? ''}'),
                   zIndexInt: 3,
                 ),

@@ -15,6 +15,7 @@ export interface LivePositionProps {
   nextStopName?: string | undefined;
   progressPercent?: number | undefined;
   stops?: JourneyStop[] | undefined;
+  routePolyline?: string | undefined;
   waitingText: string;
 }
 
@@ -38,6 +39,9 @@ function durationText(minutes: number): string {
 export function LivePosition(props: LivePositionProps) {
   const { latitude, longitude, lastSeenSecondsAgo, isLive, etaMinutes, speed, delayMinutes, nextStopName, progressPercent } = props;
   const stops = props.stops ?? [];
+  // The estimate stops at nought once the timetable time has gone by; a bus that is still
+  // far away must not be shown as "0 min" from arriving
+  const overdue = etaMinutes === 0 && typeof progressPercent === 'number' && progressPercent < 95;
 
   if (typeof latitude !== 'number' || typeof longitude !== 'number') {
     return (
@@ -65,7 +69,13 @@ export function LivePosition(props: LivePositionProps) {
       )}
 
       <div className="facts">
-        {typeof etaMinutes === 'number' && (
+        {overdue && (
+          <div>
+            <span className="sm m">Arrival</span>
+            <b>Scheduled time has passed</b>
+          </div>
+        )}
+        {!overdue && typeof etaMinutes === 'number' && (
           <div>
             <span className="sm m">Arrives in about</span>
             <b>{durationText(etaMinutes)}</b>
@@ -91,7 +101,7 @@ export function LivePosition(props: LivePositionProps) {
         )}
       </div>
 
-      <BusMap latitude={latitude} longitude={longitude} stops={stops} />
+      <BusMap latitude={latitude} longitude={longitude} stops={stops} routePolyline={props.routePolyline} />
       <p style={{ marginTop: '8px' }}>
         <a href={mapUrl} target="_blank" rel="noopener noreferrer">
           Open the bus position on a map
@@ -104,7 +114,11 @@ export function LivePosition(props: LivePositionProps) {
             <li key={`${stop.name}-${index}`}>
               <span className={stop.arrived ? 'm' : undefined}>{stop.name}</span>
               <span className="sm m">
-                {stop.arrived ? 'Passed' : typeof stop.etaMinutes === 'number' ? `in ${durationText(stop.etaMinutes)}` : ''}
+                {stop.arrived
+                  ? 'Passed'
+                  : typeof stop.etaMinutes === 'number' && !(overdue && stop.etaMinutes === 0)
+                    ? `in ${durationText(stop.etaMinutes)}`
+                    : ''}
               </span>
             </li>
           ))}

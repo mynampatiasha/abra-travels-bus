@@ -108,7 +108,8 @@ class PhoneStep extends ConsumerStatefulWidget {
 class _PhoneStepState extends ConsumerState<PhoneStep>
     with SecondsTicker<PhoneStep> {
   late final TextEditingController _phone;
-  bool _socialTerms = true;
+  // Agreeing is the person's own act: the box starts empty
+  bool _socialTerms = false;
   static const SignInCountry _country = SignInCountry.india;
 
   @override

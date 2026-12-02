@@ -10,6 +10,8 @@ import 'package:shared_theme/shared_theme.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../app/providers.dart';
+import '../../core/browser_files.dart';
+import '../sales/admin_refunds_page.dart' show pickRefundProof, refundsApiProvider;
 
 final adminSosListProvider = FutureProvider.autoDispose<List<Map<String, dynamic>>>((ref) async {
   // A failure stays a failure: it must never look like "no SOS alerts"
@@ -74,6 +76,9 @@ String _when(Map<String, dynamic> a) {
   return (lat: lat.toDouble(), lng: lng.toDouble());
 }
 
+/// What a staff dialog returns: the written text and the uploaded proof files.
+typedef _Answer = ({String text, List<String> proofs});
+
 /// SOS emergency board: who needs help, where they are, and who to call.
 class AdminSosPage extends ConsumerStatefulWidget {
   const AdminSosPage({this.initialOpenId, super.key});
@@ -135,14 +140,15 @@ class _AdminSosPageState extends ConsumerState<AdminSosPage> {
     }
   }
 
-  /// A dialog with a required text and an optional reference. Null when cancelled.
-  Future<String?> _ask({
+  /// A dialog with a required text and, for closing an alert, an optional
+  /// reference and proof files. Null when cancelled.
+  Future<_Answer?> _ask({
     required String title,
     required String label,
     required String confirm,
     String initial = '',
     bool withReference = false,
-  }) => showDialog<String>(
+  }) => showDialog<_Answer>(
     context: context,
     builder: (_) => _TextDialog(
       title: title,
@@ -154,28 +160,54 @@ class _AdminSosPageState extends ConsumerState<AdminSosPage> {
   );
 
   Future<void> _escalate(String id) async {
-    final to = await _ask(title: 'Escalate SOS', label: 'Escalate to', confirm: 'Send', initial: 'Safety lead');
-    if (to != null) await _send(id, 'escalate', 'Recorded as escalated to $to', {'escalatedTo': to});
+    final answer = await _ask(title: 'Escalate SOS', label: 'Escalate to', confirm: 'Send', initial: 'Safety lead');
+    if (answer != null) {
+      await _send(id, 'escalate', 'Recorded as escalated to ${answer.text}', {'escalatedTo': answer.text});
+    }
   }
 
   Future<void> _note(String id) async {
-    final note = await _ask(title: 'Add note', label: 'Note (only staff see it)', confirm: 'Save');
-    if (note != null) await _send(id, 'notes', 'Note added', {'note': note});
+    final answer = await _ask(title: 'Add note', label: 'Note (only staff see it)', confirm: 'Save');
+    if (answer != null) await _send(id, 'notes', 'Note added', {'note': answer.text});
   }
 
   Future<void> _resolve(String id) async {
-    final reason = await _ask(title: 'Resolve SOS', label: 'How was it resolved?', confirm: 'Save', withReference: true);
-    if (reason != null) await _send(id, 'resolve', 'SOS alert resolved', {'reason': reason});
+    final answer = await _ask(title: 'Resolve SOS', label: 'How was it resolved?', confirm: 'Save', withReference: true);
+    if (answer != null) await _send(id, 'resolve', 'SOS alert resolved', _closing(answer));
   }
 
   Future<void> _falseAlarm(String id) async {
-    final reason = await _ask(
+    final answer = await _ask(
       title: 'Mark as false alarm',
       label: 'What did the person say when you spoke to them?',
       confirm: 'Save',
       withReference: true,
     );
-    if (reason != null) await _send(id, 'false-alarm', 'Marked as false alarm', {'reason': reason});
+    if (answer != null) await _send(id, 'false-alarm', 'Marked as false alarm', _closing(answer));
+  }
+
+  Map<String, Object?> _closing(_Answer answer) => <String, Object?>{
+    'reason': answer.text,
+    if (answer.proofs.isNotEmpty) 'proofFileIds': answer.proofs,
+  };
+
+  /// Downloads one proof file of a closed alert, under its own name.
+  Future<void> _openProof(String proofId) async {
+    try {
+      final client = ref.read(appDependenciesProvider).apiClient;
+      final path = 'files/proofs/${Uri.encodeComponent(proofId)}';
+      final info = (await client.get(path)).data;
+      final bytes = await client.getBytes('$path/content');
+      final name = info is Map ? info['originalName'] : null;
+      final type = info is Map ? info['mimeType'] : null;
+      downloadBytesFile(
+        name is String ? name : 'sos-proof',
+        bytes,
+        mimeType: type is String ? type : 'application/octet-stream',
+      );
+    } catch (_) {
+      _toast('The proof file could not be downloaded.');
+    }
   }
 
   Future<void> _launch(Uri uri, String failed) async {
@@ -455,6 +487,19 @@ class _AdminSosPageState extends ConsumerState<AdminSosPage> {
           if (a['escalatedTo'] != null) _kv('Escalated to', '${a['escalatedTo']}'),
           if (a['resolutionReason'] != null) _kv('Closing note', '${a['resolutionReason']}'),
           for (final note in notes) _kv('Note', '${note['note']}'),
+          if (a['proofFileIds'] case final List<dynamic> proofs when proofs.isNotEmpty)
+            Wrap(
+              spacing: AbraSpacing.sm,
+              runSpacing: AbraSpacing.sm,
+              children: [
+                for (var i = 0; i < proofs.length; i++)
+                  OutlinedButton.icon(
+                    onPressed: () => unawaited(_openProof('${proofs[i]}')),
+                    icon: const Icon(Icons.attach_file, size: 18),
+                    label: Text('Download proof ${i + 1}'),
+                  ),
+              ],
+            ),
           const SizedBox(height: AbraSpacing.sm),
           if (map == null)
             const Text('No location was received with this alert or from the bus.')
@@ -497,7 +542,7 @@ class _AdminSosPageState extends ConsumerState<AdminSosPage> {
   );
 }
 
-class _TextDialog extends StatefulWidget {
+class _TextDialog extends ConsumerStatefulWidget {
   const _TextDialog({
     required this.title,
     required this.label,
@@ -513,12 +558,34 @@ class _TextDialog extends StatefulWidget {
   final bool withReference;
 
   @override
-  State<_TextDialog> createState() => _TextDialogState();
+  ConsumerState<_TextDialog> createState() => _TextDialogState();
 }
 
-class _TextDialogState extends State<_TextDialog> {
+class _TextDialogState extends ConsumerState<_TextDialog> {
   late final _text = TextEditingController(text: widget.initial);
   final _reference = TextEditingController();
+  final _files = <(String, String)>[];
+  bool _uploading = false;
+  String? _problem;
+
+  Future<void> _addFile() async {
+    final picked = await pickRefundProof();
+    if (picked == null || !mounted) return;
+    setState(() {
+      _uploading = true;
+      _problem = null;
+    });
+    try {
+      final id = await ref.read(refundsApiProvider).uploadProof(picked.$1, picked.$2);
+      if (mounted) setState(() => _files.add((id, picked.$1)));
+    } on Object {
+      if (mounted) {
+        setState(() => _problem = 'The file could not be uploaded. Use a PDF, image or text file under 600 KB.');
+      }
+    } finally {
+      if (mounted) setState(() => _uploading = false);
+    }
+  }
 
   @override
   void dispose() {
@@ -531,7 +598,10 @@ class _TextDialogState extends State<_TextDialog> {
     final text = _text.text.trim();
     if (text.isEmpty) return;
     final reference = _reference.text.trim();
-    Navigator.of(context).pop(reference.isEmpty ? text : '$text (Reference: $reference)');
+    Navigator.of(context).pop<_Answer>((
+      text: reference.isEmpty ? text : '$text (Reference: $reference)',
+      proofs: <String>[for (final file in _files) file.$1],
+    ));
   }
 
   @override
@@ -540,33 +610,63 @@ class _TextDialogState extends State<_TextDialog> {
       title: Text(widget.title),
       content: SizedBox(
         width: 420,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: _text,
-              autofocus: true,
-              minLines: 1,
-              maxLines: 4,
-              onChanged: (_) => setState(() {}),
-              decoration: InputDecoration(labelText: widget.label, border: const OutlineInputBorder()),
-            ),
-            if (widget.withReference) ...[
-              const SizedBox(height: AbraSpacing.md),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
               TextField(
-                controller: _reference,
-                decoration: const InputDecoration(
-                  labelText: 'Reference (call log, police complaint number)',
-                  border: OutlineInputBorder(),
-                ),
+                controller: _text,
+                autofocus: true,
+                minLines: 1,
+                maxLines: 4,
+                onChanged: (_) => setState(() {}),
+                decoration: InputDecoration(labelText: widget.label, border: const OutlineInputBorder()),
               ),
+              if (widget.withReference) ...[
+                const SizedBox(height: AbraSpacing.md),
+                TextField(
+                  controller: _reference,
+                  decoration: const InputDecoration(
+                    labelText: 'Reference (call log, police complaint number)',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: AbraSpacing.md),
+                const Text('Proof (optional): photo, screenshot or PDF, up to 5 files of 600 KB'),
+                const SizedBox(height: AbraSpacing.sm),
+                Wrap(
+                  spacing: AbraSpacing.sm,
+                  runSpacing: AbraSpacing.sm,
+                  children: [
+                    for (final file in _files)
+                      InputChip(
+                        avatar: const Icon(Icons.attach_file, size: 16),
+                        label: Text(file.$2),
+                        onDeleted: () => setState(() => _files.remove(file)),
+                      ),
+                    OutlinedButton.icon(
+                      onPressed: _uploading || _files.length >= 5 ? null : () => unawaited(_addFile()),
+                      icon: const Icon(Icons.upload_file, size: 18),
+                      label: Text(_uploading ? 'Uploading...' : 'Add proof'),
+                    ),
+                  ],
+                ),
+                if (_problem != null) ...[
+                  const SizedBox(height: AbraSpacing.sm),
+                  Text(_problem!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+                ],
+              ],
             ],
-          ],
+          ),
         ),
       ),
       actions: [
         TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Cancel')),
-        FilledButton(onPressed: _text.text.trim().isEmpty ? null : _submit, child: Text(widget.confirm)),
+        FilledButton(
+          onPressed: _uploading || _text.text.trim().isEmpty ? null : _submit,
+          child: Text(widget.confirm),
+        ),
       ],
     );
   }

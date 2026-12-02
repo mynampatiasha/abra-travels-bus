@@ -451,6 +451,30 @@ void main() {
       },
     );
 
+    test('"too many requests" and the like keep the user signed in', () async {
+      for (final response in [
+        FakeResponse.error(429, ApiErrorCodes.rateLimited),
+        FakeResponse.error(408, 'REQUEST_TIMEOUT'),
+      ]) {
+        final h = Harness((_) async => response, stored: storedSession);
+        await expectLater(h.manager.refreshAccessToken(), throwsA(isA<AppException>()));
+        expect(h.secureStore.keys, hasLength(3));
+        expect(h.manager.state, isNot(isA<AuthSignedOut>()));
+      }
+    });
+
+    test('another tab renewing at the same moment: asks once more and carries on', () async {
+      var calls = 0;
+      final h = Harness(
+        (_) async => ++calls == 1
+            ? FakeResponse.error(409, ApiErrorCodes.refreshInProgress)
+            : FakeResponse.ok(tokens(2)),
+        stored: storedSession,
+      );
+      expect(await h.manager.refreshAccessToken(), isTrue);
+      expect(h.paths, ['auth/refresh', 'auth/refresh']);
+    });
+
     test('reuse detected by the server (401) ends the session', () async {
       final h = Harness(
         (_) async => FakeResponse.error(401, ApiErrorCodes.unauthenticated),

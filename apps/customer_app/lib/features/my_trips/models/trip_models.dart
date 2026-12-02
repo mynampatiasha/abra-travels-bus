@@ -57,9 +57,27 @@ final class Booking {
     required this.seatFarePaise,
     this.refund,
     this.cancelledSeatIds = const <String>[],
+    this.tripStatus,
+    this.canCancel,
   });
 
   final Ticket ticket;
+
+  /// The trip's own state as the server has it ("BOARDING", "IN_TRANSIT"...).
+  final String? tripStatus;
+
+  /// Whether the server still lets the customer cancel in the app; null when it did not say.
+  final bool? canCancel;
+
+  /// The bus has started this journey and has not finished it.
+  bool get isRunning =>
+      status == BookingStatus.confirmed &&
+      const <String>['BOARDING', 'DEPARTED', 'IN_TRANSIT', 'DELAYED'].contains(tripStatus);
+
+  /// The bus has left its first stop.
+  bool get hasDeparted => isRunning && tripStatus != 'BOARDING';
+
+  bool get seatsCanBeCancelled => status == BookingStatus.confirmed && (canCancel ?? true);
   final BookingStatus status;
   final DateTime bookedAt;
 

@@ -59,9 +59,12 @@ class SupportScreen extends ConsumerWidget {
         onRefresh: () => refreshSupport(context, ref),
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.symmetric(
-            horizontal: AbraSpacing.md,
-            vertical: AbraSpacing.lg,
+          // The bottom room keeps the last ticket clear of the floating button
+          padding: const EdgeInsets.fromLTRB(
+            AbraSpacing.md,
+            AbraSpacing.lg,
+            AbraSpacing.md,
+            96,
           ),
           children: <Widget>[
             // Help Centre FAQ section

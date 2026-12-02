@@ -15,6 +15,7 @@ import { TRIP_SHARE_MODEL, type TripShare } from './schemas/trip-share.schema';
 import { routeEndsOf } from '../trips/route_ends';
 import { AppConfigService } from '../../config/app-config.service';
 import {
+  decodeRoadLine,
   STALE_AFTER_SECONDS,
   busStatus,
   isActiveTrip,
@@ -23,6 +24,7 @@ import {
   type BusStatus,
   type StopView,
 } from '../live-tracking/route_progress';
+import { RoadRouteService } from '../live-tracking/road_route.service';
 
 export interface CreateTripShareInput {
   tripId: string;
@@ -31,6 +33,19 @@ export interface CreateTripShareInput {
   sharedWithPhone: string;
   relationship?: string;
   message?: string;
+}
+
+/** How long a family link works after the bus is due. */
+export const SHARE_AFTER_ARRIVAL_MS = 4 * 60 * 60 * 1000;
+
+/**
+ * Four hours past the time the bus is now due, delay included. A bus already later than that is
+ * still on the road, so a link made then works four hours from now: never one that is born expired.
+ */
+export function shareEndsAt(trip: { arrivalAt?: Date; delayMinutes?: number }, now: Date): Date {
+  if (!trip.arrivalAt) return new Date(now.getTime() + 24 * 60 * 60 * 1000);
+  const due = new Date(trip.arrivalAt).getTime() + (trip.delayMinutes ?? 0) * 60_000;
+  return new Date(Math.max(due, now.getTime()) + SHARE_AFTER_ARRIVAL_MS);
 }
 
 @Injectable()
@@ -46,6 +61,7 @@ export class TripSharingCoreService {
     @Optional() @InjectModel(BOOKING_MODEL) private readonly bookings?: Model<BookingRow>,
     @Optional() private readonly rateLimiter?: RateLimiterService,
     @Optional() private readonly config?: AppConfigService,
+    @Optional() private readonly roads?: RoadRouteService,
   ) {}
 
   /** The full web address family members open. */
@@ -94,9 +110,7 @@ export class TripSharingCoreService {
     }
 
     const token = randomBytes(16).toString('hex');
-    const expiresAt = trip.arrivalAt
-      ? new Date(new Date(trip.arrivalAt).getTime() + 4 * 60 * 60 * 1000)
-      : new Date(Date.now() + 24 * 60 * 60 * 1000);
+    const expiresAt = shareEndsAt(trip, new Date());
 
     const share = await this.shares.create({
       token,
@@ -176,6 +190,7 @@ export class TripSharingCoreService {
     nextStopName?: string;
     progressPercent?: number;
     stops?: StopView[];
+    routePolyline?: string;
     message?: string;
   }> {
     if (clientIp && this.rateLimiter) {
@@ -206,8 +221,12 @@ export class TripSharingCoreService {
     const now = new Date();
     const secondsAgo = track ? Math.max(0, Math.round((now.getTime() - new Date(track.recordedAt).getTime()) / 1000)) : undefined;
     const isLive = secondsAgo !== undefined && secondsAgo < STALE_AFTER_SECONDS;
-    const delayMinutes = trip.status === 'DELAYED' ? (trip.delayMinutes ?? 0) : 0;
-    const progress = routeProgress(trip, track ?? undefined, now);
+    const delayMinutes = isActiveTrip(trip.status) ? (trip.delayMinutes ?? 0) : 0;
+    const straight = routeProgress(trip, track ?? undefined, now);
+    // The family sees the same road, and progress along it, as the passenger and the driver
+    const routePolyline = await this.roads?.roadLine(straight.stops);
+    const road = decodeRoadLine(routePolyline);
+    const progress = road.length > 1 ? routeProgress(trip, track ?? undefined, now, road) : straight;
 
     return {
       active: true,
@@ -227,6 +246,7 @@ export class TripSharingCoreService {
       nextStopName: progress.nextStopName,
       progressPercent: progress.progressPercent,
       stops: progress.stops,
+      ...(routePolyline ? { routePolyline } : {}),
     };
   }
 

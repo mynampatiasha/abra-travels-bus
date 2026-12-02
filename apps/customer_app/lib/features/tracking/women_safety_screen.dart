@@ -16,6 +16,7 @@ import 'controllers/safety_controllers.dart';
 import 'models/tracking_models.dart';
 import 'relation_label.dart';
 import 'repositories/tracking_repositories.dart';
+import 'sos_position.dart';
 import 'widgets/sos_hold_button.dart';
 
 /// The numbers to call in an emergency: label key and the number to dial.
@@ -24,7 +25,7 @@ const List<(String labelKey, String number, String display)> helplines =
       (CustomerStrings.helplineWomen, '1091', '1091'),
       (CustomerStrings.helplinePolice, '112', '112'),
       (CustomerStrings.helplineAmbulance, '108', '108'),
-      (CustomerStrings.helplineAbra, '18001234567', '1800 123 4567'),
+      (CustomerStrings.helplineAbra, '+919686774946', '96867 74946'),
     ];
 
 Future<void> _dial(WidgetRef ref, String number) => ref.read(
@@ -69,9 +70,12 @@ class _WomenSafetyScreenState extends ConsumerState<WomenSafetyScreen> {
       _failed = false;
     });
     try {
-      final alert = await ref
-          .read(safetyRepositoryProvider)
-          .triggerSos(widget.bookingId);
+      final repository = ref.read(safetyRepositoryProvider);
+      final position = await ref.read(sosPositionProvider)();
+      final alert = await repository.triggerSos(
+        widget.bookingId,
+        position: position,
+      );
       if (!mounted) return;
       setState(() {
         _alert = alert;
@@ -462,13 +466,26 @@ class _AlertSent extends ConsumerWidget {
     final l10n = AbraLocalizations.of(context);
     final textTheme = Theme.of(context).textTheme;
     final time = l10n.formatters.time(alert.sentAt);
-    final items = <String>[
-      l10n.text(CustomerStrings.sosAlertContacts, <String, Object?>{
-        'count': alert.contactsNotified,
-      }),
-      l10n.text(CustomerStrings.sosAlertLocation),
-      l10n.text(CustomerStrings.sosAlertPolice),
-      l10n.text(CustomerStrings.sosAlertTeam),
+    // Each line states only what really happened. A tick marks something done;
+    // the others are warnings about what was not.
+    final contacts = alert.contactsMessaged;
+    final items = <(bool, String)>[
+      (true, l10n.text(CustomerStrings.sosAlertTeam)),
+      switch (contacts) {
+        null => (false, l10n.text(CustomerStrings.sosAlertContactsUnknown)),
+        0 => (false, l10n.text(CustomerStrings.sosAlertContactsNone)),
+        _ => (
+          true,
+          l10n.text(CustomerStrings.sosAlertContacts, <String, Object?>{
+            'count': contacts,
+          }),
+        ),
+      },
+      if (alert.locationSent)
+        (true, l10n.text(CustomerStrings.sosAlertLocation))
+      else
+        (false, l10n.text(CustomerStrings.sosAlertLocationNotSent)),
+      (false, l10n.text(CustomerStrings.sosAlertPolice)),
     ];
     return PopScope(
       // The alert is running: Back must not hide it by accident.
@@ -526,7 +543,7 @@ class _AlertSent extends ConsumerWidget {
                 AbraCard(
                   child: Column(
                     children: <Widget>[
-                      for (final item in items)
+                      for (final (done, item) in items)
                         Padding(
                           padding: const EdgeInsets.symmetric(
                             vertical: AbraSpacing.sm,
@@ -534,10 +551,14 @@ class _AlertSent extends ConsumerWidget {
                           child: Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: <Widget>[
-                              const Icon(
-                                Icons.check_rounded,
+                              Icon(
+                                done
+                                    ? Icons.check_rounded
+                                    : Icons.info_outline_rounded,
                                 size: 20,
-                                color: AbraColors.tealDark,
+                                color: done
+                                    ? AbraColors.tealDark
+                                    : AbraColors.danger,
                               ),
                               const SizedBox(width: AbraSpacing.sm),
                               Expanded(child: Text(item)),

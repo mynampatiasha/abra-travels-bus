@@ -164,6 +164,11 @@ class AppShell extends ConsumerWidget {
     // Deeper than the section's first screen: the back arrow shows.
     final isDeeperPage = location != _trim(tabs[current].path);
     final hideBottomBar = _focusedFlows.any(location.startsWith);
+    // Only on a section's first screen: deeper pages keep their own buttons at
+    // the bottom right (a reply's "Send"), which this one would cover.
+    final assistantButton = isDeeperPage || hideBottomBar
+        ? null
+        : const FloatingAiButton();
 
     final center = auth is AuthSignedIn
         ? ref.watch(appDependenciesProvider).notifications
@@ -291,7 +296,7 @@ class AppShell extends ConsumerWidget {
           final extended = CustomerLayout.usesExtendedRail(context);
           return Scaffold(
             appBar: appBar,
-            floatingActionButton: const FloatingAiButton(),
+            floatingActionButton: assistantButton,
             body: SafeArea(
               top: false,
               child: Row(
@@ -385,7 +390,7 @@ class AppShell extends ConsumerWidget {
         return Scaffold(
           appBar: appBar,
           body: content,
-          floatingActionButton: const FloatingAiButton(),
+          floatingActionButton: assistantButton,
           // Phones: the bar hides on booking and payment steps only.
           bottomNavigationBar: hideBottomBar
               ? null

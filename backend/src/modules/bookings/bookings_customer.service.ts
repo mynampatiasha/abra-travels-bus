@@ -8,6 +8,7 @@ import { TransactionRunner } from '../../database/transaction-runner.service';
 import { CouponsService } from '../coupons/coupons.service';
 import { CommissionService, shownSeatFare } from '../commissions/commission_admin_manage.service';
 import { computeFare, DEFAULT_FEE_RATES, type FeeRates } from './booking_pricing';
+import { overTripIds } from '../trips/trip_over';
 
 /*
  * A booking for held seats (documentation/state-machines.md section 3). The customer sends the hold
@@ -416,11 +417,20 @@ export class BookingsCustomerService {
   ): Promise<{ items: BookingListItem[]; page: number; pageSize: number; total: number }> {
     const customerId = new Types.ObjectId(actor.userId);
     const now = new Date();
+    const travelling = { $in: ['CONFIRMED' as const, 'PARTIALLY_CANCELLED' as const] };
+    const over =
+      query.bucket === 'cancelled'
+        ? []
+        : await overTripIds(
+            this.connection,
+            (await this.bookings.distinct('tripId', { customerId, status: travelling })) as Types.ObjectId[],
+            now,
+          );
     const filter: Record<string, unknown> =
       query.bucket === 'upcoming'
-        ? { status: { $in: ['CONFIRMED', 'PARTIALLY_CANCELLED'] }, departureAt: { $gt: now } }
+        ? { status: travelling, tripId: { $nin: over } }
         : query.bucket === 'completed'
-          ? { $or: [{ status: 'COMPLETED' }, { status: { $in: ['CONFIRMED', 'PARTIALLY_CANCELLED'] }, departureAt: { $lte: now } }] }
+          ? { $or: [{ status: 'COMPLETED' }, { status: travelling, tripId: { $in: over } }] }
           : { status: { $in: ['CANCELLED', 'REFUND_PENDING', 'REFUNDED'] } };
     const where = { customerId, ...filter };
     const total = await this.bookings.countDocuments(where);

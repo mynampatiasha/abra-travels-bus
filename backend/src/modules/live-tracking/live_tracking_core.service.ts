@@ -19,7 +19,9 @@ import {
   ACTIVE_TRIP_STATUSES,
   STALE_AFTER_SECONDS,
   busStatus,
+  decodeRoadLine,
   isActiveTrip,
+  isOffRoute,
   minutesUntil,
   routeProgress,
   type BusStatus,
@@ -85,6 +87,8 @@ export interface LiveTrackingView {
   driverPhone?: string;
   /** The road through the stops (Google encoded polyline); missing without a Maps key. */
   routePolyline?: string;
+  /** The bus has been well away from the planned road for its last few positions. */
+  offRoute?: boolean;
   /** Where `etaMinutes` comes from. */
   etaSource?: 'TRAFFIC' | 'SCHEDULE';
 }
@@ -203,7 +207,7 @@ export class LiveTrackingCoreService {
     const doc = await this.tracking.findOne({ tripId: trip._id }).lean<LiveTracking>().exec();
     const view = doc ? this.mapToView(doc, trip) : await this.viewWithoutPosition(trip);
     await this.addContacts([view], [trip]);
-    await this.addRoadLine(view);
+    await this.addRoadLine(view, trip);
 
     const last = view.stops?.[view.stops.length - 1];
     if (last && view.isLive && !last.arrived) {
@@ -261,20 +265,42 @@ export class LiveTrackingCoreService {
     ]);
   }
 
-  private async addRoadLine(view: LiveTrackingView): Promise<void> {
+  /** Adds the road line; with it, progress and stops follow the road, and a bus off it is flagged. */
+  private async addRoadLine(view: LiveTrackingView, trip: TripDoc): Promise<void> {
     if (!this.roads || !view.stops) return;
     view.routePolyline = await this.roads.roadLine(view.stops);
+    const road = decodeRoadLine(view.routePolyline);
+    if (road.length < 2 || view.latitude === undefined || view.longitude === undefined) return;
+    const onRoad = routeProgress(trip, { latitude: view.latitude, longitude: view.longitude }, new Date(), road);
+    if (onRoad.progressPercent !== undefined) {
+      // The traffic time already put on the last stop is kept
+      const lastEta = view.stops[view.stops.length - 1]?.etaMinutes;
+      const last = onRoad.stops[onRoad.stops.length - 1];
+      if (last && !last.arrived && lastEta !== undefined) last.etaMinutes = lastEta;
+      view.stops = onRoad.stops;
+      view.progressPercent = onRoad.progressPercent;
+      view.nextStopName = onRoad.nextStopName ?? view.nextStopName;
+    }
+    if (view.isLive && (trip.status === 'IN_TRANSIT' || trip.status === 'DELAYED')) {
+      const latest = await this.breadcrumbs
+        .find({ tripId: trip._id })
+        .sort({ recordedAt: -1 })
+        .limit(3)
+        .lean<Array<{ latitude: number; longitude: number }>>()
+        .exec();
+      view.offRoute = isOffRoute(road, latest);
+    }
   }
 
   /** Operator name and phone and the driver's phone, read in one go for all views. */
   private async addContacts(views: LiveTrackingView[], trips: TripDoc[]): Promise<void> {
-    type Row = { _id: Types.ObjectId; displayName?: string; companyName?: string; phone?: string; contact?: { supportPhone?: string } };
+    type Row = { _id: Types.ObjectId; name?: string; displayName?: string; companyName?: string; phone?: string; contact?: { supportPhone?: string } };
     const read = async (name: string, ids: Types.ObjectId[]): Promise<Map<string, Row>> => {
       if (ids.length === 0) return new Map();
       try {
         const rows = await this.trips.db
           .collection<Row>(name)
-          .find({ _id: { $in: ids } }, { projection: { displayName: 1, companyName: 1, phone: 1, contact: 1 } })
+          .find({ _id: { $in: ids } }, { projection: { name: 1, displayName: 1, companyName: 1, phone: 1, contact: 1 } })
           .toArray();
         return new Map(rows.map((row) => [String(row._id), row]));
       } catch (error) {
@@ -302,6 +328,8 @@ export class LiveTrackingCoreService {
       view.operatorPhone = operator?.contact?.supportPhone || undefined;
       const driver = String(trip.driverId);
       view.driverPhone = crew.get(driver)?.phone || users.get(driver)?.phone || undefined;
+      // "Driver" is only the stand-in saved when the trip carries no name
+      view.driverName = trip.driverName || crew.get(driver)?.name || users.get(driver)?.name || view.driverName;
     }
   }
 
@@ -591,13 +619,14 @@ export class LiveTrackingCoreService {
       }),
     );
     await this.addContacts(views, trips);
-    await Promise.all(views.map((view) => this.addRoadLine(view)));
+    await Promise.all(views.map((view, i) => this.addRoadLine(view, trips[i]!)));
     return views;
   }
 
   private tripFields(trip: TripDoc): Partial<LiveTrackingView> {
     return {
-      delayMinutes: trip.status === 'DELAYED' ? (trip.delayMinutes ?? 0) : 0,
+      // Kept after "Resume": the arrival times include it, so screens must not say "On time"
+      delayMinutes: isActiveTrip(trip.status) ? (trip.delayMinutes ?? 0) : 0,
       busTypeName: trip.bus?.busTypeName,
       checkedInCount: trip.checkedInCount ?? 0,
       totalBooked: trip.seatCounts?.booked ?? 0,

@@ -40,6 +40,8 @@ export interface CheckInResult {
   seatId: string;
   passengerName: string;
   checkedInAt: string;
+  /** A ticket code without a seat checks in everyone on the booking. */
+  passengersCheckedIn: number;
 }
 
 type BookingDoc = BookingRow & { _id: Types.ObjectId };
@@ -232,7 +234,8 @@ export class CheckInCoreService {
       : activePassengers;
 
     const now = new Date();
-    const method = input.qrCode ? 'QR' : 'MANUAL';
+    // rawQr covers both field names a ticket code can arrive in
+    const method = rawQr ? 'QR' : 'MANUAL';
     const driverObjectId = Types.ObjectId.isValid(driverId) ? new Types.ObjectId(driverId) : undefined;
 
     for (const pax of passengersToCheckIn) {
@@ -295,6 +298,7 @@ export class CheckInCoreService {
       pnr: booking.pnr,
       seatId: primaryPax?.seatId ?? '',
       passengerName: primaryPax?.name ?? '',
+      passengersCheckedIn: passengersToCheckIn.length,
       checkedInAt: now.toISOString(),
     };
   }

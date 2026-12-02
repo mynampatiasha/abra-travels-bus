@@ -45,6 +45,13 @@ android {
         versionName = flutter.versionName
     }
 
+    // Android's extra lint pass before a release crashes inside a plugin with JDK 17
+    // (it needs Java 21's List.removeLast). The Dart code is still checked by
+    // `flutter analyze`. Remove this once builds use JDK 21.
+    lint {
+        checkReleaseBuilds = false
+    }
+
     signingConfigs {
         if (hasUploadKey) {
             create("upload") {

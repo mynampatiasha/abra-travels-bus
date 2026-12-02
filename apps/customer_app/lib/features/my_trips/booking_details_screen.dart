@@ -20,6 +20,7 @@ import 'controllers/trips_controller.dart';
 import 'models/trip_models.dart';
 import 'widgets/booking_card.dart';
 import 'widgets/trip_timeline.dart';
+import '../ratings/rating_repository.dart';
 
 /// One booking: its journey, a timeline, the e-ticket and what can be done
 /// (track the bus, cancel seats, get help).
@@ -86,7 +87,6 @@ class _Details extends StatelessWidget {
     final text = DiscoveryText(l10n);
     final textTheme = Theme.of(context).textTheme;
     final ticket = booking.ticket;
-    final upcoming = booking.status == BookingStatus.confirmed;
     final done = booking.status == BookingStatus.completed;
     final onBrand = textTheme.bodySmall?.copyWith(color: AbraColors.white);
     final time = textTheme.headlineSmall?.copyWith(
@@ -100,6 +100,8 @@ class _Details extends StatelessWidget {
     );
 
     final reachBy = ticket.boarding.time.subtract(const Duration(minutes: 15));
+    // The header keeps the ticket's times; the finished timeline shows what happened
+    final arrival = ticket.arrivedAt ?? ticket.arrivalAt;
     final steps = <TimelineStep>[
       TimelineStep(
         title: l10n.text(CustomerStrings.tdBooked),
@@ -128,17 +130,21 @@ class _Details extends StatelessWidget {
           'time': text.time(ticket.boarding.time, ticket.timezone),
           'reach': text.time(reachBy, ticket.timezone),
         }),
-        state: done ? TimelineState.done : TimelineState.current,
+        state: done || booking.hasDeparted ? TimelineState.done : TimelineState.current,
       ),
       TimelineStep(
         title: l10n.text(CustomerStrings.tdArrival, <String, Object?>{
           'point': ticket.dropping.name,
         }),
         subtitle: l10n.text(CustomerStrings.tdArrivalLine, <String, Object?>{
-          'date': dateOf(ticket.arrivalAt),
-          'time': text.time(ticket.arrivalAt, ticket.timezone),
+          'date': dateOf(arrival),
+          'time': text.time(arrival, ticket.timezone),
         }),
-        state: done ? TimelineState.done : TimelineState.upcoming,
+        state: done
+            ? TimelineState.done
+            : booking.hasDeparted
+            ? TimelineState.current
+            : TimelineState.upcoming,
       ),
     ];
 
@@ -325,42 +331,15 @@ class _Details extends StatelessWidget {
               ),
             ],
             const SizedBox(height: AbraSpacing.md),
-            if (done ||
-                (booking.status == BookingStatus.confirmed &&
-                    !ticket.arrivalAt.isAfter(now))) ...<Widget>[
-              AbraCard(
-                child: Wrap(
-                  alignment: WrapAlignment.spaceBetween,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  spacing: AbraSpacing.md,
-                  runSpacing: AbraSpacing.sm,
-                  children: <Widget>[
-                    Text(
-                      l10n.text(CustomerStrings.ratingStarsPrompt),
-                      style: textTheme.titleSmall,
-                    ),
-                    ConstrainedBox(
-                      constraints: const BoxConstraints(minHeight: 48),
-                      child: FilledButton.icon(
-                        key: Key('rate-booking-${booking.id}'),
-                        onPressed: () =>
-                            context.push(AppRoutes.myTripRate(booking.id)),
-                        icon: const Icon(Icons.star_rate_rounded, size: 18),
-                        label: Text(
-                          l10n.text(CustomerStrings.ratingRateButton),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+            if (done) ...<Widget>[
+              _RatingCard(bookingId: booking.id),
               const SizedBox(height: AbraSpacing.md),
             ],
             if (CustomerLayout.shouldStack(context))
               Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
-                  if (upcoming) ...<Widget>[
+                  if (booking.seatsCanBeCancelled) ...<Widget>[
                     cancelButton,
                     const SizedBox(height: AbraSpacing.sm),
                   ],
@@ -370,7 +349,7 @@ class _Details extends StatelessWidget {
             else
               Row(
                 children: <Widget>[
-                  if (upcoming) ...<Widget>[
+                  if (booking.seatsCanBeCancelled) ...<Widget>[
                     Expanded(child: cancelButton),
                     const SizedBox(width: AbraSpacing.md),
                   ],
@@ -379,6 +358,54 @@ class _Details extends StatelessWidget {
               ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// "How was your journey?", or the stars already given.
+class _RatingCard extends ConsumerWidget {
+  const _RatingCard({required this.bookingId});
+
+  final String bookingId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AbraLocalizations.of(context);
+    // While loading or on a failure this stays the plain invitation; the rating
+    // page itself shows what went wrong
+    final rating = ref.watch(bookingRatingStateProvider(bookingId)).value?.rating;
+    return AbraCard(
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: AbraSpacing.md,
+        runSpacing: AbraSpacing.sm,
+        children: <Widget>[
+          Text(
+            rating == null
+                ? l10n.text(CustomerStrings.ratingStarsPrompt)
+                : l10n.text(CustomerStrings.ratingYouRated, <String, Object?>{
+                    'stars': rating.stars,
+                  }),
+            style: Theme.of(context).textTheme.titleSmall,
+          ),
+          ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48),
+            child: FilledButton.icon(
+              key: Key('rate-booking-$bookingId'),
+              onPressed: () => context.push(AppRoutes.myTripRate(bookingId)),
+              icon: const Icon(Icons.star_rate_rounded, size: 18),
+              label: Text(
+                l10n.text(
+                  rating == null
+                      ? CustomerStrings.ratingRateButton
+                      : CustomerStrings.ratingViewButton,
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

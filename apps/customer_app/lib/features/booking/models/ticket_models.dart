@@ -99,6 +99,7 @@ final class Ticket {
     required this.paidPaise,
     required this.currency,
     required this.qrPayload,
+    this.arrivedAt,
     this.operatorPhone,
     this.contactEmail,
   });
@@ -118,6 +119,9 @@ final class Ticket {
   final String timezone;
   final DateTime departureAt;
   final DateTime arrivalAt;
+
+  /// When the bus really arrived; null until the driver ends the trip.
+  final DateTime? arrivedAt;
   final int durationMinutes;
   final List<TicketPassenger> passengers;
   final TicketPoint boarding;

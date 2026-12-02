@@ -43,7 +43,7 @@ export class SafetySettingsAdminManageService {
         escalateAfterMinutes: 5,
         policeNumber: '112',
         ambulanceNumber: '108',
-        safetyHelpline: '1800-200-2272',
+        safetyHelpline: '9686774946',
         autoAlertPoliceOnSos: false,
         safetyTeam: [
           {

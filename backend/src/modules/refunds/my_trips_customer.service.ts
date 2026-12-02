@@ -17,6 +17,7 @@ import {
   refundView,
   seatMoney,
 } from './refunds_customer.service';
+import { type EndingTrip, isTripOver, overTripIds } from '../trips/trip_over';
 
 /*
  * My Trips (plan F.13, F.14): the Upcoming, Completed and Cancelled tabs and one booking with its
@@ -39,6 +40,8 @@ export interface MyTripView {
   /** The customer may still cancel seats (before departure, trip on sale). */
   canCancel: boolean;
   tripStatus: string;
+  /** The journey has ended (arrived, cancelled, or long past its arrival time). */
+  tripOver: boolean;
 }
 
 type BookingDoc = BookingRow & { _id: Types.ObjectId };
@@ -60,16 +63,17 @@ export class MyTripsCustomerService {
     private readonly tickets: TicketsCustomerService,
   ) {}
 
-  private filterOf(tab: MyTripTab, now: Date): Record<string, unknown> {
-    if (tab === 'upcoming')
-      return { status: { $in: ['CONFIRMED', 'PARTIALLY_CANCELLED'] }, departureAt: { $gt: now } };
-    if (tab === 'completed') {
-      return {
-        $or: [
-          { status: 'COMPLETED' },
-          { status: { $in: ['CONFIRMED', 'PARTIALLY_CANCELLED'] }, departureAt: { $lte: now } },
-        ],
-      };
+  private async filterOf(
+    tab: MyTripTab,
+    customerId: Types.ObjectId,
+    now: Date,
+  ): Promise<Record<string, unknown>> {
+    if (tab !== 'cancelled') {
+      const travelling = { $in: ['CONFIRMED' as const, 'PARTIALLY_CANCELLED' as const] };
+      const ids = await this.bookings.distinct('tripId', { customerId, status: travelling });
+      const over = await overTripIds(this.bookings.db, ids as Types.ObjectId[], now);
+      if (tab === 'upcoming') return { status: travelling, tripId: { $nin: over } };
+      return { $or: [{ status: 'COMPLETED' }, { status: travelling, tripId: { $in: over } }] };
     }
     return {
       $or: [
@@ -84,10 +88,8 @@ export class MyTripsCustomerService {
     query: { tab: MyTripTab; page: number; pageSize: number },
     now = new Date(),
   ): Promise<{ items: MyTripView[]; page: number; pageSize: number; total: number }> {
-    const where = {
-      customerId: new Types.ObjectId(actor.userId),
-      ...this.filterOf(query.tab, now),
-    };
+    const customerId = new Types.ObjectId(actor.userId);
+    const where = { customerId, ...(await this.filterOf(query.tab, customerId, now)) };
     const total = await this.bookings.countDocuments(where);
     const rows = await this.bookings
       .find(where)
@@ -128,8 +130,11 @@ export class MyTripsCustomerService {
       .lean<RefundDoc[]>()
       .exec();
     const tripStatus = await this.bookings.db
-      .collection<{ status: string }>('trips')
-      .findOne({ _id: row.tripId }, { projection: { status: 1 } });
+      .collection<EndingTrip>('trips')
+      .findOne(
+        { _id: row.tripId },
+        { projection: { status: 1, departureAt: 1, arrivalAt: 1, delayMinutes: 1 } },
+      );
     const departure = new Date(ticket.departureAt);
     return {
       bookingId: row._id.toHexString(),
@@ -147,6 +152,7 @@ export class MyTripsCustomerService {
         departure > now &&
         tripStatus?.status === 'SCHEDULED',
       tripStatus: tripStatus?.status ?? '',
+      tripOver: !tripStatus || isTripOver(tripStatus, now),
     };
   }
 }

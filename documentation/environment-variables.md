@@ -15,7 +15,7 @@ Files `.env.development`, `.env.test`, `.env.staging`, `.env.production` are **n
 | JWT_ACCESS_SECRET | random 64 bytes | development |
 | JWT_ACCESS_TTL_SECONDS | 900 | yes |
 | REFRESH_TOKEN_TTL_DAYS | 30 (customers, drivers) | yes |
-| REFRESH_TOKEN_TTL_DAYS_STAFF | 7 (STAFF, OPERATOR_STAFF, PARTNER_USER) | no (default) |
+| REFRESH_TOKEN_TTL_DAYS_STAFF | 30 (STAFF, OPERATOR_STAFF, PARTNER_USER) | no (default) |
 | AUTH_COOKIE_DOMAIN | unset = host-only web refresh-token cookie | no |
 | JWT_ISSUER / JWT_AUDIENCE | abra-travels / abra-travels-apps | yes |
 | OTP_LENGTH / OTP_TTL_SECONDS / OTP_MAX_VERIFY_ATTEMPTS | 6 / 300 / 5 | yes |

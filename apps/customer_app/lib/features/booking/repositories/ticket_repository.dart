@@ -41,6 +41,7 @@ Ticket ticketFromJson(JsonMap json) => Ticket(
   timezone: '${json['timezone'] ?? 'Asia/Kolkata'}',
   departureAt: DateTime.parse('${json['departureAt']}'),
   arrivalAt: DateTime.parse('${json['arrivalAt']}'),
+  arrivedAt: DateTime.tryParse('${json['arrivedAt'] ?? ''}'),
   durationMinutes: (json['durationMinutes'] as num?)?.toInt() ?? 0,
   passengers: <TicketPassenger>[
     if (json['passengers'] is List)

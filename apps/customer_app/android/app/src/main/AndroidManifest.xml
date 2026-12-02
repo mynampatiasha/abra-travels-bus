@@ -3,6 +3,9 @@
          Runtime permissions (location, camera, notifications) are added with the
          feature that needs them and are requested in context, never at start-up. -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- SOS: the phone's position goes with the alert. Asked only when an SOS is sent. -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
     <!-- Android 13 and newer: shown in context by the notification banner, never at start-up. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <!-- The assistant's microphone (speech_to_text): asked only when the customer taps the

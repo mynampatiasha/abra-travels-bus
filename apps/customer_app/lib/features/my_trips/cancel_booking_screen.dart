@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:shared_core/shared_core.dart';
 import 'package:shared_localization/shared_localization.dart';
 import 'package:shared_theme/shared_theme.dart';
 import 'package:shared_ui/shared_ui.dart';
@@ -48,6 +49,11 @@ class _CancelBookingScreenState extends ConsumerState<CancelBookingScreen> {
     'other': 'Other',
   };
 
+  static bool _isClosed(Object error) {
+    final failure = failureOf(error);
+    return failure is ApiFailure && failure.code == 'INVALID_STATE_TRANSITION';
+  }
+
   static const _reasons = <(String id, String key)>[
     ('plans', CustomerStrings.cancelReasonPlans),
     ('mistake', CustomerStrings.cancelReasonMistake),
@@ -94,15 +100,22 @@ class _CancelBookingScreenState extends ConsumerState<CancelBookingScreen> {
       }
       ScaffoldMessenger.of(context).clearSnackBars();
       context.pushReplacement(AppRoutes.myTripRefund(booking.id));
-    } on Object {
+    } on Object catch (error) {
       if (!mounted) return;
       setState(() => _busy = false);
+      final closed = _isClosed(error);
+      // The trip moved on while this screen was open: reload so it says so
+      if (closed) ref.invalidate(bookingProvider(booking.id));
       ScaffoldMessenger.of(context)
         ..clearSnackBars()
         ..showSnackBar(
           SnackBar(
-            duration: const Duration(seconds: 3),
-            content: Text(l10n.text(CustomerStrings.cancelFailed)),
+            duration: const Duration(seconds: 6),
+            content: Text(
+              l10n.text(
+                closed ? CustomerStrings.cancelClosed : CustomerStrings.cancelFailed,
+              ),
+            ),
           ),
         );
     }
@@ -129,6 +142,9 @@ class _CancelBookingScreenState extends ConsumerState<CancelBookingScreen> {
         value: value,
         onRetry: () => ref.invalidate(bookingProvider(widget.bookingId)),
         data: (context, booking) {
+          if (!booking.seatsCanBeCancelled) {
+            return _Notice(l10n.text(CustomerStrings.cancelClosed));
+          }
           _chosen ??= booking.activeSeatIds.toSet();
           final chosen = booking.activeSeatIds
               .where((id) => _chosen!.contains(id))
@@ -139,6 +155,15 @@ class _CancelBookingScreenState extends ConsumerState<CancelBookingScreen> {
               seats: chosen.join(','),
             )),
           );
+          if (quote.hasError && !quote.isLoading) {
+            return _Notice(
+              l10n.text(
+                _isClosed(quote.error!)
+                    ? CustomerStrings.cancelClosed
+                    : CustomerStrings.cancelFailed,
+              ),
+            );
+          }
           final rules = ref
               .watch(cancellationPolicyProvider(booking.ticket.tripId))
               .value;
@@ -163,6 +188,25 @@ class _CancelBookingScreenState extends ConsumerState<CancelBookingScreen> {
       ),
     );
   }
+}
+
+/// Said instead of the form when seats cannot be cancelled here.
+class _Notice extends StatelessWidget {
+  const _Notice(this.message);
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: Padding(
+      padding: const EdgeInsets.all(AbraSpacing.xl),
+      child: Text(
+        message,
+        textAlign: TextAlign.center,
+        style: Theme.of(context).textTheme.bodyLarge,
+      ),
+    ),
+  );
 }
 
 class _Form extends StatelessWidget {

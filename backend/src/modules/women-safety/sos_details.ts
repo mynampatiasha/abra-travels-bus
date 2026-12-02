@@ -43,10 +43,17 @@ export async function withSosDetails(db: Connection | undefined, alerts: SosAler
       rowsById(db, 'live_tracking', 'tripId', ids(alerts.map((a) => a.tripId))),
       cityNamesOf(db, tripList as unknown as Parameters<typeof cityNamesOf>[1]),
     ]);
+    // Older trips hold the driver's user id instead of the crew record's id
+    const users = await rowsById(
+      db,
+      'users',
+      '_id',
+      ids(tripList.map((t) => t.driverId)).filter((id) => !crew.has(String(id))),
+    );
     return base.map((alert) => {
       const trip = trips.get(String(alert.tripId));
       const operator = operators.get(String(alert.operatorId));
-      const driver = crew.get(String(trip?.driverId));
+      const driver = crew.get(String(trip?.driverId)) ?? users.get(String(trip?.driverId));
       const position = positions.get(String(alert.tripId));
       const ends = trip ? routeEnds(trip as unknown as Parameters<typeof routeEnds>[0], cities) : undefined;
       return {
@@ -54,7 +61,7 @@ export async function withSosDetails(db: Connection | undefined, alerts: SosAler
         route: ends?.from && ends.to ? `${ends.from} to ${ends.to}` : undefined,
         operatorName: operator?.displayName || operator?.companyName,
         operatorPhone: operator?.contact?.supportPhone,
-        driverName: trip?.driverName,
+        driverName: trip?.driverName || driver?.name,
         driverPhone: driver?.phone,
         busLatitude: position?.latitude,
         busLongitude: position?.longitude,

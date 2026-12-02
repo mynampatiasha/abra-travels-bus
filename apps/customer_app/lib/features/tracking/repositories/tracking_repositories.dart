@@ -3,6 +3,7 @@ import 'package:shared_network/shared_network.dart';
 
 import '../../../../app/providers.dart';
 import '../models/tracking_models.dart';
+import '../sos_position.dart';
 
 /// Where the bus is. Screens depend on this interface only; the backend
 /// replaces [MockTrackingRepository] by providing [ApiTrackingRepository].
@@ -95,6 +96,7 @@ TrackingSnapshot trackingSnapshotFromJson(Map<String, dynamic> data) {
     longitude: hasPosition ? longitude : null,
     stops: stops,
     routePolyline: data['routePolyline'] as String?,
+    heading: (data['heading'] as num?)?.toDouble(),
     etaWithTraffic: etaSource == 'TRAFFIC',
     passengerStop: own != null,
     driverPhone: data['driverPhone'] as String?,
@@ -119,7 +121,7 @@ abstract interface class SafetyRepository {
 
   /// Sends the SOS: contacts, the safety team and, for the police, the
   /// control room are told with the live location (`POST /customer/sos`).
-  Future<SosAlert> triggerSos(String bookingId);
+  Future<SosAlert> triggerSos(String bookingId, {SosPosition? position});
 
   /// "I'm safe": ends the alert (`POST /customer/sos/:id/cancel`).
   Future<void> cancelSos(String alertId);
@@ -170,16 +172,20 @@ class ApiSafetyRepository implements SafetyRepository {
   }
 
   @override
-  Future<SosAlert> triggerSos(String bookingId) async {
+  Future<SosAlert> triggerSos(String bookingId, {SosPosition? position}) async {
     final res = await client.post('/customer/sos', body: {
       'bookingId': bookingId,
       'reason': 'Emergency SOS triggered from customer app',
+      if (position != null) 'latitude': position.latitude,
+      if (position != null) 'longitude': position.longitude,
     });
     final map = res.data as Map<String, dynamic>;
     return SosAlert(
       id: map['_id'] as String? ?? map['id'] as String? ?? '',
       sentAt: DateTime.now(),
-      contactsNotified: (map['contactsNotifiedCount'] as num?)?.toInt() ?? 2,
+      // Only what the server says: never a guessed number on a safety screen
+      contactsMessaged: (map['emergencyContactCount'] as num?)?.toInt(),
+      locationSent: map['latitude'] != null && map['longitude'] != null,
     );
   }
 

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:shared_core/shared_core.dart';
 import 'package:shared_localization/shared_localization.dart';
+import 'package:shared_ui/shared_ui.dart';
 
 import '../../../l10n/customer_strings.dart';
 import 'tracking_map.dart';
@@ -27,6 +28,14 @@ class _GoogleTripMapState extends State<GoogleTripMap> {
   GoogleMapController? _map;
   bool _follow = true;
   bool _traffic = false;
+  late final MapMarkerImages _images = MapMarkerImages(() {
+    if (mounted) setState(() {});
+  });
+
+  /// The drawn picture, or the plain pin for the moment it takes to draw.
+  BitmapDescriptor _icon(Uint8List? bytes, double size) => bytes == null
+      ? BitmapDescriptor.defaultMarker
+      : BitmapDescriptor.bytes(bytes, width: size);
 
   LatLng? _bus(MapSpec spec) => spec.latitude == null || spec.longitude == null
       ? null
@@ -52,7 +61,8 @@ class _GoogleTripMapState extends State<GoogleTripMap> {
   void _showBus() {
     final bus = _bus(widget.spec);
     setState(() => _follow = true);
-    if (bus != null) _move(CameraUpdate.newLatLngZoom(bus, 13));
+    // Wide enough to show the roads and towns around the bus
+    if (bus != null) _move(CameraUpdate.newLatLngZoom(bus, 11));
   }
 
   void _showRoute(List<LatLng> points) {
@@ -76,6 +86,7 @@ class _GoogleTripMapState extends State<GoogleTripMap> {
 
   @override
   void dispose() {
+    _images.dispose();
     _map = null;
     super.dispose();
   }
@@ -91,6 +102,25 @@ class _GoogleTripMapState extends State<GoogleTripMap> {
     final road = <LatLng>[
       for (final p in decodePolyline(spec.routePolyline)) LatLng(p.latitude, p.longitude),
     ];
+    // A browser without the Google script (no key) would show only an error box
+    if (!googleMapsScriptReady) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Text(
+            AbraLocalizations.of(context).text(CustomerStrings.trackMapUnavailable),
+            textAlign: TextAlign.center,
+          ),
+        ),
+      );
+    }
+    final split = splitRoute(
+      <GeoPosition>[for (final p in road) (latitude: p.latitude, longitude: p.longitude)],
+      bus == null ? null : (latitude: bus.latitude, longitude: bus.longitude),
+    );
+    List<LatLng> points(List<GeoPosition> from) =>
+        <LatLng>[for (final p in from) LatLng(p.latitude, p.longitude)];
+    final nextStop = spec.stops.indexWhere((s) => !s.arrived);
     final route = road.length > 1
         ? road
         : <LatLng>[
@@ -104,7 +134,7 @@ class _GoogleTripMapState extends State<GoogleTripMap> {
           child: Semantics(
             label: spec.semanticsLabel,
             child: GoogleMap(
-              initialCameraPosition: CameraPosition(target: target, zoom: 12),
+              initialCameraPosition: CameraPosition(target: target, zoom: 11),
               onMapCreated: (controller) => _map = controller,
               trafficEnabled: _traffic,
               myLocationButtonEnabled: false,
@@ -113,10 +143,17 @@ class _GoogleTripMapState extends State<GoogleTripMap> {
                 Factory<OneSequenceGestureRecognizer>(EagerGestureRecognizer.new),
               },
               polylines: <Polyline>{
-                if (road.length > 1)
+                if (split.covered.length > 1)
+                  Polyline(
+                    polylineId: const PolylineId('covered'),
+                    points: points(split.covered),
+                    width: 5,
+                    color: const Color(0xFF94A3B8),
+                  ),
+                if (split.remaining.length > 1)
                   Polyline(
                     polylineId: const PolylineId('road'),
-                    points: road,
+                    points: points(split.remaining),
                     width: 5,
                     color: const Color(0xFF1677C8),
                   ),
@@ -126,9 +163,12 @@ class _GoogleTripMapState extends State<GoogleTripMap> {
                   Marker(
                     markerId: MarkerId('stop-$i'),
                     position: LatLng(spec.stops[i].latitude, spec.stops[i].longitude),
-                    infoWindow: InfoWindow(title: spec.stops[i].name),
-                    alpha: spec.stops[i].arrived ? 0.45 : 1,
-                    icon: BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueViolet),
+                    infoWindow: InfoWindow(title: '${i + 1}. ${spec.stops[i].name}'),
+                    anchor: const Offset(0.5, 0.5),
+                    icon: _icon(
+                      _images.stop(number: i + 1, passed: spec.stops[i].arrived, next: i == nextStop),
+                      MapMarkerImages.stopSize,
+                    ),
                   ),
                 if (bus != null)
                   Marker(
@@ -142,8 +182,10 @@ class _GoogleTripMapState extends State<GoogleTripMap> {
                             : CustomerStrings.mapBus,
                       ),
                     ),
-                    icon: BitmapDescriptor.defaultMarkerWithHue(
-                      spec.isStale ? BitmapDescriptor.hueRed : BitmapDescriptor.hueAzure,
+                    anchor: const Offset(0.5, 0.5),
+                    icon: _icon(
+                      _images.bus(headingDegrees: spec.heading, old: spec.isStale),
+                      MapMarkerImages.busSize,
                     ),
                   ),
               },

@@ -4,6 +4,8 @@
 library;
 
 export 'src/abra_assistant.dart';
+export 'src/maps/google_maps_ready.dart';
+export 'src/maps/map_marker_images.dart';
 export 'src/abra_assistant_stream.dart';
 export 'src/abra_assistant_voice.dart';
 export 'src/abra_brand.dart';

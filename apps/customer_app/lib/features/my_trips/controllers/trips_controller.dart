@@ -82,6 +82,8 @@ const trackingOpensBefore = Duration(hours: 2);
 
 bool canTrack(Booking booking, DateTime now) {
   if (booking.status != BookingStatus.confirmed) return false;
+  // A trip the driver has opened can be followed, even ahead of the usual time
+  if (booking.isRunning) return true;
   final opens = booking.ticket.departureAt.subtract(trackingOpensBefore);
   return !now.isBefore(opens);
 }

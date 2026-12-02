@@ -21,6 +21,7 @@ class MapSpec {
     this.longitude,
     this.stops = const <TrackingStopPoint>[],
     this.routePolyline,
+    this.heading,
   });
 
   /// 0 (start of the route) to 1 (end).
@@ -37,6 +38,7 @@ class MapSpec {
   final double? longitude;
   final List<TrackingStopPoint> stops;
   final String? routePolyline;
+  final double? heading;
 }
 
 /// Builds the map for [MapSpec]: Google Maps when there are real coordinates,

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -11,6 +13,7 @@ import '../../core/page_refresh.dart';
 import '../../routing/driver_routes.dart';
 import '../bus_documents/driver_bus_documents_screen.dart';
 import '../tracking/tracking_driver_screen.dart';
+import 'ticket_scanner.dart';
 
 /// When a trip leaves, in India time, with the month and AM/PM written the way
 /// the chosen language writes them. English keeps its "24 Nov 2026, 9:30 pm".
@@ -38,10 +41,10 @@ Map<String, dynamic> manifestOf(Object? data) {
 
 final driverTripsProvider = FutureProvider.autoDispose<List<Map<String, dynamic>>>((ref) async {
   final client = ref.watch(driverApiClientProvider);
-  try {
-    final res = await client.get('/driver/trips');
-    final list = res.data is List ? (res.data as List) : [];
-    return list.map((item) {
+  // A failed load reaches the screen as an error, never as "no trip"
+  final res = await client.get('/driver/trips');
+  final list = res.data is List ? (res.data as List) : [];
+  return list.map((item) {
       final map = item as Map<String, dynamic>;
       final origin = map['origin'] is Map
           ? (map['origin'] as Map)['name'] ?? 'Origin'
@@ -69,13 +72,10 @@ final driverTripsProvider = FutureProvider.autoDispose<List<Map<String, dynamic>
         'totalSeats': map['totalSeats'] ?? map['seatCount'] ?? 40,
         'bookedSeatsCount': map['bookedSeats'] ?? map['bookedSeatsCount'] ?? 0,
       };
-    }).toList();
-  } catch (_) {
-    // A refresh that fails keeps the trips on screen and says so.
-    if (ref.isRefresh) rethrow;
-    return <Map<String, dynamic>>[];
-  }
-});
+  }).toList();
+  // A failed load reaches the screen as an error, never as "no trips". A refresh that
+  // fails keeps the trips already on screen and says so
+}, retry: (_, _) => null);
 
 final driverCurrentTripProvider = Provider.autoDispose<Map<String, dynamic>?>((ref) {
   final tripsAsync = ref.watch(driverTripsProvider);
@@ -92,13 +92,9 @@ final driverCurrentTripProvider = Provider.autoDispose<Map<String, dynamic>?>((r
 
 final driverTripManifestProvider = FutureProvider.autoDispose.family<Map<String, dynamic>, String>((ref, tripId) async {
   final client = ref.watch(driverApiClientProvider);
-  try {
-    final res = await client.get('/driver/trips/$tripId/manifest');
-    return manifestOf(res.data);
-  } catch (_) {
-    if (ref.isRefresh) rethrow;
-    return <String, dynamic>{};
-  }
+  // A failed load must reach the screen as an error, never as "no passengers".
+  final res = await client.get('/driver/trips/$tripId/manifest');
+  return manifestOf(res.data);
 });
 
 final driverProfileProvider = FutureProvider.autoDispose<Map<String, dynamic>>((ref) async {
@@ -117,6 +113,12 @@ final driverProfileProvider = FutureProvider.autoDispose<Map<String, dynamic>>((
     }
   }
 });
+
+/// Why a typed ticket or PNR cannot be checked in, in words for the driver.
+class TicketProblem implements Exception {
+  const TicketProblem(this.message);
+  final String message;
+}
 
 class DriverCoreController {
   DriverCoreController(this.ref);
@@ -245,29 +247,40 @@ class DriverCoreController {
     }
   }
 
-  Future<void> scanTicket(BuildContext context, String tripId, String qrText) async {
-    final l10n = AbraLocalizations.of(context);
-    try {
-      final client = ref.read(driverApiClientProvider);
-      await client.post('/driver/trips/$tripId/check-in', body: {
-        'qrCode': qrText,
-      });
-      ref.invalidate(driverTripManifestProvider(tripId));
-      ref.invalidate(driverTripsProvider);
-      if (!context.mounted) return;
-      Navigator.of(context).pop();
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(l10n.text(DriverStrings.ticketVerified)),
-          backgroundColor: Color(0xFF10B981),
-        ),
-      );
-    } catch (e) {
-      if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(l10n.text(DriverStrings.ticketInvalid, <String, Object?>{'error': e})), backgroundColor: const Color(0xFFEF4444)),
-      );
+  /// Checks in from what the driver typed or pasted: a ticket code (the text
+  /// inside the ticket QR) or a PNR. Returns how many passengers were checked
+  /// in; throws a [TicketProblem] or the server's error.
+  Future<int> checkInByTicket(String tripId, String text) async {
+    final client = ref.read(driverApiClientProvider);
+    final path = '/driver/trips/$tripId/check-in';
+    final int count;
+    if (text.startsWith(ticketCodePrefix)) {
+      final res = await client.post(path, body: {'qrData': text});
+      final data = res.data;
+      count = data is Map ? (data['passengersCheckedIn'] as num?)?.toInt() ?? 1 : 1;
+    } else {
+      // A PNR: the server checks in by booking and seat, which this trip's list has
+      final res = await client.get('/driver/trips/$tripId/manifest');
+      final pnr = text.toUpperCase();
+      final seats = <Map<dynamic, dynamic>>[
+        for (final p in (res.data as List<dynamic>?) ?? <dynamic>[])
+          if ('${(p as Map)['pnr']}'.toUpperCase() == pnr) p,
+      ];
+      if (seats.isEmpty) {
+        throw const TicketProblem(DriverStrings.pnrNotFound);
+      }
+      final waiting = seats.where((p) => p['checkedIn'] != true).toList();
+      if (waiting.isEmpty) {
+        throw const TicketProblem(DriverStrings.pnrAlreadyIn);
+      }
+      for (final p in waiting) {
+        await client.post(path, body: {'bookingId': p['bookingId'], 'seatId': p['seatId']});
+      }
+      count = waiting.length;
     }
+    ref.invalidate(driverTripManifestProvider(tripId));
+    ref.invalidate(driverTripsProvider);
+    return count;
   }
 }
 
@@ -676,6 +689,7 @@ class DriverHomeScreen extends ConsumerWidget {
 
     showModalBottomSheet<void>(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
       builder: (context) {
@@ -767,7 +781,35 @@ class DriverTripScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AbraLocalizations.of(context);
+    final tripsAsync = ref.watch(driverTripsProvider);
     final trip = ref.watch(driverCurrentTripProvider);
+
+    if (trip == null && !tripsAsync.hasValue) {
+      return Scaffold(
+        appBar: AbraTopBar(
+          title: l10n.text(DriverStrings.tabTrip),
+          onRefresh: () async => ref.invalidate(driverTripsProvider),
+        ),
+        body: Center(
+          child: tripsAsync.hasError
+              ? Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(plainError(l10n, tripsAsync.error!), textAlign: TextAlign.center),
+                      const SizedBox(height: 12),
+                      OutlinedButton(
+                        onPressed: () => ref.invalidate(driverTripsProvider),
+                        child: Text(l10n.text(DriverStrings.retry)),
+                      ),
+                    ],
+                  ),
+                )
+              : const CircularProgressIndicator(),
+        ),
+      );
+    }
 
     if (trip == null) {
       Future<void> refreshTrips() =>
@@ -807,7 +849,8 @@ class DriverTripScreen extends ConsumerWidget {
         onRefresh: refresh,
         child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.all(16),
+          // Room to scroll the last card above the floating SOS and assistant buttons
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 112),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -849,7 +892,7 @@ class DriverTripScreen extends ConsumerWidget {
                               foregroundColor: Colors.white,
                               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                             ),
-                            icon: const Icon(Icons.qr_code_scanner, size: 18),
+                            icon: const Icon(Icons.confirmation_number_outlined, size: 18),
                             label: Text(l10n.text(DriverStrings.scanTicket)),
                             onPressed: () => _showScanTicketSheet(context, ref, tripId),
                           ),
@@ -952,65 +995,118 @@ class DriverTripScreen extends ConsumerWidget {
   }
 
   void _showScanTicketSheet(BuildContext context, WidgetRef ref, String tripId) {
-    final pnrController = TextEditingController();
+    final messenger = ScaffoldMessenger.of(context);
+    final controller = ref.read(driverCoreControllerProvider);
+    final camera = ref.read(ticketScannerSupportedProvider);
+    final scan = ref.read(ticketScannerProvider);
+    final input = TextEditingController();
     final l10n = AbraLocalizations.of(context);
+    String? problem;
+    var busy = false;
     showModalBottomSheet<void>(
       context: context,
+      // Over the floating SOS and assistant buttons, not under them
+      useRootNavigator: true,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-      builder: (context) {
-        return Padding(
-          padding: EdgeInsets.only(
-            left: 20,
-            right: 20,
-            top: 20,
-            bottom: MediaQuery.of(context).viewInsets.bottom + 20,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const Center(child: Icon(Icons.qr_code_scanner, size: 54, color: Color(0xFF1677C8))),
-              const SizedBox(height: 8),
-              Center(
-                child: Text(l10n.text(DriverStrings.scanTitle), textAlign: TextAlign.center, style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
-              ),
-              const SizedBox(height: 4),
-              Center(
-                child: Text(
-                  l10n.text(DriverStrings.scanHelp),
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(color: Color(0xFF64748B), fontSize: 13),
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (sheetContext, setSheet) {
+          Future<void> verify() async {
+            final text = input.text.trim();
+            if (busy || text.isEmpty) return;
+            setSheet(() {
+              busy = true;
+              problem = null;
+            });
+            try {
+              final count = await controller.checkInByTicket(tripId, text);
+              if (!sheetContext.mounted) return;
+              Navigator.of(sheetContext).pop();
+              messenger.showSnackBar(
+                SnackBar(
+                  content: Text(l10n.text(DriverStrings.checkInDone, <String, Object?>{'count': count})),
+                  backgroundColor: const Color(0xFF10B981),
                 ),
-              ),
-              const SizedBox(height: 16),
-              TextField(
-                controller: pnrController,
-                decoration: InputDecoration(
-                  hintText: l10n.text(DriverStrings.scanHint),
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+              );
+            } catch (e) {
+              if (!sheetContext.mounted) return;
+              // Shown in the sheet: a message behind it would not be seen
+              setSheet(() {
+                busy = false;
+                problem = e is TicketProblem ? l10n.text(e.message) : plainError(l10n, e);
+              });
+            }
+          }
+
+          Future<void> scanQr() async {
+            final code = await scan(sheetContext);
+            if (code == null || !sheetContext.mounted) return;
+            input.text = code;
+            await verify();
+          }
+
+          return Padding(
+            padding: EdgeInsets.only(
+              left: 20,
+              right: 20,
+              top: 20,
+              bottom: MediaQuery.of(sheetContext).viewInsets.bottom + 20,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Center(child: Icon(Icons.confirmation_number_outlined, size: 54, color: Color(0xFF1677C8))),
+                const SizedBox(height: 8),
+                Center(
+                  child: Text(l10n.text(DriverStrings.scanTitle), textAlign: TextAlign.center, style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
                 ),
-              ),
-              const SizedBox(height: 20),
-              ElevatedButton(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF1677C8),
-                  foregroundColor: Colors.white,
-                  minimumSize: const Size.fromHeight(50),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                const SizedBox(height: 4),
+                Center(
+                  child: Text(
+                    l10n.text(camera ? DriverStrings.scanHelp : DriverStrings.scanHelpNoCamera),
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: Color(0xFF64748B), fontSize: 13),
+                  ),
                 ),
-                onPressed: () {
-                  final text = pnrController.text.trim();
-                  if (text.isNotEmpty) {
-                    ref.read(driverCoreControllerProvider).scanTicket(context, tripId, text);
-                  }
-                },
-                child: Text(l10n.text(DriverStrings.verifyCheckIn), style: TextStyle(fontWeight: FontWeight.w700)),
-              ),
-            ],
-          ),
-        );
-      },
+                const SizedBox(height: 16),
+                if (camera) ...[
+                  FilledButton.icon(
+                    key: const Key('scan-qr'),
+                    style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)),
+                    icon: const Icon(Icons.qr_code_scanner),
+                    label: Text(l10n.text(DriverStrings.scanQr), style: TextStyle(fontWeight: FontWeight.w700)),
+                    onPressed: busy ? null : () => unawaited(scanQr()),
+                  ),
+                  const SizedBox(height: 16),
+                ],
+                TextField(
+                  key: const Key('ticket-input'),
+                  controller: input,
+                  onSubmitted: (_) => verify(),
+                  decoration: InputDecoration(
+                    hintText: l10n.text(DriverStrings.scanHint),
+                    errorText: problem,
+                    errorMaxLines: 3,
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                  ),
+                ),
+                const SizedBox(height: 20),
+                ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF1677C8),
+                    foregroundColor: Colors.white,
+                    minimumSize: const Size.fromHeight(50),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  ),
+                  onPressed: busy ? null : verify,
+                  child: Text(l10n.text(DriverStrings.verifyCheckIn), style: TextStyle(fontWeight: FontWeight.w700)),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
     );
   }
 }
@@ -1047,7 +1143,8 @@ class DriverProfileScreen extends ConsumerWidget {
         onRefresh: refresh,
         child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.all(16),
+          // Room to scroll the last rows clear of the floating SOS and voice buttons
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 112),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [

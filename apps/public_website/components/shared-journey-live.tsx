@@ -49,6 +49,7 @@ export function SharedJourneyLive({ token, initial }: { token: string; initial: 
         nextStopName={journey.nextStopName}
         progressPercent={journey.progressPercent}
         stops={journey.stops}
+        routePolyline={journey.routePolyline}
         waitingText={
           journey.busStatus === 'ARRIVED'
             ? 'The bus has reached its destination.'

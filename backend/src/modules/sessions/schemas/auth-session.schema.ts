@@ -39,6 +39,8 @@ export interface AuthSession {
   lastUsedAt: Date;
   /** When the refresh token was last rotated. */
   rotatedAt: Date;
+  /** Set while the last rotation replaced a token whose answer the client missed. */
+  recoveredAt?: Date | null;
   expiresAt: Date;
   revokedAt?: Date | null;
   revokedReason?: SessionRevocationReason | null;
@@ -60,6 +62,7 @@ export const authSessionSchema = new Schema<AuthSession>(
     mfaEnrollmentPending: { type: Boolean, required: true, default: false },
     lastUsedAt: { type: Date, required: true },
     rotatedAt: { type: Date, required: true },
+    recoveredAt: { type: Date, default: null },
     expiresAt: { type: Date, required: true },
     revokedAt: { type: Date, default: null },
     revokedReason: { type: String, enum: [...SESSION_REVOCATION_REASONS, null], default: null },

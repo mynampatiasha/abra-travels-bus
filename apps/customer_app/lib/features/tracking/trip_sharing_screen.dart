@@ -77,9 +77,15 @@ class _TripSharingScreenState extends ConsumerState<TripSharingScreen> {
     }
   }
 
-  void _onSharePressed() {
-    final contactsVal = ref.read(emergencyContactsProvider);
-    final contacts = contactsVal.value ?? [];
+  Future<void> _onSharePressed() async {
+    // Wait for the saved contacts: while they are still loading they are not "none"
+    List<EmergencyContact> contacts;
+    try {
+      contacts = await ref.read(emergencyContactsProvider.future);
+    } on Object {
+      contacts = const <EmergencyContact>[];
+    }
+    if (!mounted) return;
     if (contacts.isEmpty) {
       _showAddContactSheet();
     } else {
@@ -247,6 +253,8 @@ class _TripSharingScreenState extends ConsumerState<TripSharingScreen> {
   Widget build(BuildContext context) {
     final l10n = AbraLocalizations.of(context);
     final value = ref.watch(shareStateProvider(widget.bookingId));
+    // Loaded with the screen, so "Share live trip" can offer them at once
+    ref.watch(emergencyContactsProvider);
     // The ticket gives the route for the shared message (optional)
     ref.watch(ticketProvider(widget.bookingId));
     final state = value.value;
@@ -327,11 +335,11 @@ class _TripSharingScreenState extends ConsumerState<TripSharingScreen> {
                       opener: ref.read(urlLauncherProvider),
                     ),
                     onSms: () => _open(
+                      // Not queryParameters: that writes spaces as "+", which
+                      // SMS apps show as they are
                       Uri(
                         scheme: 'sms',
-                        queryParameters: <String, String>{
-                          'body': _message(l10n, state),
-                        },
+                        query: 'body=${Uri.encodeComponent(_message(l10n, state))}',
                       ),
                     ),
                   ),

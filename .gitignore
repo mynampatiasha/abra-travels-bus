@@ -59,3 +59,6 @@ infrastructure/load-tests/results/
 # Translation tool output
 tools/translate/output/
 tools/translate/usage.json
+
+# The Google Maps web key, written by documentation/_tools/set_maps_key.py
+apps/*/web/maps_key.js

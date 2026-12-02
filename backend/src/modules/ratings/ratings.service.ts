@@ -13,6 +13,7 @@ import {
   type BookingRow,
 } from '../bookings/bookings_customer.service';
 import { TRIP_MODEL, type Trip } from '../trips/schemas/trip.schema';
+import { isTripOver } from '../trips/trip_over';
 import {
   type BookingRating,
   RATING_EDIT_WINDOW_MS,
@@ -101,16 +102,16 @@ export class RatingsService {
 
   private isBookingCompleted(
     booking: Pick<BookingRow, 'status' | 'departureAt'>,
-    trip: Pick<Trip, 'status' | 'arrivalAt' | 'departureAt'> | null,
+    trip: Pick<Trip, 'status' | 'arrivalAt' | 'departureAt' | 'delayMinutes'> | null,
     now = new Date(),
   ): boolean {
     if (booking.status === 'COMPLETED') return true;
     if (!COMPLETED_ELIGIBLE.includes(booking.status as (typeof COMPLETED_ELIGIBLE)[number])) {
       return false;
     }
-    if (trip?.status === 'ARRIVED') return true;
-    const endedAt = trip?.arrivalAt ?? booking.departureAt;
-    return Boolean(endedAt && endedAt <= now);
+    // A bus still on the road cannot be rated, however late it is
+    if (trip) return trip.status !== 'CANCELLED' && isTripOver(trip, now);
+    return Boolean(booking.departureAt && booking.departureAt <= now);
   }
 
   private async namesFor(rows: readonly StoredRating[]): Promise<Map<string, string>> {

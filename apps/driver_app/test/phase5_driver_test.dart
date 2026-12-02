@@ -213,21 +213,18 @@ void main() {
           ]);
         }
         if (path == 'driver/trips/trip-103/manifest') {
-          return FakeResponse.ok(<String, Object?>{
-            'tripId': 'trip-103',
-            'checkedInCount': 0,
-            'manifest': <Object?>[
-              <String, Object?>{
-                'seatId': '1A',
-                'customerName': 'Asha Passenger',
-                'status': 'ACTIVE',
-                'checkedIn': false,
-                'boardingPoint': 'Ameerpet',
-                'bookingId': 'b-103',
-                'pnr': 'ABRA103',
-              },
-            ],
-          });
+          // The server's shape: a plain list of passengers.
+          return FakeResponse.ok(<Object?>[
+            <String, Object?>{
+              'seatId': '1A',
+              'name': 'Asha Passenger',
+              'status': 'BOOKED',
+              'checkedIn': false,
+              'boardingPointName': 'Ameerpet',
+              'bookingId': 'b-103',
+              'pnr': 'ABRA103',
+            },
+          ]);
         }
         if (path == 'driver/trips/trip-103/tracking') {
           return FakeResponse.ok(<String, Object?>{
@@ -240,6 +237,8 @@ void main() {
         if (path == 'driver/trips/trip-103/check-in' && req.method == 'POST') {
           checkInCalled = true;
           checkInBody = req.body;
+          // The server refuses any field it does not know.
+          expect(req.body, <String, Object?>{'bookingId': 'b-103', 'seatId': '1A'});
           return FakeResponse.ok(<String, Object?>{'success': true, 'seatId': '1A', 'checkedIn': true});
         }
         return FakeResponse.error(404, 'NOT_FOUND');
@@ -252,6 +251,8 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
 
       expect(find.textContaining('Asha Passenger'), findsWidgets);
+      expect(find.textContaining('Boarding: Ameerpet'), findsOneWidget);
+      expect(find.text('Passengers (0/1 checked in)'), findsOneWidget);
       expect(find.textContaining('1A'), findsWidgets);
 
       final checkInButton = find.widgetWithText(ElevatedButton, 'Check In');
@@ -265,16 +266,19 @@ void main() {
       expect(checkInBody, <String, Object?>{'bookingId': 'b-103', 'seatId': '1A'});
     });
 
-    testWidgets('TrackingDriverWidget shows the real sharing state and the server progress', (tester) async {
+    testWidgets('TrackingDriverWidget never claims to be live when nothing is being shared', (tester) async {
       final (adapter, app) = await _screen((req) async {
         final path = _pathOf(req);
         if (path == 'driver/trips/trip-101/tracking') {
           return FakeResponse.ok(<String, Object?>{
-            'status': 'LIVE',
             'progressPercent': 45,
             'nextStopName': 'Bengaluru',
-            'etaMinutes': 30,
-            'delayMinutes': 0,
+            'speed': 55,
+            'state': 'IN_TRANSIT',
+            'stops': <Object?>[
+              <String, Object?>{'name': 'Hyderabad'},
+              <String, Object?>{'name': 'Bengaluru'},
+            ],
           });
         }
         return FakeResponse.error(404, 'NOT_FOUND');
@@ -284,13 +288,10 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
 
-      // Sharing has not been started on this phone, so nothing claims to be live.
       expect(find.text('Location sharing is off'), findsOneWidget);
-      expect(find.textContaining('GPS • Live'), findsNothing);
-      // The numbers come from the server, not from made-up values.
       expect(find.text('About 45% of the route'), findsOneWidget);
       expect(find.text('Next stop: Bengaluru'), findsOneWidget);
-      expect(find.text('Scheduled arrival in about 30 min'), findsOneWidget);
+      expect(find.textContaining('Live'), findsNothing);
     });
 
     testWidgets('SosDriverSheet renders category options and submits emergency alert', (tester) async {

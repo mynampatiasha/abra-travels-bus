@@ -106,6 +106,21 @@ mixin _ChecklistAnswers<T extends ConsumerStatefulWidget> on ConsumerState<T> {
 
   void disposeAnswers() => odometer.dispose();
 
+  /// The checklist's own odometer question ("odo" before the trip, "odo_end" after).
+  static bool hasOdometerItem(List<ChecklistItem> items) =>
+      items.any((i) => i.id == 'odo' || i.id == 'odo_end');
+
+  /// The reading reports use: from that question, or from the separate box that
+  /// is shown only when an operator has no such question.
+  num? odometerReading(List<ChecklistItem> items) {
+    for (final item in items) {
+      if (item.id == 'odo' || item.id == 'odo_end') {
+        return num.tryParse(answers[item.id] ?? '');
+      }
+    }
+    return num.tryParse(odometer.text.trim());
+  }
+
   bool isBad(ChecklistItem item) {
     final value = answers[item.id];
     final bad = item.bad;
@@ -287,8 +302,9 @@ class _PreTripState extends ConsumerState<DriverPreTripChecklistScreen> with _Ch
     final client = ref.read(driverApiClientProvider);
     try {
       final reason = _reason.text.trim();
+      final reading = odometerReading(data.items);
       await client.post('/driver/trips/${widget.tripId}/checklist', body: <String, Object?>{
-        if (odometer.text.trim().isNotEmpty) 'odometer': num.tryParse(odometer.text.trim()),
+        'odometer': ?reading,
         'items': answerBody(data.items),
         if (reason.isNotEmpty)
           'override': <String, Object?>{'reason': reason, 'files': proofs['override'] ?? const <String>[]},
@@ -363,7 +379,7 @@ class _PreTripState extends ConsumerState<DriverPreTripChecklistScreen> with _Ch
                 for (final item in questions) itemTile(item),
               ],
               const SizedBox(height: 4),
-              odometerField(),
+              if (!_ChecklistAnswers.hasOdometerItem(data.items)) odometerField(),
               if (needsOverride && lockedBad.isEmpty) ...[
                 const SizedBox(height: 14),
                 Text(l10n.text(DriverStrings.mustPassExplain), style: const TextStyle(color: Color(0xFFB91C1C))),
@@ -443,8 +459,9 @@ class _EndTripState extends ConsumerState<DriverEndTripChecklistScreen> with _Ch
       error = null;
     });
     try {
+      final reading = odometerReading(data.items);
       await ref.read(driverApiClientProvider).post('/driver/trips/${widget.tripId}/end-checklist', body: <String, Object?>{
-        if (odometer.text.trim().isNotEmpty) 'odometer': num.tryParse(odometer.text.trim()),
+        'odometer': ?reading,
         'items': answerBody(data.items),
       });
       ref.invalidate(driverTripsProvider);
@@ -485,7 +502,7 @@ class _EndTripState extends ConsumerState<DriverEndTripChecklistScreen> with _Ch
             const SizedBox(height: 14),
             errorBanner(),
             for (final item in data.items.where((i) => !i.isAuto)) itemTile(item),
-            odometerField(),
+            if (!_ChecklistAnswers.hasOdometerItem(data.items)) odometerField(),
             const SizedBox(height: 18),
             FilledButton.icon(
               key: const Key('end-trip'),

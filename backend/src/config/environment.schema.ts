@@ -78,8 +78,8 @@ export const environmentShape = z.object({
   JWT_ACCESS_PUBLIC_KEY: optionalText,
   JWT_ACCESS_TTL_SECONDS: positiveInt,
   REFRESH_TOKEN_TTL_DAYS: positiveInt,
-  /** Shorter refresh-token lifetime for staff, operator staff and partner users. */
-  REFRESH_TOKEN_TTL_DAYS_STAFF: positiveInt.default(7),
+  /** Refresh-token lifetime for staff, operator staff and partner users. */
+  REFRESH_TOKEN_TTL_DAYS_STAFF: positiveInt.default(30),
   /** Domain attribute of the web refresh-token cookie; unset = host-only cookie. */
   AUTH_COOKIE_DOMAIN: optionalText,
   JWT_ISSUER: z.string().min(1),
