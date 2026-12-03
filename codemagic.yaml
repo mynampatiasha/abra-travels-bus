@@ -1,7 +1,7 @@
 # iPhone builds of the four Abra apps (Codemagic).
 #
 # Set up once in Codemagic:
-#  1. Team settings > Integrations > App Store Connect: add an API key and name it `abra_app_store`.
+#  1. Team settings > Integrations > App Store Connect: add an API key and name it `Abra Travels - Bus`.
 #  2. Code signing identities: an Apple Distribution certificate and an App Store profile for
 #     each bundle ID below.
 #  3. Environment variable group `abra_ios` (mark them secret):
@@ -33,7 +33,7 @@ workflows:
     working_directory: apps/customer_app
     max_build_duration: 60
     integrations:
-      app_store_connect: abra_app_store
+      app_store_connect: Abra Travels - Bus
     environment:
       flutter: stable
       xcode: latest
@@ -65,7 +65,7 @@ workflows:
     working_directory: apps/driver_app
     max_build_duration: 60
     integrations:
-      app_store_connect: abra_app_store
+      app_store_connect: Abra Travels - Bus
     environment:
       flutter: stable
       xcode: latest
@@ -97,7 +97,7 @@ workflows:
     working_directory: apps/admin_app
     max_build_duration: 60
     integrations:
-      app_store_connect: abra_app_store
+      app_store_connect: Abra Travels - Bus
     environment:
       flutter: stable
       xcode: latest
@@ -125,7 +125,7 @@ workflows:
     working_directory: apps/client_portal
     max_build_duration: 60
     integrations:
-      app_store_connect: abra_app_store
+      app_store_connect: Abra Travels - Bus
     environment:
       flutter: stable
       xcode: latest
