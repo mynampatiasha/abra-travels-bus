@@ -11,6 +11,7 @@ import {
 import { AvailabilityState } from '../feature-flags/flags_admin_manage.service';
 import { TRIP_MODEL, type Trip } from '../trips/schemas/trip.schema';
 import { LiveTrackingCoreService } from './live_tracking_core.service';
+import { ACTIVE_TRIP_STATUSES, isActiveTrip } from './route_progress';
 
 /** Bookings that can be tracked, as on GET /customer/bookings/:id/tracking. */
 const TRACKABLE = ['CONFIRMED', 'PARTIALLY_CANCELLED', 'COMPLETED'];
@@ -30,6 +31,35 @@ export class TrackingAssistantTools implements OnModuleInit {
     @InjectModel(BOOKING_MODEL) private readonly bookings: Model<BookingRow>,
     @InjectModel(TRIP_MODEL) private readonly trips: Model<Trip>,
   ) {}
+
+  /**
+   * The customer's booking on a trip that is on its way now (as the "trip in progress" card of
+   * the app shows it), whenever it left: a long or late trip can run past a day.
+   */
+  private async onRunningTrip(
+    customerId: Types.ObjectId,
+  ): Promise<(BookingRow & { _id: Types.ObjectId }) | null> {
+    const recent = await this.bookings
+      .find({
+        customerId,
+        status: { $in: ['CONFIRMED', 'PARTIALLY_CANCELLED'] },
+        departureAt: { $gt: new Date(Date.now() - 7 * 24 * 3_600_000), $lte: new Date() },
+      })
+      .sort({ departureAt: -1 })
+      .limit(10)
+      .lean<Array<BookingRow & { _id: Types.ObjectId }>>()
+      .exec();
+    if (recent.length === 0) return null;
+    const running = await this.trips
+      .find(
+        { _id: { $in: recent.map((b) => b.tripId) }, status: { $in: [...ACTIVE_TRIP_STATUSES] } },
+        { _id: 1 },
+      )
+      .lean<Array<{ _id: Types.ObjectId }>>()
+      .exec();
+    const ids = new Set(running.map((t) => t._id.toHexString()));
+    return recent.find((b) => ids.has(b.tripId.toHexString())) ?? null;
+  }
 
   onModuleInit(): void {
     this.registry.register({
@@ -54,19 +84,21 @@ export class TrackingAssistantTools implements OnModuleInit {
           return toolMessage('Live tracking is switched off right now.');
         const customerId = new Types.ObjectId(actor.userId);
         const pnr = pnrArg(args);
-        const booking = await this.bookings
-          .findOne(
-            pnr
-              ? { pnr, customerId }
-              : {
-                  customerId,
-                  status: { $in: ['CONFIRMED', 'PARTIALLY_CANCELLED'] },
-                  departureAt: { $gt: new Date(Date.now() - 24 * 3_600_000) },
-                },
-          )
-          .sort({ departureAt: 1 })
-          .lean<BookingRow & { _id: Types.ObjectId }>()
-          .exec();
+        const booking = pnr
+          ? await this.bookings
+              .findOne({ pnr, customerId })
+              .lean<BookingRow & { _id: Types.ObjectId }>()
+              .exec()
+          : ((await this.onRunningTrip(customerId)) ??
+            (await this.bookings
+              .findOne({
+                customerId,
+                status: { $in: ['CONFIRMED', 'PARTIALLY_CANCELLED'] },
+                departureAt: { $gt: new Date(Date.now() - 24 * 3_600_000) },
+              })
+              .sort({ departureAt: 1 })
+              .lean<BookingRow & { _id: Types.ObjectId }>()
+              .exec()));
         if (!booking)
           return toolMessage(
             pnr
@@ -105,12 +137,30 @@ export class TrackingAssistantTools implements OnModuleInit {
           return {
             ...base,
             live: false,
-            summary: `The bus for ${booking.pnr} has not shared its live location yet. It departs ${base.departs ?? 'at the time on your ticket'}.${delayText}`,
+            // A trip already on its way has left: "departs" would tell the person to still wait
+            summary:
+              trip && isActiveTrip(trip.status) && trip.status !== 'BOARDING'
+                ? `The bus for ${booking.pnr} is on its way (it left ${base.departs ?? 'at the time on your ticket'}), but it has not shared its live location yet.${delayText}`
+                : `The bus for ${booking.pnr} has not shared its live location yet. It departs ${base.departs ?? 'at the time on your ticket'}.${delayText}`,
           };
         }
         const minutesAgo = Math.round(view.lastSeenSecondsAgo / 60);
-        const nextStopMinutes = view.stops?.find((s) => s.name === view.nextStopName)?.etaMinutes;
+        const ago =
+          minutesAgo === 0 ? 'just now' : `${minutesAgo} minute${minutesAgo === 1 ? '' : 's'} ago`;
+        // A time from the timetable reads 0 once the bus is later than the timetable and the
+        // reported delay. 0 minutes to a stop the bus has not reached is not true, so it is left
+        // out and the answer says the time is not known.
+        const known = (minutes: number | undefined) =>
+          minutes !== undefined && minutes > 0 ? minutes : undefined;
+        const nextStopRaw = view.stops?.find((s) => s.name === view.nextStopName)?.etaMinutes;
+        const nextStopMinutes = known(nextStopRaw);
         const mine = view.boardingStop;
+        const mineMinutes = mine && !mine.passed ? known(mine.etaMinutes) : undefined;
+        const destinationMinutes = known(view.etaMinutes);
+        const behindTimetable =
+          nextStopRaw === 0 ||
+          (mine && !mine.passed && mine.etaMinutes === 0) ||
+          view.etaMinutes === 0;
         return {
           ...base,
           live: view.isLive,
@@ -119,20 +169,24 @@ export class TrackingAssistantTools implements OnModuleInit {
           ...(view.address ? { near: view.address } : {}),
           ...(view.nextStopName ? { nextStop: view.nextStopName } : {}),
           ...(nextStopMinutes !== undefined ? { minutesToNextStop: nextStopMinutes } : {}),
-          ...(mine && !mine.passed && mine.etaMinutes !== undefined
-            ? { boardingPoint: mine.name, minutesToBoardingPoint: mine.etaMinutes }
+          ...(mine && mineMinutes !== undefined
+            ? { boardingPoint: mine.name, minutesToBoardingPoint: mineMinutes }
             : {}),
-          ...(view.etaMinutes !== undefined ? { minutesToDestination: view.etaMinutes } : {}),
+          ...(destinationMinutes !== undefined ? { minutesToDestination: destinationMinutes } : {}),
           ...(view.distanceRemainingKm !== undefined ? { kmLeft: view.distanceRemainingKm } : {}),
+          ...(behindTimetable ? { arrivalTimeUnknown: true } : {}),
           summary:
             (view.isLive
-              ? `Your bus (${booking.pnr}) is ${view.state.toLowerCase()}${view.address ? ` near ${view.address}` : ''}, position from ${minutesAgo} minute${minutesAgo === 1 ? '' : 's'} ago.`
-              : `Your bus (${booking.pnr}) last sent its position ${minutesAgo} minutes ago${view.address ? ` near ${view.address}` : ''}.`) +
+              ? `Your bus (${booking.pnr}) is ${view.state.toLowerCase()}${view.address ? ` near ${view.address}` : ''}, position from ${ago}.`
+              : `Your bus (${booking.pnr}) last sent its position ${ago}${view.address ? ` near ${view.address}` : ''}.`) +
             (view.nextStopName
               ? ` Next stop: ${view.nextStopName}${nextStopMinutes !== undefined ? ` in about ${nextStopMinutes} minutes` : ''}.`
               : '') +
-            (mine && !mine.passed && mine.etaMinutes !== undefined
-              ? ` It reaches your boarding point ${mine.name} in about ${mine.etaMinutes} minutes.`
+            (mine && mineMinutes !== undefined
+              ? ` It reaches your boarding point ${mine.name} in about ${mineMinutes} minutes.`
+              : '') +
+            (behindTimetable
+              ? ' The bus is running later than its timetable, so the arrival time is not known right now.'
               : '') +
             delayText,
         };

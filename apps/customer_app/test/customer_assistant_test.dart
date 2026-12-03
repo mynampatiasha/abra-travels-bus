@@ -152,12 +152,12 @@ void main() {
       handler: (req) async {
         if (req.path == 'me') return currentUserResponse;
         if (req.path.contains('assistant/status')) {
-          return FakeResponse.ok(<String, Object?>{'available': true, 'provider': 'development'});
+          return FakeResponse.ok(<String, Object?>{'available': true, 'provider': 'development', 'actionsAllowed': false});
         }
         if (req.path.contains('assistant/chat')) {
           chats.add(req.body as Map<Object?, Object?>);
           return FakeResponse.ok(<String, Object?>{
-            'reply': 'Your bus is moving near Outer Ring Road.',
+            'reply': 'Your bus is **moving** near Outer Ring Road.',
             'turnId': 'turn-v',
             'toolsUsed': <String>['where_is_my_bus'],
             'proposals': <Object?>[],
@@ -180,7 +180,13 @@ void main() {
     await app.run(tester, Future<void>.delayed(const Duration(milliseconds: 300)));
     await tester.pumpAndSettle();
     expect(((chats.single['messages'] as List).single as Map)['content'], 'where is my bus');
+    // Shown in bold and read aloud without the ** of the answer
+    expect(find.text('Your bus is moving near Outer Ring Road.'), findsOneWidget);
+    expect(find.textContaining('**'), findsNothing);
     expect(voice.spoken, <String>['Your bus is moving near Outer Ring Road.']);
+    // Changes are switched off: no "Cancel my booking" button that could only refuse
+    expect(find.text('Cancel my booking'), findsNothing);
+    expect(find.text('My bookings'), findsOneWidget);
     expect(find.byKey(const Key('assistant-emergency')), findsNothing);
     await tester.enterText(find.byKey(const Key('assistant-input')), 'someone is harassing me, help me');
     await tester.pump();

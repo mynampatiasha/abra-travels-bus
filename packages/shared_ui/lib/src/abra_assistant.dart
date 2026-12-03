@@ -103,6 +103,13 @@ abstract interface class AssistantPreferencesBackend {
   Future<void> saveSpeakReplies(bool on);
 }
 
+/// Whether the assistant may propose changes (Settings > Integrations > AI
+/// assistant > "may propose actions"), learnt from the status check. Null
+/// until known; suggestions that need a change are hidden only when false.
+abstract interface class AssistantActionsBackend {
+  bool? get actionsAllowed;
+}
+
 /// The assistant's inbox (`/assistant/inbox`).
 abstract interface class AssistantInboxBackend {
   Future<AssistantInbox> inbox();
@@ -146,7 +153,8 @@ class JsonAssistantBackend
         AssistantBackend,
         AssistantStreamingBackend,
         AssistantPreferencesBackend,
-        AssistantInboxBackend {
+        AssistantInboxBackend,
+        AssistantActionsBackend {
   JsonAssistantBackend({
     required this.get,
     required this.post,
@@ -180,9 +188,15 @@ class JsonAssistantBackend
   }
 
   @override
+  bool? actionsAllowed;
+
+  @override
   Future<bool> available() async {
     try {
       final data = await get('assistant/status');
+      if (data is Map && data['actionsAllowed'] is bool) {
+        actionsAllowed = data['actionsAllowed'] as bool;
+      }
       return data is Map && data['available'] == true;
     } catch (_) {
       return false;
@@ -621,6 +635,7 @@ class AbraAssistantPanel extends StatefulWidget {
     super.key,
     required this.backend,
     this.suggestions = const <String>[],
+    this.actionSuggestions = const <String>[],
     this.greeting,
     this.language,
     this.text = const AssistantPanelText(),
@@ -654,6 +669,12 @@ class AbraAssistantPanel extends StatefulWidget {
 
   /// Questions the person can tap; each one is answered from real data.
   final List<String> suggestions;
+
+  /// Suggestions that ask for a change (report a delay, cancel a booking).
+  /// Shown after [suggestions], and hidden when the backend says the
+  /// assistant may not propose changes, so nobody taps a button that can
+  /// only answer "I cannot do that here".
+  final List<String> actionSuggestions;
   final String? greeting;
   final String? language;
   final AssistantPanelText text;
@@ -664,6 +685,7 @@ class AbraAssistantPanel extends StatefulWidget {
     BuildContext context, {
     required AssistantBackend backend,
     List<String> suggestions = const <String>[],
+    List<String> actionSuggestions = const <String>[],
     String? greeting,
     String? language,
     AssistantPanelText text = const AssistantPanelText(),
@@ -676,6 +698,7 @@ class AbraAssistantPanel extends StatefulWidget {
     Widget panel(BuildContext ctx) => AbraAssistantPanel(
       backend: backend,
       suggestions: suggestions,
+      actionSuggestions: actionSuggestions,
       greeting: greeting,
       language: language,
       text: text,
@@ -932,6 +955,12 @@ class _AbraAssistantPanelState extends State<AbraAssistantPanel> {
     final scheme = Theme.of(context).colorScheme;
     final text = widget.text;
     final available = _chat.available != false;
+    final Object backend = widget.backend;
+    final actionsOff = backend is AssistantActionsBackend && backend.actionsAllowed == false;
+    final shownSuggestions = <String>[
+      ...widget.suggestions,
+      if (!actionsOff) ...widget.actionSuggestions,
+    ];
     final lines = _chat.lines;
     final heading = <Widget>[
       Icon(Icons.auto_awesome, color: scheme.primary),
@@ -1106,14 +1135,14 @@ class _AbraAssistantPanelState extends State<AbraAssistantPanel> {
                 padding: const EdgeInsets.all(AbraSpacing.lg),
                 children: <Widget>[
                   if (widget.greeting != null) _Bubble(fromPerson: false, text: widget.greeting!),
-                  if (widget.suggestions.isNotEmpty)
+                  if (shownSuggestions.isNotEmpty)
                     Padding(
                       padding: const EdgeInsets.symmetric(vertical: AbraSpacing.sm),
                       child: Wrap(
                         spacing: AbraSpacing.sm,
                         runSpacing: AbraSpacing.sm,
                         children: <Widget>[
-                          for (final suggestion in widget.suggestions)
+                          for (final suggestion in shownSuggestions)
                             ActionChip(
                               label: Text(suggestion),
                               onPressed: available && !_chat.busy ? () => _send(suggestion) : null,

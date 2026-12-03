@@ -40,6 +40,14 @@ class ScriptedBackend implements AssistantBackend {
   Future<void> forget(String sessionId) async => calls.add('forget:$sessionId');
 }
 
+/// A backend that also says whether changes may be proposed.
+class ActionsBackend extends ScriptedBackend implements AssistantActionsBackend {
+  ActionsBackend(this.actionsAllowed);
+
+  @override
+  bool? actionsAllowed;
+}
+
 Future<void> pumpPanel(WidgetTester tester, ScriptedBackend backend, {List<String> suggestions = const <String>[]}) async {
   await tester.pumpWidget(
     MaterialApp(
@@ -206,5 +214,33 @@ void main() {
       );
       await backend.forget('s'); // never throws
     });
+  });
+
+  testWidgets('hides suggestions that ask for a change while changes are switched off', (tester) async {
+    Future<void> pump(AssistantBackend backend) => tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: AbraAssistantPanel(
+            key: UniqueKey(),
+            backend: backend,
+            suggestions: const <String>['Next stop'],
+            actionSuggestions: const <String>['Report 30 min delay'],
+          ),
+        ),
+      ),
+    );
+    await pump(ActionsBackend(false));
+    await tester.pumpAndSettle();
+    expect(find.text('Next stop'), findsOneWidget);
+    expect(find.text('Report 30 min delay'), findsNothing);
+
+    await pump(ActionsBackend(true));
+    await tester.pumpAndSettle();
+    expect(find.text('Report 30 min delay'), findsOneWidget);
+
+    // A backend that cannot tell shows it (the server still refuses politely)
+    await pump(ScriptedBackend());
+    await tester.pumpAndSettle();
+    expect(find.text('Report 30 min delay'), findsOneWidget);
   });
 }

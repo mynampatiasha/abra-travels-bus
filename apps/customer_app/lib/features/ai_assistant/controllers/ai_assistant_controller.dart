@@ -21,6 +21,24 @@ final aiAssistantStatusProvider =
   }
 });
 
+/// Whether the assistant may propose changes (Settings > Integrations > AI
+/// assistant). Null when unknown; [aiAssistantActionChips] are hidden only
+/// when this is false, so nobody taps a button that can only answer "I
+/// cannot do that here".
+final aiAssistantActionsAllowedProvider = FutureProvider.autoDispose<bool?>((ref) async {
+  try {
+    final client = ref.watch(appDependenciesProvider).apiClient;
+    final res = await client.get('assistant/status');
+    final allowed = res.data is Map ? (res.data as Map)['actionsAllowed'] : null;
+    return allowed is bool ? allowed : null;
+  } catch (_) {
+    return null;
+  }
+});
+
+/// Suggestions that ask for a change.
+const Set<String> aiAssistantActionChips = <String>{'Cancel my booking'};
+
 /// The speech engine for the assistant: the phone's own recogniser and voice
 /// (speech_to_text, flutter_tts; the microphone is asked for on the first tap
 /// of the microphone), the browser's on the web; null elsewhere, which hides

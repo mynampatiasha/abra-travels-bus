@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { ApiException } from '../../common/errors/api-exception';
 
 /*
@@ -66,6 +66,7 @@ const noAnswer = () =>
 export class GroqChatClient implements AssistantProvider {
   readonly key = 'groq';
   readonly supportsStreaming = true;
+  private readonly logger = new Logger(GroqChatClient.name);
 
   /** Replaced by tests; the real network call otherwise. */
   fetchFn: typeof fetch = (input, init) => fetch(input, init);
@@ -89,7 +90,9 @@ export class GroqChatClient implements AssistantProvider {
     } catch {
       throw unreachable();
     }
-    if (response.status === 429)
+    if (!response.ok) await this.logFailure(response);
+    // 413: the request is larger than what is left of the tokens-per-minute limit, so it is busy too
+    if (response.status === 429 || response.status === 413)
       throw new ApiException('RATE_LIMITED', 'The assistant is busy. Try again in a moment.');
     if (response.status === 401 || response.status === 403) {
       throw new ApiException(
@@ -103,6 +106,32 @@ export class GroqChatClient implements AssistantProvider {
         'The assistant could not answer. Try again in a moment.',
       );
     return response;
+  }
+
+  /**
+   * The person only ever sees our own sentence; the server log gets Groq's status and error, so
+   * an administrator can tell a used-up limit from a bad key or a malformed tool call.
+   */
+  private async logFailure(response: Response): Promise<void> {
+    // Logging never changes what the person is told, so nothing here may throw
+    try {
+      const body = (await response
+        .clone()
+        .json()
+        .catch(() => ({}))) as { error?: { type?: string; code?: string; message?: string } };
+      this.logger.warn(
+        {
+          status: response.status,
+          type: body.error?.type,
+          code: body.error?.code,
+          message: body.error?.message?.slice(0, 300),
+          retryAfter: response.headers?.get('retry-after') ?? undefined,
+        },
+        'Groq did not answer',
+      );
+    } catch {
+      this.logger.warn({ status: response.status }, 'Groq did not answer');
+    }
   }
 
   async complete(request: ProviderRequest): Promise<CompletionResult> {
