@@ -5,6 +5,7 @@ import { AssistantRegistryModule } from '../chatbot/assistant_registry';
 import { FeatureFlagsModule } from '../feature-flags/flags_admin_manage';
 import { FilesModule } from '../files/files.module';
 import { LIVE_TRACKING_MODEL, liveTrackingSchema } from '../live-tracking/schemas/live-tracking.schema';
+import { EventRouterModule } from '../notifications/event_router_core';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { RoadRouteService } from '../live-tracking/road_route.service';
 import { RbacModule } from '../rbac/rbac.module';
@@ -43,6 +44,8 @@ import { TripSharingCoreService } from './trip_sharing_core.service';
     FilesModule,
     RealtimeModule,
     forwardRef(() => NotificationsModule),
+    // Without it the SOS events have no router and nobody is told
+    forwardRef(() => EventRouterModule),
     AssistantRegistryModule,
     FeatureFlagsModule,
   ],

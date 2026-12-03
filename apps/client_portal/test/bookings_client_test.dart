@@ -76,6 +76,8 @@ void main() {
   test('money and words read the way the other pages do', () {
     expect(money(188650), '₹1,886.50');
     expect(money(85000), '₹850');
+    expect(money(-12000), '-₹120');
+    expect(money(-1001), '-₹10.01');
     expect(readable('REFUND_PENDING'), 'Refund pending');
     expect(dayTime(null), '-');
   });

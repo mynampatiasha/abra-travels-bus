@@ -117,10 +117,11 @@ export class TrackingAssistantTools implements OnModuleInit {
             .findById(booking.tripId, {
               status: 1,
               departureAt: 1,
+              departedAt: 1,
               delayMinutes: 1,
               delayReason: 1,
             })
-            .lean<Pick<Trip, 'status' | 'departureAt' | 'delayMinutes' | 'delayReason'>>()
+            .lean<Pick<Trip, 'status' | 'departureAt' | 'departedAt' | 'delayMinutes' | 'delayReason'>>()
             .exec(),
         ]);
         const delay = trip?.status === 'DELAYED' && trip.delayMinutes ? trip.delayMinutes : null;
@@ -132,6 +133,11 @@ export class TrackingAssistantTools implements OnModuleInit {
           ...(delay ? { delayMinutes: delay, delayReason: trip?.delayReason ?? null } : {}),
         };
         const delayText = delay ? ` The trip is delayed by ${delay} minutes.` : '';
+        // DELAYED can be reported before departure, so the status alone does not say it has left
+        const hasLeft =
+          !!trip &&
+          isActiveTrip(trip.status) &&
+          (!!trip.departedAt || trip.status === 'DEPARTED' || trip.status === 'IN_TRANSIT');
         // No position yet (or none for hours): the service then has nothing real to show
         if (view.lastSeenSecondsAgo >= 9999) {
           return {
@@ -139,9 +145,9 @@ export class TrackingAssistantTools implements OnModuleInit {
             live: false,
             // A trip already on its way has left: "departs" would tell the person to still wait
             summary:
-              trip && isActiveTrip(trip.status) && trip.status !== 'BOARDING'
+              hasLeft
                 ? `The bus for ${booking.pnr} is on its way (it left ${base.departs ?? 'at the time on your ticket'}), but it has not shared its live location yet.${delayText}`
-                : `The bus for ${booking.pnr} has not shared its live location yet. It departs ${base.departs ?? 'at the time on your ticket'}.${delayText}`,
+                : `The bus for ${booking.pnr} has not shared its live location yet. ${delay ? 'It was scheduled to leave' : 'It departs'} ${base.departs ?? 'at the time on your ticket'}.${delayText}`,
           };
         }
         const minutesAgo = Math.round(view.lastSeenSecondsAgo / 60);

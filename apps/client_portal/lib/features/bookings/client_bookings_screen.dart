@@ -15,8 +15,9 @@ import '../../core/widgets/portal_kpi_card.dart';
 import '../../core/widgets/portal_section_title.dart';
 import '../../core/widgets/portal_status_chip.dart';
 
-/// "₹850" for 85000 paise (whole rupees; paise only when there are some).
+/// "₹850" for 85000 paise (whole rupees; paise only when there are some); "-₹108" below zero.
 String money(int paise) {
+  if (paise < 0) return '-${money(-paise)}';
   final whole = paise ~/ 100;
   final rest = paise % 100;
   final digits = whole.toString();
