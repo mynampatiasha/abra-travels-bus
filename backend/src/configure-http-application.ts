@@ -33,7 +33,7 @@ export function configureHttpApplication(app: NestExpressApplication): void {
   app.enableCors({
     origin: config.corsAllowedOrigins,
     credentials: true,
-    exposedHeaders: ['X-Request-Id'],
+    exposedHeaders: ['X-Request-Id', 'X-Skipped-Count'],
   });
   // api-architecture.md §1: request body limit 1 MB (uploads use pre-signed URLs)
   app.useBodyParser('json', {

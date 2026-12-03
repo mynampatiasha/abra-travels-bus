@@ -323,7 +323,7 @@ class _ClientEarningsScreenState extends ConsumerState<ClientEarningsScreen> {
                                   DataCell(Text(readable(row.status), style: const TextStyle(fontWeight: FontWeight.w700))),
                                   DataCell(Row(mainAxisSize: MainAxisSize.min, children: <Widget>[
                                     TextButton(onPressed: () => _open(row), child: const Text('View')),
-                                    if (canQuery) TextButton(onPressed: () => _open(row), child: const Text('Save changes')),
+                                    if (canQuery) TextButton(onPressed: () => _open(row), child: const Text('Ask or add a note')),
                                   ])),
                                 ]),
                             ],

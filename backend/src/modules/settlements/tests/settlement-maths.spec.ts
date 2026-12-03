@@ -2,6 +2,7 @@ import {
   bookingGross,
   commissionReversalDelta,
   commissionReversalTotal,
+  couponFundingOf,
   cycleRange,
   gstOnCommission,
   holdCutoff,
@@ -9,6 +10,8 @@ import {
   operatorDiscountShare,
   payoutFloor,
   percentOfPaise,
+  refundChargeDelta,
+  refundChargeTotal,
   refundFarePart,
   roundDiv,
   settlementTotals,
@@ -172,6 +175,40 @@ describe('settlement maths (integer paise)', () => {
       expect(bookingGross(b, 'SPLIT')).toBe(95_000);
       expect(bookingGross(b, 'OPERATOR')).toBe(90_000);
       expect(bookingGross(booking({ baseFarePaise: 100, discountPaise: 500 }), 'OPERATOR')).toBe(0);
+    });
+    it("an operator's coupon is the operator's; otherwise the setting decides", () => {
+      expect(couponFundingOf('OPERATOR', 'PLATFORM')).toBe('OPERATOR');
+      expect(couponFundingOf('ABRA', 'SPLIT')).toBe('SPLIT');
+      expect(couponFundingOf(undefined, 'SPLIT')).toBe('SPLIT');
+      expect(couponFundingOf('SOMETHING', 'PLATFORM')).toBe('PLATFORM');
+    });
+    it('a full refund of an Abra-funded coupon booking leaves the operator at 0', () => {
+      // shown fare 112 000, Abra coupon 5 000, commission 12 000: customer paid 107 000 of fare
+      const b = booking({ baseFarePaise: 112_000, discountPaise: 5_000, commissionPaise: 12_000 });
+      const charge = refundChargeTotal(b, 'PLATFORM', 107_000);
+      const reversal = commissionReversalTotal(b, 107_000);
+      expect(charge).toBe(112_000);
+      const net = settlementTotals({
+        lines: [bookingLine(b), { kind: 'REFUND', grossPaise: 0, commissionPaise: -reversal, refundPaise: charge }],
+        adjustmentsPaise: 0,
+        carriedForwardPaise: 0,
+      }).netPaise;
+      expect(net).toBe(0);
+    });
+    it('with no Abra-funded discount the charge is exactly the fare refunded (old behaviour)', () => {
+      const plain = booking();
+      expect(refundChargeTotal(plain, 'PLATFORM', 90_000)).toBe(90_000);
+      const opCoupon = booking({ discountPaise: 10_000 });
+      expect(refundChargeTotal(opCoupon, 'OPERATOR', 45_000)).toBe(45_000);
+      expect(refundChargeTotal(opCoupon, 'OPERATOR', 999_999)).toBe(90_000);
+    });
+    it('partial refunds add up to the full charge, to the paisa', () => {
+      const b = booking({ baseFarePaise: 100_001, discountPaise: 3_333, commissionPaise: 10_001 });
+      const paid = 100_001 - 3_333;
+      const first = refundChargeDelta(b, 'PLATFORM', 0, 33_333);
+      const second = refundChargeDelta(b, 'PLATFORM', 33_333, paid - 33_333);
+      expect(first + second).toBe(100_001);
+      expect(refundChargeTotal(b, 'PLATFORM', 0)).toBe(0);
     });
   });
 

@@ -62,6 +62,9 @@ void main() {
       expect(money(188650), '₹1,886.50');
       expect(money(12345600), '₹1,23,456');
       expect(money(0), '₹0');
+      expect(money(-10800), '-₹108');
+      expect(money(-123456789), '-₹12,34,567.89');
+      expect(money(-50), '-₹0.50');
     });
 
     test('a code reads as words', () {

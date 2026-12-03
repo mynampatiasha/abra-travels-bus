@@ -23,7 +23,9 @@ import {
  * "Sold" bookings are the ones a customer paid for: CONFIRMED, PARTIALLY_CANCELLED, COMPLETED,
  * CANCELLED, REFUND_PENDING and REFUNDED (C2). Sales are counted on the day the booking was made
  * (India time). Gross sales = what customers paid (amountPaise); commission = Abra's commission on
- * the booking (commissionPaise).
+ * the booking (commissionPaise) less the part given back when the operator refunded fare (the same
+ * rule as the settlements: commission x refunded fare / paid fare, half up, never more than the
+ * commission). So "commission earned" is what Abra really keeps.
  */
 export const SOLD_STATUSES = [
   'CONFIRMED',
@@ -112,6 +114,104 @@ export interface ReportView {
   totals: Record<string, number>;
 }
 
+/**
+ * Adds commissionKeptPaise to each booking: its commission less the share given back for fare the
+ * operator refunded (completed refunds borne by the operator). Same maths as settlement_maths.ts
+ * commissionReversalTotal, so the reports agree with the settlements.
+ */
+const commissionKeptStages = (): Array<Record<string, unknown>> => [
+  {
+    $lookup: {
+      from: 'refunds',
+      localField: '_id',
+      foreignField: 'bookingId',
+      pipeline: [
+        { $match: { bearer: 'OPERATOR', status: 'COMPLETED' } },
+        {
+          $project: {
+            _id: 0,
+            fare: {
+              $max: [
+                0,
+                {
+                  $subtract: [
+                    { $ifNull: ['$amountPaise', 0] },
+                    { $max: [0, { $ifNull: ['$taxAndFeePaise', 0] }] },
+                  ],
+                },
+              ],
+            },
+          },
+        },
+      ],
+      as: '_operatorRefunds',
+    },
+  },
+  {
+    $addFields: {
+      _commission: { $ifNull: ['$commissionPaise', 0] },
+      _paidFare: {
+        $max: [
+          0,
+          {
+            $subtract: [
+              { $ifNull: ['$baseFarePaise', 0] },
+              { $max: [0, { $ifNull: ['$discountPaise', 0] }] },
+            ],
+          },
+        ],
+      },
+      _refundedFare: { $sum: '$_operatorRefunds.fare' },
+    },
+  },
+  {
+    $addFields: {
+      commissionKeptPaise: {
+        $cond: [
+          {
+            $or: [
+              { $lte: ['$_paidFare', 0] },
+              { $lte: ['$_commission', 0] },
+              { $lte: ['$_refundedFare', 0] },
+            ],
+          },
+          '$_commission',
+          {
+            $subtract: [
+              '$_commission',
+              {
+                $min: [
+                  '$_commission',
+                  {
+                    $floor: {
+                      $divide: [
+                        {
+                          $add: [
+                            {
+                              $multiply: [
+                                2,
+                                '$_commission',
+                                { $min: ['$_refundedFare', '$_paidFare'] },
+                              ],
+                            },
+                            '$_paidFare',
+                          ],
+                        },
+                        { $multiply: [2, '$_paidFare'] },
+                      ],
+                    },
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    },
+  },
+  { $project: { _operatorRefunds: 0, _commission: 0, _paidFare: 0, _refundedFare: 0 } },
+];
+
 const soldIn = (range: DateRange, from = range.from) => ({
   status: { $in: [...SOLD_STATUSES] },
   createdAt: { $gte: from, $lt: from === range.from ? range.to : range.from },
@@ -147,12 +247,13 @@ export class DashboardAdminManageService {
     const [row] = await this.col('bookings')
       .aggregate<{ bookings: number; grossPaise: number; commissionPaise: number }>([
         { $match: match },
+        ...commissionKeptStages(),
         {
           $group: {
             _id: null,
             bookings: { $sum: 1 },
             grossPaise: { $sum: '$amountPaise' },
-            commissionPaise: { $sum: { $ifNull: ['$commissionPaise', 0] } },
+            commissionPaise: { $sum: '$commissionKeptPaise' },
           },
         },
       ])
@@ -168,12 +269,13 @@ export class DashboardAdminManageService {
     const rows = await this.col('bookings')
       .aggregate<{ _id: string; bookings: number; grossPaise: number; commissionPaise: number }>([
         { $match: soldIn(range) },
+        ...commissionKeptStages(),
         {
           $group: {
             _id: { $dateToString: { date: '$createdAt', format: '%Y-%m-%d', timezone: TZ } },
             bookings: { $sum: 1 },
             grossPaise: { $sum: '$amountPaise' },
-            commissionPaise: { $sum: { $ifNull: ['$commissionPaise', 0] } },
+            commissionPaise: { $sum: '$commissionKeptPaise' },
           },
         },
       ])
@@ -442,6 +544,7 @@ export class DashboardAdminManageService {
         seatsBooked: number;
       }>([
         { $match: soldIn(range) },
+        ...commissionKeptStages(),
         {
           $lookup: {
             from: 'trips',
@@ -456,7 +559,7 @@ export class DashboardAdminManageService {
             _id: { $ifNull: [{ $first: '$trip.route' }, ''] },
             bookings: { $sum: 1 },
             grossPaise: { $sum: '$amountPaise' },
-            commissionPaise: { $sum: { $ifNull: ['$commissionPaise', 0] } },
+            commissionPaise: { $sum: '$commissionKeptPaise' },
             seatsBooked: { $sum: { $size: { $ifNull: ['$passengers', []] } } },
           },
         },
@@ -476,12 +579,13 @@ export class DashboardAdminManageService {
         cancelled: number;
       }>([
         { $match: soldIn(range) },
+        ...commissionKeptStages(),
         {
           $group: {
             _id: '$operatorId',
             bookings: { $sum: 1 },
             grossPaise: { $sum: '$amountPaise' },
-            commissionPaise: { $sum: { $ifNull: ['$commissionPaise', 0] } },
+            commissionPaise: { $sum: '$commissionKeptPaise' },
             cancelled: { $sum: { $cond: [{ $in: ['$status', [...CANCELLED_STATUSES]] }, 1, 0] } },
           },
         },
@@ -498,6 +602,7 @@ export class DashboardAdminManageService {
         { $match: match },
         { $sort: { createdAt: -1, _id: -1 } },
         { $limit: MAX_ROWS },
+        ...commissionKeptStages(),
         {
           $lookup: {
             from: 'trips',
@@ -521,7 +626,7 @@ export class DashboardAdminManageService {
         trip: trip?.tripCode ?? '',
         operator: names.get(idOf(r.operatorId)) ?? '',
         amountPaise: Number(r.amountPaise ?? 0),
-        commissionPaise: Number(r.commissionPaise ?? 0),
+        commissionPaise: Number(r.commissionKeptPaise ?? r.commissionPaise ?? 0),
         status: String(r.status ?? ''),
         bookedAt: (r.createdAt as Date | undefined)?.toISOString() ?? '',
       };

@@ -31,11 +31,13 @@ import {
   type CouponFunding,
   bookingGross,
   commissionReversalDelta,
+  couponFundingOf,
   cycleRange,
   gstOnCommission,
   holdCutoff,
   istEndExclusiveOf,
   payoutFloor,
+  refundChargeDelta,
   refundFarePart,
   settlementTotals,
   type BookingFareInput,
@@ -61,6 +63,7 @@ interface BookingDoc extends BookingFareInput {
   operatorId?: Types.ObjectId;
   pnr: string;
   status: string;
+  couponCode?: string;
   gstPaise?: number;
   convenienceFeePaise?: number;
   amountPaise: number;
@@ -244,6 +247,38 @@ export class SettlementsCoreService {
     };
   }
 
+  /**
+   * Who paid for each booking's coupon: the coupon's fundedBy saved on its redemption when the
+   * booking was made, else the coupon as it is now, else the Payout and fees fallback.
+   */
+  private async couponFundingByBooking(
+    bookings: ReadonlyArray<{ _id: Types.ObjectId; couponCode?: string; discountPaise?: number }>,
+    fallback: CouponFunding,
+  ): Promise<Map<string, CouponFunding>> {
+    const out = new Map<string, CouponFunding>();
+    const withCoupon = bookings.filter((b) => (b.discountPaise ?? 0) > 0 && b.couponCode);
+    if (withCoupon.length === 0) return out;
+    const saved = await this.connection
+      .collection<{ bookingId: Types.ObjectId; fundedBy?: string }>('coupon_redemptions')
+      .find({ bookingId: { $in: withCoupon.map((b) => b._id) }, fundedBy: { $exists: true } }, { projection: { bookingId: 1, fundedBy: 1 } })
+      .toArray();
+    const savedBy = new Map(saved.map((r) => [r.bookingId.toHexString(), r.fundedBy]));
+    const codes = [...new Set(withCoupon.filter((b) => !savedBy.has(b._id.toHexString())).map((b) => String(b.couponCode).trim().toUpperCase()))];
+    const coupons = codes.length
+      ? await this.connection
+          .collection<{ code: string; fundedBy?: string }>('coupons')
+          .find({ code: { $in: codes } }, { projection: { code: 1, fundedBy: 1 } })
+          .toArray()
+      : [];
+    const couponBy = new Map(coupons.map((c) => [c.code, c.fundedBy]));
+    for (const b of withCoupon) {
+      const key = b._id.toHexString();
+      const fundedBy = savedBy.get(key) ?? couponBy.get(String(b.couponCode).trim().toUpperCase());
+      out.set(key, couponFundingOf(fundedBy, fallback));
+    }
+    return out;
+  }
+
   // ===== generate =====
 
   async generate(
@@ -377,6 +412,7 @@ export class SettlementsCoreService {
       : new Set<string>();
 
     const bookingMoney = new Map<string, BookingFareInput>();
+    const fundingOf = await this.couponFundingByBooking(fresh, rules.couponFunding);
     const newLines: Array<Omit<SettlementLineRow, 'settlementId' | 'createdAt'>> = [];
     for (const booking of fresh) {
       const key = booking._id.toHexString();
@@ -394,7 +430,7 @@ export class SettlementsCoreService {
         commissionPaise: booking.commissionPaise ?? 0,
       };
       bookingMoney.set(key, fare);
-      const gross = bookingGross(fare, rules.couponFunding);
+      const gross = bookingGross(fare, fundingOf.get(key) ?? rules.couponFunding);
       newLines.push({
         operatorId,
         kind: 'BOOKING',
@@ -441,16 +477,23 @@ export class SettlementsCoreService {
       }
     }
     const bookingById = new Map(refundBookings.map((b) => [b._id.toHexString(), b]));
-    // The fare already refunded to this booking in earlier settlements, then in this run
+    const refundFunding = await this.couponFundingByBooking(refundBookings, rules.couponFunding);
+    // The fare already refunded to this booking in earlier settlements, then in this run. Counted
+    // from the refunds themselves: a REFUND line's refundPaise is a share of the gross, not the fare.
     const refundedSoFar = new Map<string, number>();
     if (bookingIdsOfRefunds.length) {
-      const before = await this.lines
-        .aggregate<{ _id: Types.ObjectId; total: number }>([
-          { $match: { kind: 'REFUND', bookingId: { $in: bookingIdsOfRefunds } } },
-          { $group: { _id: '$bookingId', total: { $sum: '$refundPaise' } } },
-        ])
-        .exec();
-      for (const row of before) refundedSoFar.set(row._id.toHexString(), row.total);
+      const earlierIds = await this.lines.distinct('refundId', { kind: 'REFUND', bookingId: { $in: bookingIdsOfRefunds } });
+      const earlier = earlierIds.length
+        ? await this.connection
+            .collection<RefundDoc>('refunds')
+            .find({ _id: { $in: earlierIds } }, { projection: { bookingId: 1, amountPaise: 1, taxAndFeePaise: 1 } })
+            .toArray()
+        : [];
+      for (const r of earlier) {
+        const k = r.bookingId.toHexString();
+        const fare = refundFarePart({ amountPaise: r.amountPaise, taxAndFeePaise: r.taxAndFeePaise ?? 0 });
+        refundedSoFar.set(k, (refundedSoFar.get(k) ?? 0) + fare);
+      }
     }
     for (const refund of refundsToTake) {
       const key = refund.bookingId.toHexString();
@@ -462,6 +505,7 @@ export class SettlementsCoreService {
       if (fareBack <= 0) continue;
       const before = refundedSoFar.get(key) ?? 0;
       const reversal = commissionReversalDelta(fare, before, fareBack);
+      const charge = refundChargeDelta(fare, refundFunding.get(key) ?? rules.couponFunding, before, fareBack);
       refundedSoFar.set(key, before + fareBack);
       newLines.push({
         operatorId,
@@ -474,8 +518,8 @@ export class SettlementsCoreService {
         paymentsPaise: 0,
         grossPaise: 0,
         commissionPaise: -reversal,
-        refundPaise: fareBack,
-        operatorGetsPaise: reversal - fareBack,
+        refundPaise: charge,
+        operatorGetsPaise: reversal - charge,
         gstCollectedPaise: 0,
         convenienceFeePaise: 0,
         gstOnCommissionPaise: gstOnCommission(-reversal, rules.gstPct),

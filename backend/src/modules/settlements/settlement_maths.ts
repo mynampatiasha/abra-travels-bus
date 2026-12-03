@@ -7,13 +7,16 @@
  *
  *   gross        what the customers paid toward the fare of the operator's seats: the booking's
  *                base fare (operator fare + Abra commission), less the part of a coupon discount the
- *                operator funds (Payout and fees: couponFunding). GST and the convenience fee are
+ *                operator funds (the coupon's own fundedBy; Payout and fees couponFunding only as a
+ *                fallback). GST and the convenience fee are
  *                NOT part of it: Abra collects them for itself and the tax authority.
  *   commission   the commission stored on each booking when it was sold (never re-worked), less the
  *                share of it given back on fare that the operator refunded (see below).
  *   refunds      only refunds that fall on the operator (bearer OPERATOR) and have really left
- *                (status COMPLETED), counted as the FARE that went back to the customer. The GST and
- *                the fee that come back with a cancelled trip are Abra's, not the operator's.
+ *                (status COMPLETED), counted as the FARE that went back to the customer, as a share
+ *                of the operator's gross (refundChargeTotal: equal to the fare when Abra paid no
+ *                part of a coupon). The GST and the fee that come back with a cancelled trip are
+ *                Abra's, not the operator's.
  *
  * ROUNDING: the one rounding function is `roundDiv` below (the same "half up to the next paisa" used
  * by percentOf in the refunds module and gstOf in booking pricing). It is applied once per booking
@@ -52,6 +55,15 @@ export interface BookingFareInput {
   commissionPaise: number;
 }
 
+/**
+ * An operator's own coupon is always charged to the operator. For every other coupon the Payout and
+ * fees "who funds coupon discounts" setting decides, as before.
+ */
+export function couponFundingOf(fundedBy: unknown, fallback: CouponFunding): CouponFunding {
+  if (fundedBy === 'OPERATOR') return 'OPERATOR';
+  return fallback;
+}
+
 /** The operator side gross of one booking (never below 0). */
 export function bookingGross(booking: BookingFareInput, funding: CouponFunding): number {
   return Math.max(0, booking.baseFarePaise - operatorDiscountShare(booking.discountPaise, funding));
@@ -86,6 +98,38 @@ export function commissionReversalDelta(
   return (
     commissionReversalTotal(booking, refundedBeforePaise + thisRefundFarePaise) -
     commissionReversalTotal(booking, refundedBeforePaise)
+  );
+}
+
+/**
+ * What the operator gives back for fare refunded so far, measured on the operator's gross: the same
+ * share of the gross as the share of the paid fare that went back. When Abra paid for the coupon the
+ * gross is above the paid fare, so a full refund takes back the whole gross (Abra's coupon money
+ * included) and the operator ends at 0 for that booking. When there is no Abra-funded discount the
+ * gross equals the paid fare and this is exactly the fare refunded. Never more than the gross.
+ */
+export function refundChargeTotal(
+  booking: BookingFareInput,
+  funding: CouponFunding,
+  refundedFareTotalPaise: number,
+): number {
+  const paid = paidFare(booking);
+  if (paid <= 0 || refundedFareTotalPaise <= 0) return 0;
+  const gross = bookingGross(booking, funding);
+  const refunded = Math.min(refundedFareTotalPaise, paid);
+  return Math.min(gross, roundDiv(gross * refunded, paid));
+}
+
+/** The charge that belongs to ONE more refund, given the fare already refunded before it. */
+export function refundChargeDelta(
+  booking: BookingFareInput,
+  funding: CouponFunding,
+  refundedBeforePaise: number,
+  thisRefundFarePaise: number,
+): number {
+  return (
+    refundChargeTotal(booking, funding, refundedBeforePaise + thisRefundFarePaise) -
+    refundChargeTotal(booking, funding, refundedBeforePaise)
   );
 }
 
