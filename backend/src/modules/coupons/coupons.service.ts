@@ -535,7 +535,8 @@ export class CouponsService {
       .exec();
     if (!coupon) throw new ApiException('COUPON_USAGE_EXCEEDED', 'This code has been used up.');
     await this.redemptions().insertOne(
-      { couponId: coupon._id, customerId, bookingId, status: 'RESERVED', createdAt: new Date() },
+      // fundedBy as it was at booking time: the settlement charges the coupon to whoever paid for it then
+      { couponId: coupon._id, customerId, bookingId, status: 'RESERVED', fundedBy: coupon.fundedBy, createdAt: new Date() },
       { session },
     );
   }

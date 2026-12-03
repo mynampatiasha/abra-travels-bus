@@ -227,6 +227,12 @@ class SettlementsApi {
 
   Future<Uint8List> payoutFile() => _client.getBytes('admin/settlements/payout-file');
 
+  /// The payout file and how many approved settlements it left out (bank account not verified).
+  Future<({Uint8List bytes, int skipped})> payoutFileWithSkipped() async {
+    final file = await _client.getBytesWithHeaders('admin/settlements/payout-file');
+    return (bytes: file.bytes, skipped: int.tryParse(file.headers['x-skipped-count'] ?? '') ?? 0);
+  }
+
   Future<Uint8List> gstStatement() => _client.getBytes('admin/settlements/gst-statement');
 
   Future<Uint8List> statementPdf(String id) => _client.getBytes('admin/settlements/${Uri.encodeComponent(id)}/statement.pdf');
@@ -343,6 +349,21 @@ class _AdminSettlementsPageState extends ConsumerState<AdminSettlementsPage> {
     }
   }
 
+  /// The payout file, telling the admin when settlements were left out of it (unverified bank).
+  Future<void> _downloadPayoutFile() async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final file = await ref.read(settlementsApiProvider).payoutFileWithSkipped();
+      downloadBytesFile('payout-file-${DateTime.now().toIso8601String().substring(0, 10)}.csv', file.bytes, mimeType: 'text/csv');
+      final left = file.skipped == 0
+          ? ''
+          : ' ${file.skipped} approved settlement${file.skipped == 1 ? ' was' : 's were'} left out: bank account not verified.';
+      messenger.showSnackBar(SnackBar(content: Text('Payout file downloaded. It holds bank account numbers: keep it safe.$left')));
+    } on Object {
+      messenger.showSnackBar(const SnackBar(content: Text('The file could not be made. Please try again.')));
+    }
+  }
+
   Future<void> _generate() async {
     final api = ref.read(settlementsApiProvider);
     final operators = await ref.read(settlementOperatorsProvider.future);
@@ -422,7 +443,7 @@ class _AdminSettlementsPageState extends ConsumerState<AdminSettlementsPage> {
                 if (canPay) ...<Widget>[
                   const SizedBox(width: 8),
                   OutlinedButton.icon(
-                    onPressed: () => _download(api.payoutFile, 'payout-file-${DateTime.now().toIso8601String().substring(0, 10)}.csv', 'text/csv', 'Payout file downloaded. It holds bank account numbers: keep it safe.'),
+                    onPressed: _downloadPayoutFile,
                     icon: const Icon(Icons.account_balance, size: 16),
                     label: const Text('Payout file'),
                   ),
@@ -517,6 +538,8 @@ class _AdminSettlementsPageState extends ConsumerState<AdminSettlementsPage> {
                         else
                           SalesTableCard(
                             child: DataTable(
+                              // A click on a row opens it, like the View button (no selection boxes)
+                              showCheckboxColumn: false,
                               columns: const <DataColumn>[
                                 DataColumn(label: Text('Settlement')),
                                 DataColumn(label: Text('Operator')),
@@ -530,7 +553,7 @@ class _AdminSettlementsPageState extends ConsumerState<AdminSettlementsPage> {
                               ],
                               rows: <DataRow>[
                                 for (final row in data.items)
-                                  DataRow(cells: <DataCell>[
+                                  DataRow(onSelectChanged: (_) => _view(row), cells: <DataCell>[
                                     DataCell(Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: <Widget>[Text(row.settlementNo, style: const TextStyle(fontWeight: FontWeight.w700)), Text(_cycleText(row.cycleKey), style: const TextStyle(fontSize: 12))])),
                                     DataCell(Text(row.operator)),
                                     DataCell(Text(money(row.grossPaise))),

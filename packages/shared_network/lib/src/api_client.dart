@@ -220,10 +220,16 @@ class ApiClient {
 
   /// Downloads a file the signed-in person may see (a document). Refreshes the session once
   /// when the token merely expired, like every other call.
-  Future<Uint8List> getBytes(String path) =>
-      _download(path, isRetryAfterRefresh: false);
+  Future<Uint8List> getBytes(String path) async =>
+      (await _download(path, isRetryAfterRefresh: false)).bytes;
 
-  Future<Uint8List> _download(
+  /// Like [getBytes], with the reply's headers too (names in lower case), for a download that
+  /// reports more than its bytes (for example how many rows it left out).
+  Future<({Uint8List bytes, Map<String, String> headers})> getBytesWithHeaders(
+    String path,
+  ) => _download(path, isRetryAfterRefresh: false);
+
+  Future<({Uint8List bytes, Map<String, String> headers})> _download(
     String path, {
     required bool isRetryAfterRefresh,
   }) async {
@@ -254,7 +260,15 @@ class ApiClient {
     }
     final status = response.statusCode ?? 0;
     final bytes = Uint8List.fromList(response.data ?? const <int>[]);
-    if (status >= 200 && status < 300) return bytes;
+    if (status >= 200 && status < 300) {
+      return (
+        bytes: bytes,
+        headers: <String, String>{
+          for (final entry in response.headers.map.entries)
+            entry.key.toLowerCase(): entry.value.join(','),
+        },
+      );
+    }
 
     Object? errorBody;
     try {
