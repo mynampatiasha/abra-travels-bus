@@ -793,5 +793,11 @@
   "profileSignOutAllConfirm": "সব জায়গা থেকে সাইন আউট করুন",
   "pushBlockedMessage": "এই ডিভাইসে বিজ্ঞপ্তি ব্লক করা আছে, তাই অ্যাপ বন্ধ হলে আপনাকে জানানো হবে না। আপনার ব্রাউজার বা ফোন সেটিংসে এগুলি অনুমতি দিন।",
   "pushAskMessage": "অ্যাপ বন্ধ থাকলেও সিদ্ধান্ত সম্পর্কে জানতে বিজ্ঞপ্তি চালু করুন।",
-  "pushTurnOn": "চালু করুন"
+  "pushTurnOn": "চালু করুন",
+  "authEmailOption": "ইমেল দিয়ে সাইন ইন করুন",
+  "authEmailLabel": "ইমেল",
+  "authPasswordLabel": "পাসওয়ার্ড",
+  "authEmailSignIn": "সাইন ইন করুন",
+  "authErrorEmailSignIn": "ইমেল বা পাসওয়ার্ড ভুল।",
+  "authErrorEmailNotCustomer": "এই অ্যাকাউন্ট দিয়ে এই অ্যাপে সাইন ইন করা যাবে না।"
 }

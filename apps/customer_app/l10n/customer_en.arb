@@ -801,5 +801,11 @@
   "profileSignOutAllConfirm": "Sign out everywhere",
   "pushBlockedMessage": "Notifications are blocked on this device, so you will not be told when the app is closed. Allow them in your browser or phone settings.",
   "pushAskMessage": "Turn on notifications to hear about decisions even when the app is closed.",
-  "pushTurnOn": "Turn on"
+  "pushTurnOn": "Turn on",
+  "authEmailOption": "Sign in with email",
+  "authEmailLabel": "Email",
+  "authPasswordLabel": "Password",
+  "authEmailSignIn": "Sign in",
+  "authErrorEmailSignIn": "The email or password is incorrect.",
+  "authErrorEmailNotCustomer": "This account cannot sign in to this app."
 }

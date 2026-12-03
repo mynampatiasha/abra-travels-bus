@@ -21,6 +21,12 @@ abstract final class CustomerStrings {
   static const authLoginHeading = 'authLoginHeading';
   static const authLoginSubtitle = 'authLoginSubtitle';
   static const authPhoneLabel = 'authPhoneLabel';
+  static const authEmailOption = 'authEmailOption';
+  static const authEmailLabel = 'authEmailLabel';
+  static const authPasswordLabel = 'authPasswordLabel';
+  static const authEmailSignIn = 'authEmailSignIn';
+  static const authErrorEmailSignIn = 'authErrorEmailSignIn';
+  static const authErrorEmailNotCustomer = 'authErrorEmailNotCustomer';
   static const authPhoneCountryCode = 'authPhoneCountryCode';
   static const authSendCode = 'authSendCode';
   static const authSessionEndedNotice = 'authSessionEndedNotice';
@@ -838,6 +844,12 @@ abstract final class CustomerStrings {
     authLoginHeading,
     authLoginSubtitle,
     authPhoneLabel,
+    authEmailOption,
+    authEmailLabel,
+    authPasswordLabel,
+    authEmailSignIn,
+    authErrorEmailSignIn,
+    authErrorEmailNotCustomer,
     authPhoneCountryCode,
     authSendCode,
     authSessionEndedNotice,

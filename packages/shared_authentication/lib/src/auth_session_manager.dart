@@ -110,11 +110,30 @@ class AuthSessionManager implements AuthTokenSource {
     await _api.verifyOtp(phone: phone, code: code, audience: audience),
   );
 
+  /// With [onlyUserType], an account of another kind is refused: its new
+  /// session is ended on the server and nothing is signed in here.
   Future<SignInResult> signInWithPassword({
     required String identifier,
     required String password,
-  }) async =>
-      _accept(await _api.login(identifier: identifier, password: password));
+    UserType? onlyUserType,
+  }) async {
+    final result = await _api.login(identifier: identifier, password: password);
+    if (onlyUserType != null &&
+        result is AuthenticatedSession &&
+        result.user.userType != onlyUserType) {
+      await _api.logout(
+        result.refreshToken.isEmpty ? null : result.refreshToken,
+      );
+      throw const AppException(
+        ApiFailure(
+          statusCode: 403,
+          code: ApiErrorCodes.permissionDenied,
+          message: 'This account cannot sign in to this app.',
+        ),
+      );
+    }
+    return _accept(result);
+  }
 
   Future<SignInResult> signInWithGoogle(
     String idToken, {

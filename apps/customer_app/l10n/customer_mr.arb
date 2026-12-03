@@ -793,5 +793,11 @@
   "profileSignOutAllConfirm": "सर्वत्र साइन आउट करा",
   "pushBlockedMessage": "या डिव्हाइसवर सूचना ब्लॉक केल्या आहेत, त्यामुळे ॲप बंद झाल्यावर तुम्हाला कळवले जाणार नाही. तुमच्या ब्राउझर किंवा फोन सेटिंग्जमध्ये त्या सुरू करा.",
   "pushAskMessage": "ॲپ बंद असतानाही निर्णयांबद्दल माहिती मिळवण्यासाठी सूचना सुरू करा.",
-  "pushTurnOn": "सुरू करा"
+  "pushTurnOn": "सुरू करा",
+  "authEmailOption": "ईमेलने साइन इन करा",
+  "authEmailLabel": "ईमेल",
+  "authPasswordLabel": "पासवर्ड",
+  "authEmailSignIn": "साइन इन करा",
+  "authErrorEmailSignIn": "ईमेल किंवा पासवर्ड चुकीचा आहे.",
+  "authErrorEmailNotCustomer": "या खात्याने या ॲपमध्ये साइन इन करता येत नाही."
 }

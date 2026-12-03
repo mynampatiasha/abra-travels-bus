@@ -793,5 +793,11 @@
   "profileSignOutAllConfirm": "हर जगह से साइन आउट करें",
   "pushBlockedMessage": "इस डिवाइस पर नोटिफिकेशन ब्लॉक हैं, इसलिए ऐप बंद होने पर आपको सूचना नहीं मिलेगी। कृपया अपने ब्राउज़र या फोन सेटिंग में इनकी अनुमति दें।",
   "pushAskMessage": "ऐप बंद होने पर भी अपडेट पाने के लिए नोटिफिकेशन चालू करें।",
-  "pushTurnOn": "चालू करें"
+  "pushTurnOn": "चालू करें",
+  "authEmailOption": "ईमेल से साइन इन करें",
+  "authEmailLabel": "ईमेल",
+  "authPasswordLabel": "पासवर्ड",
+  "authEmailSignIn": "साइन इन करें",
+  "authErrorEmailSignIn": "ईमेल या पासवर्ड गलत है।",
+  "authErrorEmailNotCustomer": "इस खाते से इस ऐप में साइन इन नहीं किया जा सकता।"
 }

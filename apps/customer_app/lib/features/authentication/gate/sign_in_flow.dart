@@ -14,6 +14,7 @@ import 'package:shared_validation/shared_validation.dart';
 import '../../../app/providers.dart';
 import '../../../l10n/customer_strings.dart';
 import '../../../routing/app_routes.dart';
+import '../email_sign_in.dart';
 import '../field_error.dart';
 import '../otp_code_boxes.dart';
 import '../otp_sign_in_controller.dart';
@@ -286,6 +287,8 @@ class _PhoneStepState extends ConsumerState<PhoneStep>
           // itself as well.
           onPressed: waitSeconds > 0 ? null : _submit,
         ),
+        const SizedBox(height: AbraSpacing.sm),
+        const EmailSignIn(),
         const SizedBox(height: AbraSpacing.lg),
         const _TermsLinks(),
       ],
