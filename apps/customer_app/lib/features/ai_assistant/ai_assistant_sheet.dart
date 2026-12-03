@@ -173,7 +173,7 @@ class _AiAssistantSheetState extends ConsumerState<AiAssistantSheet> {
       if (!_speakReplies) return;
       for (final m in fresh) {
         _say(<String>[
-          m.text,
+          assistantPlainReply(m.text),
           for (final p in m.proposals) '${p.description}. Nothing changes until you confirm.',
         ].join(' '));
       }
@@ -181,6 +181,7 @@ class _AiAssistantSheetState extends ConsumerState<AiAssistantSheet> {
     final emergency = messages.any((m) => m.sender == 'user' && looksLikeEmergency(m.text)) ||
         looksLikeEmergency(_inputController.text);
     final statusAsync = ref.watch(aiAssistantStatusProvider);
+    final actionsOff = ref.watch(aiAssistantActionsAllowedProvider).value == false;
     final isAvailable = statusAsync.value ?? true;
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
 
@@ -370,8 +371,14 @@ class _AiAssistantSheetState extends ConsumerState<AiAssistantSheet> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
-                            m.text,
+                          // The assistant writes **bold** and lists: shown formatted, never
+                          // with the stars (the person's own words stay as typed)
+                          Text.rich(
+                            TextSpan(
+                              children: isUser
+                                  ? <TextSpan>[TextSpan(text: m.text)]
+                                  : assistantReplySpans(m.text),
+                            ),
                             style: TextStyle(
                               fontSize: 14,
                               color: isUser
@@ -387,7 +394,7 @@ class _AiAssistantSheetState extends ConsumerState<AiAssistantSheet> {
                               tooltip: 'Read aloud',
                               visualDensity: VisualDensity.compact,
                               icon: const Icon(Icons.volume_up_outlined, size: 16),
-                              onPressed: () => _say(m.text),
+                              onPressed: () => _say(assistantPlainReply(m.text)),
                             ),
                           if (!isUser && m.turnId != null) ...[
                             const SizedBox(height: 6),
@@ -533,7 +540,9 @@ class _AiAssistantSheetState extends ConsumerState<AiAssistantSheet> {
                       Wrap(
                         spacing: 6,
                         runSpacing: 6,
-                        children: m.chips.map((chipText) {
+                        children: m.chips
+                            .where((chip) => !(actionsOff && aiAssistantActionChips.contains(chip)))
+                            .map((chipText) {
                           return ActionChip(
                             label: Text(
                               chipText,

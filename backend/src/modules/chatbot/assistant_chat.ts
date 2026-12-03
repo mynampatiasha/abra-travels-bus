@@ -226,11 +226,12 @@ export class AssistantChatController {
   @Get('status')
   @ApiOperation({
     summary: 'Is the assistant available?',
-    description: 'Lets an app show or hide the assistant: it is off, or not set up, or ready.',
+    description:
+      'Lets an app show or hide the assistant: it is off, or not set up, or ready; actionsAllowed tells whether it may propose changes (apps hide suggestions such as "Report a delay" otherwise).',
   })
   status(
     @CurrentActor() actor: AuthenticatedUserActor,
-  ): Promise<{ available: boolean; provider: string }> {
+  ): Promise<{ available: boolean; provider: string; actionsAllowed: boolean }> {
     return this.assistant.status(actor);
   }
 

@@ -4,7 +4,10 @@ import {
   AssistantToolRegistry,
   type AssistantTool,
   GroqChatClient,
+  nullableOptionals,
 } from '../assistant_chat.service';
+
+const NO_ARGS = { type: 'object', properties: {}, additionalProperties: false };
 
 const reply = (status: number, body: unknown = {}) =>
   Promise.resolve({ status, ok: status < 300, json: () => Promise.resolve(body) } as Response);
@@ -369,5 +372,37 @@ describe('AssistantChatService with Groq', () => {
     await expect(service.chat(actor, ask())).rejects.toMatchObject({ code: 'SERVICE_UNAVAILABLE' });
     expect(created[0]).toMatchObject({ status: 'ERROR' });
     expect(String(created[0]?.error)).toContain('could not answer');
+  });
+});
+
+describe('tool arguments sent to the model', () => {
+  it('lets optional arguments be null (Groq rejects `"pnr": null` otherwise), required ones stay strict', () => {
+    const schema = {
+      type: 'object',
+      properties: {
+        pnr: { type: 'string', description: 'optional' },
+        tab: { type: 'string', enum: ['upcoming', 'completed'] },
+        seats: { type: 'array', items: { type: 'string' } },
+        from: { type: 'string' },
+        already: { type: ['string', 'null'] },
+      },
+      required: ['from'],
+      additionalProperties: false,
+    };
+    const sent = nullableOptionals(schema) as {
+      properties: Record<string, Record<string, unknown>>;
+    };
+    expect(sent.properties.pnr).toEqual({ type: ['string', 'null'], description: 'optional' });
+    expect(sent.properties.tab).toEqual({
+      type: ['string', 'null'],
+      enum: ['upcoming', 'completed', null],
+    });
+    expect(sent.properties.seats?.type).toEqual(['array', 'null']);
+    expect(sent.properties.from).toEqual({ type: 'string' });
+    expect(sent.properties.already?.type).toEqual(['string', 'null']);
+    expect(sent).toMatchObject({ required: ['from'], additionalProperties: false });
+    // The tool's own schema is not changed
+    expect(schema.properties.pnr.type).toBe('string');
+    expect(nullableOptionals(NO_ARGS)).toEqual(NO_ARGS);
   });
 });

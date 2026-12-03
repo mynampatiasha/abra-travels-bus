@@ -94,7 +94,10 @@ describe('Assistant customer e2e (abra_assistant_customer_test)', () => {
         etaMinutes: 12,
       });
       const live = await ask(anna, 'where is my bus?');
-      expect(live.reply).toContain('Next stop: Second Stage in about 12 minutes');
+      // Times to stops come from the timetable of a running trip; this trip leaves tomorrow, so
+      // there is a next stop but no time to it yet (a number sent by an app is not trusted)
+      expect(live.reply).toContain('Next stop: Second Stage.');
+      expect(live.reply).toContain('just now');
       expect(live.reply).toContain('Outer Ring Road');
       expect(JSON.stringify(live)).not.toContain('17.123456');
       expect(JSON.stringify(live)).not.toContain('Secret Driver Name');

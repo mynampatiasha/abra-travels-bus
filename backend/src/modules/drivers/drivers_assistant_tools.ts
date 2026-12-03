@@ -121,7 +121,14 @@ export class DriversAssistantTools implements OnModuleInit {
           const at = new Date(trip.departureAt).getTime();
           return RUNNING.includes(trip.status) || (at >= from.getTime() && at < to.getTime());
         });
-        const lines = trips.map(tripLine);
+        // A trip that left before today and is still running (an overnight bus) is "running
+        // now", not one of today's departures
+        const startedEarlier = (trip: DriverTripView) =>
+          new Date(trip.departureAt).getTime() < from.getTime();
+        const lines: Array<Record<string, unknown>> = trips.map((trip) => ({
+          ...tripLine(trip),
+          ...(startedEarlier(trip) ? { runningSinceEarlierDay: true } : {}),
+        }));
         return {
           trips: lines,
           summary:
@@ -131,7 +138,7 @@ export class DriversAssistantTools implements OnModuleInit {
                 lines
                   .map(
                     (t) =>
-                      `${String(t.code)} ${String(t.route)}, departs ${String(t.departs)} (${String(t.status)}), ${String(t.booked)} booked, ${String(t.checkedIn)} checked in`,
+                      `${String(t.code)} ${String(t.route)}, ${t.runningSinceEarlierDay ? `running now (left ${String(t.departs)})` : `departs ${String(t.departs)}`} (${String(t.status)}), ${String(t.booked)} booked, ${String(t.checkedIn)} checked in`,
                   )
                   .join('; ') +
                 '.',

@@ -82,7 +82,7 @@ describe('Assistant e2e', () => {
         .set(...as(customer))
         .expect(200),
     );
-    expect(status).toEqual({ available: true, provider: 'development' });
+    expect(status).toEqual({ available: true, provider: 'development', actionsAllowed: false });
   });
 
   it('answers from the real profile tool', async () => {
