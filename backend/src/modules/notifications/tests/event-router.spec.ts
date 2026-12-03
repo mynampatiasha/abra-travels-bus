@@ -388,4 +388,32 @@ describe('event router: trip-day and reminder messages', () => {
       [staffMember, owner, driver].map((user) => String(user._id)).sort(),
     );
   });
+  it('a second saved contact gets the message without everybody being told twice', async () => {
+    const { router, dispatcher, messages, live } = setup();
+    await router.handle(
+      event('sos.raised', {
+        sosId: 's1',
+        raisedBy: 'CUSTOMER',
+        extraContact: true,
+        operatorId: String(operatorId),
+        driverId: String(driver._id),
+        customerName: 'Asha',
+        emergencyContactName: 'Ravi',
+        emergencyContactPhone: '+919800000009',
+      }),
+    );
+    expect(dispatcher.deliver).not.toHaveBeenCalled();
+    expect(live.toStaff).not.toHaveBeenCalled();
+    expect(messages.send).toHaveBeenCalledTimes(1);
+  });
+
+  it('tells staff when an SOS is escalated, without saying anyone outside was called', async () => {
+    const { router, dispatcher } = setup();
+    await router.handle(event('sos.escalated', { sosId: 's1', alertNumber: 'SOS-1' }));
+    expect(dispatcher.deliver).toHaveBeenCalled();
+    const content = dispatcher.deliver.mock.calls[0]![1] as { title: string; body: string };
+    expect(content.title).toContain('SOS-1');
+    expect(`${content.title} ${content.body}`).not.toMatch(/police/i);
+  });
+
 });

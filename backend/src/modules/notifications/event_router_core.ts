@@ -44,6 +44,7 @@ const DRIVER: AudienceSpec = { kind: 'user', field: 'driverId' };
 const staff = (permission: string): AudienceSpec => ({ kind: 'staff', permission });
 
 const text = (value: unknown): string => (typeof value === 'string' ? value : '');
+const firstContact = (payload: Record<string, unknown>) => payload.extraContact !== true;
 const raisedByDriver = (payload: Record<string, unknown>) => payload.raisedBy === 'DRIVER';
 const isTwoHourReminder = (payload: Record<string, unknown>) => payload.reminder === '2H';
 
@@ -612,22 +613,25 @@ export const CORE_EVENT_RULES: readonly EventRule[] = [
       {
         to: [staff('safety.read')],
         title: (p) =>
-          raisedByDriver(p) ? 'SOS from Driver {raisedByName}' : 'SOS from {raisedByName}',
+          `SOS from ${raisedByDriver(p) ? 'Driver ' : ''}${text(p.raisedByName)}`,
         body: '{note} {route}',
         goTo: '/sos',
+        when: firstContact,
       },
       {
         to: [OWNERS],
-        title: (p) => (raisedByDriver(p) ? 'SOS from Driver ' : 'SOS on your bus'),
+        title: (p) =>
+          raisedByDriver(p) ? `SOS from Driver ${text(p.raisedByName)}` : 'SOS on your bus',
         body: '{note} {route}',
         goTo: '/live',
+        when: firstContact,
       },
       {
         to: [DRIVER],
         title: 'SOS on your bus',
         body: 'A passenger raised an SOS. Stop safely and check. The Abra safety team has been alerted.',
         goTo: '/trip',
-        when: (p) => !raisedByDriver(p),
+        when: (p) => firstContact(p) && !raisedByDriver(p),
       },
     ],
     live: [
@@ -635,6 +639,7 @@ export const CORE_EVENT_RULES: readonly EventRule[] = [
         type: 'sos.raised',
         to: ['staff', 'operator', { user: 'driverId' }],
         data: ['sosId', 'tripId'],
+        when: firstContact,
       },
     ],
     // The customer's saved emergency contact is told on WhatsApp (and SMS once it is back on)
@@ -673,6 +678,18 @@ export const CORE_EVENT_RULES: readonly EventRule[] = [
         channels: PHONE_CHANNELS,
         contact: { userField: 'raisedById', nameField: 'contactName', phoneField: 'contactPhone' },
         when: (p) => p.status === 'ACKNOWLEDGED' && !raisedByDriver(p),
+      },
+    ],
+  },
+  {
+    // Nobody acknowledged or closed it in time. Says only what happened: no one outside is called
+    event: 'sos.escalated',
+    notices: [
+      {
+        to: [staff('safety.read')],
+        title: 'SOS {alertNumber} still open',
+        body: 'It was not closed in time. Act on it now. {route}',
+        goTo: '/sos',
       },
     ],
   },

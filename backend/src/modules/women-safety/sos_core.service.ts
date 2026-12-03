@@ -218,38 +218,19 @@ export class SosCoreService {
       this.livePublisher.toOperator(operatorId.toHexString(), 'sos.triggered', payload);
     }
 
-    // Trigger router event to notify all emergency contacts via WhatsApp
+    // One alert, one notice for staff, owner and driver; one message for each saved contact
     const findContacts = this.contacts.find({ customerId });
     const allContacts: EmergencyContact[] = findContacts?.lean
       ? await findContacts.lean<EmergencyContact[]>().exec()
       : ((await findContacts) ?? []);
-    if (allContacts && allContacts.length > 0) {
-      for (const contact of allContacts) {
-        this.routeDomainEvent('sos.raised', {
-          sosId: alert._id.toHexString(),
-          raisedBy: 'CUSTOMER',
-          customerId: actor.userId,
-          contactName: contact.name,
-          contactPhone: contact.phone,
-          emergencyContactName: contact.name,
-          emergencyContactPhone: contact.phone,
-          tripId: tripObjectId?.toHexString(),
-          location: input.address,
-          latitude: input.latitude,
-          longitude: input.longitude,
-        });
-      }
-    } else {
+    const raised = { ...(await this.eventDetails(alert)), customerId: actor.userId };
+    (allContacts.length > 0 ? allContacts : [undefined]).forEach((contact, index) => {
       this.routeDomainEvent('sos.raised', {
-        sosId: alert._id.toHexString(),
-        raisedBy: 'CUSTOMER',
-        customerId: actor.userId,
-        tripId: tripObjectId?.toHexString(),
-        location: input.address,
-        latitude: input.latitude,
-        longitude: input.longitude,
+        ...raised,
+        ...(contact ? { emergencyContactName: contact.name, emergencyContactPhone: contact.phone } : {}),
+        ...(index > 0 ? { extraContact: true } : {}),
       });
-    }
+    });
 
     if (this.auditedChanges) {
       void this.auditedChanges
@@ -328,17 +309,7 @@ export class SosCoreService {
       this.livePublisher.toOperator(trip.operatorId.toHexString(), 'sos.triggered', payload);
     }
 
-    this.routeDomainEvent('sos.raised', {
-      sosId: alert._id.toHexString(),
-      raisedBy: 'DRIVER',
-      driverId: actor.userId,
-      driverName: trip.driverName ?? 'Driver',
-      tripId: input.tripId,
-      operatorId: trip.operatorId?.toHexString(),
-      latitude: input.latitude,
-      longitude: input.longitude,
-      address: input.address,
-    });
+    this.routeDomainEvent('sos.raised', await this.eventDetails(alert));
 
     if (this.auditedChanges) {
       void this.auditedChanges
@@ -465,6 +436,8 @@ export class SosCoreService {
       acknowledgedAt: now.toISOString(),
     });
 
+    await this.tellRaiser(updated, 'ACKNOWLEDGED');
+
     return updated;
   }
 
@@ -484,7 +457,7 @@ export class SosCoreService {
     const client: ClientRequestInfo = typeof clientOrTarget === 'object' ? clientOrTarget : (targetOrClient ?? { ip: '127.0.0.1', userAgent: '' });
 
     const now = new Date();
-    return this.auditedChanges.run<SosAlert & { _id: Types.ObjectId }>({
+    const updated = await this.auditedChanges.run<SosAlert & { _id: Types.ObjectId }>({
       actor,
       client,
       action: 'safety.sos.escalated',
@@ -510,6 +483,8 @@ export class SosCoreService {
         return doc as any;
       },
     });
+    await this.tellRaiser(updated, 'ESCALATED');
+    return updated;
   }
 
   async resolveSos(
@@ -572,6 +547,8 @@ export class SosCoreService {
       resolvedAt: now.toISOString(),
     });
 
+    await this.tellRaiser(updated, 'RESOLVED');
+
     return updated;
   }
 
@@ -633,6 +610,8 @@ export class SosCoreService {
       alertId: sosId,
       status: 'FALSE_ALARM',
     });
+
+    await this.tellRaiser(updated, 'FALSE_ALARM');
 
     return updated;
   }
@@ -786,7 +765,7 @@ export class SosCoreService {
           safetyTeamContacts,
         };
         this.livePublisher.toStaff('sos.updated', payload);
-        this.routeDomainEvent('sos.escalated', payload);
+        this.routeDomainEvent('sos.escalated', { ...(await this.eventDetails(alert)), ...payload });
       }
     }
 
@@ -895,19 +874,75 @@ export class SosCoreService {
     return { success: true };
   }
 
-  private routeDomainEvent(eventType: string, payload: Record<string, unknown>) {
-    if (!this.eventRouter) return;
+  /** What the notification rules read. Never fails: an SOS is told even with parts missing. */
+  private async eventDetails(alert: SosAlert & { _id?: Types.ObjectId }): Promise<Record<string, unknown>> {
+    let route = '';
+    let driverId: string | undefined;
     try {
-      void this.eventRouter.handle({
-        eventId: new Types.ObjectId().toHexString(),
-        type: eventType,
-        occurredAt: new Date(),
-        payload,
-        aggregateType: 'sos',
-        aggregateId: (payload.sosId as string) ?? '',
-      } as any);
-    } catch (err) {
+      const trip = alert.tripId ? await this.trips.findById(alert.tripId).lean<Trip>().exec() : null;
+      route = trip?.route ?? '';
+      driverId = trip?.driverId?.toString();
+    } catch (error) {
+      this.logger.warn(`Could not read the SOS trip: ${error instanceof Error ? error.message : 'error'}`);
+    }
+    const located = alert.latitude !== undefined && alert.longitude !== undefined;
+    const id = alert._id?.toString();
+    return {
+      sosId: id,
+      alertNumber: alert.alertNumber,
+      raisedBy: alert.raisedBy,
+      raisedById: alert.raisedById?.toString(),
+      raisedByName: alert.raisedByName,
+      customerName: alert.raisedByName,
+      contactName: alert.raisedByName,
+      contactPhone: alert.contactPhone,
+      operatorId: alert.operatorId?.toString(),
+      driverId,
+      tripId: alert.tripId?.toString(),
+      route,
+      busRegistration: alert.busRegistration ?? '',
+      note: alert.reason ?? '',
+      // The place the phone reported; no link is made up when it reported none
+      trackingUrl: located
+        ? `https://maps.google.com/?q=${alert.latitude},${alert.longitude}`
+        : 'not available',
+    };
+  }
+
+  private async tellRaiser(alert: SosAlert & { _id?: Types.ObjectId }, status: SosStatus): Promise<void> {
+    const labels: Partial<Record<SosStatus, string>> = {
+      ACKNOWLEDGED: 'acknowledged',
+      ESCALATED: 'escalated',
+      RESOLVED: 'resolved',
+      FALSE_ALARM: 'closed as a false alarm',
+    };
+    this.routeDomainEvent('sos.updated', {
+      ...(await this.eventDetails(alert)),
+      status,
+      statusLabel: labels[status] ?? status.toLowerCase(),
+    });
+  }
+
+  private routeDomainEvent(eventType: string, payload: Record<string, unknown>) {
+    if (!this.eventRouter) {
+      this.logger.error(`No event router: nobody was told about ${eventType}`);
+      return;
+    }
+    const failed = (err: unknown) =>
       this.logger.warn(`Failed to dispatch router event ${eventType}: ${String(err)}`);
+    try {
+      void Promise.resolve(
+        this.eventRouter.handle({
+          eventId: new Types.ObjectId().toHexString(),
+          type: eventType,
+          occurredAt: new Date(),
+          payload,
+          aggregateType: 'sos',
+          aggregateId: (payload.sosId as string) ?? '',
+        } as any),
+      ).catch(failed);
+    } catch (err) {
+      failed(err);
     }
   }
 }
