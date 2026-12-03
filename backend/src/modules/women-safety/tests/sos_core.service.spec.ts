@@ -277,4 +277,20 @@ describe('SosCoreService', () => {
       ).rejects.toThrow(/at most 5 emergency contacts/i);
     });
   });
+  it('tells the person who raised the SOS when staff acknowledge it', async () => {
+    const raisedById = new Types.ObjectId();
+    const alert = { _id: new Types.ObjectId(), status: 'ACKNOWLEDGED', raisedBy: 'CUSTOMER', raisedById };
+    jest.spyOn(service, 'getSosById').mockResolvedValue({ ...alert, status: 'TRIGGERED' } as any);
+    mockSosAlertsModel.findOneAndUpdate.mockReturnValue({ exec: jest.fn().mockResolvedValue(alert) });
+
+    await service.acknowledgeSos(alert._id.toHexString(), actor, requestInfo);
+
+    expect(mockEventRouter.handle).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: 'sos.updated',
+        payload: expect.objectContaining({ status: 'ACKNOWLEDGED', raisedById: raisedById.toHexString() }),
+      }),
+    );
+  });
+
 });
