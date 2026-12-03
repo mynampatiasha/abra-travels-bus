@@ -1,7 +1,7 @@
 name: admin_app
 description: Abra Travels management app for platform and operator staff (web, desktop-first).
 publish_to: none
-version: 0.1.0+1
+version: 1.0.0+1
 resolution: workspace
 
 environment:

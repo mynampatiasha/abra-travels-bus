@@ -1,0 +1,149 @@
+# iPhone builds of the four Abra apps (Codemagic).
+#
+# Set up once in Codemagic:
+#  1. Team settings > Integrations > App Store Connect: add an API key and name it `abra_app_store`.
+#  2. Code signing identities: an Apple Distribution certificate and an App Store profile for
+#     each bundle ID below.
+#  3. Environment variable group `abra_ios` (mark them secret):
+#       MAPS_API_KEY              the iOS Google Maps key
+#       GOOGLE_SERVICE_INFO_<APP> base64 of that app's GoogleService-Info.plist (customer, driver)
+#
+# Builds go to TestFlight only. Nothing is submitted to App Store review from here.
+
+definitions:
+  scripts:
+    - &maps_key
+      name: Google Maps key
+      script: echo "MAPS_API_KEY=$MAPS_API_KEY" > ios/Flutter/Secrets.xcconfig
+    - &packages
+      name: Packages
+      script: flutter pub get
+    - &signing
+      name: Signing
+      script: xcode-project use-profiles
+    - &build
+      name: Build the .ipa
+      script: |
+        flutter build ipa --release \
+          --export-options-plist=/Users/builder/export_options.plist
+
+workflows:
+  ios-customer:
+    name: Abra Travels (iOS)
+    working_directory: apps/customer_app
+    max_build_duration: 60
+    integrations:
+      app_store_connect: abra_app_store
+    environment:
+      flutter: stable
+      xcode: latest
+      cocoapods: default
+      groups:
+        - abra_ios
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.abratravels.customer
+    scripts:
+      - name: Firebase file
+        script: |
+          test -n "$GOOGLE_SERVICE_INFO_CUSTOMER" || { echo "Add the GOOGLE_SERVICE_INFO_CUSTOMER variable"; exit 1; }
+          echo "$GOOGLE_SERVICE_INFO_CUSTOMER" | base64 --decode > ios/Runner/GoogleService-Info.plist
+      - *maps_key
+      - *packages
+      - *signing
+      - *build
+    artifacts:
+      - build/ios/ipa/*.ipa
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: false
+        submit_to_app_store: false
+
+  ios-driver:
+    name: Abra Travels Captain (iOS)
+    working_directory: apps/driver_app
+    max_build_duration: 60
+    integrations:
+      app_store_connect: abra_app_store
+    environment:
+      flutter: stable
+      xcode: latest
+      cocoapods: default
+      groups:
+        - abra_ios
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.abratravels.driver
+    scripts:
+      - name: Firebase file
+        script: |
+          test -n "$GOOGLE_SERVICE_INFO_DRIVER" || { echo "Add the GOOGLE_SERVICE_INFO_DRIVER variable"; exit 1; }
+          echo "$GOOGLE_SERVICE_INFO_DRIVER" | base64 --decode > ios/Runner/GoogleService-Info.plist
+      - *maps_key
+      - *packages
+      - *signing
+      - *build
+    artifacts:
+      - build/ios/ipa/*.ipa
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: false
+        submit_to_app_store: false
+
+  ios-workspace:
+    name: Abra Travels Workspace (iOS)
+    working_directory: apps/admin_app
+    max_build_duration: 60
+    integrations:
+      app_store_connect: abra_app_store
+    environment:
+      flutter: stable
+      xcode: latest
+      cocoapods: default
+      groups:
+        - abra_ios
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.abratravels.workspace
+    scripts:
+      - *maps_key
+      - *packages
+      - *signing
+      - *build
+    artifacts:
+      - build/ios/ipa/*.ipa
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: false
+        submit_to_app_store: false
+
+  ios-partner:
+    name: Abra Travels Partner (iOS)
+    working_directory: apps/client_portal
+    max_build_duration: 60
+    integrations:
+      app_store_connect: abra_app_store
+    environment:
+      flutter: stable
+      xcode: latest
+      cocoapods: default
+      groups:
+        - abra_ios
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.abratravels.partner
+    scripts:
+      - *maps_key
+      - *packages
+      - *signing
+      - *build
+    artifacts:
+      - build/ios/ipa/*.ipa
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: false
+        submit_to_app_store: false

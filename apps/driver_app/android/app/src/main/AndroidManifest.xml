@@ -7,13 +7,17 @@
     <uses-permission android:name="android.permission.CAMERA"/>
     <!-- Not required to install: a driver can type the PNR instead. -->
     <uses-feature android:name="android.hardware.camera" android:required="false"/>
-    <!-- Live bus tracking: the position is shared only while a trip is running, through a
-         foreground service with a visible notification. -->
+    <!-- Live bus tracking: the position is shared only while a trip is running and, for now,
+         only while the app is open on screen. -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
+    <!-- Switched off until Google Play's foreground-service form (with its video) is done.
+         To share the location with the screen off again, put these three back and restore
+         foregroundNotificationConfig in lib/features/tracking/location_sharing.dart.
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION"/>
     <uses-permission android:name="android.permission.WAKE_LOCK"/>
+    -->
     <!-- Android 13 and newer: lets the "Trip in progress" notification be shown. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <!-- The assistant's microphone (speech_to_text): asked only when the driver taps the

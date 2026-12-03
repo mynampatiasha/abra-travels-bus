@@ -82,8 +82,12 @@ class _GoogleSignInButtonState extends State<GoogleSignInButton> {
           credential = await firebaseAuth.signInWithPopup(provider);
         } else {
           final google = GoogleSignIn(
+            // The Firebase project's Web client ID (public, not a secret):
+            // the server checks the sign-in against it. A --dart-define wins.
             serverClientId: const String.fromEnvironment(
               'ABRA_GOOGLE_SERVER_CLIENT_ID',
+              defaultValue:
+                  '626328346112-bur4e8d9flbaas7lgpj4it35io3vn8hm.apps.googleusercontent.com',
             ),
           );
           native = google;

@@ -204,12 +204,14 @@ class LocationSharingController extends Notifier<LocationSharingState> {
       return AndroidSettings(
         accuracy: LocationAccuracy.high,
         intervalDuration: _every,
-        foregroundNotificationConfig: ForegroundNotificationConfig(
-          notificationTitle: noticeTitle,
-          notificationText: noticeText,
-          enableWakeLock: true,
-          setOngoing: true,
-        ),
+        // No foreground service for now (see AndroidManifest.xml): without its permission
+        // Android would close the app. The location is shared while the app is open.
+        // foregroundNotificationConfig: ForegroundNotificationConfig(
+        //   notificationTitle: noticeTitle,
+        //   notificationText: noticeText,
+        //   enableWakeLock: true,
+        //   setOngoing: true,
+        // ),
       );
     }
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) {

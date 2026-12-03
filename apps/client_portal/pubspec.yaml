@@ -1,7 +1,7 @@
 name: client_portal
 description: "Abra Travels portal for bus owners - documents, buses and approval status (web)."
 publish_to: none
-version: 0.1.0+1
+version: 1.0.0+1
 resolution: workspace
 
 environment:
@@ -21,6 +21,7 @@ dependencies:
   go_router: ^16.0.0
   google_maps_flutter: ^2.12.0
   url_launcher: ^6.3.0
+  share_plus: ^10.0.0
   meta: ^1.16.0
   shared_authentication:
   shared_core:
