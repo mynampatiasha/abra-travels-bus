@@ -8,5 +8,8 @@
 	<array>
 		<string>Default</string>
 	</array>
+	<!-- iPhone notifications. The App ID needs "Push Notifications" turned on. -->
+	<key>aps-environment</key>
+	<string>development</string>
 </dict>
 </plist>
